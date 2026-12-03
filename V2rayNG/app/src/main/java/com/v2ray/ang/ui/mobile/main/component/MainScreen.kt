@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.RELEASE_UI_EXIT
 import com.v2ray.ang.AppConfig.RELEASE_UI_FINISH
 import com.v2ray.ang.AppConfig.RELEASE_UI_OFF
