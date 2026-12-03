@@ -7,6 +7,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.dto.UpdateChannel
+import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -78,44 +80,85 @@ object AppUpdateManager {
     }
 
     /**
-     * Download the release APK.
+     * Download the release APK, walking the candidate routes in order.
      *
-     * The direct connection is tried first; when it fails, the download is retried through the
-     * local proxy port used by the core, so updates work on networks that cannot reach the
-     * release host directly.
+     * Each route is probed first so a blocked host is skipped instead of burning a 20 s connect
+     * timeout; the reachable route is moved to the front and the rest stay as fallbacks. Inside a
+     * route the request goes out directly, then through the local proxy port used by the core, so
+     * updates work on networks that cannot reach the release host on their own.
+     *
+     * @param onSource called with the route about to be attempted, so the UI can show whether the
+     *   package is coming from the image bed or from GitHub.
      */
     suspend fun download(
         context: Context,
-        url: String,
+        routes: List<UpdateRoute>,
         fileName: String,
-        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
+        onSource: (UpdateRoute) -> Unit = {},
     ): File? = withContext(Dispatchers.IO) {
-        if (url.isBlank()) return@withContext null
+        val usable = routes.filter { it.url.isNotBlank() }
+        if (usable.isEmpty()) return@withContext null
 
         clearDownloads(context)
         val target = File(updateDirectory(context), fileName)
 
         val proxyPort = runCatching { SettingsManager.getHttpPort() }.getOrDefault(0)
-        val attempts = buildList {
+        val preferred = UpdateSourceProbe.firstReachable(usable, proxyPort)
+        val ordered = if (preferred == null) {
+            usable
+        } else {
+            listOf(preferred) + usable.filter { it.url != preferred.url }
+        }
+
+        val ports = buildList {
             add(0)
             if (proxyPort > 0) add(proxyPort)
         }
 
-        for (httpPort in attempts) {
+        for (route in ordered) {
             ensureActive()
-            val ok = runCatching {
-                downloadOnce(url, target, httpPort, onProgress)
-            }.getOrElse {
-                LogUtil.e(AppConfig.TAG, "Update download failed (proxyPort=$httpPort)", it)
-                false
+            onSource(route)
+            for (httpPort in ports) {
+                ensureActive()
+                val ok = runCatching {
+                    downloadOnce(route.url, target, httpPort, onProgress)
+                }.getOrElse {
+                    LogUtil.e(
+                        AppConfig.TAG,
+                        "Update download failed from ${route.channel.label} (proxyPort=$httpPort)",
+                        it
+                    )
+                    false
+                }
+                if (ok && target.length() > 0L) {
+                    LogUtil.i(
+                        AppConfig.TAG,
+                        "Update downloaded from ${route.channel.label} (proxyPort=$httpPort)"
+                    )
+                    return@withContext target
+                }
+                // A partial file from one route must never be resumed from another one.
+                target.delete()
             }
-            if (ok && target.length() > 0L) {
-                return@withContext target
-            }
-            target.delete()
         }
+
+        LogUtil.w(AppConfig.TAG, "Every update route failed (${ordered.size} tried)")
         null
     }
+
+    /** Single-URL overload for callers that already resolved one link. */
+    suspend fun download(
+        context: Context,
+        url: String,
+        fileName: String,
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
+    ): File? = download(
+        context = context,
+        routes = listOf(UpdateRoute(UpdateChannel.GITHUB, url)),
+        fileName = fileName,
+        onProgress = onProgress,
+    )
 
     /**
      * Hand a downloaded package to an installer.

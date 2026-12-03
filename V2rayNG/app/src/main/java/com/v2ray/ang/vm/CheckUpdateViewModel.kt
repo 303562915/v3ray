@@ -6,7 +6,9 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.CheckUpdateResult
+import com.v2ray.ang.dto.UpdateChannel
 import com.v2ray.ang.dto.UpdateDownloadState
+import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.handler.AppUpdateManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.UpdateCheckerManager
@@ -64,42 +66,56 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     /**
      * Download the release package in-app and hand it to the system installer.
      *
+     * Every route the checker returned is tried in order: the image bed first, GitHub as the
+     * fallback, with the reachability probe deciding which one is actually up right now. The
+     * channel in use is shown on the update screen.
+     *
      * When the installer needs the "install unknown apps" permission, the system settings page
      * is opened and the user repeats the action after granting it.
      */
     fun downloadAndInstallUpdate() {
         val result = _updateResult.value ?: return
-        val url = result.downloadUrl
-        if (url.isNullOrBlank()) {
+        val routes = result.downloadUrls.ifEmpty {
+            listOfNotNull(result.downloadUrl?.let { UpdateRoute(UpdateChannel.GITHUB, it) })
+        }
+        if (routes.isEmpty()) {
             toastError(R.string.toast_invalid_url)
             return
         }
         if (_downloadState.value.isDownloading) return
 
         viewModelScope.launch {
-            _downloadState.value = UpdateDownloadState(isDownloading = true)
+            _downloadState.value = UpdateDownloadState(isDownloading = true, source = result.source)
             val fileName = AppUpdateManager.apkFileName(result.latestVersion.orEmpty())
             val apkFile = try {
-                AppUpdateManager.download(app, url, fileName) { downloaded, total ->
-                    val percent = if (total > 0L) {
-                        ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
-                    } else {
-                        0
-                    }
-                    _downloadState.value = _downloadState.value.copy(progressPercent = percent)
-                }
+                AppUpdateManager.download(
+                    context = app,
+                    routes = routes,
+                    fileName = fileName,
+                    onProgress = { downloaded, total ->
+                        val percent = if (total > 0L) {
+                            ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                        } else {
+                            0
+                        }
+                        _downloadState.value = _downloadState.value.copy(progressPercent = percent)
+                    },
+                    onSource = { route ->
+                        _downloadState.value = _downloadState.value.copy(source = route.channel)
+                    },
+                )
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to download the update package", e)
                 null
             }
 
             if (apkFile == null) {
-                _downloadState.value = UpdateDownloadState(failed = true)
+                _downloadState.value = UpdateDownloadState(failed = true, source = result.source)
                 toastError(R.string.update_download_failed)
                 return@launch
             }
 
-            _downloadState.value = UpdateDownloadState(progressPercent = 100)
+            _downloadState.value = UpdateDownloadState(progressPercent = 100, source = result.source)
             _showUpdateDialog.value = false
             when (AppUpdateManager.install(app, apkFile)) {
                 AppUpdateManager.InstallOutcome.INSTALLED_SILENTLY -> {

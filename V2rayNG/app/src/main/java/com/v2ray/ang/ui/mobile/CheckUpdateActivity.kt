@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.UpdateChannel
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -124,6 +125,20 @@ fun CheckUpdateScreen(
                                 .fillMaxWidth()
                                 .verticalScroll(scrollState)
                                 .verticalScrollbar(scrollState)
+                        )
+                    }
+                    // Which mirror is serving the package: image bed first, GitHub when it fails.
+                    val channelResId = when (downloadState.source ?: result.source) {
+                        UpdateChannel.IMAGE_BED -> R.string.update_source_image_bed
+                        UpdateChannel.GITHUB -> R.string.update_source_github
+                        null -> null
+                    }
+                    if (channelResId != null) {
+                        Text(
+                            text = stringResource(R.string.update_source_line, stringResource(channelResId)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 12.dp)
                         )
                     }
                 }

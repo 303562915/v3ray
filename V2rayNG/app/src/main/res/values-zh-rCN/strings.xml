@@ -639,5 +639,8 @@
     <string name="update_retry">重试</string>
     <string name="update_open_with_browser">用浏览器打开</string>
     <string name="update_download_failed">更新包下载失败</string>
+    <string name="update_source_image_bed">图床</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="update_source_line">下载来源：%s</string>
     <string name="update_install_permission_required">请允许安装未知来源应用以完成更新</string>
 </resources>

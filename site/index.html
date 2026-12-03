@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v3ray 下载</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b21;
+    --line: #262b33;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --accent: #7cc4ff;
+    --ok: #57d38c;
+    --warn: #ffb454;
+    --bad: #ff6b6b;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --line: #e3e6ea;
+      --text: #1b1d21;
+      --muted: #666b73;
+      --accent: #1179d2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 16px 64px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 620px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: .2px; }
+  p.sub { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .ver { font-size: 20px; font-weight: 600; }
+  .badge {
+    font-size: 12px; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted);
+  }
+  .notes { margin: 12px 0 0; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.state { white-space: nowrap; font-size: 12px; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .muted { color: var(--muted); }
+  a.btn {
+    display: inline-block; text-decoration: none; text-align: center;
+    padding: 12px 18px; border-radius: 12px; font-weight: 600;
+    background: var(--accent); color: #06121c;
+  }
+  a.btn.ghost {
+    background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .hint { margin-top: 20px; color: var(--muted); font-size: 12px; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>v3ray</h1>
+  <p class="sub">开发版下载页 · 图床优先，GitHub 兜底</p>
+
+  <div class="card" id="verCard">
+    <div class="row">
+      <span class="ver" id="version">加载中…</span>
+      <span class="badge" id="channel">dev</span>
+    </div>
+    <p class="notes" id="notes"></p>
+  </div>
+
+  <div class="card">
+    <div class="row"><strong>下载镜像</strong><span class="muted" id="probeState">检测网络…</span></div>
+    <table>
+      <thead>
+        <tr><th>来源</th><th>文件</th><th>状态</th><th></th></tr>
+      </thead>
+      <tbody id="routes">
+        <tr><td colspan="4" class="muted">尚无清单</td></tr>
+      </tbody>
+    </table>
+    <div class="actions" id="actions"></div>
+    <p class="hint">App 内「设置 → 更多 → 检查更新」会自动按同样顺序选源；这里只是手动下载用。</p>
+  </div>
+
+  <p class="hint" id="fallback"></p>
+</main>
+
+<script>
+(function () {
+  const PROBE_TIMEOUT_MS = 4000;
+  const view = {
+    version: document.getElementById('version'),
+    channel: document.getElementById('channel'),
+    notes: document.getElementById('notes'),
+    routes: document.getElementById('routes'),
+    actions: document.getElementById('actions'),
+    probeState: document.getElementById('probeState'),
+    fallback: document.getElementById('fallback'),
+  };
+
+  function label(channel) {
+    return channel === 'imagebed' ? '图床（国内首选）' : 'GitHub';
+  }
+
+  function pickFile(files) {
+    if (!files) return null;
+    const abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'];
+    for (const abi of abis) if (files[abi]) return { abi, name: files[abi] };
+    const first = Object.keys(files)[0];
+    return first ? { abi: first, name: files[first] } : null;
+  }
+
+  async function probe(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { method: 'HEAD', signal: controller.signal, cache: 'no-store' });
+      return response.ok || response.status === 206;
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function cell(text, cls) {
+    const td = document.createElement('td');
+    td.className = cls || '';
+    td.textContent = text;
+    return td;
+  }
+
+  function renderRoute(route, reachable, fileName) {
+    const tr = document.createElement('tr');
+    tr.appendChild(cell(label(route.channel)));
+    tr.appendChild(cell(fileName, 'muted'));
+    tr.appendChild(cell(
+      reachable === null ? '检测中' : reachable ? '可用' : '不可用',
+      'state ' + (reachable === null ? 'muted' : reachable ? 'ok' : 'bad')
+    ));
+    const actionCell = document.createElement('td');
+    const link = document.createElement('a');
+    link.className = 'btn ghost';
+    link.href = route.base.replace(/\/+$/, '') + '/' + fileName;
+    link.textContent = '下载';
+    actionCell.appendChild(link);
+    tr.appendChild(actionCell);
+    return tr;
+  }
+
+  async function main() {
+    let manifest;
+    try {
+      const response = await fetch('update.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      manifest = await response.json();
+    } catch (e) {
+      view.version.textContent = '没有可用的更新清单';
+      view.probeState.textContent = '清单读取失败';
+      view.fallback.textContent = 'CI 会在每次推送到 master 后重新生成 update.json。若刚推送完，稍等一次构建再刷新。';
+      return;
+    }
+
+    view.version.textContent = 'v' + manifest.version + ' (' + manifest.versionCode + ')';
+    view.channel.textContent = manifest.channel || 'dev';
+    view.notes.textContent = manifest.notes || '';
+
+    const file = pickFile(manifest.files || {});
+    const sources = (manifest.sources || []).filter(s => s && s.base);
+    if (!file || sources.length === 0) {
+      view.routes.innerHTML = '<tr><td colspan="4" class="muted">清单里没有可下载的文件</td></tr>';
+      view.probeState.textContent = '无可用源';
+      return;
+    }
+
+    const rows = sources.map(source => {
+      const tr = renderRoute(source, null, file.name);
+      view.routes.appendChild(tr);
+      return { source, tr };
+    });
+
+    const reachable = await Promise.all(sources.map(source =>
+      probe(source.base.replace(/\/+$/, '') + '/' + file.name)
+    ));
+
+    view.routes.innerHTML = '';
+    const availability = [];
+    rows.forEach((row, index) => {
+      const tr = renderRoute(row.source, reachable[index], file.name);
+      view.routes.appendChild(tr);
+      availability.push({ source: row.source, ok: reachable[index] });
+    });
+
+    const best = availability.find(item => item.ok) || availability[0];
+    const url = best.source.base.replace(/\/+$/, '') + '/' + file.name;
+    const primary = document.createElement('a');
+    primary.className = 'btn';
+    primary.href = url;
+    primary.textContent = '下载 ' + file.name + '（' + label(best.source.channel) + '）';
+    view.actions.appendChild(primary);
+
+    availability.filter(item => item.source !== best.source).forEach(item => {
+      const alt = document.createElement('a');
+      alt.className = 'btn ghost';
+      alt.href = item.source.base.replace(/\/+$/, '') + '/' + file.name;
+      alt.textContent = '备用：' + label(item.source.channel);
+      view.actions.appendChild(alt);
+    });
+
+    const allOk = availability.every(item => item.ok);
+    view.probeState.textContent = allOk ? '全部可用' : (best.ok ? '部分可用，已自动选择' : '全部不可用');
+
+    if (manifest.sha256 && manifest.sha256[file.name]) {
+      view.fallback.textContent = 'sha256 ' + manifest.sha256[file.name];
+    }
+  }
+
+  main();
+})();
+</script>
+</body>
+</html>

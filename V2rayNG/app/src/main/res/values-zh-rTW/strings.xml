@@ -639,5 +639,8 @@
     <string name="update_retry">重試</string>
     <string name="update_open_with_browser">用瀏覽器開啟</string>
     <string name="update_download_failed">更新檔下載失敗</string>
+    <string name="update_source_image_bed">圖床</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="update_source_line">下載來源：%s</string>
     <string name="update_install_permission_required">請允許安裝未知來源應用程式以完成更新</string>
 </resources>

@@ -642,5 +642,8 @@
     <string name="update_retry">Retry</string>
     <string name="update_open_with_browser">Open in browser</string>
     <string name="update_download_failed">Update download failed</string>
+    <string name="update_source_image_bed">image bed</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="update_source_line">Download source: %s</string>
     <string name="update_install_permission_required">Allow installing unknown apps to finish the update</string>
 </resources>

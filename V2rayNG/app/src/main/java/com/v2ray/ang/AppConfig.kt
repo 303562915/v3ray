@@ -159,6 +159,31 @@ object AppConfig {
     const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
     const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/$APP_REPO_OWNER/$APP_REPO_NAME/$APP_REPO_BRANCH/CR.md"
 
+    /**
+     * Update mirrors: an image bed first, GitHub second.
+     *
+     * The image bed is a self-hosted `cloudflare-imgbed` deployment (the maintainer's existing
+     * instance, shared with the other apps). Reads are public and need no auth; uploads are done
+     * by CI with the anonymous upload token. `update.json` is the rolling dev manifest written by
+     * `.github/workflows/build.yml`; the copy under `site/` is only a mirror for when the image
+     * bed is unreachable.
+     */
+    const val APP_IMAGEBED_BASE = "https://cloudflare-imgbed-erh.pages.dev"
+    const val APP_IMAGEBED_ROOT = "v3ray"
+    const val APP_IMAGEBED_FILE_URL = "$APP_IMAGEBED_BASE/file/$APP_IMAGEBED_ROOT"
+    const val APP_UPDATE_MANIFEST_URL = "$APP_IMAGEBED_FILE_URL/update.json"
+
+    /**
+     * Mirror of the same manifest. CI republishes it on the `gh-pages` branch, which also serves
+     * the download page at [APP_UPDATE_PAGE_URL].
+     */
+    const val APP_UPDATE_MANIFEST_MIRROR_URL =
+        "$GITHUB_RAW_URL/$APP_REPO_OWNER/$APP_REPO_NAME/gh-pages/update.json"
+    const val APP_UPDATE_PAGE_URL = "https://$APP_REPO_OWNER.github.io/$APP_REPO_NAME/"
+
+    /** Rolling dev release tag; GitHub keeps it as a prerelease so `releases/latest` stays stable. */
+    const val APP_UPDATE_DEV_TAG = "dev"
+
     /** No upstream promotion page in this distribution. */
     const val APP_PROMOTION_URL = ""
     const val TG_CHANNEL_URL = "https://t.me/github_2dust"
