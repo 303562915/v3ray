@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -109,6 +111,7 @@ fun MainScreen(
         mutableStateOf<ServerDeleteTarget?>(null)
     }
     var showUpdateSubDialog by remember { mutableStateOf(false) }
+    var showRoutingMenu by remember { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -203,6 +206,8 @@ fun MainScreen(
                     },
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onMenuClick = { selectedTab = MainTab.Settings.ordinal },
+                    menuIconRes = R.drawable.ic_settings_24dp,
+                    menuContentDescription = R.string.title_settings,
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {
@@ -248,6 +253,37 @@ fun MainScreen(
                                     contentDescription = stringResource(R.string.acc_add_rule)
                                 )
                             }
+                            Box {
+                                IconButton(onClick = { showRoutingMenu = true }) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_more_vert_24dp),
+                                        contentDescription = stringResource(R.string.acc_more)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showRoutingMenu,
+                                    onDismissRequest = { showRoutingMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.routing_settings_import_rulesets_from_clipboard))
+                                        },
+                                        onClick = {
+                                            showRoutingMenu = false
+                                            routingViewModel.importFromClipboard()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.routing_settings_export_rulesets_to_clipboard))
+                                        },
+                                        onClick = {
+                                            showRoutingMenu = false
+                                            routingViewModel.exportToClipboard()
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 )
@@ -260,7 +296,13 @@ fun MainScreen(
         val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
 
         Box(Modifier.fillMaxSize()) {
-            when (currentTab) {
+            // Every tab is captured, so the glass bars blur whatever is behind them on any tab.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState)
+            ) {
+                when (currentTab) {
                 MainTab.Nodes -> {
                     if (groups.isNotEmpty()) {
                         Column(
@@ -271,7 +313,6 @@ fun MainScreen(
                                     top = innerPadding.calculateTopPadding(),
                                     end = innerPadding.calculateEndPadding(layoutDirection)
                                 )
-                                .hazeSource(hazeState)
                         ) {
                             if (groups.size > 1) {
                                 GroupTabBar(
@@ -374,6 +415,7 @@ fun MainScreen(
                         embedded = true
                     )
                 }
+                }
             }
 
             MainNavigationBar(
@@ -397,7 +439,8 @@ fun MainScreen(
                         .padding(bottom = navBarHeight)
                         .onSizeChanged { bottomBarHeightPx = it.height },
                     hazeState = hazeState,
-                    glassEnabled = glassBottomBar
+                    glassEnabled = glassBottomBar,
+                    navigationInsets = false
                 )
             }
         }
