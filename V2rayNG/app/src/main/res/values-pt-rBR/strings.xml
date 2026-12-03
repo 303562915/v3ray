@@ -350,6 +350,9 @@
     <string name="sub_setting_remarks">Observações</string>
     <string name="sub_setting_url">URL opcional</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">Padrão (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">Personalizado…</string>
+    <string name="sub_setting_user_agent_tip">User-Agent enviado ao atualizar esta assinatura. Deixe vazio para usar o valor interno do v2rayNG.</string>
     <string name="sub_setting_request_headers">Cabeçalhos da requisição (formato JSON)</string>
     <string name="sub_setting_filter">Filtro de observações (expressão regular)</string>
     <string name="sub_setting_enable">Ativar atualização</string>

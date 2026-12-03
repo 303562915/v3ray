@@ -88,4 +88,42 @@ class SubscriptionInfoParserTest {
         assertEquals("https://p.example/info", SubscriptionInfoParser.withWebPageFallback(own, "https://p.example/sub/abc").webPageUrl)
         assertNull(SubscriptionInfoParser.withWebPageFallback(base, "not a url").webPageUrl)
     }
+
+    @Test
+    fun readsSubscriptionTitleFromUrlFragment() {
+        assertEquals(
+            "My Airport",
+            SubscriptionInfoParser.subscriptionTitle("https://p.example/sub?token=abc#My Airport")
+        )
+        assertEquals(
+            "My Airport",
+            SubscriptionInfoParser.subscriptionTitle("https://p.example/sub?token=abc#My%20Airport")
+        )
+        assertEquals(
+            "我的机场",
+            SubscriptionInfoParser.subscriptionTitle("https://p.example/sub?token=abc#%E6%88%91%E7%9A%84%E6%9C%BA%E5%9C%BA")
+        )
+    }
+
+    @Test
+    fun plusSignInFragmentStaysLiteral() {
+        assertEquals(
+            "A+B",
+            SubscriptionInfoParser.subscriptionTitle("https://p.example/sub#A+B")
+        )
+        assertEquals(
+            "A+B",
+            SubscriptionInfoParser.subscriptionTitle("https://p.example/sub#A%2BB")
+        )
+    }
+
+    @Test
+    fun missingOrEmptyFragmentGivesNull() {
+        assertNull(SubscriptionInfoParser.subscriptionTitle(null))
+        assertNull(SubscriptionInfoParser.subscriptionTitle(""))
+        assertNull(SubscriptionInfoParser.subscriptionTitle("https://p.example/sub?token=abc"))
+        assertNull(SubscriptionInfoParser.subscriptionTitle("https://p.example/sub#"))
+        assertNull(SubscriptionInfoParser.subscriptionTitle("https://p.example/sub#   "))
+        assertNull(SubscriptionInfoParser.subscriptionTitle("not a url#"))
+    }
 }

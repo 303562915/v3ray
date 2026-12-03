@@ -15,5 +15,12 @@ data class SubscriptionItem(
     var userAgent: String? = null,
     var requestHeaders: String? = null,
     var usageInfo: SubscriptionUsageInfo? = null,
+    /**
+     * Null or true while [remarks] is generated from the subscription URL fragment or the panel's
+     * `Profile-Title` header, so a later update may refresh it. False once the user edits the name
+     * themselves; updates then leave it untouched. Null is what records written before this field
+     * existed decode to, and it means the same as true.
+     */
+    var remarksAuto: Boolean? = null,
 )
 

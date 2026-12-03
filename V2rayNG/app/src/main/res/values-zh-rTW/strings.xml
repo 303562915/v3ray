@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">備註</string>
     <string name="sub_setting_url">URL（可選）</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">預設（v2rayNG）</string>
+    <string name="sub_setting_user_agent_custom">自訂…</string>
+    <string name="sub_setting_user_agent_tip">更新此訂閱時傳送的 User-Agent，留空使用內建的 v2rayNG 標識。</string>
     <string name="sub_setting_request_headers">請求標頭（JSON 格式）</string>
     <string name="sub_setting_filter">備註篩選條件（正規表示式）</string>
     <string name="sub_setting_enable">啟用更新</string>

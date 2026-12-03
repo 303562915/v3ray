@@ -60,6 +60,27 @@ object SubscriptionInfoParser {
     }
 
     /**
+     * Extracts the subscription name carried in the URL fragment, the way panels and share links
+     * write it (`https://panel.example.com/sub?token=abc#My Airport`).
+     *
+     * The fragment is percent-decoded but `+` stays a literal plus, so names containing a plus
+     * sign survive. Returns null when the URL has no usable fragment.
+     */
+    fun subscriptionTitle(url: String?): String? {
+        val value = url?.trim().orEmpty()
+        val hash = value.indexOf('#')
+        if (hash < 0 || hash == value.lastIndex) return null
+        val fragment = value.substring(hash + 1)
+        val decoded = if (fragment.contains('%')) {
+            runCatching { URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8") }
+                .getOrDefault(fragment)
+        } else {
+            fragment
+        }
+        return decoded.trim().take(MAX_TITLE_LENGTH).ifEmpty { null }
+    }
+
+    /**
      * The subscription URL itself answers with the panel's information page when it is opened in
      * a browser (3x-ui, Marzban), so it is the fallback target of the "info page" button.
      */

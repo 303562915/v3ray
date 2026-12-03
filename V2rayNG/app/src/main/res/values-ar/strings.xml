@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">ملاحظات</string>
     <string name="sub_setting_url">عنوان URL اختياري</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">الافتراضي (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">مخصص…</string>
+    <string name="sub_setting_user_agent_tip">معرّف المتصفح المرسل عند تحديث هذا الاشتراك. اتركه فارغًا لاستخدام قيمة v2rayNG المدمجة.</string>
     <string name="sub_setting_request_headers">رؤوس الطلب (بتنسيق JSON)</string>
     <string name="sub_setting_filter">مرشح تعبير نمطي للملاحظات</string>
     <string name="sub_setting_enable">تفعيل التحديث</string>

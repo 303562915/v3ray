@@ -564,6 +564,15 @@ object AngConfigManager {
                 it.subscription.lastUpdated = System.currentTimeMillis()
                 // Replaced on every successful update so the box disappears if the panel stops sending the headers.
                 it.subscription.usageInfo = usageInfo
+                // The URL fragment wins over the panel title: it is what the user pasted and expects
+                // to see. Only an automatically generated name is refreshed; a user-edited one stays.
+                if (it.subscription.remarksAuto != false) {
+                    val autoName = SubscriptionInfoParser.subscriptionTitle(it.subscription.url)
+                        ?: usageInfo?.title
+                    if (!autoName.isNullOrBlank()) {
+                        it.subscription.remarks = autoName
+                    }
+                }
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
                 return SubscriptionUpdateResult(
@@ -649,7 +658,7 @@ object AngConfigManager {
         }
         val uri = URI(Utils.fixIllegalUrl(url))
         val subItem = SubscriptionItem()
-        subItem.remarks = uri.fragment ?: "import sub"
+        subItem.remarks = SubscriptionInfoParser.subscriptionTitle(url) ?: uri.fragment ?: "import sub"
         subItem.url = url
         MmkvManager.encodeSubscription("", subItem)
         return 1

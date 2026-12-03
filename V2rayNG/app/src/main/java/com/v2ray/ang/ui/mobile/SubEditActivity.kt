@@ -39,11 +39,13 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
+import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -104,10 +106,14 @@ fun SubEditScreen(
     onDelete: () -> Unit
 ) {
     var remarks by rememberSaveable { mutableStateOf(initial.remarks.orEmpty()) }
+    var remarksAuto by rememberSaveable { mutableStateOf(initial.remarksAuto != false) }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf(initial.url.orEmpty()) }
     var isUrlError by rememberSaveable { mutableStateOf(false) }
     var userAgent by rememberSaveable { mutableStateOf(initial.userAgent.orEmpty()) }
+    var userAgentCustom by rememberSaveable {
+        mutableStateOf(!initial.userAgent.isNullOrBlank() && UserAgentPresets.labelOf(initial.userAgent) == null)
+    }
     var requestHeaders by rememberSaveable { mutableStateOf(initial.requestHeaders.orEmpty()) }
     var filter by rememberSaveable { mutableStateOf(initial.filter ?: "") }
     var enabled by rememberSaveable { mutableStateOf(initial.enabled) }
@@ -121,12 +127,14 @@ fun SubEditScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showPrevProfileDialog by rememberSaveable { mutableStateOf(false) }
     var showNextProfileDialog by rememberSaveable { mutableStateOf(false) }
+    var showUserAgentDialog by rememberSaveable { mutableStateOf(false) }
     val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
     val scrollState = rememberScrollState()
 
     fun buildSubItem(): SubscriptionItem {
         val subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
         subItem.remarks = remarks
+        subItem.remarksAuto = remarksAuto
         subItem.url = url
         subItem.userAgent = userAgent
         subItem.requestHeaders = requestHeaders
@@ -190,17 +198,43 @@ fun SubEditScreen(
             FormTextField(
                 label = stringResource(R.string.sub_setting_remarks),
                 value = remarks,
-                onValueChange = { remarks = it },
+                onValueChange = {
+                    remarks = it
+                    // Editing the name by hand means updates must stop overwriting it.
+                    remarksAuto = false
+                },
                 isError = isRemarksError
             )
             FormTextField(
                 label = stringResource(R.string.sub_setting_url),
                 value = url,
-                onValueChange = { url = it },
+                onValueChange = { newUrl ->
+                    url = newUrl
+                    if (remarksAuto) {
+                        SubscriptionInfoParser.subscriptionTitle(newUrl)?.let { remarks = it }
+                    }
+                },
                 isError = isUrlError,
                 supportingText = if (isUrlError) stringResource(R.string.toast_invalid_url) else null
             )
-            FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
+            UserAgentSelectField(
+                label = stringResource(R.string.sub_setting_user_agent),
+                value = userAgent,
+                defaultLabel = stringResource(R.string.sub_setting_user_agent_default),
+                tip = stringResource(R.string.sub_setting_user_agent_tip),
+                onClick = { showUserAgentDialog = true },
+                onClear = {
+                    userAgent = ""
+                    userAgentCustom = false
+                }
+            )
+            if (userAgentCustom) {
+                FormTextField(
+                    label = stringResource(R.string.sub_setting_user_agent),
+                    value = userAgent,
+                    onValueChange = { userAgent = it }
+                )
+            }
             FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
             FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
             SettingsSwitchItem(
@@ -280,6 +314,93 @@ fun SubEditScreen(
             },
             onDismiss = { showNextProfileDialog = false }
         )
+    }
+    if (showUserAgentDialog) {
+        val defaultOption = stringResource(R.string.sub_setting_user_agent_default)
+        val customOption = stringResource(R.string.sub_setting_user_agent_custom)
+        val options = listOf(defaultOption, customOption) + UserAgentPresets.list.map { it.label }
+        val selectedOption = when {
+            userAgent.isBlank() -> defaultOption
+            userAgentCustom -> customOption
+            else -> UserAgentPresets.labelOf(userAgent) ?: customOption
+        }
+        SelectListDialog(
+            title = stringResource(R.string.sub_setting_user_agent),
+            options = options,
+            optionText = { it },
+            selectedOption = selectedOption,
+            showRadio = true,
+            onSelected = { picked ->
+                showUserAgentDialog = false
+                when {
+                    picked == defaultOption -> {
+                        userAgent = ""
+                        userAgentCustom = false
+                    }
+
+                    picked == customOption -> userAgentCustom = true
+                    else -> UserAgentPresets.list.firstOrNull { it.label == picked }?.let {
+                        userAgent = it.value
+                        userAgentCustom = false
+                    }
+                }
+            },
+            onDismiss = { showUserAgentDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun UserAgentSelectField(
+    label: String,
+    value: String,
+    defaultLabel: String,
+    tip: String,
+    onClick: () -> Unit,
+    onClear: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(role = Role.Button, onClick = onClick),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            val presetLabel = UserAgentPresets.labelOf(value)
+            Text(
+                text = when {
+                    value.isBlank() -> defaultLabel
+                    presetLabel != null -> presetLabel
+                    else -> value
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (presetLabel != null) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = tip,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onClear) {
+            Icon(
+                painterResource(R.drawable.ic_delete_24dp),
+                contentDescription = "${stringResource(R.string.logcat_clear)}, $label"
+            )
+        }
     }
 }
 

@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">نیشتنا</string>
     <string name="sub_setting_url">نشۊوی اینترنتی اختیاری</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">پیش‌فرض (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">دلخاه…</string>
+    <string name="sub_setting_user_agent_tip">شناسه‌ی مرورگر که هنگام به‌روزرسانی این اشتراک فرستاده می‌شود. خالی بگذارید تا مقدار داخلی v2rayNG استفاده شود.</string>
     <string name="sub_setting_request_headers">هدر درخاست (قالوو JSON)</string>
     <string name="sub_setting_filter">فیلتر نیشتنا وا regex</string>
     <string name="sub_setting_enable">ره وندن ورۊ کردن</string>

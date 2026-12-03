@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">Название</string>
     <string name="sub_setting_url">URL (необязательно)</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">По умолчанию (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">Другой…</string>
+    <string name="sub_setting_user_agent_tip">User-Agent, отправляемый при обновлении этой подписки. Оставьте пустым, чтобы использовать встроенное значение v2rayNG.</string>
     <string name="sub_setting_request_headers">Заголовки запроса (формат JSON)</string>
     <string name="sub_setting_filter">Фильтр названий (регулярное выражение)</string>
     <string name="sub_setting_enable">Использовать обновление</string>

@@ -363,6 +363,9 @@
     <string name="sub_setting_remarks">Qeydlər</string>
     <string name="sub_setting_url">İstəyə bağlı URL</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">Standart (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">Fərdi…</string>
+    <string name="sub_setting_user_agent_tip">Bu abunəliyi yeniləyərkən göndərilən User-Agent. Boş buraxsanız, daxili v2rayNG dəyəri istifadə olunur.</string>
     <string name="sub_setting_request_headers">Sorğu Başlıqları (JSON formatında)</string>
     <string name="sub_setting_filter">Qeyd filtri (müntəzəm ifadə / regex)</string>
     <string name="sub_setting_enable">Yenilənməni aktivləşdir</string>

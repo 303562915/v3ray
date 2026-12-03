@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">Remarks</string>
     <string name="sub_setting_url">Optional URL</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">Default (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">Custom…</string>
+    <string name="sub_setting_user_agent_tip">User-Agent sent when updating this subscription. Leave empty to use the built-in v2rayNG value.</string>
     <string name="sub_setting_request_headers">Request Headers (JSON format)</string>
     <string name="sub_setting_filter">Remarks filter (regular expression)</string>
     <string name="sub_setting_enable">Enable update</string>

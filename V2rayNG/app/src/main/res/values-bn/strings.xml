@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">মন্তব্য</string>
     <string name="sub_setting_url">ঐচ্ছিক URL</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">ডিফল্ট (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">কাস্টম…</string>
+    <string name="sub_setting_user_agent_tip">এই সাবস্ক্রিপশন আপডেট করার সময় পাঠানো User-Agent। খালি রাখলে অন্তর্নির্মিত v2rayNG মান ব্যবহৃত হবে।</string>
     <string name="sub_setting_request_headers">রিকোয়েস্ট হেডার (JSON ফরম্যাট)</string>
     <string name="sub_setting_filter">মন্তব্যের রেগুলার এক্সপ্রেশন ফিল্টার</string>
     <string name="sub_setting_enable">আপডেট সক্রিয় করুন</string>

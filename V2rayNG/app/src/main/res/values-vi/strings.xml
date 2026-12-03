@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">Tên gói đăng ký</string>
     <string name="sub_setting_url">URL gói đăng ký (không bắt buộc)</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">Mặc định (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">Tùy chỉnh…</string>
+    <string name="sub_setting_user_agent_tip">User-Agent gửi khi cập nhật gói đăng ký này. Để trống để dùng giá trị v2rayNG tích hợp.</string>
     <string name="sub_setting_request_headers">Tiêu đề yêu cầu (định dạng JSON)</string>
     <string name="sub_setting_filter">Bộ lọc biểu thức chính quy cho tên ghi chú</string>
     <string name="sub_setting_enable">Bật cập nhật</string>

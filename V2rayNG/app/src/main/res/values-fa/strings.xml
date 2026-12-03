@@ -362,6 +362,9 @@
     <string name="sub_setting_remarks">ملاحظات</string>
     <string name="sub_setting_url">URL اختیاری</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
+    <string name="sub_setting_user_agent_default">پیش‌فرض (v2rayNG)</string>
+    <string name="sub_setting_user_agent_custom">سفارشی…</string>
+    <string name="sub_setting_user_agent_tip">شناسه کاربری که هنگام به‌روزرسانی این اشتراک ارسال می‌شود. خالی بگذارید تا مقدار داخلی v2rayNG استفاده شود.</string>
     <string name="sub_setting_request_headers">سرآیندهای درخواست (قالب JSON)</string>
     <string name="sub_setting_filter">فیلتر عبارت منظم برای نام‌ها</string>
     <string name="sub_setting_enable">فعال کردن به‌روزرسانی</string>
