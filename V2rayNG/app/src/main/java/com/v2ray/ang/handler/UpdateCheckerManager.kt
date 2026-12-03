@@ -57,9 +57,11 @@ object UpdateCheckerManager {
     }
 
     /**
-     * Read `update.json`, image bed first then the GitHub mirror.
+     * Read `update.json` from every mirror and keep the newest valid manifest.
      *
-     * A manifest whose version is not plain dot-separated digits is ignored: that is how a broken
+     * A mirror can lag behind the source of truth (a failed image-bed sync leaves the older file
+     * in place), so returning the first readable manifest would hide a published build. A
+     * manifest whose version is not plain dot-separated digits is ignored: that is how a broken
      * CI run (`dev`, `2.4.10-rc1`) is kept from turning the whole update screen into an error.
      */
     private fun fetchManifest(): UpdateManifest? {
@@ -67,15 +69,23 @@ object UpdateCheckerManager {
             AppConfig.APP_UPDATE_MANIFEST_URL to MANIFEST_TIMEOUT_MS,
             AppConfig.APP_UPDATE_MANIFEST_MIRROR_URL to GITHUB_TIMEOUT_MS,
         )
+        var newest: UpdateManifest? = null
+        var newestCode = Int.MIN_VALUE
         for ((url, timeout) in candidates) {
             val body = fetchText(url, timeout)
             if (body.isNullOrBlank()) continue
             val manifest = JsonUtil.fromJsonSafe(body, UpdateManifest::class.java) ?: continue
             if (normalizeVersion(manifest.version).isEmpty()) continue
-            LogUtil.i(AppConfig.TAG, "Update manifest ${manifest.version} from $url")
-            return manifest
+            val code = manifest.versionCode.takeIf { it > 0 }
+                ?: manifest.versionCodes.values.maxOrNull()
+                ?: 0
+            LogUtil.i(AppConfig.TAG, "Update manifest ${manifest.version} from $url (code=$code)")
+            if (code > newestCode) {
+                newest = manifest
+                newestCode = code
+            }
         }
-        return null
+        return newest
     }
 
     private fun fromManifest(manifest: UpdateManifest): CheckUpdateResult {
