@@ -1,0 +1,74 @@
+package com.v2ray.ang.enums
+
+import androidx.annotation.StringRes
+import com.v2ray.ang.R
+
+/**
+ * One-tap policy group presets for the regions subscription providers actually label.
+ *
+ * A preset supplies nothing but a remarks filter and the least-ping strategy: the tap creates or
+ * reuses an ordinary [EConfigType.POLICYGROUP] profile, so the generated xray configuration is the
+ * one the manual policy-group editor already produces.
+ *
+ * @param labelRes Name shown on the chip.
+ * @param keywords Fragments matched against a profile's remarks, case-insensitively. Short ASCII
+ *   codes are word-bounded so that `de` cannot match "Denmark" and `us` cannot match "Russia".
+ */
+enum class CountryPreset(
+    @StringRes val labelRes: Int,
+    private val keywords: List<String>,
+) {
+    Japan(
+        R.string.country_preset_japan,
+        listOf("日本", "japan", "jp", "东京", "東京", "tokyo", "osaka", "大阪"),
+    ),
+    UnitedStates(
+        R.string.country_preset_united_states,
+        listOf("美国", "美國", "usa", "united states", "america", "us", "洛杉矶", "圣何塞", "西雅图", "seattle"),
+    ),
+    Singapore(
+        R.string.country_preset_singapore,
+        listOf("新加坡", "singapore", "sg"),
+    ),
+    HongKong(
+        R.string.country_preset_hong_kong,
+        listOf("香港", "hong kong", "hk"),
+    ),
+    Taiwan(
+        R.string.country_preset_taiwan,
+        listOf("台湾", "台灣", "taiwan", "tw"),
+    ),
+    Korea(
+        R.string.country_preset_korea,
+        listOf("韩国", "韓國", "korea", "kr", "首尔", "首爾", "seoul"),
+    ),
+    Germany(
+        R.string.country_preset_germany,
+        listOf("德国", "德國", "germany", "de", "法兰克福", "frankfurt"),
+    ),
+    UnitedKingdom(
+        R.string.country_preset_united_kingdom,
+        listOf("英国", "英國", "uk", "united kingdom", "britain", "london", "伦敦", "倫敦"),
+    ),
+    ;
+
+    /** Filter stored in [com.v2ray.ang.dto.entities.ProfileItem.policyGroupFilter]. */
+    val filter: String = keywords.joinToString("|", prefix = "(?i)(", postfix = ")") { escapeKeyword(it) }
+
+    private val regex: Regex by lazy { Regex(filter) }
+
+    /** True when [remarks] names this region, using exactly the filter written into the profile. */
+    fun matches(remarks: String?): Boolean =
+        !remarks.isNullOrBlank() && regex.containsMatchIn(remarks)
+}
+
+/**
+ * Escapes a keyword and word-bounds it when it is a plain ASCII token, so `sg` matches
+ * "SG-01 / Singapore" but not "Osgiliath". CJK keywords are matched as they are, since `\b` has no
+ * meaning between two Han characters.
+ */
+private fun escapeKeyword(keyword: String): String {
+    val escaped = Regex.escape(keyword)
+    val asciiToken = keyword.all { it.code < 128 } && keyword.any { it.isLetterOrDigit() }
+    return if (asciiToken) "\\b$escaped\\b" else escaped
+}

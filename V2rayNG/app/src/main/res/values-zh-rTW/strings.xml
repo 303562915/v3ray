@@ -643,4 +643,14 @@
     <string name="update_source_github">GitHub</string>
     <string name="update_source_line">下載來源：%s</string>
     <string name="update_install_permission_required">請允許安裝未知來源應用程式以完成更新</string>
+
+    <!-- Region shortcuts shown above the node list. -->
+    <string name="country_preset_japan">日本</string>
+    <string name="country_preset_united_states">美國</string>
+    <string name="country_preset_singapore">新加坡</string>
+    <string name="country_preset_hong_kong">香港</string>
+    <string name="country_preset_taiwan">台灣</string>
+    <string name="country_preset_korea">韓國</string>
+    <string name="country_preset_germany">德國</string>
+    <string name="country_preset_united_kingdom">英國</string>
 </resources>

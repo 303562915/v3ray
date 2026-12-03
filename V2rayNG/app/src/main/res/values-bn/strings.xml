@@ -645,4 +645,14 @@
     <string name="update_source_github">GitHub</string>
     <string name="update_source_line">Download source: %s</string>
     <string name="update_install_permission_required">Allow installing unknown apps to finish the update</string>
+
+    <!-- Region shortcuts shown above the node list. -->
+    <string name="country_preset_japan">জাপান</string>
+    <string name="country_preset_united_states">মার্কিন যুক্তরাষ্ট্র</string>
+    <string name="country_preset_singapore">সিঙ্গাপুর</string>
+    <string name="country_preset_hong_kong">হংকং</string>
+    <string name="country_preset_taiwan">তাইওয়ান</string>
+    <string name="country_preset_korea">কোরিয়া</string>
+    <string name="country_preset_germany">জার্মানি</string>
+    <string name="country_preset_united_kingdom">যুক্তরাজ্য</string>
 </resources>

@@ -647,4 +647,14 @@
     <string name="update_source_github">GitHub</string>
     <string name="update_source_line">Download source: %s</string>
     <string name="update_install_permission_required">Allow installing unknown apps to finish the update</string>
+
+    <!-- Region shortcuts shown above the node list. -->
+    <string name="country_preset_japan">Yaponiya</string>
+    <string name="country_preset_united_states">ABŞ</string>
+    <string name="country_preset_singapore">Sinqapur</string>
+    <string name="country_preset_hong_kong">Honq Konq</string>
+    <string name="country_preset_taiwan">Tayvan</string>
+    <string name="country_preset_korea">Koreya</string>
+    <string name="country_preset_germany">Almaniya</string>
+    <string name="country_preset_united_kingdom">Birləşmiş Krallıq</string>
 </resources>

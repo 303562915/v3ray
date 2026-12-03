@@ -25,8 +25,12 @@ import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
+import com.v2ray.ang.enums.BalancerStrategyType
+import com.v2ray.ang.enums.CountryPreset
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
@@ -39,6 +43,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.component.CountryPresetUi
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
@@ -189,6 +194,11 @@ class MainViewModel(
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    private val _countryPresets = MutableStateFlow<List<CountryPresetUi>>(emptyList())
+
+    /** Region shortcuts derived from every stored profile; empty until the first group load. */
+    val countryPresets: StateFlow<List<CountryPresetUi>> = _countryPresets.asStateFlow()
+
     // ---------- Keyword filtering ----------
     private var filterJob: Job? = null
 
@@ -201,6 +211,7 @@ class MainViewModel(
     private val serverOrderPersistenceJobs = mutableMapOf<String, Job>()
 
     private var setupGroupJob: Job? = null
+    private var countryPresetJob: Job? = null
     private var preloadJob: Job? = null
     private var selectedGroupLoadJob: Job? = null
     private var reloadJob: Job? = null
@@ -403,6 +414,7 @@ class MainViewModel(
             is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
+            is MainAction.ApplyCountryPreset -> applyCountryPreset(action)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -589,6 +601,7 @@ class MainViewModel(
 
                 val selectedServers = loadGroup(selectedGroup, forceRefresh)
                 updateGroupUi(selectedGroup, selectedServers)
+                refreshCountryPresets()
 
                 if (!initialPageReady.isCompleted) {
                     initialPageReady.complete(Unit)
@@ -615,6 +628,95 @@ class MainViewModel(
                 }
             }
         }.also { setupGroupJob = it }
+    }
+
+    // ---------- Country presets ----------
+    /**
+     * Recomputes the region chips: how many profiles each region has, and which existing policy
+     * group already balances it. Runs off the main thread because it decodes every profile.
+     */
+    private fun refreshCountryPresets() {
+        countryPresetJob?.cancel()
+        countryPresetJob = viewModelScope.launch(defaultDispatcher) {
+            val presets = try {
+                withContext(ioDispatcher) { buildCountryPresets() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to build country presets", error)
+                emptyList()
+            }
+            _countryPresets.value = presets
+        }
+    }
+
+    private fun buildCountryPresets(): List<CountryPresetUi> {
+        val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+        }
+        val policyGroups = profiles.filter { (_, profile) ->
+            profile.configType == EConfigType.POLICYGROUP
+        }
+        val nodes = profiles.filter { (_, profile) ->
+            !profile.configType.isComplexType() && profile.server.isNotNullEmpty()
+        }
+
+        return CountryPreset.entries.mapNotNull { preset ->
+            val nodeCount = nodes.count { (_, profile) -> preset.matches(profile.remarks) }
+            // A policy group is identified by the filter it stores, so a second tap reuses it.
+            val existingGuid = policyGroups.firstOrNull { (_, profile) ->
+                profile.policyGroupFilter == preset.filter
+            }?.first
+            if (nodeCount == 0 && existingGuid == null) {
+                null
+            } else {
+                CountryPresetUi(
+                    preset = preset,
+                    nodeCount = nodeCount,
+                    policyGroupGuid = existingGuid
+                )
+            }
+        }
+    }
+
+    private fun applyCountryPreset(action: MainAction.ApplyCountryPreset) {
+        viewModelScope.launch {
+            val guid = try {
+                withContext(ioDispatcher) { ensureCountryPolicyGroup(action.preset, action.remarks) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to apply country preset", error)
+                null
+            }
+            if (guid.isNullOrBlank()) {
+                toastError(R.string.toast_failure)
+                return@launch
+            }
+            updateSelectedGuid(guid)
+            setupGroupTab(forceRefresh = true)
+        }
+    }
+
+    /**
+     * Returns the GUID of the least-ping policy group filtering [preset], creating it in the
+     * selected group when it does not exist yet.
+     */
+    private fun ensureCountryPolicyGroup(preset: CountryPreset, remarks: String): String? {
+        val existing = MmkvManager.decodeAllServerList().firstOrNull { guid ->
+            val profile = MmkvManager.decodeServerConfig(guid) ?: return@firstOrNull false
+            profile.configType == EConfigType.POLICYGROUP && profile.policyGroupFilter == preset.filter
+        }
+        if (!existing.isNullOrBlank()) return existing
+
+        val profile = ProfileItem.create(EConfigType.POLICYGROUP).apply {
+            this.remarks = remarks
+            policyGroupFilter = preset.filter
+            policyGroupType = BalancerStrategyType.LEAST_PING.policyGroupTypeIndex.toString()
+            policyGroupTestOutbounds = true
+            subscriptionId = getSelectedSubscriptionId()
+        }
+        return MmkvManager.encodeServerConfig("", profile)
     }
 
     // ---------- Business actions (coroutine-based) ----------

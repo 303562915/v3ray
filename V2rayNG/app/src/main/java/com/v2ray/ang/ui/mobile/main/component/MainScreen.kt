@@ -80,6 +80,7 @@ fun MainScreen(
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val groups = uiState.groups
+    val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
@@ -368,6 +369,14 @@ fun MainScreen(
                                     end = innerPadding.calculateEndPadding(layoutDirection)
                                 )
                         ) {
+                            CountryPresetBar(
+                                presets = countryPresets,
+                                selectedGuid = selectedGuid,
+                                onPresetClick = { preset, label ->
+                                    onAction(MainAction.ApplyCountryPreset(preset, label))
+                                }
+                            )
+
                             if (groups.size > 1) {
                                 GroupTabBar(
                                     groups = groups,
