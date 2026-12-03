@@ -272,6 +272,7 @@ jobs:
             gh release upload "${GITHUB_REF_NAME}" out/*.apk out/update.json --clobber
           else
             gh release create "${GITHUB_REF_NAME}" out/*.apk out/update.json \
+              --target "${GITHUB_SHA}" \
               --title "v3ray ${VERSION_NAME}" \
               --notes "v3ray ${VERSION_NAME} (versionCode ${VERSION_CODE})" \
               --latest
@@ -295,7 +296,11 @@ jobs:
             gh release upload "$tag" out/*.apk out/update.json --clobber
             gh release edit "$tag" --title "v3ray dev · build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease
           else
+            # `fetch-depth: 0` brings the tag into the local clone, so `gh release create` refuses
+            # to run without an explicit target: the tag exists locally but not on the remote once
+            # the rolling release was removed. Pin every create to the built commit.
             gh release create "$tag" out/*.apk out/update.json \
+              --target "${GITHUB_SHA}" \
               --title "v3ray dev · build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease
           fi
 
