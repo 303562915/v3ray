@@ -101,8 +101,24 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
 
             _downloadState.value = UpdateDownloadState(progressPercent = 100)
             _showUpdateDialog.value = false
-            if (!AppUpdateManager.install(app, apkFile)) {
-                toast(R.string.update_install_permission_required)
+            when (AppUpdateManager.install(app, apkFile)) {
+                AppUpdateManager.InstallOutcome.INSTALLED_SILENTLY -> {
+                    toastSuccess(R.string.update_install_shizuku_done)
+                }
+
+                AppUpdateManager.InstallOutcome.SHIZUKU_PERMISSION_REQUIRED -> {
+                    toast(R.string.update_install_shizuku_permission)
+                }
+
+                AppUpdateManager.InstallOutcome.PERMISSION_REQUIRED -> {
+                    toast(R.string.update_install_permission_required)
+                }
+
+                AppUpdateManager.InstallOutcome.FAILED -> {
+                    toastError(R.string.update_download_failed)
+                }
+
+                AppUpdateManager.InstallOutcome.INSTALLER_OPENED -> Unit
             }
         }
     }

@@ -37,7 +37,10 @@ import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.main.MainAction
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -58,6 +61,9 @@ fun MainScreen(
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
     val isDarkTheme = LocalDarkTheme.current
+    // Source captured by the floating bar's glass effect.
+    val hazeState = rememberHazeState()
+    val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -206,6 +212,7 @@ fun MainScreen(
                             top = innerPadding.calculateTopPadding(),
                             end = innerPadding.calculateEndPadding(layoutDirection)
                         )
+                        .hazeSource(hazeState)
                 ) {
                     if (groups.size > 1) {
                         GroupTabBar(
@@ -265,7 +272,9 @@ fun MainScreen(
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .onSizeChanged { bottomBarHeightPx = it.height }
+                        .onSizeChanged { bottomBarHeightPx = it.height },
+                    hazeState = hazeState,
+                    glassEnabled = glassBottomBar
                 )
             }
         }

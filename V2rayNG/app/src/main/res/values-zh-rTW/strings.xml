@@ -591,6 +591,39 @@
     <string name="action_more">更多</string>
     <string name="action_clear">清除</string>
     <string name="connection_connected_tv">已連線</string>
+    <!-- Theme accents, pure black, glass bar and Shizuku install -->
+    <string name="title_pref_theme_color">主題色</string>
+    <string name="summary_pref_theme_color">選擇強調色；跟隨系統動態取色開啟時此項不生效</string>
+    <string name="title_pref_pure_black">純黑模式</string>
+    <string name="summary_pref_pure_black">深色模式下使用純黑背景，適合 OLED 螢幕</string>
+    <string name="title_pref_glass_bottom_bar">玻璃底欄</string>
+    <string name="summary_pref_glass_bottom_bar">底欄背景模糊，呈現毛玻璃效果</string>
+    <string name="title_pref_shizuku_install">使用 Shizuku 靜默安裝更新</string>
+    <string name="summary_pref_shizuku_install">已授權 Shizuku 時直接背景下載安裝，不再彈出系統安裝器</string>
+    <string name="update_install_shizuku_done">已透過 Shizuku 安裝完成</string>
+    <string name="update_install_shizuku_permission">請在 Shizuku 中允許本應用程式，然後重試</string>
+    <string-array name="theme_seed_entries">
+        <item>預設</item>
+        <item>藍色</item>
+        <item>紫色</item>
+        <item>粉紅</item>
+        <item>紅色</item>
+        <item>橙色</item>
+        <item>黃色</item>
+        <item>綠色</item>
+        <item>灰色</item>
+    </string-array>
+    <string-array name="theme_seed_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
     <!-- Self-hosted in-app update flow -->
     <string name="update_downloading">正在下載更新… %1$d%%</string>
     <string name="update_retry">重試</string>

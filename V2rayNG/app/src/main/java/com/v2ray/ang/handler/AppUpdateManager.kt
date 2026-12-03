@@ -28,6 +28,15 @@ import java.util.concurrent.TimeUnit
  */
 object AppUpdateManager {
 
+    /** How the last install attempt ended. */
+    enum class InstallOutcome {
+        INSTALLED_SILENTLY,
+        INSTALLER_OPENED,
+        SHIZUKU_PERMISSION_REQUIRED,
+        PERMISSION_REQUIRED,
+        FAILED,
+    }
+
     private const val MIME_APK = "application/vnd.android.package-archive"
     private const val UPDATE_DIR = "update"
     private const val CONNECT_TIMEOUT_SECONDS = 20L
@@ -108,14 +117,41 @@ object AppUpdateManager {
         null
     }
 
-    /** Hand a downloaded package to the system installer. */
-    fun install(context: Context, apkFile: File): Boolean {
-        if (!apkFile.exists() || apkFile.length() <= 0L) return false
-        if (!canRequestPackageInstalls(context)) {
-            openInstallPermissionSettings(context)
-            return false
+    /**
+     * Hand a downloaded package to an installer.
+     *
+     * Shizuku is preferred when the user enabled it and already granted access, because it
+     * installs silently. Otherwise the system installer is opened, which needs the "install
+     * unknown apps" permission.
+     */
+    suspend fun install(context: Context, apkFile: File): InstallOutcome {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return InstallOutcome.FAILED
+
+        val useShizuku = MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
+        if (useShizuku && ShizukuInstaller.isAvailable()) {
+            if (!ShizukuInstaller.hasPermission()) {
+                ShizukuInstaller.requestPermission()
+                return InstallOutcome.SHIZUKU_PERMISSION_REQUIRED
+            }
+            if (ShizukuInstaller.install(apkFile)) {
+                return InstallOutcome.INSTALLED_SILENTLY
+            }
         }
 
+        if (!canRequestPackageInstalls(context)) {
+            openInstallPermissionSettings(context)
+            return InstallOutcome.PERMISSION_REQUIRED
+        }
+
+        return if (openInstaller(context, apkFile)) {
+            InstallOutcome.INSTALLER_OPENED
+        } else {
+            InstallOutcome.FAILED
+        }
+    }
+
+    /** Open the system package installer for [apkFile]. */
+    private fun openInstaller(context: Context, apkFile: File): Boolean {
         return runCatching {
             val authority = "${context.packageName}.cache"
             val uri = FileProvider.getUriForFile(context, authority, apkFile)

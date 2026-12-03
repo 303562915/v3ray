@@ -123,6 +123,21 @@ object ThemeManager {
     )
     val dynamicColorEnabled: StateFlow<Boolean> = _dynamicColorEnabled.asStateFlow()
 
+    private val _seedIndex = MutableStateFlow(
+        MmkvManager.decodeSettingsInt(AppConfig.PREF_THEME_SEED_COLOR, THEME_SEED_DEFAULT)
+    )
+    val seedIndex: StateFlow<Int> = _seedIndex.asStateFlow()
+
+    private val _pureBlack = MutableStateFlow(
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_PURE_BLACK, false)
+    )
+    val pureBlack: StateFlow<Boolean> = _pureBlack.asStateFlow()
+
+    private val _glassBottomBar = MutableStateFlow(
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, true)
+    )
+    val glassBottomBar: StateFlow<Boolean> = _glassBottomBar.asStateFlow()
+
     fun setThemeMode(mode: String) {
         MmkvManager.encodeSettings(AppConfig.PREF_UI_MODE_NIGHT, mode)
         _themeMode.value = mode
@@ -133,11 +148,32 @@ object ThemeManager {
         _dynamicColorEnabled.value = enabled
     }
 
+    fun setSeedIndex(index: Int) {
+        MmkvManager.encodeSettings(AppConfig.PREF_THEME_SEED_COLOR, index)
+        _seedIndex.value = index
+    }
+
+    fun setPureBlack(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_PURE_BLACK, enabled)
+        _pureBlack.value = enabled
+    }
+
+    fun setGlassBottomBar(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_GLASS_BOTTOM_BAR, enabled)
+        _glassBottomBar.value = enabled
+    }
+
     fun refresh() {
         _themeMode.value =
             MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
         _dynamicColorEnabled.value =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, true)
+        _seedIndex.value =
+            MmkvManager.decodeSettingsInt(AppConfig.PREF_THEME_SEED_COLOR, THEME_SEED_DEFAULT)
+        _pureBlack.value =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_PURE_BLACK, false)
+        _glassBottomBar.value =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, true)
     }
 }
 
@@ -159,14 +195,33 @@ fun AppTheme(
     content: @Composable () -> Unit
 ) {
     val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
+    val seedIndex by ThemeManager.seedIndex.collectAsState()
+    val pureBlack by ThemeManager.pureBlack.collectAsState()
     val context = LocalContext.current
-    val colorScheme = when {
+    val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
+        seedIndex in themeSeedPalette.indices && seedIndex != THEME_SEED_DEFAULT ->
+            themedColorScheme(Color(themeSeedPalette[seedIndex]), darkTheme, pureBlack)
+
         darkTheme -> DarkColor
         else -> LightColor
+    }
+    // Pure black keeps OLED panels dark without losing the contrast the scheme was built for.
+    val colorScheme = if (darkTheme && pureBlack) {
+        baseScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF08080A),
+            surfaceContainer = Color(0xFF101013),
+            surfaceContainerHigh = Color(0xFF16161A),
+            surfaceContainerHighest = Color(0xFF1E1E22),
+        )
+    } else {
+        baseScheme
     }
     val view = LocalView.current
     if (!view.isInEditMode) {

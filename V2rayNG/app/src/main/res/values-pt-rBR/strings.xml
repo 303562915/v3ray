@@ -576,6 +576,39 @@
     <string name="sub_info_traffic" translatable="false">%1$s / %2$s</string>
     <string name="sub_info_unlimited">Ilimitado</string>
 
+    <!-- Theme accents, pure black, glass bar and Shizuku install -->
+    <string name="title_pref_theme_color">Accent color</string>
+    <string name="summary_pref_theme_color">Pick an accent color; ignored while dynamic color is on</string>
+    <string name="title_pref_pure_black">Pure black</string>
+    <string name="summary_pref_pure_black">Use a black background in dark mode, for OLED panels</string>
+    <string name="title_pref_glass_bottom_bar">Glass bottom bar</string>
+    <string name="summary_pref_glass_bottom_bar">Blur the content behind the bottom bar for a frosted-glass look</string>
+    <string name="title_pref_shizuku_install">Install updates silently with Shizuku</string>
+    <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
+    <string name="update_install_shizuku_done">Update installed through Shizuku</string>
+    <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
+    <string-array name="theme_seed_entries">
+        <item>Default</item>
+        <item>Blue</item>
+        <item>Purple</item>
+        <item>Pink</item>
+        <item>Red</item>
+        <item>Orange</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Gray</item>
+    </string-array>
+    <string-array name="theme_seed_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
     <!-- Self-hosted in-app update flow -->
     <string name="update_downloading">Downloading update… %1$d%%</string>
     <string name="update_retry">Retry</string>

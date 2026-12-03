@@ -148,6 +148,10 @@ fun SettingsScreen(
     }
     var uiModeNight by rememberMmkvString(AppConfig.PREF_UI_MODE_NIGHT, "0")
     var dynamicColor by rememberMmkvBool(AppConfig.PREF_DYNAMIC_COLOR, true)
+    var useShizukuInstall by rememberMmkvBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
+    val themeSeedIndex by ThemeManager.seedIndex.collectAsStateWithLifecycle()
+    val pureBlackMode by ThemeManager.pureBlack.collectAsStateWithLifecycle()
+    val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
 
     var ipv6Enabled by rememberMmkvBool(AppConfig.PREF_IPV6_ENABLED, false)
     var preferIpv6 by rememberMmkvBool(AppConfig.PREF_PREFER_IPV6, false)
@@ -185,6 +189,8 @@ fun SettingsScreen(
     val languageValues = stringArrayResource(R.array.language_select_value).toList()
     val uiModeNightEntries = stringArrayResource(R.array.ui_mode_night).toList()
     val uiModeNightValues = stringArrayResource(R.array.ui_mode_night_value).toList()
+    val themeSeedEntries = stringArrayResource(R.array.theme_seed_entries).toList()
+    val themeSeedValues = stringArrayResource(R.array.theme_seed_values).toList()
     val bypassLanEntries = stringArrayResource(R.array.vpn_bypass_lan).toList()
     val bypassLanValues = stringArrayResource(R.array.vpn_bypass_lan_value).toList()
     val interfaceAddrEntries = stringArrayResource(R.array.vpn_interface_address).toList()
@@ -266,6 +272,32 @@ fun SettingsScreen(
                         dynamicColor = it
                         ThemeManager.setDynamicColorEnabled(it)
                     }
+                )
+                SettingsListItem(
+                    title = stringResource(R.string.title_pref_theme_color),
+                    entries = themeSeedEntries,
+                    values = themeSeedValues,
+                    selectedValue = themeSeedIndex.toString(),
+                    enabled = !dynamicColor,
+                    onSelected = { ThemeManager.setSeedIndex(it.toIntOrNull() ?: 0) }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_pure_black),
+                    summary = stringResource(R.string.summary_pref_pure_black),
+                    checked = pureBlackMode,
+                    onCheckedChange = { ThemeManager.setPureBlack(it) }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_glass_bottom_bar),
+                    summary = stringResource(R.string.summary_pref_glass_bottom_bar),
+                    checked = glassBottomBar,
+                    onCheckedChange = { ThemeManager.setGlassBottomBar(it) }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_shizuku_install),
+                    summary = stringResource(R.string.summary_pref_shizuku_install),
+                    checked = useShizukuInstall,
+                    onCheckedChange = { useShizukuInstall = it }
                 )
                 SettingsListItem(
                     title = stringResource(R.string.title_language),

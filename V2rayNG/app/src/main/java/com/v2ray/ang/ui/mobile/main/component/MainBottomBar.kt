@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,6 +51,10 @@ import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.main.MainAction
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.launch
 
 private val KNOB_SIZE = 56.dp
@@ -57,6 +62,12 @@ private val BAR_MAX_WIDTH = 480.dp
 private const val TEXT_MAX_SP = 14f
 private const val TEXT_MIN_SP = 10f
 private const val TEXT_LINE_HEIGHT_FACTOR = 1.3f
+
+/** Blur radius of the floating bar's glass, matching FlClash's surface blur. */
+private val GLASS_BLUR = 12.dp
+
+/** Hairline rim width, ported from FlClash's glass surfaces. */
+private val GLASS_HAIRLINE = 0.7.dp
 
 /**
  * Connection status bar: a rounded track with the status message and the round connect button.
@@ -72,11 +83,29 @@ fun MainBottomBar(
     isRunning: Boolean,
     isDarkTheme: Boolean,
     onAction: (MainAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
+    glassEnabled: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val rotationAnim = remember { Animatable(0f) }
     val textLayoutDirection = LocalLayoutDirection.current
+
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val glassStyle = remember(surfaceColor, isDarkTheme) {
+        HazeBlurStyle {
+            blurRadius(GLASS_BLUR)
+            backgroundColor(
+                surfaceColor.copy(alpha = if (isDarkTheme) 0.62f else 0.55f)
+            )
+            noiseFactor(0.02f)
+        }
+    }
+    val rimColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.10f)
+    } else {
+        Color.White.copy(alpha = 0.60f)
+    }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) {
@@ -113,11 +142,34 @@ fun MainBottomBar(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .shadow(elevation = 3.dp, shape = CircleShape)
+                        .shadow(elevation = 6.dp, shape = CircleShape)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable(onClick = { onAction(MainAction.TestCurrentServer) })
-                )
+                ) {
+                    if (glassEnabled && hazeState != null) {
+                        // Backdrop blur of the list scrolling underneath, with the surface tint
+                        // composited on top so text keeps its contrast.
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .hazeBlur(
+                                    input = HazeInput.Sources(hazeState),
+                                    style = glassStyle
+                                )
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(surfaceColor)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .border(width = GLASS_HAIRLINE, color = rimColor, shape = CircleShape)
+                    )
+                }
                 CompositionLocalProvider(LocalLayoutDirection provides textLayoutDirection) {
                     Box(
                         modifier = Modifier

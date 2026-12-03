@@ -221,6 +221,15 @@ dependencies {
     // Reorderable list
     implementation(libs.reorderable)
 
+    // Glass surfaces
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+    implementation(libs.haze.blur.materials)
+
+    // Shizuku (silent install)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+
     // Testing Libraries
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
