@@ -57,7 +57,12 @@ import com.v2ray.ang.ui.mobile.main.component.ImportMenuAction
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.component.MainMoreMenuAction
 
-internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll)
+internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(
+    MainMoreMenuAction.RestartService,
+    MainMoreMenuAction.DeleteAll,
+    // Per-app proxy is a phone concern; the TV build keeps the menu unchanged.
+    MainMoreMenuAction.PerAppProxy
+)
 
 internal enum class TvToolbarAction {
     Start, Test, Search, Add, Restart, More;
@@ -236,6 +241,7 @@ private fun TvMenuItem(labelRes: Int, onClick: () -> Unit) {
 private fun MainMoreMenuAction.dispatch(onAction: (MainAction) -> Unit, onBulkDelete: (TvBulkDeleteTarget) -> Unit) {
     when (this) {
         MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll -> Unit // Not shown in the TV menu.
+        MainMoreMenuAction.PerAppProxy -> Unit // Not shown in the TV menu.
         MainMoreMenuAction.DeleteDuplicate -> onBulkDelete(TvBulkDeleteTarget.Duplicate)
         MainMoreMenuAction.DeleteInvalid -> onBulkDelete(TvBulkDeleteTarget.Invalid)
         MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
