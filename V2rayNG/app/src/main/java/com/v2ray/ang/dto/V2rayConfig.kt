@@ -217,7 +217,10 @@ data class V2rayConfig(
             )
 
             data class TlsSettingsBean(
-                var allowInsecure: Boolean = false,
+                // Removed by the core: any occurrence of this key, even false, aborts config
+                // parsing. Kept nullable so an unset value is omitted from the JSON entirely and
+                // certificate bypassing goes through pinnedPeerCertSha256 instead.
+                var allowInsecure: Boolean? = null,
                 var serverName: String? = null,
                 val alpn: List<String>? = null,
                 val minVersion: String? = null,

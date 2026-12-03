@@ -14,8 +14,8 @@ import libv2ray.Libv2ray
 object CertificateFingerprintManager {
     private const val TIMEOUT_MS = 5000L
 
-    fun fetchForManualFill(profile: ProfileItem): String? {
-        val request = buildRequest(profile) ?: return null
+    fun fetchForManualFill(profile: ProfileItem, timeoutMs: Long = TIMEOUT_MS): String? {
+        val request = buildRequest(profile, timeoutMs = timeoutMs) ?: return null
         // alpn can be "h2,http/1.1" so need to split by parts
         val alpn = profile.alpn.orEmpty().split(",").map { it.trim() }
         val useQuic = profile.configType == EConfigType.HYSTERIA2 ||
@@ -35,6 +35,7 @@ object CertificateFingerprintManager {
     internal fun buildRequest(
         profile: ProfileItem,
         resolveAddress: (String) -> String = ::resolveDialAddress,
+        timeoutMs: Long = TIMEOUT_MS,
     ): CertSha256Request? {
         if (!isFetchable(profile)) return null
 
@@ -50,7 +51,7 @@ object CertificateFingerprintManager {
             address = resolveAddress(server),
             port = port,
             serverName = inferServerName(profile) ?: server.takeUnless(Utils::isPureIpAddress),
-            timeoutMs = TIMEOUT_MS,
+            timeoutMs = timeoutMs,
         )
     }
 
