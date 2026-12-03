@@ -506,6 +506,7 @@ private fun StatusChip(isRunning: Boolean) {
 
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
+    val actionLabel = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
     Box(
         modifier = Modifier
             .size(56.dp)
@@ -513,7 +514,7 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
             .background(if (isRunning) colorFabActive else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
             .clickable(onClick = onToggle)
             .semantics {
-                contentDescription = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
+                contentDescription = actionLabel
             },
         contentAlignment = Alignment.Center
     ) {
