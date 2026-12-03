@@ -705,7 +705,7 @@
     <string name="app_policy_nested_tip">子策略先於本策略生效，並繼承本策略的應用；子策略自選的應用會附加</string>
     <string name="app_policy_match">匹配條件</string>
     <string name="app_policy_outbound_hint">proxy、direct、block、節點或策略組</string>
-    <string name="app_policy_list_order_tip">清單順序即優先順序，越前面越先匹配；沒有匹配條件的策略會让其應用的全部流量走該出口</string>
+    <string name="app_policy_list_order_tip">清單順序即優先順序，越前面越先匹配；沒有匹配條件的策略會讓其應用的全部流量走該出口</string>
     <string name="app_policy_empty">還沒有應用策略</string>
     <string name="app_policy_empty_hint">給一個或多個應用單獨指定出口，也可以包含其他策略來複用規則</string>
     <string name="app_policy_summary_apps">%1$d 個應用</string>
