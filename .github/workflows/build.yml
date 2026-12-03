@@ -181,7 +181,7 @@ jobs:
           sha256sum *.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
           python3 - <<'PY'
-          import glob, hashlib, json, os, re, subprocess
+          import datetime, glob, hashlib, json, os, re, subprocess
 
           def digest(path):
               h = hashlib.sha256()
@@ -225,8 +225,13 @@ jobs:
               codes[abi] = version_code(path)
           print("versionCodes: %s" % codes)
 
+          # Consumed by the download page to render "built N minutes ago"; UTC so the browser
+          # can localise it without trusting the runner's timezone.
+          generated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
           manifest = {
               "channel": "dev",
+              "generatedAt": generated_at,
               "version": os.environ["VERSION_NAME"],
               "versionCode": int(os.environ["VERSION_CODE"]),
               "tag": tag,
