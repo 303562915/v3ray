@@ -689,4 +689,32 @@
     <string name="country_preset_korea">韩国</string>
     <string name="country_preset_germany">德国</string>
     <string name="country_preset_united_kingdom">英国</string>
+
+    <!-- App policies -->
+    <string name="app_policy_title">应用策略</string>
+    <string name="app_policy_add">新建策略</string>
+    <string name="app_policy_edit_title">编辑策略</string>
+    <string name="app_policy_enabled">启用</string>
+    <string name="app_policy_enabled_summary">关闭后保留配置，但不参与分流</string>
+    <string name="app_policy_apps">应用</string>
+    <string name="app_policy_apps_pick">选择应用</string>
+    <string name="app_policy_all_apps">未选择应用，策略对所有应用生效</string>
+    <string name="app_policy_includes">包含的策略</string>
+    <string name="app_policy_includes_add">添加子策略</string>
+    <string name="app_policy_includes_none">未包含策略</string>
+    <string name="app_policy_nested_tip">子策略先于本策略生效，并继承本策略的应用；子策略自选的应用会追加</string>
+    <string name="app_policy_match">匹配条件</string>
+    <string name="app_policy_outbound_hint">proxy、direct、block、节点或策略组</string>
+    <string name="app_policy_list_order_tip">列表顺序即优先级，靠前的先匹配；没有匹配条件的策略会让其应用的全部流量走该出口</string>
+    <string name="app_policy_empty">还没有应用策略</string>
+    <string name="app_policy_empty_hint">给一个或多个应用单独指定出口，也可以包含其他策略来复用规则</string>
+    <string name="app_policy_summary_apps">%1$d 个应用</string>
+    <string name="app_policy_summary_includes">含 %1$d 个子策略</string>
+    <string name="app_policy_runtime_missing">应用策略需要 Xray TUN 与仅路由嗅探</string>
+    <string name="app_policy_runtime_missing_hint">否则内核无法识别连接属于哪个应用，策略不会生效</string>
+    <string name="app_policy_runtime_fix">切换并重启</string>
+    <string name="app_policy_runtime_fix_confirm">将切换到 Xray TUN、开启仅路由并重启服务，继续？</string>
+    <string name="app_policy_runtime_switched">已切换到支持应用策略的模式</string>
+    <string name="app_policy_runtime_ok">当前模式已支持应用策略</string>
+    <string name="app_policy_delete_confirm">删除这个应用策略？</string>
 </resources>

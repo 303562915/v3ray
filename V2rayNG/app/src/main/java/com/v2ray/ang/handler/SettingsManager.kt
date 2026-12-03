@@ -12,10 +12,12 @@ import com.v2ray.ang.AppConfig.GEOSITE_PRIVATE
 import com.v2ray.ang.AppConfig.TAG_DIRECT
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.entities.ensureUniqueIds
+import com.v2ray.ang.dto.entities.ensureUniquePolicyIds
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.enums.VpnInterfaceAddressConfig
@@ -170,6 +172,99 @@ object SettingsManager {
         rulesetList.removeAt(index)
         MmkvManager.encodeRoutingRulesets(rulesetList)
     }
+
+    //region App policies
+
+    /**
+     * The stored app policies in priority order.
+     */
+    fun getAppPolicies(): MutableList<AppPolicyItem> {
+        val policies = MmkvManager.decodeAppPolicies() ?: mutableListOf()
+        if (policies.ensureUniquePolicyIds()) {
+            MmkvManager.encodeAppPolicies(policies)
+        }
+        return policies
+    }
+
+    /**
+     * Get an app policy by index.
+     */
+    fun getAppPolicy(index: Int): AppPolicyItem? {
+        if (index < 0) return null
+        return getAppPolicies().getOrNull(index)
+    }
+
+    /**
+     * Save an app policy. A negative index appends the policy to the lowest priority instead of
+     * replacing the head, so a new policy never silently takes over the existing ones.
+     */
+    fun saveAppPolicy(index: Int, policy: AppPolicyItem?) {
+        if (policy == null) return
+
+        val policies = getAppPolicies()
+        if (index < 0 || index >= policies.size) {
+            policies.add(policy)
+        } else {
+            policies[index] = policy
+        }
+        policies.ensureUniquePolicyIds()
+        MmkvManager.encodeAppPolicies(policies)
+    }
+
+    /**
+     * Remove an app policy by index.
+     */
+    fun removeAppPolicy(index: Int) {
+        if (index < 0) return
+
+        val policies = getAppPolicies()
+        policies.removeAt(index)
+        MmkvManager.encodeAppPolicies(policies)
+    }
+
+    /**
+     * Move an app policy to another position; the list order is the routing priority.
+     */
+    fun moveAppPolicy(fromIndex: Int, toIndex: Int) {
+        val policies = getAppPolicies()
+        if (!policies.moveItem(fromIndex, toIndex)) return
+        MmkvManager.encodeAppPolicies(policies)
+    }
+
+    /**
+     * Whether the current run mode can route by app.
+     *
+     * Per-app routing needs the Xray tun inbound (the only inbound that reports the owning uid)
+     * and route-only sniffing, and it is meaningless in root mode where no VpnService is used.
+     */
+    fun canUseAppPolicies(): Boolean {
+        if (isRootMode()) return false
+        if (!isVpnMode()) return false
+        return canUseProcessRouting()
+    }
+
+    /**
+     * Switch the run mode to the one app policies require.
+     *
+     * @return true when at least one setting changed.
+     */
+    fun ensureAppPolicyRuntimeMode(): Boolean {
+        var changed = false
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, true)) {
+            MmkvManager.encodeSettings(AppConfig.PREF_USE_HEV_TUNNEL, false)
+            changed = true
+        }
+        if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)) {
+            MmkvManager.encodeSettings(AppConfig.PREF_ROUTE_ONLY_ENABLED, true)
+            changed = true
+        }
+        if (changed) {
+            SettingsChangeManager.makeRestartService()
+        }
+        return changed
+    }
+
+    //endregion
 
     /**
      * Check if routing rulesets bypass LAN.

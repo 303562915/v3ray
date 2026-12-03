@@ -58,6 +58,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private enum class RoutingMenuAction(@StringRes val labelRes: Int) {
+    AppPolicies(R.string.app_policy_title),
     ImportPredefined(R.string.routing_settings_import_predefined_rulesets),
     ImportClipboard(R.string.routing_settings_import_rulesets_from_clipboard),
     ImportQRCode(R.string.routing_settings_import_rulesets_from_qrcode),
@@ -88,6 +89,7 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
             onEditRule = { position ->
                 startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("position", position))
             },
+            onOpenAppPolicies = { startActivity(Intent(this, AppPolicyActivity::class.java)) },
             onDomainStrategySelected = { value -> viewModel.setDomainStrategy(value) },
             onImportPredefined = { type -> viewModel.importPredefined(type) },
             onImportClipboard = { viewModel.importFromClipboard() },
@@ -116,6 +118,7 @@ fun RoutingSettingScreen(
     onBackClick: () -> Unit,
     onAddRule: () -> Unit,
     onEditRule: (Int) -> Unit,
+    onOpenAppPolicies: () -> Unit,
     onDomainStrategySelected: (String) -> Unit,
     onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
@@ -168,6 +171,7 @@ fun RoutingSettingScreen(
                             AppDropdownMenuItems(RoutingMenuAction.entries, { it.labelRes }) { action ->
                                 showMenu = false
                                 when (action) {
+                                    RoutingMenuAction.AppPolicies -> onOpenAppPolicies()
                                     RoutingMenuAction.ImportPredefined -> showPresetDialog = true
                                     RoutingMenuAction.ImportClipboard -> onImportClipboard()
                                     RoutingMenuAction.ImportQRCode -> onImportQRcode()

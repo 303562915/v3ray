@@ -1,0 +1,307 @@
+package com.v2ray.ang.ui.mobile
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.R
+import com.v2ray.ang.dto.entities.AppPolicyItem
+import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
+import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
+import com.v2ray.ang.ui.mobile.compose.ItemDivider
+import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
+import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
+import com.v2ray.ang.ui.mobile.compose.colorConfigType
+import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.vm.AppPolicyViewModel
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+class AppPolicyActivity : BaseComponentActivity() {
+
+    private val viewModel: AppPolicyViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        viewModel.reload()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.reload()
+    }
+
+    @Composable
+    override fun ScreenContent() {
+        val policies by viewModel.policies.collectAsStateWithLifecycle()
+        val runtimeReady by viewModel.runtimeReady.collectAsStateWithLifecycle()
+        val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+
+        AppPolicyScreen(
+            policies = policies,
+            runtimeReady = runtimeReady,
+            isLoading = isLoading,
+            onBackClick = { finish() },
+            onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
+            onEditClick = { position ->
+                startActivity(Intent(this, AppPolicyEditActivity::class.java).putExtra("position", position))
+            },
+            onEnabledChange = { position, enabled -> viewModel.setEnabled(position, enabled) },
+            onMove = { from, to -> viewModel.move(from, to) },
+            onApplyRuntimeMode = { viewModel.applyRuntimeMode() }
+        )
+    }
+}
+
+@Composable
+fun AppPolicyScreen(
+    policies: List<AppPolicyItem>,
+    runtimeReady: Boolean,
+    isLoading: Boolean,
+    onBackClick: () -> Unit,
+    onAddClick: () -> Unit,
+    onEditClick: (Int) -> Unit,
+    onEnabledChange: (Int, Boolean) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onApplyRuntimeMode: () -> Unit
+) {
+    val lazyListState = rememberLazyListState()
+    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        // The list starts with non-policy content, so map stable keys back to policy indices.
+        val fromIndex = policies.indexOfFirst { it.id == from.key }
+        val toIndex = policies.indexOfFirst { it.id == to.key }
+        onMove(fromIndex, toIndex)
+    }
+    var showRuntimeConfirm by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            AppTopBar(
+                title = stringResource(R.string.app_policy_title),
+                onBackClick = onBackClick,
+                isLoading = isLoading,
+                actions = {
+                    IconButton(onClick = onAddClick) {
+                        Icon(
+                            painterResource(R.drawable.ic_add_24dp),
+                            contentDescription = stringResource(R.string.app_policy_add)
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScrollbar(lazyListState),
+            contentPadding = NavigationBarsBottomPadding()
+        ) {
+            if (!runtimeReady) {
+                item(key = "runtime") {
+                    RuntimeModeCard(onApply = { showRuntimeConfirm = true })
+                }
+            }
+            item(key = "hint") {
+                Text(
+                    text = stringResource(R.string.app_policy_list_order_tip),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+            if (policies.isEmpty()) {
+                item(key = "empty") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 32.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_policy_empty),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.app_policy_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            itemsIndexed(
+                items = policies,
+                key = { _, policy -> policy.id }
+            ) { index, policy ->
+                ReorderableItem(reorderableState, key = policy.id) { isDragging ->
+                    ReorderableListItem(
+                        scope = this,
+                        isDragging = isDragging
+                    ) {
+                        AppPolicyRow(
+                            policy = policy,
+                            onEdit = { onEditClick(index) },
+                            onEnabledChange = { enabled -> onEnabledChange(index, enabled) }
+                        )
+                    }
+                    ItemDivider()
+                }
+            }
+        }
+    }
+
+    if (showRuntimeConfirm) {
+        ConfirmDialog(
+            message = stringResource(R.string.app_policy_runtime_fix_confirm),
+            onConfirm = onApplyRuntimeMode,
+            onDismiss = { showRuntimeConfirm = false }
+        )
+    }
+}
+
+@Composable
+private fun RuntimeModeCard(onApply: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.large
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.app_policy_runtime_missing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.app_policy_runtime_missing_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            TextButton(onClick = onApply) {
+                Icon(
+                    painterResource(R.drawable.ic_per_apps_24dp),
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.app_policy_runtime_fix))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppPolicyRow(
+    policy: AppPolicyItem,
+    onEdit: () -> Unit,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = policy.remarks.orEmpty(),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val appCount = policy.packages.orEmpty().size
+                Text(
+                    text = if (appCount > 0) {
+                        stringResource(R.string.app_policy_summary_apps, appCount)
+                    } else {
+                        stringResource(R.string.app_policy_all_apps)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val nestedCount = policy.includes.orEmpty().count { it.isNotBlank() }
+                if (nestedCount > 0) {
+                    Text(
+                        text = stringResource(R.string.app_policy_summary_includes, nestedCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            policy.outboundTag?.takeIf { it.isNotBlank() }?.let { tag ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = tag,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colorConfigType
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.padding(start = 8.dp)
+        ) {
+            IconButton(onClick = onEdit) {
+                Icon(
+                    painterResource(R.drawable.ic_edit_24dp),
+                    contentDescription = stringResource(R.string.acc_edit)
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Switch(
+                checked = policy.enabled,
+                onCheckedChange = onEnabledChange,
+                modifier = Modifier.scale(0.7f),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                    checkedTrackColor = MaterialTheme.colorScheme.secondary
+                )
+            )
+        }
+    }
+}

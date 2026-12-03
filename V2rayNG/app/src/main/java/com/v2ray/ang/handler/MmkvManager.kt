@@ -13,10 +13,12 @@ import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
+import com.v2ray.ang.AppConfig.PREF_APP_POLICIES
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
 import com.v2ray.ang.AppConfig.TAG
 import com.v2ray.ang.BuildConfig
+import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -813,6 +815,33 @@ object MmkvManager {
             encodeSettings(PREF_ROUTING_RULESET, "")
         else
             encodeSettings(PREF_ROUTING_RULESET, JsonUtil.toJson(rulesetList))
+    }
+
+    //endregion
+
+    //region App policies
+
+    /**
+     * Decodes the app policies.
+     *
+     * @return The stored policies in priority order, or null when none were saved.
+     */
+    fun decodeAppPolicies(): MutableList<AppPolicyItem>? {
+        val cached = settingsStorage.decodeString(PREF_APP_POLICIES)
+        if (cached.isNullOrEmpty()) return null
+        return JsonUtil.fromJsonSafe(cached, Array<AppPolicyItem>::class.java)?.toMutableList() ?: mutableListOf()
+    }
+
+    /**
+     * Encodes the app policies.
+     *
+     * @param policies The policies in priority order.
+     */
+    fun encodeAppPolicies(policies: MutableList<AppPolicyItem>?) {
+        if (policies.isNullOrEmpty())
+            encodeSettings(PREF_APP_POLICIES, "")
+        else
+            encodeSettings(PREF_APP_POLICIES, JsonUtil.toJson(policies))
     }
 
     //endregion

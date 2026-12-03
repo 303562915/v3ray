@@ -1222,9 +1222,91 @@ object CoreConfigManager {
             MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY)
                 ?: "AsIs"
 
+        // App policies come first: a rule bound to apps outranks an unscoped rule.
+        appendAppPolicyRules(configContext, v2rayConfig, policyGroupBalancerTags)
+
         val rulesetItems = MmkvManager.decodeRoutingRulesets()
         rulesetItems?.forEach { key ->
             appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
+        }
+    }
+
+    /**
+     * Expand the app policies into routing rules matched by the owning uid of each connection.
+     *
+     * Only the Xray tun inbound reports that uid, so the pass is skipped (with a log line) when
+     * the current run mode cannot do per-app routing. A policy whose apps are all uninstalled is
+     * dropped instead of degrading into a catch-all rule.
+     */
+    private fun appendAppPolicyRules(
+        configContext: CoreConfigContext,
+        v2rayConfig: V2rayConfig,
+        policyGroupBalancerTags: Map<String, String>
+    ) {
+        val policies = MmkvManager.decodeAppPolicies() ?: return
+        if (policies.none { it.enabled }) return
+
+        if (!SettingsManager.canUseAppPolicies()) {
+            LogUtil.w(
+                AppConfig.TAG,
+                "App policies skipped: per-app routing needs VPN mode, the Xray tun inbound and route-only sniffing"
+            )
+            return
+        }
+
+        AppPolicyExpander.expand(policies).forEach { expanded ->
+            val uids = if (expanded.packages.isEmpty()) {
+                emptyList()
+            } else {
+                PackageUidResolver.packageNamesToUids(configContext.context, expanded.packages)
+            }
+            if (expanded.packages.isNotEmpty() && uids.isEmpty()) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "App policy '${expanded.remarks}' skipped: none of its apps is installed"
+                )
+                return@forEach
+            }
+
+            val rule = V2rayConfig.RoutingBean.RulesBean(
+                domain = expanded.domain,
+                ip = expanded.ip,
+                port = expanded.port,
+                network = expanded.network,
+                protocol = expanded.protocol,
+                process = uids.takeIf { it.isNotEmpty() },
+                outboundTag = expanded.outboundTag,
+            )
+            resolveRuleOutboundTag(rule, v2rayConfig, policyGroupBalancerTags)
+            v2rayConfig.routing.rules.add(rule)
+        }
+    }
+
+    /**
+     * Point a rule at its balancer when the tag belongs to a policy group, and fall back to the
+     * primary proxy when a custom outbound tag was not injected.
+     */
+    private fun resolveRuleOutboundTag(
+        rule: V2rayConfig.RoutingBean.RulesBean,
+        v2rayConfig: V2rayConfig,
+        policyGroupBalancerTags: Map<String, String>
+    ) {
+        val outboundTag = rule.outboundTag
+
+        // Route rules targeting a custom policy-group tag should hit its balancer.
+        policyGroupBalancerTags[outboundTag]?.let { balancerTag ->
+            rule.outboundTag = null
+            rule.balancerTag = balancerTag
+        }
+
+        // If the outbound tag is a custom one that failed to inject, fall back to proxy
+        if (!outboundTag.isNullOrBlank()
+            && outboundTag !in policyGroupBalancerTags
+            && outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS
+            && v2rayConfig.outbounds.none { it.tag == outboundTag }
+        ) {
+            LogUtil.w(AppConfig.TAG, "Outbound tag '$outboundTag' not found, falling back to '${AppConfig.TAG_PROXY}'")
+            rule.outboundTag = AppConfig.TAG_PROXY
         }
     }
 
@@ -1269,23 +1351,7 @@ object CoreConfigManager {
             rule.process = null
         }
 
-        val outboundTag = rule.outboundTag
-
-        // Route rules targeting a custom policy-group tag should hit its balancer.
-        policyGroupBalancerTags[outboundTag]?.let { balancerTag ->
-            rule.outboundTag = null
-            rule.balancerTag = balancerTag
-        }
-
-        // If the outbound tag is a custom one that failed to inject, fall back to proxy
-        if (!outboundTag.isNullOrBlank()
-            && outboundTag !in policyGroupBalancerTags
-            && outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS
-            && v2rayConfig.outbounds.none { it.tag == outboundTag }
-        ) {
-            LogUtil.w(AppConfig.TAG, "Outbound tag '$outboundTag' not found, falling back to '${AppConfig.TAG_PROXY}'")
-            rule.outboundTag = AppConfig.TAG_PROXY
-        }
+        resolveRuleOutboundTag(rule, v2rayConfig, policyGroupBalancerTags)
 
         v2rayConfig.routing.rules.add(rule)
     }
