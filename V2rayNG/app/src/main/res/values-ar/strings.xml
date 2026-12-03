@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">الإعدادات</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">الوكيل المحلي و SOCKS</string>
+    <string name="settings_group_connection">الاتصال</string>
+    <string name="settings_group_core">النواة</string>
+    <string name="settings_group_appearance">المظهر</string>
     <string name="title_advanced">إعدادات متقدمة</string>
     <string name="title_core_settings">إعدادات النواة</string>
     <string name="title_vpn_settings">إعدادات VPN</string>

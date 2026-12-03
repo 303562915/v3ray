@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">سامووا</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">پروکسی محلی وو SOCKS</string>
+    <string name="settings_group_connection">ارتبات</string>
+    <string name="settings_group_core">هسته</string>
+    <string name="settings_group_appearance">ظاهر</string>
     <string name="title_advanced">سامووا پؽش رئڌه</string>
     <string name="title_core_settings">سامووا هسته</string>
     <string name="title_vpn_settings">سامووا VPN</string>

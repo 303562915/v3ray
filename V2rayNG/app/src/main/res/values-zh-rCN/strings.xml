@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">设置</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">本地代理与 SOCKS</string>
+    <string name="settings_group_connection">连接</string>
+    <string name="settings_group_core">内核</string>
+    <string name="settings_group_appearance">外观</string>
     <string name="title_advanced">进阶设置</string>
     <string name="title_core_settings">核心设置</string>
     <string name="title_vpn_settings">VPN 设置</string>

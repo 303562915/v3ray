@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -40,21 +40,26 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
+import com.kyant.shapes.RoundedRectangle
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.main.MainAction
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.launch
 
 private val KNOB_SIZE = 56.dp
@@ -63,19 +68,35 @@ private const val TEXT_MAX_SP = 14f
 private const val TEXT_MIN_SP = 10f
 private const val TEXT_LINE_HEIGHT_FACTOR = 1.3f
 
-/** Blur radius of the floating bar's glass, matching FlClash's surface blur. */
+/** Blur radius of the floating bar's glass. */
 private val GLASS_BLUR = 12.dp
 
-/** Hairline rim width, ported from FlClash's glass surfaces. */
+/** Lens refraction strength of the glass rim. */
+private val GLASS_LENS = 18.dp
+
+/** Hairline rim width, kept for the non-glass fallback. */
 private val GLASS_HAIRLINE = 0.7.dp
 
+/** Corner radius of the whole bar: a rounded slab rather than a stadium, so it reads as a button. */
+private val TRACK_RADIUS = 30.dp
+private val TRACK_SHAPE = RoundedCornerShape(TRACK_RADIUS)
+
+/** Tint laid over the bar while the service is running, so the button carries the state color. */
+private const val TRACK_ACTIVE_TINT = 0.14f
+
 /**
- * Connection status bar: a rounded track with the status message and the round connect button.
+ * Connection status bar: a large rounded slab that carries the connection state color and the
+ * round connect button.
  *
- * The button always sits on the physical right edge, in left-to-right and right-to-left languages
- * alike, and never moves, so the bar can be used with one hand. The message is start-aligned (left
- * in LTR, right in RTL, next to the button). Tapping the track tests the current server. On wide
- * screens the bar is capped at [BAR_MAX_WIDTH] and centered.
+ * While the service runs the slab is tinted with the state color and its rim picks that color up,
+ * so the whole bar works as one big connect button rather than a decorative track. The knob always
+ * sits on the physical right edge, in left-to-right and right-to-left languages alike, and never
+ * moves, so the bar can be used with one hand. The message is start-aligned (left in LTR, right in
+ * RTL, next to the knob). Tapping the slab tests the current server. On wide screens the bar is
+ * capped at [BAR_MAX_WIDTH] and centered.
+ *
+ * The slab is liquid glass drawn from [backdrop]; below API 31 there is no RenderEffect support and
+ * it falls back to a solid surface.
  */
 @Composable
 fun MainBottomBar(
@@ -84,7 +105,7 @@ fun MainBottomBar(
     isDarkTheme: Boolean,
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
-    hazeState: HazeState? = null,
+    backdrop: LayerBackdrop? = null,
     glassEnabled: Boolean = true,
     /** False when the host already reserves the navigation-bar inset (for example above a tab bar). */
     navigationInsets: Boolean = true,
@@ -94,20 +115,17 @@ fun MainBottomBar(
     val textLayoutDirection = LocalLayoutDirection.current
 
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val glassStyle = remember(surfaceColor, isDarkTheme) {
-        HazeBlurStyle {
-            blurRadius(GLASS_BLUR)
-            backgroundColor(
-                surfaceColor.copy(alpha = if (isDarkTheme) 0.62f else 0.55f)
-            )
-            noiseFactor(0.02f)
-        }
-    }
+    val glassActive = glassEnabled && backdrop != null && isGlassBackdropSupported()
+    val containerColor = surfaceColor.copy(alpha = if (isDarkTheme) 0.62f else 0.55f)
     val rimColor = if (isDarkTheme) {
         Color.White.copy(alpha = 0.10f)
     } else {
         Color.White.copy(alpha = 0.60f)
     }
+    // While connected the bar itself carries the state color, like FlClash's connect button, so the
+    // running state is readable without looking at the knob.
+    val activeTint = colorFabActive.copy(alpha = TRACK_ACTIVE_TINT)
+    val trackRimColor = if (isRunning) colorFabActive.copy(alpha = 0.45f) else rimColor
 
     LaunchedEffect(isRunning) {
         if (!isRunning) {
@@ -120,7 +138,7 @@ fun MainBottomBar(
     val twoLinesHeight = with(LocalDensity.current) {
         (TEXT_MAX_SP * TEXT_LINE_HEIGHT_FACTOR * 2).sp.toDp()
     }
-    val trackHeight = maxOf(KNOB_SIZE + 4.dp, twoLinesHeight + 20.dp)
+    val trackHeight = maxOf(KNOB_SIZE + 16.dp, twoLinesHeight + 24.dp)
     val knobInset = (trackHeight - KNOB_SIZE) / 2
 
     Box(
@@ -146,36 +164,54 @@ fun MainBottomBar(
                     .fillMaxWidth()
                     .height(trackHeight)
             ) {
-                // The clipped layer is separate from the button so its shadow is never cut off.
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .shadow(elevation = 6.dp, shape = CircleShape)
-                        .clip(CircleShape)
-                        .clickable(onClick = { onAction(MainAction.TestCurrentServer) })
-                ) {
-                    if (glassEnabled && hazeState != null) {
-                        // Backdrop blur of the list scrolling underneath, with the surface tint
-                        // composited on top so text keeps its contrast.
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .hazeBlur(
-                                    input = HazeInput.Sources(hazeState),
-                                    style = glassStyle
-                                )
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(surfaceColor)
-                        )
-                    }
+                if (glassActive && backdrop != null) {
+                    // Frosted, refracted glass: the slab reads as one piece of material even while
+                    // the node list scrolls underneath it.
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .border(width = GLASS_HAIRLINE, color = rimColor, shape = CircleShape)
+                            .drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { RoundedRectangle(TRACK_RADIUS) },
+                                effects = {
+                                    vibrancy()
+                                    blur(GLASS_BLUR.toPx())
+                                    lens(GLASS_BLUR.toPx(), GLASS_LENS.toPx())
+                                },
+                                highlight = { Highlight.Default },
+                                shadow = { Shadow(radius = 16.dp, alpha = 0.35f) },
+                                onDrawSurface = { drawRect(containerColor) }
+                            )
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(TRACK_SHAPE)
+                            .background(surfaceColor)
+                    )
+                }
+                // Tapping the slab tests the current server. The target sits above the glass so the
+                // shape stays the same in both rendering modes, and below the knob.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(TRACK_SHAPE)
+                        .clickable(onClick = { onAction(MainAction.TestCurrentServer) })
+                )
+                if (isRunning) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(TRACK_SHAPE)
+                            .background(activeTint)
+                    )
+                }
+                if (!glassActive) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .border(width = GLASS_HAIRLINE, color = trackRimColor, shape = TRACK_SHAPE)
                     )
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides textLayoutDirection) {
@@ -201,6 +237,12 @@ fun MainBottomBar(
                                 )
                             ),
                             textAlign = TextAlign.Start,
+                            color = if (isRunning) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (isRunning) FontWeight.Medium else FontWeight.Normal,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             onTextLayout = { layout ->

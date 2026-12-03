@@ -223,10 +223,9 @@ dependencies {
     // Reorderable list
     implementation(libs.reorderable)
 
-    // Glass surfaces
-    implementation(libs.haze)
-    implementation(libs.haze.blur)
-    implementation(libs.haze.blur.materials)
+    // Liquid glass surfaces: backdrop capture with blur, lens refraction and specular rim.
+    implementation(libs.backdrop)
+    implementation(libs.kyant.shapes)
 
     // Shizuku (silent install)
     implementation(libs.shizuku.api)

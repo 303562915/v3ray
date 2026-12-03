@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">Tənzimləmələr</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">Yerli proxy və SOCKS</string>
+    <string name="settings_group_connection">Bağlantı</string>
+    <string name="settings_group_core">Nüvə</string>
+    <string name="settings_group_appearance">Görünüş</string>
     <string name="title_advanced">Ətraflı Tənzimləmələr</string>
     <string name="title_core_settings">Nüvə Tənzimləmələri</string>
     <string name="title_vpn_settings">VPN Tənzimləmələri</string>

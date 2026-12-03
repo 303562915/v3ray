@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">Cài đặt</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">Proxy cục bộ và SOCKS</string>
+    <string name="settings_group_connection">Kết nối</string>
+    <string name="settings_group_core">Lõi</string>
+    <string name="settings_group_appearance">Giao diện</string>
     <string name="title_advanced">Cài đặt nâng cao</string>
     <string name="title_core_settings">Cài đặt lõi</string>
     <string name="title_vpn_settings">Cài đặt VPN</string>

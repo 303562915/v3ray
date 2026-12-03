@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">Настройки</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">Локальный прокси и SOCKS</string>
+    <string name="settings_group_connection">Подключение</string>
+    <string name="settings_group_core">Ядро</string>
+    <string name="settings_group_appearance">Внешний вид</string>
     <string name="title_advanced">Расширенные настройки</string>
     <string name="title_core_settings">Настройки ядра</string>
     <string name="title_vpn_settings">Настройки VPN</string>

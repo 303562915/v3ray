@@ -45,10 +45,10 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingEditActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingScreen
-import com.v2ray.ang.ui.mobile.SettingsScreen
 import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.UserAssetActivity
+import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
@@ -58,8 +58,16 @@ import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.RoutingSettingsViewModel
 import com.v2ray.ang.vm.SettingsViewModel
 import com.v2ray.ang.vm.SubscriptionsViewModel
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -83,7 +91,7 @@ fun MainScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalDarkTheme.current
     // Source captured by the floating bars' glass effect.
-    val hazeState = rememberHazeState()
+    val backdrop = rememberLayerBackdrop()
     val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -142,6 +150,25 @@ fun MainScreen(
     // Height of the floating connection bar and the navigation bar, so the lists can scroll clear.
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
     var navBarHeightPx by remember { mutableIntStateOf(0) }
+
+    // The floating bars retreat while the user scrolls down and come back on the first upward
+    // scroll, so long node and settings lists get the full screen height.
+    var barsHidden by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val hideThresholdPx = with(density) { BARS_HIDE_SCROLL_THRESHOLD.toPx() }
+    val scrollConnection = remember(hideThresholdPx) {
+        BarsHideOnScrollConnection(hideThresholdPx) { hidden -> barsHidden = hidden }
+    }
+    val barShift by animateDpAsState(
+        targetValue = if (barsHidden) BARS_HIDE_SHIFT else 0.dp,
+        animationSpec = tween(durationMillis = 220),
+        label = "floatingBarsShift"
+    )
+    val barAlpha by animateFloatAsState(
+        targetValue = if (barsHidden) 0f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "floatingBarsAlpha"
+    )
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
@@ -318,12 +345,16 @@ fun MainScreen(
         val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
         val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
 
-        Box(Modifier.fillMaxSize()) {
-            // Every tab is captured, so the glass bars blur whatever is behind them on any tab.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollConnection)
+        ) {
+            // Every tab is captured, so the glass bars refract whatever is behind them on any tab.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(hazeState)
+                    .layerBackdrop(backdrop)
             ) {
                 when (currentTab) {
                 MainTab.Nodes -> {
@@ -444,10 +475,14 @@ fun MainScreen(
             MainNavigationBar(
                 selectedTab = currentTab,
                 onTabSelected = { tab -> selectedTab = tab.ordinal },
-                hazeState = hazeState,
+                backdrop = backdrop,
                 glassEnabled = glassBottomBar,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .graphicsLayer {
+                        translationY = barShift.toPx()
+                        alpha = barAlpha
+                    }
                     .onSizeChanged { navBarHeightPx = it.height }
             )
 
@@ -460,12 +495,58 @@ fun MainScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = navBarHeight)
+                        .graphicsLayer {
+                            translationY = barShift.toPx()
+                            alpha = barAlpha
+                        }
                         .onSizeChanged { bottomBarHeightPx = it.height },
-                    hazeState = hazeState,
+                    backdrop = backdrop,
                     glassEnabled = glassBottomBar,
                     navigationInsets = false
                 )
             }
         }
+    }
+}
+
+/** Distance the floating bars slide down when they retreat. */
+private val BARS_HIDE_SHIFT = 140.dp
+
+/** Scroll distance, in dp, that has to accumulate in one direction before the bars move. */
+private val BARS_HIDE_SCROLL_THRESHOLD = 24.dp
+
+/**
+ * Hides the floating bars while the page scrolls down and brings them back on the first upward
+ * scroll. The accumulated distance resets whenever the scroll direction flips, so a small jitter
+ * never toggles the bars.
+ */
+private class BarsHideOnScrollConnection(
+    private val thresholdPx: Float,
+    private val onHiddenChange: (Boolean) -> Unit
+) : NestedScrollConnection {
+    private var accumulated = 0f
+    private var lastDirection = 0
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource
+    ): Offset {
+        val dy = consumed.y
+        if (dy == 0f) return Offset.Zero
+        val direction = if (dy > 0f) 1 else -1
+        if (direction != lastDirection) {
+            accumulated = 0f
+            lastDirection = direction
+        }
+        accumulated += dy
+        if (direction < 0 && accumulated <= -thresholdPx) {
+            onHiddenChange(true)
+            accumulated = 0f
+        } else if (direction > 0 && accumulated >= thresholdPx) {
+            onHiddenChange(false)
+            accumulated = 0f
+        }
+        return Offset.Zero
     }
 }

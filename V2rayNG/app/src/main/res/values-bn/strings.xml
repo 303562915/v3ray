@@ -188,6 +188,11 @@
 
     <!-- Preferences -->
     <string name="title_settings">সেটিংস</string>
+    <string name="title_dns_settings">DNS</string>
+    <string name="title_local_proxy_settings">স্থানীয় প্রক্সি এবং SOCKS</string>
+    <string name="settings_group_connection">সংযোগ</string>
+    <string name="settings_group_core">কোর</string>
+    <string name="settings_group_appearance">চেহারা</string>
     <string name="title_advanced">এডভান্সড সেটিংস</string>
     <string name="title_core_settings">কোর সেটিংস</string>
     <string name="title_vpn_settings">VPN সেটিংস</string>

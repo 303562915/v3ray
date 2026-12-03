@@ -221,7 +221,9 @@ fun SettingsMenuItem(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    subtitle: String? = null
+    subtitle: String? = null,
+    /** Shows a right chevron, marking the row as an entry to another screen. */
+    showChevron: Boolean = false
 ) {
     SettingsItemRow(
         icon = icon,
@@ -229,7 +231,21 @@ fun SettingsMenuItem(
         description = subtitle,
         enabled = true,
         onClick = onClick,
-        modifier = modifier
+        modifier = modifier,
+        trailing = if (showChevron) {
+            {
+                Icon(
+                    painter = painterResource(R.drawable.ic_expand_more_24dp),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(-90f)
+                )
+            }
+        } else {
+            null
+        }
     )
 }
 
