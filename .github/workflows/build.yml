@@ -311,41 +311,53 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          for f in out/*.apk out/update.json; do
+          # The manifest is mirrored first. The app reads it before any APK, so a run that can only
+          # mirror part of the set still has to leave a manifest naming the files that did land.
+          for f in out/update.json out/*.apk; do
             name=$(basename "$f")
             local_sum=$(sha256sum "$f" | cut -d' ' -f1)
-            response=$(curl -sS --max-time 600 \
-              -F "file=@$f;filename=$name" \
-              -F "uid=${IMAGEBED_TOKEN}" \
-              -F "fileName=$name" \
-              -F "folder=${IMAGEBED_ROOT}" \
-              -F "overwrite=1" \
-              "${IMAGEBED_UPLOAD_URL}" || true)
-            echo "${response:0:400}"
-            case "$response" in
-              *'"code":0'*)
-                url=$(printf '%s' "$response" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')
-                if [ -z "$url" ]; then
-                  echo "::warning::image bed returned no url for $name"
-                  status=1
-                  continue
-                fi
-                case "$url" in
-                  /*) url="${IMAGEBED_BASE}${url}" ;;
-                esac
-                remote_sum=$(curl -sSL --max-time 300 "$url" | sha256sum | cut -d' ' -f1)
-                if [ "$remote_sum" != "$local_sum" ]; then
-                  echo "::warning::sha256 mismatch after mirroring $name"
-                  status=1
-                else
+            mirrored=0
+            # The bed rejects uploads that arrive in quick succession with `error code: 1102`; a
+            # short backoff clears it, so every file gets three attempts before it is a failure.
+            for attempt in 1 2 3; do
+              response=$(curl -sS --max-time 600 \
+                -F "file=@$f;filename=$name" \
+                -F "uid=${IMAGEBED_TOKEN}" \
+                -F "fileName=$name" \
+                -F "folder=${IMAGEBED_ROOT}" \
+                -F "overwrite=1" \
+                "${IMAGEBED_UPLOAD_URL}" || true)
+              echo "attempt ${attempt}: ${response:0:400}"
+              case "$response" in
+                *'"code":0'*)
+                  url=$(printf '%s' "$response" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')
+                  if [ -z "$url" ]; then
+                    echo "::warning::image bed returned no url for $name"
+                    sleep $(( attempt * 10 ))
+                    continue
+                  fi
+                  case "$url" in
+                    /*) url="${IMAGEBED_BASE}${url}" ;;
+                  esac
+                  remote_sum=$(curl -sSL --max-time 300 "$url" | sha256sum | cut -d' ' -f1)
+                  if [ "$remote_sum" != "$local_sum" ]; then
+                    echo "::warning::sha256 mismatch after mirroring $name on attempt ${attempt}"
+                    sleep $(( attempt * 10 ))
+                    continue
+                  fi
                   echo "mirrored $name -> $url"
-                fi
-                ;;
-              *)
-                echo "::warning::image bed upload failed for $name"
-                status=1
-                ;;
-            esac
+                  mirrored=1
+                  break
+                  ;;
+                *)
+                  sleep $(( attempt * 10 ))
+                  ;;
+              esac
+            done
+            if [ "$mirrored" != "1" ]; then
+              echo "::warning::image bed upload failed for $name"
+              status=1
+            fi
           done
           if [ "$status" != "0" ]; then
             echo "::warning::image bed mirror incomplete; GitHub remains the authoritative source"
