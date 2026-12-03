@@ -51,8 +51,9 @@ import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 
-/** Bottom navigation destinations, modelled on FlClash's four-tab mobile bar. */
+/** Bottom navigation destinations, modelled on FlClash's and Bettbox's mobile bars. */
 enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
+    Home(R.drawable.ic_qu_start_24dp, R.string.menu_home),
     Nodes(R.drawable.ic_qu_switch_24dp, R.string.menu_nodes),
     Subscriptions(R.drawable.ic_subscriptions_24dp, R.string.title_sub_setting),
     Routing(R.drawable.ic_routing_24dp, R.string.routing_settings_title),

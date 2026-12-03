@@ -53,6 +53,7 @@ import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
+import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.RoutingSettingsViewModel
@@ -96,8 +97,8 @@ fun MainScreen(
     val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Nodes.ordinal) }
-    val currentTab = MainTab.entries.getOrElse(selectedTab) { MainTab.Nodes }
+    var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Home.ordinal) }
+    val currentTab = MainTab.entries.getOrElse(selectedTab) { MainTab.Home }
 
     val settingsViewModel: SettingsViewModel = viewModel()
     val subscriptionsViewModel: SubscriptionsViewModel = viewModel()
@@ -109,7 +110,7 @@ fun MainScreen(
             MainTab.Subscriptions -> subscriptionsViewModel.reload()
             MainTab.Routing -> routingViewModel.reload()
             MainTab.Settings -> settingsViewModel.refreshSystemVpnSettingsAvailability()
-            MainTab.Nodes -> Unit
+            MainTab.Nodes, MainTab.Home -> Unit
         }
     }
 
@@ -257,7 +258,7 @@ fun MainScreen(
                         }
                     }
                 )
-            } else {
+            } else if (currentTab != MainTab.Home) {
                 TopAppBar(
                     title = { Text(stringResource(currentTab.labelRes)) },
                     actions = {
@@ -358,6 +359,17 @@ fun MainScreen(
                     .layerBackdrop(backdrop)
             ) {
                 when (currentTab) {
+                MainTab.Home -> {
+                    DashboardScreen(
+                        isRunning = isRunning,
+                        status = uiState.status,
+                        displayText = displayText,
+                        selectedGuid = selectedGuid,
+                        onAction = onAction,
+                        contentPaddingBottom = navBarHeight
+                    )
+                }
+
                 MainTab.Nodes -> {
                     if (groups.isNotEmpty()) {
                         Column(
