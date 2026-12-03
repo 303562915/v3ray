@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,9 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
+import com.v2ray.ang.ui.mobile.RoutingSettingActivity
+import com.v2ray.ang.ui.mobile.UserAssetActivity
+import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
@@ -28,6 +33,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.vm.SettingsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Intent
 
 // The screens below are split out of the former single scrolling settings page. Each one owns the
 // state of its own section only, so a section can be opened directly instead of being scrolled to.
@@ -469,7 +475,7 @@ fun ObservatorySettingsPage(viewModel: SettingsViewModel) {
 }
 
 @Composable
-fun AdvancedSettingsPage(
+private fun AdvancedCoreSettingsPage(
     systemVpnSettingsAvailable: Boolean,
     onSystemVpnSettingsClicked: () -> Unit
 ) {
@@ -680,5 +686,47 @@ fun AppearanceSettingsPage() {
             uiModeNight = it
             ThemeManager.setThemeMode(it)
         }
+    )
+}
+/**
+ * Everything that is set once and then rarely touched: routing rules, MUX, fragmentation,
+ * observatory tuning and the diagnostic knobs. Kept behind one entry so the settings list stays
+ * short.
+ */
+@Composable
+fun AdvancedSettingsPage(
+    viewModel: SettingsViewModel,
+    systemVpnSettingsAvailable: Boolean,
+    onSystemVpnSettingsClicked: () -> Unit
+) {
+    val context = LocalContext.current
+
+    PreferenceGroupHeader(title = stringResource(R.string.routing_settings_title))
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_routing_24dp),
+        title = stringResource(R.string.routing_settings_title),
+        showChevron = true,
+        onClick = { context.startActivity(Intent(context, RoutingSettingActivity::class.java)) }
+    )
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_file_24dp),
+        title = stringResource(R.string.title_user_asset_setting),
+        showChevron = true,
+        onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
+    )
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_mux_settings))
+    MuxSettingsPage()
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_fragment_settings))
+    FragmentSettingsPage()
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
+    ObservatorySettingsPage(viewModel = viewModel)
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_advanced))
+    AdvancedCoreSettingsPage(
+        systemVpnSettingsAvailable = systemVpnSettingsAvailable,
+        onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
     )
 }

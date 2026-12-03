@@ -52,9 +52,6 @@ enum class SettingsPage(
     Dns(R.string.title_dns_settings, R.drawable.ic_routing_24dp),
     Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp),
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
-    Mux(R.string.title_mux_settings, R.drawable.ic_flash_on_24dp),
-    Fragment(R.string.title_fragment_settings, R.drawable.ic_flash_off_24dp),
-    Observatory(R.string.title_observatory_settings, R.drawable.ic_stopwatch_24dp),
     Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
     Advanced(R.string.title_advanced, R.drawable.ic_edit_24dp),
 }
@@ -111,11 +108,9 @@ fun SettingsScreen(
                     )
 
                     SettingsPage.Core -> CoreSettingsPage()
-                    SettingsPage.Mux -> MuxSettingsPage()
-                    SettingsPage.Fragment -> FragmentSettingsPage()
-                    SettingsPage.Observatory -> ObservatorySettingsPage(viewModel = viewModel)
                     SettingsPage.Appearance -> AppearanceSettingsPage()
                     SettingsPage.Advanced -> AdvancedSettingsPage(
+                        viewModel = viewModel,
                         systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                         onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
                     )
@@ -189,24 +184,6 @@ private fun SettingsHomeScreen(
                 title = stringResource(R.string.title_core_settings),
                 showChevron = true,
                 onClick = { onPageSelected(SettingsPage.Core) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_flash_on_24dp),
-                title = stringResource(R.string.title_mux_settings),
-                showChevron = true,
-                onClick = { onPageSelected(SettingsPage.Mux) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_flash_off_24dp),
-                title = stringResource(R.string.title_fragment_settings),
-                showChevron = true,
-                onClick = { onPageSelected(SettingsPage.Fragment) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_stopwatch_24dp),
-                title = stringResource(R.string.title_observatory_settings),
-                showChevron = true,
-                onClick = { onPageSelected(SettingsPage.Observatory) }
             )
 
             PreferenceGroupHeader(title = stringResource(R.string.settings_group_appearance))

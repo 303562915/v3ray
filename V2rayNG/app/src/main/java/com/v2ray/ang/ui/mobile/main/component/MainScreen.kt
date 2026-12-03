@@ -105,13 +105,11 @@ fun MainScreen(
 
     val settingsViewModel: SettingsViewModel = viewModel()
     val subscriptionsViewModel: SubscriptionsViewModel = viewModel()
-    val routingViewModel: RoutingSettingsViewModel = viewModel()
     val subscriptionsLoading by subscriptionsViewModel.isLoading.collectAsStateWithLifecycle()
 
     LaunchedEffect(currentTab) {
         when (currentTab) {
             MainTab.Subscriptions -> subscriptionsViewModel.reload()
-            MainTab.Routing -> routingViewModel.reload()
             MainTab.Settings -> settingsViewModel.refreshSystemVpnSettingsAvailability()
             MainTab.Nodes, MainTab.Home -> Unit
         }
@@ -126,7 +124,6 @@ fun MainScreen(
         mutableStateOf<ServerDeleteTarget?>(null)
     }
     var showUpdateSubDialog by remember { mutableStateOf(false) }
-    var showRoutingMenu by remember { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -281,65 +278,6 @@ fun MainScreen(
                                 )
                             }
                         }
-                        if (currentTab == MainTab.Routing) {
-                            IconButton(onClick = {
-                                context.startActivity(Intent(context, RoutingEditActivity::class.java))
-                            }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_add_24dp),
-                                    contentDescription = stringResource(R.string.acc_add_rule)
-                                )
-                            }
-                            Box {
-                                IconButton(onClick = { showRoutingMenu = true }) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_more_vert_24dp),
-                                        contentDescription = stringResource(R.string.acc_more)
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showRoutingMenu,
-                                    onDismissRequest = { showRoutingMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(stringResource(R.string.routing_settings_import_rulesets_from_clipboard))
-                                        },
-                                        onClick = {
-                                            showRoutingMenu = false
-                                            routingViewModel.importFromClipboard()
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(stringResource(R.string.routing_settings_export_rulesets_to_clipboard))
-                                        },
-                                        onClick = {
-                                            showRoutingMenu = false
-                                            routingViewModel.exportToClipboard()
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.title_user_asset_setting)) },
-                                        onClick = {
-                                            showRoutingMenu = false
-                                            context.startActivity(
-                                                Intent(context, UserAssetActivity::class.java)
-                                            )
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.per_app_proxy_settings)) },
-                                        onClick = {
-                                            showRoutingMenu = false
-                                            context.startActivity(
-                                                Intent(context, PerAppProxyActivity::class.java)
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     }
                 )
             }
@@ -461,25 +399,6 @@ fun MainScreen(
                         onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
                         onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
                         onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
-                        embedded = true
-                    )
-                }
-
-                MainTab.Routing -> {
-                    RoutingSettingScreen(
-                        viewModel = routingViewModel,
-                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                        onAddRule = { context.startActivity(Intent(context, RoutingEditActivity::class.java)) },
-                        onEditRule = { position ->
-                            context.startActivity(
-                                Intent(context, RoutingEditActivity::class.java).putExtra("position", position)
-                            )
-                        },
-                        onDomainStrategySelected = { value -> routingViewModel.setDomainStrategy(value) },
-                        onImportPredefined = { type -> routingViewModel.importPredefined(type) },
-                        onImportClipboard = { routingViewModel.importFromClipboard() },
-                        onImportQRcode = {},
-                        onExportClipboard = { routingViewModel.exportToClipboard() },
                         embedded = true
                     )
                 }

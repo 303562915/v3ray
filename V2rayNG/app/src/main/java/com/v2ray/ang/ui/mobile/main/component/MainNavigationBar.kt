@@ -56,7 +56,6 @@ enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) 
     Home(R.drawable.ic_qu_start_24dp, R.string.menu_home),
     Nodes(R.drawable.ic_qu_switch_24dp, R.string.menu_nodes),
     Subscriptions(R.drawable.ic_subscriptions_24dp, R.string.title_sub_setting),
-    Routing(R.drawable.ic_routing_24dp, R.string.routing_settings_title),
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
 }
 
