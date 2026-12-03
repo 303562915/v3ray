@@ -133,7 +133,7 @@ object AppUpdateManager {
                 ShizukuInstaller.requestPermission()
                 return InstallOutcome.SHIZUKU_PERMISSION_REQUIRED
             }
-            if (ShizukuInstaller.install(apkFile)) {
+            if (ShizukuInstaller.install(context, apkFile)) {
                 return InstallOutcome.INSTALLED_SILENTLY
             }
         }
