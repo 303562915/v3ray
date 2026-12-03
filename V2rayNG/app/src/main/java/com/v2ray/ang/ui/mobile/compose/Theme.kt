@@ -134,7 +134,7 @@ object ThemeManager {
     val pureBlack: StateFlow<Boolean> = _pureBlack.asStateFlow()
 
     private val _glassBottomBar = MutableStateFlow(
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, true)
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
     )
     val glassBottomBar: StateFlow<Boolean> = _glassBottomBar.asStateFlow()
 
@@ -173,7 +173,7 @@ object ThemeManager {
         _pureBlack.value =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_PURE_BLACK, false)
         _glassBottomBar.value =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, true)
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
     }
 }
 

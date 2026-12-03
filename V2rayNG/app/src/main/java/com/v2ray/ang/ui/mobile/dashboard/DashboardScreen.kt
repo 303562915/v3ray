@@ -1,7 +1,6 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import android.os.SystemClock
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,11 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -72,7 +67,6 @@ import kotlin.math.max
 private val CARD_RADIUS = RoundedCornerShape(24.dp)
 private val CARD_PADDING = 16.dp
 private val CARD_GAP = 12.dp
-private const val HISTORY_SIZE = 30
 
 /**
  * Home dashboard: connection state, outbound identity, live throughput and shortcuts.
@@ -136,13 +130,6 @@ fun DashboardScreen(
                     onTest = { onAction(MainAction.TestCurrentServer) }
                 )
             }
-            item(key = "identity") {
-                OutboundCard(
-                    result = test,
-                    dataDescription = displayText,
-                    onRefresh = { onAction(MainAction.TestCurrentServer) }
-                )
-            }
             item(key = "speed") {
                 SpeedCard(traffic = traffic)
             }
@@ -172,7 +159,6 @@ private data class DashboardTraffic(
     val upBps: Long = 0,
     val totalDown: Long = 0,
     val totalUp: Long = 0,
-    val downHistory: List<Float> = emptyList(),
 )
 
 @Composable
@@ -187,7 +173,7 @@ private fun rememberTraffic(isRunning: Boolean): DashboardTraffic {
         var lastAt = SystemClock.elapsedRealtime()
         var totalDown = 0L
         var totalUp = 0L
-        val history = ArrayDeque<Float>(HISTORY_SIZE)
+
 
         while (isActive) {
             val now = SystemClock.elapsedRealtime()
@@ -209,15 +195,14 @@ private fun rememberTraffic(isRunning: Boolean): DashboardTraffic {
             totalUp += sample.second
 
             val downBps = (sample.first / seconds).toLong()
-            if (history.size >= HISTORY_SIZE) history.removeFirst()
-            history.addLast(downBps.toFloat())
+
+
 
             state = DashboardTraffic(
                 downBps = downBps,
                 upBps = (sample.second / seconds).toLong(),
                 totalDown = totalDown,
-                totalUp = totalUp,
-                downHistory = history.toList()
+                totalUp = totalUp
             )
             delay(1000)
         }
@@ -312,55 +297,6 @@ private fun ConnectionCard(
 }
 
 @Composable
-private fun OutboundCard(
-    result: ConnectionTestResult?,
-    dataDescription: String,
-    onRefresh: () -> Unit,
-) {
-    DashboardCard(onClick = onRefresh) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.dashboard_outbound),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                painter = painterResource(R.drawable.ic_refresh_24dp),
-                contentDescription = stringResource(R.string.dashboard_refresh),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        val ip = result?.ipAddress
-        val country = result?.country
-        Text(
-            text = ip ?: "—",
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 22.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = when {
-                !country.isNullOrEmpty() && ip != null -> country
-                ip != null -> stringResource(R.string.dashboard_no_country)
-                else -> dataDescription
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
 private fun SpeedCard(traffic: DashboardTraffic) {
     DashboardCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,13 +333,6 @@ private fun SpeedCard(traffic: DashboardTraffic) {
                     secondary = true
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            Sparkline(
-                values = traffic.downHistory,
-                modifier = Modifier
-                    .width(120.dp)
-                    .height(56.dp)
-            )
         }
     }
 }
@@ -561,39 +490,6 @@ private fun SpeedValue(label: String, bps: Long, secondary: Boolean = false) {
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
-    }
-}
-
-@Composable
-private fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val fillColor = lineColor.copy(alpha = 0.18f)
-    Canvas(modifier = modifier) {
-        if (values.size < 2) return@Canvas
-        val maxValue = values.max().coerceAtLeast(1f)
-        val stepX = size.width / (values.size - 1)
-        val path = Path()
-        values.forEachIndexed { index, value ->
-            val x = stepX * index
-            val y = size.height - (value / maxValue) * size.height
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        val fill = Path().apply {
-            addPath(path)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
-        }
-        drawPath(
-            path = fill,
-            brush = Brush.verticalGradient(listOf(fillColor, Color.Transparent))
-        )
-        drawPath(path = path, color = lineColor, style = Stroke(width = 2.dp.toPx()))
-        drawCircle(
-            color = lineColor,
-            radius = 2.5.dp.toPx(),
-            center = Offset(size.width, size.height - (values.last() / maxValue) * size.height)
-        )
     }
 }
 
