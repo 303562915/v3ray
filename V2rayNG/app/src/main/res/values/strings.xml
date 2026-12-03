@@ -212,6 +212,8 @@
     <string name="dashboard_timeout">Timeout</string>
     <string name="dashboard_status_running">Running</string>
     <string name="dashboard_status_stopped">Not connected</string>
+    <string name="title_battery_optimization">Background keep-alive (battery optimization)</string>
+    <string name="summary_battery_optimization">Let v3ray keep the core running after the app is swiped away.</string>
     <string name="title_advanced">Advanced Settings</string>
     <string name="title_core_settings">Core Settings</string>
     <string name="title_vpn_settings">VPN Settings</string>

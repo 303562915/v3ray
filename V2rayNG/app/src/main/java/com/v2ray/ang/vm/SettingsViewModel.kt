@@ -37,6 +37,21 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
+    /**
+     * Opens the battery optimization list.
+     *
+     * Vendor ROMs only keep the core's process alive in the background once this app is exempted
+     * from battery restrictions, so this is the switch that stops "swipe the task away and the VPN
+     * dies" on those devices.
+     */
+    fun openBatteryOptimizationSettings(context: Context) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (error: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to open battery optimization settings", error)
+        }
+    }
+
     fun openModeHelp(context: Context) {
         Utils.openUri(context, AppConfig.APP_WIKI_MODE)
     }

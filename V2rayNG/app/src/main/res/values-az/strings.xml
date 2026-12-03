@@ -212,6 +212,8 @@
     <string name="dashboard_timeout">Vaxt bitdi</string>
     <string name="dashboard_status_running">İşləyir</string>
     <string name="dashboard_status_stopped">Qoşulmayıb</string>
+    <string name="title_battery_optimization">Fonda işləmə (batareya optimallaşdırması)</string>
+    <string name="summary_battery_optimization">v3ray interfeys bağlandıqdan sonra nüvəni işlək saxlasın.</string>
     <string name="title_advanced">Ətraflı Tənzimləmələr</string>
     <string name="title_core_settings">Nüvə Tənzimləmələri</string>
     <string name="title_vpn_settings">VPN Tənzimləmələri</string>

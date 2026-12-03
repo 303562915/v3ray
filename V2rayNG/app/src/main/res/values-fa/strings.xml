@@ -212,6 +212,8 @@
     <string name="dashboard_timeout">پایان زمان</string>
     <string name="dashboard_status_running">در حال اجرا</string>
     <string name="dashboard_status_stopped">متصل نیست</string>
+    <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
+    <string name="summary_battery_optimization">اجازه بده v3ray هسته را پس از بستن برنامه فعال نگه دارد.</string>
     <string name="title_advanced">تنظیمات پیشرفته</string>
     <string name="title_core_settings">تنظیمات هسته</string>
     <string name="title_vpn_settings">تنظیمات VPN</string>

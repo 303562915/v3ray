@@ -212,6 +212,8 @@
     <string name="dashboard_timeout">تموم زمان</string>
     <string name="dashboard_status_running">در حال اجرا</string>
     <string name="dashboard_status_stopped">وصل نوابیڌه</string>
+    <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
+    <string name="summary_battery_optimization">اجازه بده v3ray هسته ن پس از بستن برنامه فعال نگه داره.</string>
     <string name="title_advanced">سامووا پؽش رئڌه</string>
     <string name="title_core_settings">سامووا هسته</string>
     <string name="title_vpn_settings">سامووا VPN</string>

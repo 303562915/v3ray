@@ -729,4 +729,10 @@ fun AdvancedSettingsPage(
         systemVpnSettingsAvailable = systemVpnSettingsAvailable,
         onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
     )
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_lock_24dp),
+        title = stringResource(R.string.title_battery_optimization),
+        subtitle = stringResource(R.string.summary_battery_optimization),
+        onClick = { viewModel.openBatteryOptimizationSettings(context) }
+    )
 }

@@ -208,6 +208,8 @@
     <string name="dashboard_timeout">Tempo esgotado</string>
     <string name="dashboard_status_running">Em execução</string>
     <string name="dashboard_status_stopped">Desconectado</string>
+    <string name="title_battery_optimization">Manter em segundo plano (otimização de bateria)</string>
+    <string name="summary_battery_optimization">Permitir que o v3ray mantenha o núcleo ativo após fechar a interface.</string>
     <string name="title_advanced">Configurações avançadas</string>
     <string name="title_core_settings">Configurações do núcleo</string>
     <string name="title_vpn_settings">Configurações de VPN</string>

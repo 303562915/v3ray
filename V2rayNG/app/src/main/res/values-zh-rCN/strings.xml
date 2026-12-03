@@ -212,6 +212,8 @@
     <string name="dashboard_timeout">超时</string>
     <string name="dashboard_status_running">运行中</string>
     <string name="dashboard_status_stopped">未连接</string>
+    <string name="title_battery_optimization">后台保活（电池优化）</string>
+    <string name="summary_battery_optimization">允许 v3ray 在界面被划掉后继续运行内核。</string>
     <string name="title_advanced">进阶设置</string>
     <string name="title_core_settings">核心设置</string>
     <string name="title_vpn_settings">VPN 设置</string>
