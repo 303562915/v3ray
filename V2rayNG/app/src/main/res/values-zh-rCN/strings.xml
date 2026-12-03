@@ -663,6 +663,8 @@
     </string-array>
     <!-- Bottom navigation labels -->
     <string name="menu_nodes">节点</string>
+    <string name="tab_proxies">代理</string>
+    <string name="tab_profiles">配置</string>
     <string name="title_more_entry_points">更多</string>
     <!-- Self-hosted in-app update flow -->
     <string name="update_downloading">正在下载更新… %1$d%%</string>

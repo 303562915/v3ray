@@ -669,6 +669,8 @@
     </string-array>
     <!-- Bottom navigation labels -->
     <string name="menu_nodes">Nodes</string>
+    <string name="tab_proxies">Прокси</string>
+    <string name="tab_profiles">Профили</string>
     <string name="title_more_entry_points">More</string>
     <!-- Self-hosted in-app update flow -->
     <string name="update_downloading">Downloading update… %1$d%%</string>
