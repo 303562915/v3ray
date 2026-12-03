@@ -17,8 +17,10 @@ android {
         applicationId = "com.v2ray.ang"
         minSdk = 24
         targetSdk = 37
-        versionCode = 764
-        versionName = "2.4.4"
+        // Release version is injected by CI (-PAPP_VERSION_NAME / -PAPP_VERSION_CODE) so that a
+        // tag defines the published version. Without injection the upstream value is used.
+        versionCode = (properties["APP_VERSION_CODE"] as? String)?.toIntOrNull() ?: 764
+        versionName = (properties["APP_VERSION_NAME"] as? String) ?: "2.4.4"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {

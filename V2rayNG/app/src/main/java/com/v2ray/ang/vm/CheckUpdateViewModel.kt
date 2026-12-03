@@ -6,12 +6,16 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.CheckUpdateResult
+import com.v2ray.ang.dto.UpdateDownloadState
+import com.v2ray.ang.handler.AppUpdateManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.UpdateCheckerManager
 import com.v2ray.ang.util.LogUtil
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class CheckUpdateViewModel(application: Application) : BaseViewModel(application) {
 
@@ -25,6 +29,9 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
 
     private val _showUpdateDialog = MutableStateFlow(false)
     val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+
+    private val _downloadState = MutableStateFlow(UpdateDownloadState())
+    val downloadState: StateFlow<UpdateDownloadState> = _downloadState.asStateFlow()
 
     val versionText: String by lazy {
         val libVersion = CoreNativeManager.getLibVersion()
@@ -41,6 +48,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
             try {
                 val result = UpdateCheckerManager.checkForUpdate(_checkPreRelease.value)
                 if (result.hasUpdate) {
+                    _downloadState.value = UpdateDownloadState()
                     _updateResult.value = result
                     _showUpdateDialog.value = true
                 } else {
@@ -53,7 +61,54 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         }
     }
 
+    /**
+     * Download the release package in-app and hand it to the system installer.
+     *
+     * When the installer needs the "install unknown apps" permission, the system settings page
+     * is opened and the user repeats the action after granting it.
+     */
+    fun downloadAndInstallUpdate() {
+        val result = _updateResult.value ?: return
+        val url = result.downloadUrl
+        if (url.isNullOrBlank()) {
+            toastError(R.string.toast_invalid_url)
+            return
+        }
+        if (_downloadState.value.isDownloading) return
+
+        viewModelScope.launch {
+            _downloadState.value = UpdateDownloadState(isDownloading = true)
+            val fileName = AppUpdateManager.apkFileName(result.latestVersion.orEmpty())
+            val apkFile = try {
+                AppUpdateManager.download(app, url, fileName) { downloaded, total ->
+                    val percent = if (total > 0L) {
+                        ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                    } else {
+                        0
+                    }
+                    _downloadState.value = _downloadState.value.copy(progressPercent = percent)
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to download the update package", e)
+                null
+            }
+
+            if (apkFile == null) {
+                _downloadState.value = UpdateDownloadState(failed = true)
+                toastError(R.string.update_download_failed)
+                return@launch
+            }
+
+            _downloadState.value = UpdateDownloadState(progressPercent = 100)
+            _showUpdateDialog.value = false
+            if (!AppUpdateManager.install(app, apkFile)) {
+                toast(R.string.update_install_permission_required)
+            }
+        }
+    }
+
     fun dismissUpdateDialog() {
+        if (_downloadState.value.isDownloading) return
         _showUpdateDialog.value = false
     }
 }

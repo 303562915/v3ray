@@ -1,0 +1,205 @@
+package com.v2ray.ang.handler
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.Credentials
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.util.concurrent.TimeUnit
+
+/**
+ * In-app update download and installation for the self-hosted distribution channel.
+ *
+ * The release APK is downloaded into the application cache, shared through the existing
+ * `{applicationId}.cache` FileProvider and handed to the system package installer, so an
+ * update finishes without opening a browser.
+ */
+object AppUpdateManager {
+
+    private const val MIME_APK = "application/vnd.android.package-archive"
+    private const val UPDATE_DIR = "update"
+    private const val CONNECT_TIMEOUT_SECONDS = 20L
+    private const val READ_TIMEOUT_SECONDS = 120L
+    private const val LOOPBACK = "127.0.0.1"
+
+    /** Directory holding downloaded update packages. */
+    fun updateDirectory(context: Context): File =
+        File(context.cacheDir, UPDATE_DIR).apply { if (!exists()) mkdirs() }
+
+    /** Remove packages left behind by previous update attempts. */
+    fun clearDownloads(context: Context) {
+        runCatching {
+            updateDirectory(context).listFiles()?.forEach { if (it.isFile) it.delete() }
+        }
+    }
+
+    /** Whether this app is currently allowed to install unknown packages. */
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+    }
+
+    /** Open the system page where the user can allow installs from this app. */
+    fun openInstallPermissionSettings(context: Context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).setData(Uri.parse("package:${context.packageName}"))
+        } else {
+            Intent(Settings.ACTION_SECURITY_SETTINGS)
+        }
+        runCatching {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            LogUtil.e(AppConfig.TAG, "Failed to open unknown-app-source settings", it)
+        }
+    }
+
+    /**
+     * Download the release APK.
+     *
+     * The direct connection is tried first; when it fails, the download is retried through the
+     * local proxy port used by the core, so updates work on networks that cannot reach the
+     * release host directly.
+     */
+    suspend fun download(
+        context: Context,
+        url: String,
+        fileName: String,
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
+    ): File? = withContext(Dispatchers.IO) {
+        if (url.isBlank()) return@withContext null
+
+        clearDownloads(context)
+        val target = File(updateDirectory(context), fileName)
+
+        val proxyPort = runCatching { SettingsManager.getHttpPort() }.getOrDefault(0)
+        val attempts = buildList {
+            add(0)
+            if (proxyPort > 0) add(proxyPort)
+        }
+
+        for (httpPort in attempts) {
+            ensureActive()
+            val ok = runCatching {
+                downloadOnce(url, target, httpPort, onProgress)
+            }.getOrElse {
+                LogUtil.e(AppConfig.TAG, "Update download failed (proxyPort=$httpPort)", it)
+                false
+            }
+            if (ok && target.length() > 0L) {
+                return@withContext target
+            }
+            target.delete()
+        }
+        null
+    }
+
+    /** Hand a downloaded package to the system installer. */
+    fun install(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return false
+        if (!canRequestPackageInstalls(context)) {
+            openInstallPermissionSettings(context)
+            return false
+        }
+
+        return runCatching {
+            val authority = "${context.packageName}.cache"
+            val uri = FileProvider.getUriForFile(context, authority, apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, MIME_APK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrElse {
+            LogUtil.e(AppConfig.TAG, "Failed to launch the package installer", it)
+            false
+        }
+    }
+
+    /** Build a cache-file name that keeps the ABI and version visible to the user. */
+    fun apkFileName(version: String): String {
+        val safeVersion = version.ifBlank { "latest" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+        return "v3ray_${safeVersion}_${abi}.apk"
+    }
+
+    private fun downloadOnce(
+        url: String,
+        target: File,
+        httpPort: Int,
+        onProgress: (Long, Long) -> Unit
+    ): Boolean {
+        val client = buildClient(httpPort)
+        val requestBuilder = Request.Builder()
+            .url(url)
+            .get()
+            .header("Connection", "close")
+        if (httpPort > 0) {
+            val username = SettingsManager.getSocksUsername()
+            val password = SettingsManager.getSocksPassword()
+            if (!username.isNullOrBlank() && !password.isNullOrBlank()) {
+                requestBuilder.header("Proxy-Authorization", Credentials.basic(username, password))
+            }
+        }
+
+        client.newCall(requestBuilder.build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                LogUtil.w(AppConfig.TAG, "Update download returned code=${response.code}")
+                return false
+            }
+            val body = response.body ?: return false
+            val total = body.contentLength()
+            var downloaded = 0L
+            var lastReported = -1L
+
+            body.byteStream().use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        if (downloaded - lastReported >= PROGRESS_STEP_BYTES) {
+                            lastReported = downloaded
+                            onProgress(downloaded, total)
+                        }
+                    }
+                    output.flush()
+                }
+            }
+            onProgress(downloaded, total)
+            return true
+        }
+    }
+
+    private fun buildClient(httpPort: Int): OkHttpClient {
+        val builder = OkHttpClient.Builder()
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+        if (httpPort > 0) {
+            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
+        }
+        return builder.build()
+    }
+
+    private const val PROGRESS_STEP_BYTES = 256L * 1024L
+}

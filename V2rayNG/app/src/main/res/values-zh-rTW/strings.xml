@@ -591,4 +591,10 @@
     <string name="action_more">更多</string>
     <string name="action_clear">清除</string>
     <string name="connection_connected_tv">已連線</string>
+    <!-- Self-hosted in-app update flow -->
+    <string name="update_downloading">正在下載更新… %1$d%%</string>
+    <string name="update_retry">重試</string>
+    <string name="update_open_with_browser">用瀏覽器開啟</string>
+    <string name="update_download_failed">更新檔下載失敗</string>
+    <string name="update_install_permission_required">請允許安裝未知來源應用程式以完成更新</string>
 </resources>

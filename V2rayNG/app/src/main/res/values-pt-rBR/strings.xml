@@ -576,4 +576,10 @@
     <string name="sub_info_traffic" translatable="false">%1$s / %2$s</string>
     <string name="sub_info_unlimited">Ilimitado</string>
 
+    <!-- Self-hosted in-app update flow -->
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_open_with_browser">Open in browser</string>
+    <string name="update_download_failed">Update download failed</string>
+    <string name="update_install_permission_required">Allow installing unknown apps to finish the update</string>
 </resources>

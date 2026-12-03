@@ -87,20 +87,19 @@ object UpdateCheckerManager {
         return 0
     }
 
+    /**
+     * Pick the release asset for this device.
+     *
+     * An exact ABI match is preferred, then the universal package, then any APK in the release,
+     * so a missing split for an uncommon ABI still yields a working download link.
+     */
     private fun getDownloadUrl(release: GitHubRelease, abi: String): String {
-        val fDroid = "fdroid"
-
-        val assetsByAbi = release.assets.filter {
-            (it.name.contains(abi, true))
-        }
-
-        val asset = if (BuildConfig.APPLICATION_ID.contains(fDroid, ignoreCase = true)) {
-            assetsByAbi.firstOrNull { it.name.contains(fDroid) }
-        } else {
-            assetsByAbi.firstOrNull { !it.name.contains(fDroid) }
-        }
-
-        return asset?.browserDownloadUrl
+        val apks = release.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        val asset = apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+            ?: apks.firstOrNull { it.name.contains("universal", ignoreCase = true) }
+            ?: apks.firstOrNull()
             ?: throw IllegalStateException("No compatible APK found")
+
+        return asset.browserDownloadUrl
     }
 }
