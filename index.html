@@ -51,6 +51,8 @@
     border: 1px solid var(--line); color: var(--muted);
   }
   .notes { margin: 12px 0 0; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+  .stamp { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+  .stamp strong { color: var(--accent); font-weight: 600; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   th { color: var(--muted); font-weight: 500; font-size: 12px; }
@@ -83,6 +85,7 @@
       <span class="badge" id="channel">dev</span>
     </div>
     <p class="notes" id="notes"></p>
+    <p class="stamp" id="updated"></p>
   </div>
 
   <div class="card">
@@ -105,15 +108,63 @@
 <script>
 (function () {
   const PROBE_TIMEOUT_MS = 4000;
+  const TICK_MS = 30000;
   const view = {
     version: document.getElementById('version'),
     channel: document.getElementById('channel'),
     notes: document.getElementById('notes'),
+    updated: document.getElementById('updated'),
     routes: document.getElementById('routes'),
     actions: document.getElementById('actions'),
     probeState: document.getElementById('probeState'),
     fallback: document.getElementById('fallback'),
   };
+
+  // 构建时间只算一次，之后靠定时器重算「多久前」，避免整页重载。
+  const buildTime = { at: null, timer: null };
+
+  function pad2(value) {
+    return value < 10 ? '0' + value : String(value);
+  }
+
+  function localStamp(date) {
+    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate())
+      + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+  }
+
+  function describeAge(ms) {
+    if (ms < 0) return '刚刚';
+    const minutes = Math.floor(ms / 60000);
+    if (minutes < 1) return '刚刚';
+    if (minutes < 60) return minutes + ' 分钟前';
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + ' 小时前';
+    const days = Math.floor(hours / 24);
+    if (days < 30) return days + ' 天前';
+    const months = Math.floor(days / 30);
+    return months < 12 ? months + ' 个月前' : Math.floor(months / 12) + ' 年前';
+  }
+
+  function paintBuildTime() {
+    if (!buildTime.at) return;
+    view.updated.innerHTML = '';
+    view.updated.appendChild(document.createTextNode('构建于 '));
+    const strong = document.createElement('strong');
+    strong.textContent = describeAge(Date.now() - buildTime.at.getTime());
+    view.updated.appendChild(strong);
+    view.updated.appendChild(document.createTextNode('（' + localStamp(buildTime.at) + ' 本机时间）'));
+    view.updated.title = '构建完成时间 ' + buildTime.at.toISOString();
+  }
+
+  function markBuildTime(raw) {
+    if (!raw) return false;
+    const at = new Date(raw);
+    if (isNaN(at.getTime())) return false;
+    buildTime.at = at;
+    paintBuildTime();
+    if (!buildTime.timer) buildTime.timer = setInterval(paintBuildTime, TICK_MS);
+    return true;
+  }
 
   function label(channel) {
     return channel === 'imagebed' ? '图床（国内首选）' : 'GitHub';
@@ -167,9 +218,11 @@
 
   async function main() {
     let manifest;
+    let headerStamp = null;
     try {
       const response = await fetch('update.json?t=' + Date.now(), { cache: 'no-store' });
       if (!response.ok) throw new Error('HTTP ' + response.status);
+      headerStamp = response.headers.get('last-modified');
       manifest = await response.json();
     } catch (e) {
       view.version.textContent = '没有可用的更新清单';
@@ -177,6 +230,9 @@
       view.fallback.textContent = 'CI 会在每次推送到 master 后重新生成 update.json。若刚推送完，稍等一次构建再刷新。';
       return;
     }
+
+    // 清单里的 generatedAt 是权威时间；老清单独缺这个字段时退回 HTTP Last-Modified。
+    if (!markBuildTime(manifest.generatedAt)) markBuildTime(headerStamp);
 
     view.version.textContent = 'v' + manifest.version + ' (' + manifest.versionCode + ')';
     view.channel.textContent = manifest.channel || 'dev';
