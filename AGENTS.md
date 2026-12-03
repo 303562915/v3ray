@@ -1,5 +1,58 @@
 # v2rayNG agent guide
 
+LOCAL INSTRUCTIONS - START
+
+# 本仓库（v3ray）分发与构建规则
+
+本仓库是 v2rayNG 的二次开发分发版。以下规则是本仓库的硬约束，与下文继承自上游的规则冲突时以本节为准。
+
+## 1. 仓库角色
+
+- `origin` = `https://github.com/303562915/v3ray.git`，这是唯一产品仓库，也是 App 的更新源。
+- `upstream` = `https://github.com/2dust/v2rayNG.git`，只读，禁止向 upstream 推送。
+- 源码基线：v2rayNG 2.4.4（上游 tag `2.4.4`）。上游 tag `2.4.0`–`2.4.4` 已存在于本仓库，但**没有对应 release**，不可当作发布版本。
+
+## 2. 构建链只在 GitHub Actions
+
+- 唯一构建、签名、打包、发布入口是 `.github/workflows/build.yml`。
+- 禁止在本机执行 `assemble*`、`bundle*`、`publish*`、`install*` 或手动签名出包；本机只做代码编辑、静态阅读和（可选的）单元测试。
+- 任何"能跑起来就行"的本地临时改法不得提交；需要验证的行为必须由 Actions 产物或单测证明。
+- 触发方式：推 `master` 出 artifact；推 `v*` tag 出 artifact 并自动创建 release。
+
+## 3. 版本与 tag
+
+- 发布版本由 tag 决定：`git tag v2.4.5 && git push origin v2.4.5`。
+- CI 把 tag 去掉前缀 `v` 注入 `-PAPP_VERSION_NAME`，`versionCode = 100000 + GITHUB_RUN_NUMBER`（`V2rayNG/app/build.gradle.kts` 的 `defaultConfig` 支持这两个属性）。
+- `versionName` 必须是纯数字点分（如 `2.4.5`）。App 内 `UpdateCheckerManager.compareVersions()` 直接 `toInt()` 解析，出现字母或后缀会崩溃。
+- 禁止移动、重写或强推已发布 tag。
+
+## 4. App 内更新通道
+
+- 更新检查：`AppConfig.APP_API_URL` = `https://api.github.com/repos/303562915/v3ray/releases`。
+- 下载安装：`handler/AppUpdateManager.kt` 下载 release APK 到 `cacheDir/update/`，经 `${applicationId}.cache` FileProvider 交给系统安装器；需要 `REQUEST_INSTALL_PACKAGES` 权限（已在 Manifest 声明）。
+- release 资产名必须形如 `v3ray_<version>_<abi>.apk`，且**必须包含 ABI 名**（`arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`）或 `universal`；`UpdateCheckerManager.getDownloadUrl()` 依赖文件名匹配，改名会导致更新下载 404。
+- 切换分发渠道只改三个常量：`AppConfig.APP_REPO_OWNER`、`APP_REPO_NAME`、`APP_REPO_BRANCH`。
+
+## 5. 签名
+
+- CI 需要四个 secrets：`APP_KEYSTORE_BASE64`、`APP_KEYSTORE_PASSWORD`、`APP_KEY_ALIAS`、`APP_KEY_PASSWORD`。
+- 首次配置运行一次 `pwsh tools/gen-keystore.ps1 -Repo 303562915/v3ray`，证书与口令落在 `signing/`（已被 .gitignore 忽略，禁止提交）。
+- 缺少 secrets 时 CI 只构建 debug 签名 APK，且**不发布 release**——这种包不能用于自动更新（证书不固定会导致安装冲突）。
+- 换证书 = 已安装用户无法覆盖升级。要换必须先规划迁移路径，不可随手重生成。
+
+## 6. 原生依赖
+
+- `V2rayNG/app/libs/libv2ray.aar` 由 CI 按 `AndroidLibXrayLite` 子模块 gitlink 的 tag 从 `2dust/AndroidLibXrayLite` release 下载。
+- `libhev-socks5-tunnel.so` / `libhevsockstun.so` 由 `compile-hevtun.sh` + NDK 30 在 CI 编译。
+- 这两类产物均不得提交；本地手工放入的副本只用于 IDE 索引。
+
+## 7. 上游同步
+
+- 同步上游：`git fetch upstream master` 后 merge 到本地分支，冲突时保留第 1–6 节的分发改动（`AppConfig` 的 URL 段、`CheckUpdateViewModel`/`CheckUpdateActivity` 的下载流程、`AppUpdateManager`、`build.yml`、`tools/`）。
+- 与上游代码同名的资源键、`BuildConfig.DISTRIBUTION` 分支、`fdroid` flavor 逻辑保持上游行为，只在确实影响本项目分发时改动。
+
+LOCAL INSTRUCTIONS - END
+
 ## Scope and precedence
 
 This file applies to the entire repository. Read the applicable scoped guide before editing any
