@@ -19,12 +19,10 @@ import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.helper.MessageHelper
-import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.helper.MessageHelper.rememberMmkvBool
-import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.helper.MessageHelper.rememberMmkvString
+import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
+import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
