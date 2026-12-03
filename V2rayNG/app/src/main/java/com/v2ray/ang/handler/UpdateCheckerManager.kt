@@ -44,40 +44,16 @@ object UpdateCheckerManager {
                 return@withContext checkGitHub(includePreRelease = true)
             }
 
-            // Stable channel: GitHub releases first, manifest only when the API is unreachable.
-            // When both answer for the same version the image-bed route is put in front, so the
-            // package is downloaded from the mirror by default and GitHub is only a fallback.
-            val stable = runCatching { preferMirror(checkGitHub(includePreRelease = false)) }.getOrNull()
+            // Stable channel: the GitHub releases API. Image-bed mirroring only applies to the
+            // rolling dev channel, because a dev manifest reuses the stable version name and must
+            // never be offered as the target of a stable update.
+            val stable = runCatching { checkGitHub(includePreRelease = false) }.getOrNull()
             if (stable != null) return@withContext stable
 
             val manifest = fetchManifest()
             if (manifest != null) return@withContext fromManifest(manifest)
             throw IllegalStateException("No update source responded")
         }
-    }
-
-    /**
-     * Put the image-bed route in front of a GitHub-resolved result.
-     *
-     * Only applies when the manifest describes the same version, so a stale manifest can never
-     * point at an older or mismatched package.
-     */
-    private fun preferMirror(result: CheckUpdateResult): CheckUpdateResult {
-        if (!result.hasUpdate) return result
-        val version = result.latestVersion ?: return result
-        val manifest = fetchManifest() ?: return result
-        if (normalizeVersion(manifest.version) != version) return result
-
-        val fileName = pickFile(manifest, Build.SUPPORTED_ABIS.firstOrNull().orEmpty()) ?: return result
-        val mirrorRoutes = buildRoutes(manifest, fileName)
-        if (mirrorRoutes.isEmpty()) return result
-
-        val merged = (mirrorRoutes + result.downloadUrls).distinctBy { it.url }
-        return result.copy(
-            downloadUrl = merged.first().url,
-            downloadUrls = merged,
-            source = merged.first().channel,
-        )
     }
 
     /**
@@ -106,18 +82,19 @@ object UpdateCheckerManager {
         val version = normalizeVersion(manifest.version)
         if (version.isEmpty()) return CheckUpdateResult(hasUpdate = false)
 
-        val fileName = pickFile(manifest, Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
-        val routes = buildRoutes(manifest, fileName)
+        val picked = pickFile(manifest, Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
+        val routes = buildRoutes(manifest, picked?.second)
         if (routes.isEmpty()) {
             LogUtil.w(AppConfig.TAG, "Update manifest has no usable download route")
             return CheckUpdateResult(hasUpdate = false)
         }
 
-        // The dev channel keeps the release version name and only bumps the versionCode, so the
-        // code is the authority when the manifest carries one. Falling back to the name keeps a
-        // hand-written manifest working.
-        val isNewer = if (manifest.versionCode > 0 && BuildConfig.VERSION_CODE > 0) {
-            manifest.versionCode > BuildConfig.VERSION_CODE
+        // The Gradle ABI split rewrites versionCode per split, so the per-ABI value from the
+        // manifest is the only one comparable with what this installation reports. When the
+        // manifest predates that field, fall back to the version name.
+        val targetCode = picked?.let { manifest.versionCodes[it.first] } ?: 0
+        val isNewer = if (targetCode > 0) {
+            targetCode > BuildConfig.VERSION_CODE
         } else {
             compareVersions(version, BuildConfig.VERSION_NAME) > 0
         }
@@ -143,14 +120,18 @@ object UpdateCheckerManager {
     /**
      * Pick the asset for this device: exact ABI, then `universal`, then any file the manifest
      * listed, so an uncommon ABI still gets an installable package.
+     *
+     * @return the manifest ABI key and the file name it maps to.
      */
-    private fun pickFile(manifest: UpdateManifest, abi: String): String? {
+    private fun pickFile(manifest: UpdateManifest, abi: String): Pair<String, String>? {
         val files = manifest.files
         if (files.isEmpty()) return null
-        return files[abi]
-            ?: files["universal"]
-            ?: files.entries.firstOrNull { abi.isNotBlank() && it.key.contains(abi, ignoreCase = true) }?.value
-            ?: files.values.firstOrNull()
+        files[abi]?.let { return abi to it }
+        files["universal"]?.let { return "universal" to it }
+        files.entries.firstOrNull { abi.isNotBlank() && it.key.contains(abi, ignoreCase = true) }
+            ?.let { return it.key to it.value }
+        val first = files.entries.firstOrNull() ?: return null
+        return first.key to first.value
     }
 
     private fun buildRoutes(manifest: UpdateManifest, fileName: String?): List<UpdateRoute> {

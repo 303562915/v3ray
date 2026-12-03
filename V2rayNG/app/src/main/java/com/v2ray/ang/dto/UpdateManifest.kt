@@ -13,6 +13,12 @@ import com.google.gson.annotations.SerializedName
  * @param versionCode Android versionCode of that build.
  * @param tag git tag (or `dev`) the build came from, used for release page links.
  * @param files ABI to file name, e.g. `arm64-v8a` to `v3ray_2.4.10_arm64-v8a.apk`.
+ * @param versionCodes ABI to the versionCode actually written into that APK.
+ *
+ *   The Gradle ABI-split config rewrites `versionCode` per split, so the injected
+ *   `APP_VERSION_CODE` is not what the installed package reports. This map carries the real value
+ *   read back from each APK, which is the only number that can be compared with
+ *   `BuildConfig.VERSION_CODE` on the device.
  * @param sources ordered download roots; the image bed is listed first.
  * @param sha256 file name to SHA-256 hex, for integrity checks and CI verification.
  */
@@ -29,6 +35,8 @@ data class UpdateManifest(
     val notes: String? = null,
     @SerializedName("files")
     val files: Map<String, String> = emptyMap(),
+    @SerializedName("versionCodes")
+    val versionCodes: Map<String, Int> = emptyMap(),
     @SerializedName("sources")
     val sources: List<UpdateSource> = emptyList(),
     @SerializedName("sha256")
