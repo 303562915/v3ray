@@ -99,6 +99,9 @@ object AppConfig {
     const val RELEASE_UI_OFF = "off"
     const val RELEASE_UI_FINISH = "finish"
     const val RELEASE_UI_EXIT = "exit"
+
+    /** When the system kills the core process, let Android bring the service back. */
+    const val PREF_KERNEL_AUTO_RESTORE = "pref_kernel_auto_restore"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
@@ -252,6 +255,8 @@ object AppConfig {
     const val MSG_STATE_STOP = 4
     const val MSG_STATE_STOP_SUCCESS = 41
     const val MSG_STATE_RESTART = 5
+    /** Flips the core between running and stopped; the daemon resolves the current state. */
+    const val MSG_STATE_TOGGLE = 13
     const val MSG_MEASURE_DELAY = 6
     const val MSG_MEASURE_DELAY_RESULT = 61
     const val MSG_MEASURE_DELAY_CANCEL = 62

@@ -19,8 +19,11 @@ import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
-import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
+import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.helper.MessageHelper.rememberMmkvBool
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.helper.MessageHelper.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -701,6 +704,19 @@ fun AdvancedSettingsPage(
 ) {
     val context = LocalContext.current
     PreferenceGroupHeader(title = stringResource(R.string.settings_group_advanced))
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_qu_switch_24dp),
+        title = stringResource(R.string.title_kernel_toggle),
+        subtitle = stringResource(R.string.summary_kernel_toggle),
+        onClick = { MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "") }
+    )
+    var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
+    SettingsSwitchItem(
+        title = stringResource(R.string.title_kernel_auto_restore),
+        summary = stringResource(R.string.summary_kernel_auto_restore),
+        checked = kernelAutoRestore,
+        onCheckedChange = { kernelAutoRestore = it }
+    )
 
     var releaseUiMode by remember {
         mutableStateOf(

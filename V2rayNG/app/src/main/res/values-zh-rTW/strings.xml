@@ -219,6 +219,10 @@
     <string name="title_battery_optimization">背景保活（電池最佳化）</string>
     <string name="summary_battery_optimization">允許 v3ray 在介面被滑掉後繼續執行核心。</string>
     <string name="settings_group_advanced">進階</string>
+    <string name="title_kernel_toggle">啟動 / 停止核心</string>
+    <string name="summary_kernel_toggle">與下拉快捷開關相同的一次切換，由核心進程判斷目前該啟動還是停止。</string>
+    <string name="title_kernel_auto_restore">被系統結束後自動恢復核心</string>
+    <string name="summary_kernel_auto_restore">關閉後，系統清理背景時不會再自動拉起核心。</string>
     <string name="title_advanced_settings">進階設定</string>
     <string name="title_advanced">進階</string>
     <string name="title_core_settings">核心設定</string>

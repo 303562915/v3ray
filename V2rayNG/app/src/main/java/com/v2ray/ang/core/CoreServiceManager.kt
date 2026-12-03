@@ -499,6 +499,17 @@ object CoreServiceManager {
                     serviceControl.stopService()
                 }
 
+                AppConfig.MSG_STATE_TOGGLE -> {
+                    // The tile asks for a flip instead of deciding by its own possibly stale state.
+                    if (isRunning()) {
+                        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Toggle -> stop")
+                        serviceControl.stopService()
+                    } else {
+                        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Toggle -> start")
+                        LauncherManager.startService(serviceControl.getService())
+                    }
+                }
+
                 AppConfig.MSG_STATE_RESTART -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Restart service")
                     // The UI and daemon run in separate processes, so acknowledge the active

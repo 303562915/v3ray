@@ -219,6 +219,10 @@
     <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
     <string name="summary_battery_optimization">اجازه بده v3ray هسته ن پس از بستن برنامه فعال نگه داره.</string>
     <string name="settings_group_advanced">پیشرفته</string>
+    <string name="title_kernel_toggle">شروع / توقف هسته</string>
+    <string name="summary_kernel_toggle">همو کلید میان‌بر؛ جهت ن فرآیند هسته تعیین می‌کنه.</string>
+    <string name="title_kernel_auto_restore">بازیابی هسته پس از تموم شدن توسط سیستم</string>
+    <string name="summary_kernel_auto_restore">خاموش کنی، اندروید هسته ن پس از پاک‌سازی پس‌زمینه بالا نمياره.</string>
     <string name="title_advanced_settings">تنظیمات پیشرفته</string>
     <string name="title_advanced">سامووا پؽش رئڌه</string>
     <string name="title_core_settings">سامووا هسته</string>

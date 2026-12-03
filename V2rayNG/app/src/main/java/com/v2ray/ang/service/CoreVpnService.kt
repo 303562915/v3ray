@@ -94,7 +94,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             return START_NOT_STICKY
         }
         startService()
-        return START_STICKY
+        return if (SettingsManager.isKernelAutoRestoreEnabled()) START_STICKY else START_NOT_STICKY
     }
 
     override fun getService(): Service {

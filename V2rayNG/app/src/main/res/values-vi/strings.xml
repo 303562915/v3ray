@@ -219,6 +219,10 @@
     <string name="title_battery_optimization">Giữ chạy nền (tối ưu pin)</string>
     <string name="summary_battery_optimization">Cho phép v3ray tiếp tục chạy nhân sau khi vuốt bỏ giao diện.</string>
     <string name="settings_group_advanced">Nâng cao</string>
+    <string name="title_kernel_toggle">Khởi động / dừng nhân</string>
+    <string name="summary_kernel_toggle">Cùng một lệnh chuyển đổi như ô tiện ích; tiến trình nhân tự quyết định chiều.</string>
+    <string name="title_kernel_auto_restore">Tự khôi phục nhân sau khi bị hệ thống kết thúc</string>
+    <string name="summary_kernel_auto_restore">Tắt để Android không tự bật lại nhân khi dọn ứng dụng nền.</string>
     <string name="title_advanced_settings">Cài đặt nâng cao</string>
     <string name="title_advanced">Cài đặt nâng cao</string>
     <string name="title_core_settings">Cài đặt lõi</string>

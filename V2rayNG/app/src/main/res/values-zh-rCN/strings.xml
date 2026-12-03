@@ -219,6 +219,10 @@
     <string name="title_battery_optimization">后台保活（电池优化）</string>
     <string name="summary_battery_optimization">允许 v3ray 在界面被划掉后继续运行内核。</string>
     <string name="settings_group_advanced">高级</string>
+    <string name="title_kernel_toggle">启动 / 停止内核</string>
+    <string name="summary_kernel_toggle">与下拉快捷开关相同的一次切换，由内核进程判断当前该启动还是停止。</string>
+    <string name="title_kernel_auto_restore">被系统结束后自动恢复内核</string>
+    <string name="summary_kernel_auto_restore">关闭后，系统清理后台时不会再自动拉起内核。</string>
     <string name="title_advanced_settings">高级设置</string>
     <string name="title_advanced">进阶设置</string>
     <string name="title_core_settings">核心设置</string>

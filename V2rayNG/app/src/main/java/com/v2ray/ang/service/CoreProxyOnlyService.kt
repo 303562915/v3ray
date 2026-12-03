@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.handler.AppLocaleManager
@@ -35,7 +36,7 @@ class CoreProxyOnlyService : Service(), ServiceControl {
 
         if (CoreServiceManager.isRunning()) {
             LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Core is already running")
-            return START_STICKY
+            return if (SettingsManager.isKernelAutoRestoreEnabled()) START_STICKY else START_NOT_STICKY
         }
 
         if (!CoreServiceManager.startCoreLoop(null)) {
@@ -44,7 +45,7 @@ class CoreProxyOnlyService : Service(), ServiceControl {
             return START_NOT_STICKY
         }
 
-        return START_STICKY
+        return if (SettingsManager.isKernelAutoRestoreEnabled()) START_STICKY else START_NOT_STICKY
     }
 
     /**

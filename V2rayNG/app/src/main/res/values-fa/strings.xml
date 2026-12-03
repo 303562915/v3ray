@@ -219,6 +219,10 @@
     <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
     <string name="summary_battery_optimization">اجازه بده v3ray هسته را پس از بستن برنامه فعال نگه دارد.</string>
     <string name="settings_group_advanced">پیشرفته</string>
+    <string name="title_kernel_toggle">شروع / توقف هسته</string>
+    <string name="summary_kernel_toggle">همان کلید میان‌بر؛ جهت را فرآیند هسته تعیین می‌کند.</string>
+    <string name="title_kernel_auto_restore">بازیابی هسته پس از پایان توسط سیستم</string>
+    <string name="summary_kernel_auto_restore">با خاموش کردن، اندروید هسته را پس از پاک‌سازی پس‌زمینه بالا نمی‌آورد.</string>
     <string name="title_advanced_settings">تنظیمات پیشرفته</string>
     <string name="title_advanced">تنظیمات پیشرفته</string>
     <string name="title_core_settings">تنظیمات هسته</string>

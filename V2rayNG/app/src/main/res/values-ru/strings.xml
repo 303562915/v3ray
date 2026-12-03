@@ -219,6 +219,10 @@
     <string name="title_battery_optimization">Работа в фоне (оптимизация батареи)</string>
     <string name="summary_battery_optimization">Разрешить v3ray держать ядро запущенным после закрытия интерфейса.</string>
     <string name="settings_group_advanced">Дополнительно</string>
+    <string name="title_kernel_toggle">Запустить / остановить ядро</string>
+    <string name="summary_kernel_toggle">Тот же переключатель, что и в шторке; направление определяет процесс ядра.</string>
+    <string name="title_kernel_auto_restore">Восстанавливать ядро после завершения системой</string>
+    <string name="summary_kernel_auto_restore">Выключите, чтобы Android не поднимал ядро при очистке фона.</string>
     <string name="title_advanced_settings">Дополнительные настройки</string>
     <string name="title_advanced">Расширенные настройки</string>
     <string name="title_core_settings">Настройки ядра</string>

@@ -79,15 +79,9 @@ class QSTileService : TileService() {
      */
     override fun onClick() {
         super.onClick()
-        when (qsTile.state) {
-            Tile.STATE_INACTIVE -> {
-                LauncherManager.startServiceFromToggle(this)
-            }
-
-            Tile.STATE_ACTIVE -> {
-                LauncherManager.stopService(this)
-            }
-        }
+        // The daemon owns the real running state; the tile copy can lag a broadcast behind, and a
+        // stale state used to turn a "stop" tap into another start.
+        MessageHelper.sendMsg2Service(this, AppConfig.MSG_STATE_TOGGLE, "")
     }
 
     private var mMsgReceive: BroadcastReceiver? = null
