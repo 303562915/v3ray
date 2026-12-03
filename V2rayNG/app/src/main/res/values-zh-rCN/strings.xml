@@ -624,6 +624,9 @@
         <item>7</item>
         <item>8</item>
     </string-array>
+    <!-- Bottom navigation labels -->
+    <string name="menu_nodes">节点</string>
+    <string name="title_more_entry_points">更多</string>
     <!-- Self-hosted in-app update flow -->
     <string name="update_downloading">正在下载更新… %1$d%%</string>
     <string name="update_retry">重试</string>

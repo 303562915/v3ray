@@ -1,19 +1,21 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,22 +30,36 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.vm.MainViewModel
+import com.v2ray.ang.ui.mobile.RoutingEditActivity
+import com.v2ray.ang.ui.mobile.RoutingSettingScreen
+import com.v2ray.ang.ui.mobile.SettingsScreen
+import com.v2ray.ang.ui.mobile.SubEditActivity
+import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.vm.MainViewModel
+import com.v2ray.ang.vm.RoutingSettingsViewModel
+import com.v2ray.ang.vm.SettingsViewModel
+import com.v2ray.ang.vm.SubscriptionsViewModel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel,
@@ -60,12 +76,30 @@ fun MainScreen(
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
+    val context = LocalContext.current
     val isDarkTheme = LocalDarkTheme.current
-    // Source captured by the floating bar's glass effect.
+    // Source captured by the floating bars' glass effect.
     val hazeState = rememberHazeState()
     val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Nodes.ordinal) }
+    val currentTab = MainTab.entries.getOrElse(selectedTab) { MainTab.Nodes }
+
+    val settingsViewModel: SettingsViewModel = viewModel()
+    val subscriptionsViewModel: SubscriptionsViewModel = viewModel()
+    val routingViewModel: RoutingSettingsViewModel = viewModel()
+    val subscriptionsLoading by subscriptionsViewModel.isLoading.collectAsStateWithLifecycle()
+
+    LaunchedEffect(currentTab) {
+        when (currentTab) {
+            MainTab.Subscriptions -> subscriptionsViewModel.reload()
+            MainTab.Routing -> routingViewModel.reload()
+            MainTab.Settings -> settingsViewModel.refreshSystemVpnSettingsAvailability()
+            MainTab.Nodes -> Unit
+        }
+    }
+
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchQuery = uiState.searchQuery
     var showDelAllConfirm by remember { mutableStateOf(false) }
@@ -100,8 +134,9 @@ fun MainScreen(
     }
 
     val latestGroups by rememberUpdatedState(groups)
-    // Height of the floating connection bar, so the server lists can scroll clear of it.
+    // Height of the floating connection bar and the navigation bar, so the lists can scroll clear.
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+    var navBarHeightPx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
@@ -153,21 +188,10 @@ fun MainScreen(
         )
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            MainDrawerContent(
-                drawerState = drawerState,
-                onNavigate = { route ->
-                    scope.launch { drawerState.close() }
-                    onNavigate(route)
-                }
-            )
-        }
-    ) {
-        Scaffold(
-            contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
-            topBar = {
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            if (currentTab == MainTab.Nodes) {
                 MainTopBar(
                     isLoading = isLoading,
                     showSearch = showSearch,
@@ -178,7 +202,7 @@ fun MainScreen(
                         showSearch = false
                     },
                     onSearchToggle = { show: Boolean -> showSearch = show },
-                    onMenuClick = { scope.launch { drawerState.open() } },
+                    onMenuClick = { selectedTab = MainTab.Settings.ordinal },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {
@@ -195,76 +219,174 @@ fun MainScreen(
                         }
                     }
                 )
-            },
-            floatingActionButton = {},
-        ) { innerPadding ->
-            val layoutDirection = LocalLayoutDirection.current
-            val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
-
-            Box(Modifier.fillMaxSize()) {
-            if (groups.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // No bottom padding: the lists run behind the floating connection bar.
-                        .padding(
-                            start = innerPadding.calculateStartPadding(layoutDirection),
-                            top = innerPadding.calculateTopPadding(),
-                            end = innerPadding.calculateEndPadding(layoutDirection)
-                        )
-                        .hazeSource(hazeState)
-                ) {
-                    if (groups.size > 1) {
-                        GroupTabBar(
-                            groups = groups,
-                            selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
-                            mainViewModel = mainViewModel,
-                            onTabClick = { targetIndex ->
-                                scope.launch {
-                                    pagerState.navigateToPageOptimized(
-                                        targetPage = targetIndex,
-                                        animateAdjacentPage = true
-                                    )
-                                }
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(currentTab.labelRes)) },
+                    actions = {
+                        if (currentTab == MainTab.Subscriptions) {
+                            IconButton(onClick = {
+                                context.startActivity(Intent(context, SubEditActivity::class.java))
+                            }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_add_24dp),
+                                    contentDescription = stringResource(R.string.acc_add_subscription)
+                                )
                             }
-                        )
+                            IconButton(onClick = { subscriptionsViewModel.updateSubscriptions() }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_restore_24dp),
+                                    contentDescription = stringResource(R.string.acc_update_subscriptions)
+                                )
+                            }
+                        }
+                        if (currentTab == MainTab.Routing) {
+                            IconButton(onClick = {
+                                context.startActivity(Intent(context, RoutingEditActivity::class.java))
+                            }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_add_24dp),
+                                    contentDescription = stringResource(R.string.acc_add_rule)
+                                )
+                            }
+                        }
                     }
+                )
+            }
+        },
+        floatingActionButton = {},
+    ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
+        val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
 
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = true,
-                        beyondViewportPageCount = 1,
-                        key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-                    ) { page ->
-                        val group = groups.getOrNull(page) ?: return@HorizontalPager
+        Box(Modifier.fillMaxSize()) {
+            when (currentTab) {
+                MainTab.Nodes -> {
+                    if (groups.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = innerPadding.calculateStartPadding(layoutDirection),
+                                    top = innerPadding.calculateTopPadding(),
+                                    end = innerPadding.calculateEndPadding(layoutDirection)
+                                )
+                                .hazeSource(hazeState)
+                        ) {
+                            if (groups.size > 1) {
+                                GroupTabBar(
+                                    groups = groups,
+                                    selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
+                                    mainViewModel = mainViewModel,
+                                    onTabClick = { targetIndex ->
+                                        scope.launch {
+                                            pagerState.navigateToPageOptimized(
+                                                targetPage = targetIndex,
+                                                animateAdjacentPage = true
+                                            )
+                                        }
+                                    }
+                                )
+                            }
 
-                        GroupPagerPage(
-                            groupId = group.id,
-                            mainViewModel = mainViewModel,
-                            selectedGuid = selectedGuid,
-                            locateTarget = uiState.locateTarget,
-                            doubleColumnDisplay = doubleColumnDisplay,
-                            searchQuery = searchQuery,
-                            onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                            onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
-                            onShareServer = { guid, profile ->
-                                shareTarget = Triple(guid, profile, false)
-                            },
-                            onMoreServer = { guid, profile ->
-                                shareTarget = Triple(guid, profile, true)
-                            },
-                            onRemoveServer = removeServer,
-                            contentPadding = PaddingValues(
-                                start = 0.dp,
-                                top = 0.dp,
-                                end = 0.dp,
-                                bottom = bottomBarHeight + 8.dp
-                            )
-                        )
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize(),
+                                userScrollEnabled = true,
+                                beyondViewportPageCount = 1,
+                                key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
+                            ) { page ->
+                                val group = groups.getOrNull(page) ?: return@HorizontalPager
+
+                                GroupPagerPage(
+                                    groupId = group.id,
+                                    mainViewModel = mainViewModel,
+                                    selectedGuid = selectedGuid,
+                                    locateTarget = uiState.locateTarget,
+                                    doubleColumnDisplay = doubleColumnDisplay,
+                                    searchQuery = searchQuery,
+                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                    onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
+                                    onShareServer = { guid, profile ->
+                                        shareTarget = Triple(guid, profile, false)
+                                    },
+                                    onMoreServer = { guid, profile ->
+                                        shareTarget = Triple(guid, profile, true)
+                                    },
+                                    onRemoveServer = removeServer,
+                                    contentPadding = PaddingValues(
+                                        start = 0.dp,
+                                        top = 0.dp,
+                                        end = 0.dp,
+                                        bottom = bottomBarHeight + navBarHeight + 8.dp
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
+
+                MainTab.Subscriptions -> {
+                    SubSettingScreen(
+                        viewModel = subscriptionsViewModel,
+                        isLoading = subscriptionsLoading,
+                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                        onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
+                        onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
+                        onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
+                        onEditSub = { subId ->
+                            context.startActivity(
+                                Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
+                            )
+                        },
+                        onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
+                        onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
+                        onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
+                        embedded = true
+                    )
+                }
+
+                MainTab.Routing -> {
+                    RoutingSettingScreen(
+                        viewModel = routingViewModel,
+                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                        onAddRule = { context.startActivity(Intent(context, RoutingEditActivity::class.java)) },
+                        onEditRule = { position ->
+                            context.startActivity(
+                                Intent(context, RoutingEditActivity::class.java).putExtra("position", position)
+                            )
+                        },
+                        onDomainStrategySelected = { value -> routingViewModel.setDomainStrategy(value) },
+                        onImportPredefined = { type -> routingViewModel.importPredefined(type) },
+                        onImportClipboard = { routingViewModel.importFromClipboard() },
+                        onImportQRcode = {},
+                        onExportClipboard = { routingViewModel.exportToClipboard() },
+                        embedded = true
+                    )
+                }
+
+                MainTab.Settings -> {
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                        onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
+                        onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
+                        embedded = true
+                    )
+                }
             }
+
+            MainNavigationBar(
+                selectedTab = currentTab,
+                onTabSelected = { tab -> selectedTab = tab.ordinal },
+                hazeState = hazeState,
+                glassEnabled = glassBottomBar,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { navBarHeightPx = it.height }
+            )
+
+            if (currentTab == MainTab.Nodes) {
                 MainBottomBar(
                     displayText = displayText,
                     isRunning = isRunning,
@@ -272,6 +394,7 @@ fun MainScreen(
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .padding(bottom = navBarHeight)
                         .onSizeChanged { bottomBarHeightPx = it.height },
                     hazeState = hazeState,
                     glassEnabled = glassBottomBar

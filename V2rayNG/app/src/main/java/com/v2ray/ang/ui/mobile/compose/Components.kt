@@ -67,6 +67,7 @@ fun AppTopBar(
     title: String,
     onBackClick: () -> Unit,
     isLoading: Boolean = false,
+    visible: Boolean = true,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -75,6 +76,8 @@ fun AppTopBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
+    // A screen embedded as a bottom-navigation tab keeps the bar of its host, not its own.
+    if (!visible) return
     Column {
         TopAppBar(
             title = {

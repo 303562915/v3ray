@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -21,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -82,9 +85,11 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBackClick: () -> Unit,
     onModeHelpClicked: () -> Unit,
-    onSystemVpnSettingsClicked: () -> Unit
+    onSystemVpnSettingsClicked: () -> Unit,
+    embedded: Boolean = false
 ) {
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
     var uiSettingsExpanded by rememberSaveable { mutableStateOf(true) }
@@ -95,6 +100,7 @@ fun SettingsScreen(
     var observatorySettingsExpanded by rememberSaveable { mutableStateOf(false) }
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(true) }
     var modeSettingsExpanded by rememberSaveable { mutableStateOf(true) }
+    var moreSectionsExpanded by rememberSaveable { mutableStateOf(false) }
 
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, false)
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
@@ -213,11 +219,13 @@ fun SettingsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_settings),
-                onBackClick = onBackClick,
-                isLoading = isLoading
-            )
+            if (!embedded) {
+                AppTopBar(
+                    title = stringResource(R.string.title_settings),
+                    onBackClick = onBackClick,
+                    isLoading = isLoading
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -754,6 +762,44 @@ fun SettingsScreen(
                             lanSharing = newValue
                         }
                     }
+                )
+            }
+
+            CollapsiblePreferenceGroupHeader(
+                title = stringResource(R.string.title_more_entry_points),
+                expanded = moreSectionsExpanded,
+                onExpandedChange = { moreSectionsExpanded = it }
+            )
+            if (moreSectionsExpanded) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_per_apps_24dp),
+                    title = stringResource(R.string.per_app_proxy_settings),
+                    onClick = { context.startActivity(Intent(context, PerAppProxyActivity::class.java)) }
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_file_24dp),
+                    title = stringResource(R.string.title_user_asset_setting),
+                    onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_backup_24dp),
+                    title = stringResource(R.string.title_configuration_backup_restore),
+                    onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) }
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_logcat_24dp),
+                    title = stringResource(R.string.title_logcat),
+                    onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) }
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_check_update_24dp),
+                    title = stringResource(R.string.update_check_for_update),
+                    onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) }
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_about_24dp),
+                    title = stringResource(R.string.title_about),
+                    onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
                 )
             }
 

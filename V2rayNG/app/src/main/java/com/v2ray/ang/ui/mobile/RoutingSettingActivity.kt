@@ -120,7 +120,8 @@ fun RoutingSettingScreen(
     onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
     onImportQRcode: () -> Unit,
-    onExportClipboard: () -> Unit
+    onExportClipboard: () -> Unit,
+    embedded: Boolean = false
 ) {
     val rulesets by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -144,6 +145,7 @@ fun RoutingSettingScreen(
                 title = stringResource(R.string.routing_settings_title),
                 onBackClick = onBackClick,
                 isLoading = isLoading,
+                visible = !embedded,
                 actions = {
                     IconButton(onClick = onAddRule) {
                         Icon(

@@ -628,6 +628,9 @@
         <item>7</item>
         <item>8</item>
     </string-array>
+    <!-- Bottom navigation labels -->
+    <string name="menu_nodes">Nodes</string>
+    <string name="title_more_entry_points">More</string>
     <!-- Self-hosted in-app update flow -->
     <string name="update_downloading">Downloading update… %1$d%%</string>
     <string name="update_retry">Retry</string>
