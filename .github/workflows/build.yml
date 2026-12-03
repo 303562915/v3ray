@@ -123,8 +123,11 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION_NAME="${GITHUB_REF_NAME#v}"
           else
-            # Same version as the checked-in default; only the code increases per build.
-            VERSION_NAME=$(grep -oP '\?: "\K[0-9]+(\.[0-9]+)+' V2rayNG/app/build.gradle.kts | head -1)
+            # A branch build keeps the checked-in base and appends the run number, so every dev
+            # build has a distinct four part version instead of repeating the base version. The
+            # client compares versions segment by segment, so 2.4.4.N still sorts below 2.4.11.
+            BASE_VERSION=$(grep -oP '\?: "\K[0-9]+(\.[0-9]+)+' V2rayNG/app/build.gradle.kts | head -1)
+            VERSION_NAME="${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
           fi
           if [[ ! "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
             echo "Invalid version name: $VERSION_NAME" >&2
@@ -284,6 +287,11 @@ jobs:
           tag="${APP_UPDATE_DEV_TAG}"
           notes="dev build ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:8} · ${VERSION_NAME} (${VERSION_CODE})"
           if gh release view "$tag" >/dev/null 2>&1; then
+            # Asset names carry the version, so a new build would otherwise leave the previous
+            # set behind. Clear the old assets first to keep one build per dev release.
+            gh release view "$tag" --json assets --jq '.assets[].name' | while read -r asset; do
+              gh release delete-asset "$tag" "$asset" --yes >/dev/null 2>&1 || true
+            done
             gh release upload "$tag" out/*.apk out/update.json --clobber
             gh release edit "$tag" --title "v3ray dev · build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease
           else
