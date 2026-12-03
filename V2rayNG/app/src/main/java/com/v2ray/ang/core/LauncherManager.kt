@@ -95,7 +95,12 @@ object LauncherManager {
 
         SettingsManager.refreshRuntimeSocksPort()
 
-        if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
+        if (InsecureNodeWarning.shouldWarn(
+                config.insecure,
+                config.pinnedCA256,
+                MmkvManager.decodeSettingsBool(AppConfig.PREF_IGNORE_INSECURE_NODE_WARNING, false)
+            )
+        ) {
             context.toastError(R.string.toast_allow_insecure_deprecated)
             Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
         }

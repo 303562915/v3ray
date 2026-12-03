@@ -161,6 +161,7 @@ fun SettingsScreen(
 
     var ipv6Enabled by rememberMmkvBool(AppConfig.PREF_IPV6_ENABLED, false)
     var preferIpv6 by rememberMmkvBool(AppConfig.PREF_PREFER_IPV6, false)
+    var ignoreInsecureNodeWarning by rememberMmkvBool(AppConfig.PREF_IGNORE_INSECURE_NODE_WARNING, false)
     var sniffingEnabled by rememberMmkvBool(AppConfig.PREF_SNIFFING_ENABLED, true)
     var routeOnlyEnabled by rememberMmkvBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)
     var remoteDns by rememberMmkvString(AppConfig.PREF_REMOTE_DNS, "")
@@ -432,6 +433,12 @@ fun SettingsScreen(
                 onExpandedChange = { coreSettingsExpanded = it }
             )
             if (coreSettingsExpanded) {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_ignore_insecure_node_warning),
+                    summary = stringResource(R.string.summary_pref_ignore_insecure_node_warning),
+                    checked = ignoreInsecureNodeWarning,
+                    onCheckedChange = { ignoreInsecureNodeWarning = it }
+                )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_sniffing_enabled),
                     summary = stringResource(R.string.summary_pref_sniffing_enabled),
