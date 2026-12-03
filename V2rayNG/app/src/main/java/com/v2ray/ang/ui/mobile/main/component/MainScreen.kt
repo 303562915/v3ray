@@ -431,6 +431,8 @@ fun MainScreen(
                         onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
                         onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
                         onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
+                        selectedGroupId = uiState.selectedGroupId,
+                        onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
                         embedded = true
                     )
                 }

@@ -3,9 +3,12 @@ package com.v2ray.ang.ui.mobile
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -68,6 +73,20 @@ private enum class SubscriptionShareAction(@StringRes val labelRes: Int) {
 }
 
 private data class SubscriptionDeleteTarget(val guid: String, val name: String)
+
+/** Actions behind a profile card's overflow menu, as Bettbox's profile menu offers them. */
+private enum class SubscriptionMenuAction(
+    @StringRes val labelRes: Int,
+    /** Whether the action needs a source url; a manually added profile has none. */
+    val needsUrl: Boolean
+) {
+    Update(R.string.title_sub_update, true),
+    Share(R.string.acc_share_subscription, true),
+    Edit(R.string.acc_edit, false),
+    Delete(R.string.acc_delete, false),
+}
+
+private data class SubscriptionMenuTarget(val guid: String, val url: String, val name: String)
 
 class SubSettingActivity : BaseComponentActivity() {
     private val viewModel: SubscriptionsViewModel by viewModels()
@@ -117,6 +136,10 @@ fun SubSettingScreen(
     onRemoveSub: (String) -> Unit,
     onShareQRCode: (String) -> Unit,
     onShareClipboard: (String) -> Unit,
+    /** Group id of the profile the app is currently using, marked as the active card. */
+    selectedGroupId: String = "",
+    /** Applies a profile, the same switch the proxy tab's group tabs perform. */
+    onApplyGroup: (String) -> Unit = {},
     embedded: Boolean = false
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
@@ -126,6 +149,8 @@ fun SubSettingScreen(
     val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
 
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    /** Profile whose overflow menu is open; Bettbox-style actions live behind the card's menu. */
+    var menuTarget by remember { mutableStateOf<SubscriptionMenuTarget?>(null) }
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
 
     val lazyListState = rememberLazyListState()
@@ -180,6 +205,9 @@ fun SubSettingScreen(
                         totalText
                     )
                 }
+                val usageRatio = usageInfo
+                    ?.takeIf { it.total > 0L }
+                    ?.let { (it.used.toFloat() / it.total.toFloat()).coerceIn(0f, 1f) }
                 ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
                     ReorderableListItem(
                         scope = this,
@@ -190,35 +218,61 @@ fun SubSettingScreen(
                             url = subCache.subscription.url,
                             enabled = subCache.subscription.enabled,
                             usageText = usageText,
+                            usageRatio = usageRatio,
                             updatedText = Utils.formatTimestamp(subCache.subscription.lastUpdated),
+                            isActive = subCache.guid == selectedGroupId,
+                            onSelect = { onApplyGroup(subCache.guid) },
                             onEnabledChange = { checked ->
                                 val updated = subCache.subscription.copy()
                                 updated.enabled = checked
                                 viewModel.update(subCache.guid, updated)
                             },
-                            onUpdate = {
-                                pendingUpdateSubId = subCache.guid
-                                showUpdateDialog = true
-                            },
-                            onShare = {
-                                shareTarget = Pair(subCache.guid, subCache.subscription.url)
-                            },
-                            onEdit = { onEditSub(subCache.guid) },
-                            onDelete = {
-                                if (confirmRemove) {
-                                    removeTarget = SubscriptionDeleteTarget(
-                                        subCache.guid,
-                                        subCache.subscription.remarks
-                                    )
-                                } else {
-                                    onRemoveSub(subCache.guid)
-                                }
+                            onMenu = {
+                                menuTarget = SubscriptionMenuTarget(
+                                    guid = subCache.guid,
+                                    url = subCache.subscription.url,
+                                    name = subCache.subscription.remarks
+                                )
                             }
                         )
                     }
                 }
             }
+            item(key = "add-subscription") {
+                AddSubscriptionCard(onClick = onAddClick)
+            }
         }
+    }
+
+    menuTarget?.let { target ->
+        val actions = SubscriptionMenuAction.entries.filter {
+            target.url.isNotEmpty() || !it.needsUrl
+        }
+        SelectListDialog(
+            options = actions,
+            optionText = { stringResource(it.labelRes) },
+            onSelected = { action ->
+                menuTarget = null
+                when (action) {
+                    SubscriptionMenuAction.Update -> {
+                        pendingUpdateSubId = target.guid
+                        showUpdateDialog = true
+                    }
+                    SubscriptionMenuAction.Share -> {
+                        shareTarget = Pair(target.guid, target.url)
+                    }
+                    SubscriptionMenuAction.Edit -> onEditSub(target.guid)
+                    SubscriptionMenuAction.Delete -> {
+                        if (confirmRemove) {
+                            removeTarget = SubscriptionDeleteTarget(target.guid, target.name)
+                        } else {
+                            onRemoveSub(target.guid)
+                        }
+                    }
+                }
+            },
+            onDismiss = { menuTarget = null }
+        )
     }
 
     if (shareTarget != null) {
@@ -272,14 +326,16 @@ private val SUB_CARD_MARGIN = 12.dp
 
 /** Half of the gap between two subscription cards; the other half comes from the neighbour. */
 private val SUB_CARD_GAP = 4.dp
+private val SUB_CARD_SHAPE = RoundedCornerShape(20.dp)
 
-/** Corner radius of a subscription card, matching the node cards on the proxy tab. */
-private val SUB_CARD_SHAPE = RoundedCornerShape(18.dp)
+/** Radius of the tile that carries a profile's initial, as Bettbox's profile cards do. */
+private val SUB_CARD_TILE = RoundedCornerShape(14.dp)
 
 /**
- * One subscription group as a card: name and on/off switch on top, the source URL under it, then
- * usage/refresh details with the row's actions grouped at the trailing edge. The layout follows
- * Bettbox's profile card, which puts the switch on the card itself instead of a menu.
+ * One profile as a Bettbox-style card: an initial tile, the name and source url, the on/off switch,
+ * an overflow menu holding update/share/edit/delete, the traffic bar when the provider reports a
+ * quota, and the last update time. Tapping the card applies it, which is why the active profile is
+ * the only one tinted and outlined.
  */
 @Composable
 private fun SubscriptionCard(
@@ -287,35 +343,68 @@ private fun SubscriptionCard(
     url: String,
     enabled: Boolean,
     usageText: String?,
+    usageRatio: Float?,
     updatedText: String,
+    isActive: Boolean,
+    onSelect: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
-    onUpdate: () -> Unit,
-    onShare: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onMenu: () -> Unit,
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SUB_CARD_MARGIN, vertical = SUB_CARD_GAP)
             .clip(SUB_CARD_SHAPE)
             .background(
-                if (enabled) {
-                    MaterialTheme.colorScheme.surfaceContainer
+                if (isActive) {
+                    accent.copy(alpha = 0.14f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
+                    MaterialTheme.colorScheme.surfaceContainer
                 }
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .then(
+                if (isActive) {
+                    Modifier.border(1.dp, accent.copy(alpha = 0.5f), SUB_CARD_SHAPE)
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(onClick = onSelect)
+            .padding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = remarks,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(SUB_CARD_TILE)
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = remarks.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = accent
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = remarks,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (url.isNotEmpty()) {
+                    Text(
+                        text = url,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             Switch(
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
@@ -325,73 +414,79 @@ private fun SubscriptionCard(
                     checkedTrackColor = MaterialTheme.colorScheme.secondary
                 )
             )
+            IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.acc_more),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
-        if (url.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(2.dp))
+        if (usageRatio != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { usageRatio },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = accent,
+                trackColor = accent.copy(alpha = 0.16f)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = url,
+                text = usageText.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (usageText != null) {
-                    Text(
-                        text = usageText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text(
-                    text = updatedText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-            if (url.isNotEmpty()) {
-                SubscriptionCardAction(
-                    iconRes = R.drawable.ic_refresh_24dp,
-                    contentDescription = stringResource(R.string.title_sub_update),
-                    onClick = onUpdate
-                )
-                SubscriptionCardAction(
-                    iconRes = R.drawable.ic_share_24dp,
-                    contentDescription = stringResource(R.string.acc_share_subscription),
-                    onClick = onShare
-                )
-            }
-            SubscriptionCardAction(
-                iconRes = R.drawable.ic_edit_24dp,
-                contentDescription = stringResource(R.string.acc_edit),
-                onClick = onEdit
-            )
-            SubscriptionCardAction(
-                iconRes = R.drawable.ic_delete_24dp,
-                contentDescription = stringResource(R.string.acc_delete),
-                onClick = onDelete
+            Text(
+                text = updatedText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
     }
 }
 
+/** The outlined tile that closes the profile list, standing in for Bettbox's add button. */
 @Composable
-private fun SubscriptionCardAction(
-    @DrawableRes iconRes: Int,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+private fun AddSubscriptionCard(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SUB_CARD_MARGIN, vertical = SUB_CARD_GAP)
+            .clip(SUB_CARD_SHAPE)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = SUB_CARD_SHAPE
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 18.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(
-            painter = painterResource(iconRes),
-            contentDescription = contentDescription,
+            painter = painterResource(R.drawable.ic_add_24dp),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.acc_add_subscription),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }
