@@ -51,11 +51,18 @@ import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 
-/** Bottom navigation destinations, modelled on FlClash's and Bettbox's mobile bars. */
+/**
+ * Bottom navigation destinations, modelled on FlClash's and Bettbox's mobile bars.
+ *
+ * The declaration order is the bar order. Bettbox's own bar reads dashboard → proxies → profiles,
+ * this one keeps the subscription groups in front of the node list because that is the order asked
+ * for here; the node and subscription tabs are otherwise the same pair as Bettbox's proxies and
+ * profiles.
+ */
 enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
     Home(R.drawable.ic_qu_start_24dp, R.string.menu_home),
-    Nodes(R.drawable.ic_qu_switch_24dp, R.string.menu_nodes),
     Subscriptions(R.drawable.ic_subscriptions_24dp, R.string.title_sub_setting),
+    Nodes(R.drawable.ic_qu_switch_24dp, R.string.menu_nodes),
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
 }
 
@@ -63,10 +70,16 @@ enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) 
 private val NAV_HEIGHT = 62.dp
 private val NAV_EDGE_MARGIN = 21.dp
 private val NAV_ICON_SIZE = 26.dp
-private val NAV_GLASS_BLUR = 12.dp
+
+/**
+ * Gaussian radius of the frosted layer. FlClash ships 12 dp for its dock; the extra reach here is
+ * what makes the gaussian read as glass on a phone instead of a flat scrim, since Android's
+ * RenderEffect blur loses contrast faster than Flutter's backdrop filter.
+ */
+private val NAV_GLASS_BLUR = 20.dp
 
 /** Lens refraction strength of the glass rim. */
-private val NAV_LENS = 16.dp
+private val NAV_LENS = 22.dp
 private val NAV_HAIRLINE = 0.7.dp
 
 /** Inner padding of the tab row, insetting every slot from the capsule's rim. */
@@ -137,7 +150,11 @@ fun MainNavigationBar(
                             effects = {
                                 vibrancy()
                                 blur(NAV_GLASS_BLUR.toPx())
-                                lens(NAV_GLASS_BLUR.toPx(), NAV_LENS.toPx())
+                                lens(
+                                    NAV_GLASS_BLUR.toPx(),
+                                    NAV_LENS.toPx(),
+                                    chromaticAberration = true
+                                )
                             },
                             highlight = { Highlight.Default },
                             shadow = { Shadow(radius = 18.dp, alpha = 0.35f) },

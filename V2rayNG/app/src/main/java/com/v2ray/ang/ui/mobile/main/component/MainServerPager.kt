@@ -492,13 +492,22 @@ private fun ServerListItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    testResult,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (testResult.isNotEmpty()) {
+                    val latencyColor = if (row.testDelayMillis < 0L) colorPingRed else colorPing
+                    // A latency chip rather than bare text, matching the pills Bettbox's proxy list
+                    // uses for the same reading.
+                    Text(
+                        text = testResult,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = latencyColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(latencyColor.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
             }
         }
     }

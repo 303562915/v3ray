@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -182,8 +185,12 @@ fun MainScreen(
     val scrollConnection = remember(hideThresholdPx) {
         BarsHideOnScrollConnection(hideThresholdPx) { hidden -> barsHidden = hidden }
     }
+    // A retreating bar slides out by its own measured height, so no strip of glass is left hanging
+    // at the edge. The constant is only the fallback for the frames before the bar reports a size.
+    val navBarHeightDp = with(density) { navBarHeightPx.toDp() }
+    val barsHideShift = if (navBarHeightPx > 0) navBarHeightDp + 24.dp else BARS_HIDE_SHIFT
     val barShift by animateDpAsState(
-        targetValue = if (barsHidden) BARS_HIDE_SHIFT else 0.dp,
+        targetValue = if (barsHidden) barsHideShift else 0.dp,
         animationSpec = tween(durationMillis = 220),
         label = "floatingBarsShift"
     )
@@ -192,6 +199,10 @@ fun MainScreen(
         animationSpec = tween(durationMillis = 160),
         label = "floatingBarsAlpha"
     )
+
+    // A hidden bar must not stay away once the page changes: the top bar's settings shortcut is the
+    // one way to switch tabs while the bars are off screen, and the new tab has to show its bar.
+    LaunchedEffect(currentTab) { barsHidden = false }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
@@ -468,6 +479,45 @@ fun MainScreen(
                     glassEnabled = glassActive,
                     navigationInsets = false
                 )
+
+                // Bettbox keeps its delay test in a thumb-reach button instead of a menu entry; the
+                // node tab gets the same shortcut and shares the floating bars' retreat.
+                SmallFloatingActionButton(
+                    onClick = {
+                        if (uiState.isTesting) {
+                            onAction(MainAction.CancelTesting)
+                        } else {
+                            onAction(MainAction.TestAllServers)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 21.dp, bottom = navBarHeight + bottomBarHeight + 12.dp)
+                        .graphicsLayer {
+                            translationY = barShift.toPx()
+                            alpha = barAlpha
+                        },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (uiState.isTesting) {
+                                R.drawable.ic_qu_stop_24dp
+                            } else {
+                                R.drawable.ic_flash_on_24dp
+                            }
+                        ),
+                        contentDescription = stringResource(
+                            if (uiState.isTesting) {
+                                R.string.action_cancel
+                            } else {
+                                R.string.title_real_ping_all_server
+                            }
+                        )
+                    )
+                }
             }
         }
     }
