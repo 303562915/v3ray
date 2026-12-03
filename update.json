@@ -1,9 +1,9 @@
 {
   "channel": "dev",
   "version": "2.4.4",
-  "versionCode": 100034,
+  "versionCode": 100035,
   "tag": "dev",
-  "notes": "dev build 34 · 8bd7a094\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 35 · a730e42f\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
     "arm64-v8a": "v3ray_2.4.4_arm64-v8a.apk",
     "armeabi-v7a": "v3ray_2.4.4_armeabi-v7a.apk",
@@ -12,11 +12,11 @@
     "x86_64": "v3ray_2.4.4_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100034,
-    "armeabi-v7a": 4100034,
-    "universal": 4100034,
-    "x86": 4100034,
-    "x86_64": 4100034
+    "arm64-v8a": 4100035,
+    "armeabi-v7a": 4100035,
+    "universal": 4100035,
+    "x86": 4100035,
+    "x86_64": 4100035
   },
   "sources": [
     {
@@ -29,10 +29,10 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4_arm64-v8a.apk": "ec9ff8fa0171fe9057c56744cb91fb625fe80085d1e2c9b3c43522971a1f2ff7",
-    "v3ray_2.4.4_armeabi-v7a.apk": "71d9c6c05f32cd69b5a61f3c5292f23d4978e343e15cbe8037639589332c80dd",
-    "v3ray_2.4.4_universal.apk": "efd23c257430780cc80315e8dc2fa0762aa926dbb502d6b86a1e5dc4697a7fe1",
-    "v3ray_2.4.4_x86.apk": "7c8057115800e8866003d22128878d90581911cb1e6ac45a087878667fff2614",
-    "v3ray_2.4.4_x86_64.apk": "6468182967f139fa19c665764f71056f7fcea3da7ddb96ca8e94c3324ead929c"
+    "v3ray_2.4.4_arm64-v8a.apk": "b1bdc6fad1d3ade18a0918270beb7bd5846287f784da02d2edbcbbffb8bdca0c",
+    "v3ray_2.4.4_armeabi-v7a.apk": "dfbf0914514fb536aba090fcb9d5d732cd7cc7773bf6be23c90d8a1a02a40b50",
+    "v3ray_2.4.4_universal.apk": "3e1506cbade4d50e48a997c19721ac28f6986d83f68b4bc317fb10453bc166fb",
+    "v3ray_2.4.4_x86.apk": "3d17c2f7007924ce7e02f213bc0937cc59c54c1cc9b8e234d50c2f6acd0ae5c6",
+    "v3ray_2.4.4_x86_64.apk": "c4ca38850edcc39e2bb26921860f93ebd521e18830cfd383e060d49a6ff17e33"
   }
 }
