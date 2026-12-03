@@ -1,15 +1,14 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +26,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +56,6 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
-import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
@@ -199,6 +198,15 @@ private class ServerRowActions(
     val remove: (String, String) -> Unit,
 )
 
+/** Side margin of a server card, so the list reads as cards rather than full-bleed rows. */
+private val SERVER_CARD_MARGIN = 12.dp
+
+/** Half of the gap between two server cards; the other half comes from the neighbouring card. */
+private val SERVER_CARD_GAP = 4.dp
+
+/** Corner radius of a server card, matching the other rounded surfaces in the app. */
+private val SERVER_CARD_SHAPE = RoundedCornerShape(18.dp)
+
 @Composable
 private fun ServerListPage(
     rows: List<ServerRowUiModel>,
@@ -280,21 +288,16 @@ private fun ServerListPage(
                         reorderableState,
                         key = row.guid
                     ) { isDragging ->
-                        val itemScope = this
-                        // ReorderableItem is a Box, so a bare divider would be drawn over the top of the
-                        // row (including the first one); the Column puts it below the row instead.
-                        Column {
-                            ReorderableListItem(
-                                scope = itemScope,
-                                isDragging = isDragging
-                            ) {
-                                ServerItemRow(
-                                    row = row,
-                                    isSelected = row.guid == selectedGuid,
-                                    actions = actions
-                                )
-                            }
-                            ItemDivider()
+                        // Each card carries its own margin, so no divider is needed between them.
+                        ReorderableListItem(
+                            scope = this,
+                            isDragging = isDragging
+                        ) {
+                            ServerItemRow(
+                                row = row,
+                                isSelected = row.guid == selectedGuid,
+                                actions = actions
+                            )
                         }
                     }
                 } else {
@@ -303,7 +306,6 @@ private fun ServerListPage(
                         isSelected = row.guid == selectedGuid,
                         actions = actions
                     )
-                    ItemDivider()
                 }
             }
         }
@@ -365,15 +367,12 @@ private fun ServerItemColumn(
     doubleColumnDisplay: Boolean,
     actions: ServerRowActions
 ) {
-    Column {
-        ServerListItem(
-            row = row,
-            isSelected = isSelected,
-            doubleColumnDisplay = doubleColumnDisplay,
-            actions = actions
-        )
-        ItemDivider()
-    }
+    ServerListItem(
+        row = row,
+        isSelected = isSelected,
+        doubleColumnDisplay = doubleColumnDisplay,
+        actions = actions
+    )
 }
 
 @Composable
@@ -393,10 +392,28 @@ private fun ServerListItem(
     } else {
         null
     }
+    val cardColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
+            .padding(horizontal = SERVER_CARD_MARGIN, vertical = SERVER_CARD_GAP)
+            .clip(SERVER_CARD_SHAPE)
+            .background(cardColor)
+            .then(
+                if (isSelected) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        shape = SERVER_CARD_SHAPE
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .semantics {
                 if (selectedStateDescription != null) {
                     stateDescription = selectedStateDescription
@@ -404,29 +421,10 @@ private fun ServerListItem(
             }
             .clickable { actions.select(row.guid) }
     ) {
-        Box(
-            Modifier
-                .width(10.dp)
-                .fillMaxHeight()
-        ) {
-            if (isSelected) {
-                Row {
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        Modifier
-                            .width(4.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 10.dp)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                }
-            }
-        }
-
         Column(
             Modifier
                 .weight(1f)
-                .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
