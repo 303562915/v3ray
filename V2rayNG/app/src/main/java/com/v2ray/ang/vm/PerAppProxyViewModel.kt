@@ -82,6 +82,33 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             _perAppProxyEnabled.value = enabled
             MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY, enabled)
         }
+        // Turning the switch on with an empty selection would proxy everything anyway (the VPN
+        // builder ignores an empty set), but the list looked untouched. Pre-select every app that
+        // can reach the network so the switch's effect is visible and only exceptions need ticking.
+        if (enabled && _blacklist.value.isEmpty()) {
+            autofillSelection()
+        }
+    }
+
+    private fun autofillSelection() {
+        launchLoading {
+            try {
+                val packages = withContext(Dispatchers.IO) {
+                    AppManagerUtil.loadInternetPackages(app)
+                }
+                if (packages.isEmpty()) return@launchLoading
+                replaceBlacklist(packages.toSet())
+                appsAll?.let { apps ->
+                    appsAll = sortApps(apps)
+                    _displayedApps.value = applyFilter(currentQuery)
+                }
+                SettingsChangeManager.makeRestartService()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.ANG_PACKAGE, "Failed to pre-select network apps", e)
+            }
+        }
     }
 
     fun setBypassAppsEnabled(enabled: Boolean) {
