@@ -92,9 +92,12 @@ fun MainScreen(
 
     val context = LocalContext.current
     val isDarkTheme = LocalDarkTheme.current
-    // Source captured by the floating bars' glass effect.
-    val backdrop = rememberLayerBackdrop()
+    // Recording the page into a graphics layer is only worth its memory when the glass bars can
+    // actually sample it. With the switch off, or below API 31 where RenderEffect is missing, the
+    // layer is never attached and the screen keeps its plain path.
     val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
+    val glassActive = glassBottomBar && isGlassBackdropSupported()
+    val backdrop = rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Home.ordinal) }
@@ -352,11 +355,11 @@ fun MainScreen(
                 .fillMaxSize()
                 .nestedScroll(scrollConnection)
         ) {
-            // Every tab is captured, so the glass bars refract whatever is behind them on any tab.
+            // Every tab is captured when glass is on, so the bars refract whatever is behind them.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
+                    .then(if (glassActive) Modifier.layerBackdrop(backdrop) else Modifier)
             ) {
                 when (currentTab) {
                 MainTab.Home -> {
@@ -497,7 +500,7 @@ fun MainScreen(
                 selectedTab = currentTab,
                 onTabSelected = { tab -> selectedTab = tab.ordinal },
                 backdrop = backdrop,
-                glassEnabled = glassBottomBar,
+                glassEnabled = glassActive,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
@@ -522,7 +525,7 @@ fun MainScreen(
                         }
                         .onSizeChanged { bottomBarHeightPx = it.height },
                     backdrop = backdrop,
-                    glassEnabled = glassBottomBar,
+                    glassEnabled = glassActive,
                     navigationInsets = false
                 )
             }
