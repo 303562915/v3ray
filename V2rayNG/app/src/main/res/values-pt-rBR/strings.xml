@@ -683,7 +683,7 @@
     <string name="app_policy_enabled_summary">When off the policy is kept but not routed</string>
     <string name="app_policy_apps">Apps</string>
     <string name="app_policy_apps_pick">Select apps</string>
-    <string name="app_policy_all_apps">No app selected: the policy applies to every app</string>
+    <string name="app_policy_all_apps">No app selected: the policy does nothing</string>
     <string name="app_policy_includes">Included policies</string>
     <string name="app_policy_includes_add">Add included policy</string>
     <string name="app_policy_includes_none">No included policies</string>
@@ -695,7 +695,7 @@
     <string name="app_policy_empty_hint">Bind one or more apps to their own outbound, or include other policies to reuse them</string>
     <string name="app_policy_summary_apps">%1$d apps</string>
     <string name="app_policy_summary_includes">%1$d nested</string>
-    <string name="app_policy_runtime_missing">App policies need Xray TUN and route-only sniffing</string>
+    <string name="app_policy_runtime_missing">App policies need VPN mode, Xray TUN and route-only sniffing (Android 10+)</string>
     <string name="app_policy_runtime_missing_hint">Otherwise the core cannot tell which app opened a connection and no policy is applied</string>
     <string name="app_policy_runtime_fix">Switch and restart</string>
     <string name="app_policy_runtime_fix_confirm">Switch to Xray TUN, enable route-only sniffing and restart the service?</string>

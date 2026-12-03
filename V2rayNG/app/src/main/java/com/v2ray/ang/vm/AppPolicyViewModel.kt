@@ -4,6 +4,7 @@ import android.app.Application
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.entities.AppPolicyItem
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,10 +37,8 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         if (enabled) {
             SettingsManager.ensureAppPolicyRuntimeMode()
         }
+        SettingsChangeManager.makeRestartService()
         reload()
-        if (enabled && !_runtimeReady.value) {
-            toast(R.string.app_policy_runtime_missing)
-        }
     }
 
     fun move(fromPosition: Int, toPosition: Int) {
@@ -48,23 +47,20 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         reload()
     }
 
-    fun delete(position: Int) {
-        SettingsManager.removeAppPolicy(position)
-        reload()
-        toastSuccess(R.string.toast_success)
-    }
-
     /**
-     * Switch to the run mode app policies need, then let the running core pick it up.
+     * Switch to the run mode app policies need, then restart the running core once.
      */
     fun applyRuntimeMode() {
         val changed = SettingsManager.ensureAppPolicyRuntimeMode()
         _runtimeReady.value = SettingsManager.canUseAppPolicies()
-        if (changed) {
-            toastSuccess(R.string.app_policy_runtime_switched)
-            LauncherManager.restartService(app)
-        } else {
-            toast(R.string.app_policy_runtime_ok)
+        when {
+            changed -> {
+                toastSuccess(R.string.app_policy_runtime_switched)
+                LauncherManager.restartService(app)
+            }
+            _runtimeReady.value -> toast(R.string.app_policy_runtime_ok)
+            // Root mode, proxy-only mode and Android 9 or lower cannot be fixed by settings.
+            else -> toast(R.string.app_policy_runtime_missing)
         }
     }
 }

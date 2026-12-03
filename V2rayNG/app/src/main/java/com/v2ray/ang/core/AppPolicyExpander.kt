@@ -33,11 +33,15 @@ object AppPolicyExpander {
 
     fun expand(policies: List<AppPolicyItem>): List<ExpandedRule> {
         if (policies.isEmpty()) return emptyList()
-        val byId = policies.filter { it.id.isNotBlank() }.associateBy { it.id }
+        // A decoded policy may carry a null id when the stored JSON predates the field, so read it
+        // through orEmpty() instead of trusting the declared non-null type.
+        val byId = policies.filter { it.id.orEmpty().isNotBlank() }.associateBy { it.id.orEmpty() }
         val result = ArrayList<ExpandedRule>(policies.size)
         policies.filter { it.enabled }.forEach { policy ->
+            val policyId = policy.id.orEmpty()
+            if (policyId.isBlank()) return@forEach
             val chain = ArrayDeque<String>()
-            chain.addLast(policy.id)
+            chain.addLast(policyId)
             expandPolicy(policy, byId, emptyList(), 0, chain, result)
         }
         return result
@@ -64,7 +68,7 @@ object AppPolicyExpander {
         }
         out.add(
             ExpandedRule(
-                policyId = policy.id,
+                policyId = policy.id.orEmpty(),
                 remarks = policy.remarks,
                 packages = packages,
                 domain = policy.domain.cleanList(),

@@ -1,7 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
 import android.content.Intent
-import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,11 +55,6 @@ class AppPolicyActivity : BaseComponentActivity() {
 
     private val viewModel: AppPolicyViewModel by viewModels()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        viewModel.reload()
-    }
-
     override fun onResume() {
         super.onResume()
         viewModel.reload()
@@ -70,12 +64,10 @@ class AppPolicyActivity : BaseComponentActivity() {
     override fun ScreenContent() {
         val policies by viewModel.policies.collectAsStateWithLifecycle()
         val runtimeReady by viewModel.runtimeReady.collectAsStateWithLifecycle()
-        val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
 
         AppPolicyScreen(
             policies = policies,
             runtimeReady = runtimeReady,
-            isLoading = isLoading,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
             onEditClick = { position ->
@@ -92,7 +84,6 @@ class AppPolicyActivity : BaseComponentActivity() {
 fun AppPolicyScreen(
     policies: List<AppPolicyItem>,
     runtimeReady: Boolean,
-    isLoading: Boolean,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
@@ -115,7 +106,6 @@ fun AppPolicyScreen(
             AppTopBar(
                 title = stringResource(R.string.app_policy_title),
                 onBackClick = onBackClick,
-                isLoading = isLoading,
                 actions = {
                     IconButton(onClick = onAddClick) {
                         Icon(

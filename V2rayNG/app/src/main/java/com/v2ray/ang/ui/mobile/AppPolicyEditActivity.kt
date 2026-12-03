@@ -124,7 +124,7 @@ fun AppPolicyEditScreen(
     var domainText by rememberSaveable { mutableStateOf(initial?.domain?.joinToString(",") ?: "") }
     var ipText by rememberSaveable { mutableStateOf(initial?.ip?.joinToString(",") ?: "") }
     var port by rememberSaveable { mutableStateOf(initial?.port ?: "") }
-    var network by rememberSaveable { mutableStateOf(initial?.network ?: "") }
+    var network by rememberSaveable { mutableStateOf(initial?.network ?: "tcp,udp") }
     var protocol by rememberSaveable { mutableStateOf(initial?.protocol?.joinToString(",") ?: "") }
     var outboundTag by rememberSaveable { mutableStateOf(initial?.outboundTag ?: TAG_PROXY) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
@@ -132,7 +132,6 @@ fun AppPolicyEditScreen(
     var showIncludeDialog by rememberSaveable { mutableStateOf(false) }
 
     val outboundOptions = (BUILTIN_OUTBOUND_TAGS.toList() + outboundSuggestions).distinct()
-    val selectedNetwork = network.ifBlank { "tcp,udp" }
 
     val appPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -349,7 +348,7 @@ fun AppPolicyEditScreen(
             )
             FormDropdownField(
                 label = stringResource(R.string.routing_settings_network),
-                value = selectedNetwork,
+                value = network,
                 options = APP_POLICY_NETWORK_OPTIONS,
                 onValueChange = { network = it }
             )

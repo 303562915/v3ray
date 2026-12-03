@@ -698,7 +698,7 @@
     <string name="app_policy_enabled_summary">關閉後保留設定，但不參與分流</string>
     <string name="app_policy_apps">應用</string>
     <string name="app_policy_apps_pick">選擇應用</string>
-    <string name="app_policy_all_apps">未選擇應用，策略對所有應用生效</string>
+    <string name="app_policy_all_apps">未選擇應用，該策略不會生效</string>
     <string name="app_policy_includes">包含的策略</string>
     <string name="app_policy_includes_add">新增子策略</string>
     <string name="app_policy_includes_none">未包含策略</string>
@@ -710,7 +710,7 @@
     <string name="app_policy_empty_hint">給一個或多個應用單獨指定出口，也可以包含其他策略來複用規則</string>
     <string name="app_policy_summary_apps">%1$d 個應用</string>
     <string name="app_policy_summary_includes">含 %1$d 個子策略</string>
-    <string name="app_policy_runtime_missing">應用策略需要 Xray TUN 與僅路由嗅探</string>
+    <string name="app_policy_runtime_missing">應用策略需要 VPN 模式、Xray TUN 與僅路由嗅探（Android 10+）</string>
     <string name="app_policy_runtime_missing_hint">否則核心無法識別連線屬於哪個應用，策略不會生效</string>
     <string name="app_policy_runtime_fix">切換並重啟</string>
     <string name="app_policy_runtime_fix_confirm">將切換到 Xray TUN、開啟僅路由並重啟服務，繼續？</string>

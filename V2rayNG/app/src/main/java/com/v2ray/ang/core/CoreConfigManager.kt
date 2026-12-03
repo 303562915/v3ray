@@ -1235,8 +1235,9 @@ object CoreConfigManager {
      * Expand the app policies into routing rules matched by the owning uid of each connection.
      *
      * Only the Xray tun inbound reports that uid, so the pass is skipped (with a log line) when
-     * the current run mode cannot do per-app routing. A policy whose apps are all uninstalled is
-     * dropped instead of degrading into a catch-all rule.
+     * the current run mode cannot do per-app routing. A policy that binds no app is dropped: rule
+     * fields are all optional, so without the process list it would silently match every
+     * connection and outrank the plain rules appended after it.
      */
     private fun appendAppPolicyRules(
         configContext: CoreConfigContext,
@@ -1255,12 +1256,12 @@ object CoreConfigManager {
         }
 
         AppPolicyExpander.expand(policies).forEach { expanded ->
-            val uids = if (expanded.packages.isEmpty()) {
-                emptyList()
-            } else {
-                PackageUidResolver.packageNamesToUids(configContext.context, expanded.packages)
+            if (expanded.packages.isEmpty()) {
+                LogUtil.w(AppConfig.TAG, "App policy '${expanded.remarks}' skipped: it binds no app")
+                return@forEach
             }
-            if (expanded.packages.isNotEmpty() && uids.isEmpty()) {
+            val uids = PackageUidResolver.packageNamesToUids(configContext.context, expanded.packages)
+            if (uids.isEmpty()) {
                 LogUtil.w(
                     AppConfig.TAG,
                     "App policy '${expanded.remarks}' skipped: none of its apps is installed"
@@ -1274,7 +1275,7 @@ object CoreConfigManager {
                 port = expanded.port,
                 network = expanded.network,
                 protocol = expanded.protocol,
-                process = uids.takeIf { it.isNotEmpty() },
+                process = uids,
                 outboundTag = expanded.outboundTag,
             )
             resolveRuleOutboundTag(rule, v2rayConfig, policyGroupBalancerTags)

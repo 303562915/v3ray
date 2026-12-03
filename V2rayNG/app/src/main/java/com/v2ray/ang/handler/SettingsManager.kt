@@ -218,6 +218,7 @@ object SettingsManager {
         if (index < 0) return
 
         val policies = getAppPolicies()
+        if (index !in policies.indices) return
         policies.removeAt(index)
         MmkvManager.encodeAppPolicies(policies)
     }
@@ -246,6 +247,9 @@ object SettingsManager {
     /**
      * Switch the run mode to the one app policies require.
      *
+     * Only settings are written here; the caller owns the restart so a screen can pick between
+     * restarting right away and letting the main screen request it on its next resume.
+     *
      * @return true when at least one setting changed.
      */
     fun ensureAppPolicyRuntimeMode(): Boolean {
@@ -257,9 +261,6 @@ object SettingsManager {
         if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)) {
             MmkvManager.encodeSettings(AppConfig.PREF_ROUTE_ONLY_ENABLED, true)
             changed = true
-        }
-        if (changed) {
-            SettingsChangeManager.makeRestartService()
         }
         return changed
     }
