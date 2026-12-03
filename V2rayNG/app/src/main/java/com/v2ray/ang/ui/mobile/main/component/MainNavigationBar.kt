@@ -54,13 +54,14 @@ import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 /**
  * Bottom navigation destinations, modelled on FlClash's and Bettbox's mobile bars.
  *
- * The declaration order is the bar order. The two data tabs take Bettbox's names and glyphs: an
- * explore compass for proxies, a shared folder for profiles, and a house for the dashboard.
+ * The declaration order is the bar order, and it follows Bettbox's own bar: dashboard, proxies,
+ * profiles, tools. The two data tabs therefore take Bettbox's names and glyphs too — an explore
+ * compass for proxies, a shared folder for profiles, a house for the dashboard.
  */
 enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
     Home(R.drawable.ic_home_24dp, R.string.menu_home),
-    Subscriptions(R.drawable.ic_folder_shared_24dp, R.string.tab_profiles),
     Nodes(R.drawable.ic_explore_24dp, R.string.tab_proxies),
+    Subscriptions(R.drawable.ic_folder_shared_24dp, R.string.tab_profiles),
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
 }
 

@@ -295,14 +295,8 @@ fun MainScreen(
                     title = { Text(stringResource(currentTab.labelRes)) },
                     actions = {
                         if (currentTab == MainTab.Subscriptions) {
-                            IconButton(onClick = {
-                                context.startActivity(Intent(context, SubEditActivity::class.java))
-                            }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_add_24dp),
-                                    contentDescription = stringResource(R.string.acc_add_subscription)
-                                )
-                            }
+                            // Adding lives on the screen's own floating button, as in Bettbox; the
+                            // top bar keeps the bulk update only.
                             IconButton(onClick = { subscriptionsViewModel.updateSubscriptions() }) {
                                 Icon(
                                     painterResource(R.drawable.ic_restore_24dp),
@@ -433,6 +427,9 @@ fun MainScreen(
                         onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
                         selectedGroupId = uiState.selectedGroupId,
                         onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
+                        // The host draws the floating bars over this screen, so its add button has
+                        // to sit above them rather than behind the glass.
+                        fabBottomInset = navBarHeight,
                         embedded = true
                     )
                 }

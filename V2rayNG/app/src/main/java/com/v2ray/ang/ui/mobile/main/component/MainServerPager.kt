@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -175,11 +177,15 @@ fun GroupPagerPage(
     }
 
     ServerListPage(
+        groupId = groupId,
+        mainViewModel = mainViewModel,
         rows = groupState.rows,
+        nodeCount = groupState.servers.size,
         selectedGuid = selectedGuid,
         locateTarget = groupLocateTarget,
         canReorder = canReorder,
         doubleColumnDisplay = doubleColumnDisplay,
+        searchQuery = searchQuery,
         actions = actions,
         onLocateHandled = { groupLocateTarget?.let { mainViewModel.onAction(MainAction.LocateHandled(it)) } },
         onMoveServer = { from, to ->
@@ -204,15 +210,26 @@ private val SERVER_CARD_MARGIN = 12.dp
 private val SERVER_CARD_GAP = 4.dp
 
 /** Corner radius of a server card, matching the other rounded surfaces in the app. */
-private val SERVER_CARD_SHAPE = RoundedCornerShape(18.dp)
+private val SERVER_CARD_SHAPE = RoundedCornerShape(20.dp)
+
+/** Keys of the two list items that are not servers; a GUID can never collide with them. */
+private const val GROUP_HEADER_KEY = "group-header"
+private const val EMPTY_STATE_KEY = "group-empty-state"
+
+/** The header card is an item of its own, so locating a server has to scroll past it. */
+private const val HEADER_ITEM_COUNT = 1
 
 @Composable
 private fun ServerListPage(
+    groupId: String,
+    mainViewModel: MainViewModel,
     rows: List<ServerRowUiModel>,
+    nodeCount: Int,
     selectedGuid: String?,
     locateTarget: LocateTarget?,
     canReorder: Boolean,
     doubleColumnDisplay: Boolean,
+    searchQuery: String,
     actions: ServerRowActions,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
@@ -231,7 +248,7 @@ private fun ServerListPage(
             }
         } else null
 
-        LocateTargetEffect(locateTarget, rows, gridState, onLocateHandled)
+        LocateTargetEffect(locateTarget, rows, gridState, onLocateHandled, HEADER_ITEM_COUNT)
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -241,11 +258,29 @@ private fun ServerListPage(
                 .verticalScrollbar(gridState),
             contentPadding = contentPadding
         ) {
+            item(key = GROUP_HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                GroupSectionHeader(
+                    groupId = groupId,
+                    mainViewModel = mainViewModel,
+                    nodeCount = nodeCount,
+                    rows = rows,
+                    selectedGuid = selectedGuid
+                )
+            }
+            // Only a search miss shows the empty state: a group that has not loaded yet is also
+            // empty, and flashing "no data" over a list that is about to arrive is worse than
+            // letting the header's count speak for itself.
+            if (rows.isEmpty() && searchQuery.isNotEmpty()) {
+                item(key = EMPTY_STATE_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyServersState(isSearching = true)
+                }
+            }
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
                 val content: @Composable () -> Unit = {
                     ServerListItem(
                         row = row,
                         isSelected = row.guid == selectedGuid,
+                        compact = true,
                         actions = actions
                     )
                 }
@@ -271,7 +306,7 @@ private fun ServerListPage(
             }
         } else null
 
-        LocateTargetEffect(locateTarget, rows, listState, onLocateHandled)
+        LocateTargetEffect(locateTarget, rows, listState, onLocateHandled, HEADER_ITEM_COUNT)
 
         LazyColumn(
             state = listState,
@@ -280,6 +315,20 @@ private fun ServerListPage(
                 .verticalScrollbar(listState),
             contentPadding = contentPadding
         ) {
+            item(key = GROUP_HEADER_KEY) {
+                GroupSectionHeader(
+                    groupId = groupId,
+                    mainViewModel = mainViewModel,
+                    nodeCount = nodeCount,
+                    rows = rows,
+                    selectedGuid = selectedGuid
+                )
+            }
+            if (rows.isEmpty() && searchQuery.isNotEmpty()) {
+                item(key = EMPTY_STATE_KEY) {
+                    EmptyServersState(isSearching = true)
+                }
+            }
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
                 if (canReorder && reorderableState != null) {
                     ReorderableItem(
@@ -294,6 +343,7 @@ private fun ServerListPage(
                             ServerListItem(
                                 row = row,
                                 isSelected = row.guid == selectedGuid,
+                                compact = false,
                                 actions = actions
                             )
                         }
@@ -302,11 +352,156 @@ private fun ServerListPage(
                     ServerListItem(
                         row = row,
                         isSelected = row.guid == selectedGuid,
+                        compact = false,
                         actions = actions
                     )
                 }
             }
         }
+    }
+}
+
+/**
+ * Binds the group header card to the state it needs. The subscription lives here, inside the list
+ * item, so a test-progress tick recomposes this card alone instead of every server row of the page.
+ */
+@Composable
+private fun GroupSectionHeader(
+    groupId: String,
+    mainViewModel: MainViewModel,
+    nodeCount: Int,
+    rows: List<ServerRowUiModel>,
+    selectedGuid: String?
+) {
+    val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    // Only the group the app has selected can be tested: the bulk test action always works on the
+    // selected group, and a neighbouring page is composed before the pager settles on it.
+    val isSelectedGroup = groupId == uiState.selectedGroupId
+    val title = uiState.groups.firstOrNull { it.id == groupId }?.remarks
+        ?.takeIf { it.isNotBlank() }
+        .orEmpty()
+    GroupHeaderCard(
+        title = title,
+        nodeCount = nodeCount,
+        isTesting = isSelectedGroup && uiState.isTesting,
+        canTest = isSelectedGroup,
+        onTestToggle = {
+            mainViewModel.onAction(
+                if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+            )
+        }
+    )
+}
+
+/**
+ * The per-group header Bettbox puts above its proxy list: the group name on the left, the node
+ * count as a small pill, then one button that starts or cancels the delay test of the group.
+ */
+@Composable
+private fun GroupHeaderCard(
+    title: String,
+    nodeCount: Int,
+    isTesting: Boolean,
+    canTest: Boolean,
+    onTestToggle: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val testLabel = stringResource(
+        if (isTesting) R.string.connection_test_testing else R.string.dashboard_test_all
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SERVER_CARD_MARGIN, vertical = SERVER_CARD_GAP)
+            .clip(SERVER_CARD_SHAPE)
+            .background(colors.surfaceContainerHigh)
+            .border(
+                width = 0.8.dp,
+                color = colors.outlineVariant.copy(alpha = 0.45f),
+                shape = SERVER_CARD_SHAPE
+            )
+            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
+                .clip(CircleShape)
+                .background(colors.primary.copy(alpha = 0.12f))
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = nodeCount.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.primary,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        // The bulk test action always targets the selected group, so only that page offers it.
+        if (canTest) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary.copy(alpha = 0.12f))
+                    .clickable(onClick = onTestToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(
+                        if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_stopwatch_24dp
+                    ),
+                    contentDescription = testLabel,
+                    tint = colors.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Bettbox's NullStatus, reduced to an icon and one line: shown for an empty group or a miss. */
+@Composable
+private fun EmptyServersState(isSearching: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SERVER_CARD_MARGIN, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(
+                    if (isSearching) R.drawable.ic_search_24dp else R.drawable.ic_subscriptions_24dp
+                ),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.toast_none_data),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant
+        )
     }
 }
 
@@ -316,13 +511,14 @@ private fun LocateTargetEffect(
     rows: List<ServerRowUiModel>,
     state: LazyListState,
     onHandled: () -> Unit,
+    headerItemCount: Int = 0,
 ) {
     if (target == null) return
     LaunchedEffect(target, rows) {
         val index = rows.indexOfFirst { it.guid == target.serverGuid }
         if (index < 0) return@LaunchedEffect
         val offset = if (index == 0) 0 else -state.layoutInfo.viewportSize.height / 3
-        state.scrollToItem(index, offset)
+        state.scrollToItem(index + headerItemCount, offset)
         onHandled()
     }
 }
@@ -333,13 +529,14 @@ private fun LocateTargetEffect(
     rows: List<ServerRowUiModel>,
     state: LazyGridState,
     onHandled: () -> Unit,
+    headerItemCount: Int = 0,
 ) {
     if (target == null) return
     LaunchedEffect(target, rows) {
         val index = rows.indexOfFirst { it.guid == target.serverGuid }
         if (index < 0) return@LaunchedEffect
         val offset = if (index == 0) 0 else -state.layoutInfo.viewportSize.height / 3
-        state.scrollToItem(index, offset)
+        state.scrollToItem(index + headerItemCount, offset)
         onHandled()
     }
 }
@@ -349,11 +546,16 @@ private fun LocateTargetEffect(
  * protocol, the subscription initial, the latency chip and a tick when this is the active proxy.
  * The per-row edit/share/delete buttons collapse into the single overflow action, which is what
  * Bettbox's proxy cards offer.
+ *
+ * [compact] is the two-column layout: the card is half as wide, so the name keeps two lines, the
+ * footer shares its width through weights, and the trailing controls shrink instead of pushing the
+ * text out of the card.
  */
 @Composable
 private fun ServerListItem(
     row: ServerRowUiModel,
     isSelected: Boolean,
+    compact: Boolean,
     actions: ServerRowActions
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
@@ -394,12 +596,16 @@ private fun ServerListItem(
                 }
             }
             .clickable { actions.select(row.guid) }
-            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp)
+            .padding(start = if (compact) 12.dp else 14.dp, top = 10.dp, bottom = 10.dp)
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 row.remarks,
-                style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph),
+                style = if (compact) {
+                    MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Paragraph)
+                } else {
+                    MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph)
+                },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -411,44 +617,46 @@ private fun ServerListItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // The type label takes whatever width the chips beside it leave over, so a long
+                // "VMess / ws / tls" is ellipsized rather than overflowing the card.
                 Text(
                     row.typeDescription,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorConfigType,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (row.subscriptionBadge.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
                     Box(
                         Modifier
-                            .size(18.dp)
+                            .size(if (compact) 16.dp else 18.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                         Alignment.Center
                     ) {
                         Text(
                             row.subscriptionBadge.uppercase(),
-                            fontSize = 10.sp,
+                            fontSize = if (compact) 9.sp else 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 if (isSelected) {
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
                     Icon(
                         painterResource(R.drawable.ic_action_done),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(if (compact) 14.dp else 16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
                 if (testResult.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
                     val latencyColor = if (row.testDelayMillis < 0L) colorPingRed else colorPing
                     Text(
                         text = testResult,
@@ -459,19 +667,22 @@ private fun ServerListItem(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(latencyColor.copy(alpha = 0.14f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .padding(
+                                horizontal = if (compact) 6.dp else 8.dp,
+                                vertical = if (compact) 1.dp else 2.dp
+                            )
                     )
                 }
             }
         }
         IconButton(
             onClick = { actions.more(row.guid, row.profile) },
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(if (compact) 32.dp else 40.dp)
         ) {
             Icon(
                 painterResource(R.drawable.ic_more_vert_24dp),
                 stringResource(R.string.acc_more),
-                Modifier.size(20.dp)
+                Modifier.size(if (compact) 18.dp else 20.dp)
             )
         }
     }

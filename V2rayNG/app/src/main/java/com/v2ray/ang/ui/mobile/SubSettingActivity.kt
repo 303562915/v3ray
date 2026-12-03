@@ -10,12 +10,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,7 +48,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
@@ -52,6 +58,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -91,6 +98,13 @@ private data class SubscriptionMenuTarget(val guid: String, val url: String, val
 class SubSettingActivity : BaseComponentActivity() {
     private val viewModel: SubscriptionsViewModel by viewModels()
 
+    /**
+     * Group id of the subscription the app is currently using. The subscriptions screen only reads
+     * and rewrites the cache entry the nodes tab keeps in `AppConfig.CACHE_SUBSCRIPTION_ID`, then
+     * asks the host to rebuild its group tabs.
+     */
+    private val activeGroupId = mutableStateOf("")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }
@@ -110,13 +124,25 @@ class SubSettingActivity : BaseComponentActivity() {
             },
             onRemoveSub = { subId -> removeSub(subId) },
             onShareQRCode = viewModel::shareQRCode,
-            onShareClipboard = { url -> viewModel.shareClipboard(url) }
+            onShareClipboard = { url -> viewModel.shareClipboard(url) },
+            selectedGroupId = activeGroupId.value,
+            onApplyGroup = { groupId -> applyGroup(groupId) }
         )
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.reload()
+        activeGroupId.value = MmkvManager
+            .decodeSettingsString(AppConfig.CACHE_SUBSCRIPTION_ID, "")
+            .orEmpty()
+    }
+
+    private fun applyGroup(groupId: String) {
+        if (groupId.isEmpty()) return
+        activeGroupId.value = groupId
+        MmkvManager.encodeSettings(AppConfig.CACHE_SUBSCRIPTION_ID, groupId)
+        SettingsChangeManager.makeSetupGroupTab()
     }
 
     private fun removeSub(subId: String) {
@@ -140,13 +166,18 @@ fun SubSettingScreen(
     selectedGroupId: String = "",
     /** Applies a profile, the same switch the proxy tab's group tabs perform. */
     onApplyGroup: (String) -> Unit = {},
+    /**
+     * Height of the floating bars the host draws over this screen. As a tab, the add button has to
+     * clear them; as its own activity there is nothing underneath it.
+     */
+    fabBottomInset: Dp = 0.dp,
     embedded: Boolean = false
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdateSubId by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
-    val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
+    val confirmRemove by rememberMmkvBool(AppConfig.PREF_CONFIRM_REMOVE, false)
 
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     /** Profile whose overflow menu is open; Bettbox-style actions live behind the card's menu. */
@@ -167,9 +198,6 @@ fun SubSettingScreen(
                 isLoading = isLoading,
                 visible = !embedded,
                 actions = {
-                    IconButton(onClick = onAddClick) {
-                        Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add_subscription))
-                    }
                     IconButton(onClick = {
                         pendingUpdateSubId = null
                         showUpdateDialog = true
@@ -178,68 +206,105 @@ fun SubSettingScreen(
                     }
                 }
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(end = SUB_FAB_MARGIN, bottom = SUB_FAB_MARGIN + fabBottomInset)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_add_24dp),
+                    contentDescription = stringResource(R.string.acc_add_subscription)
+                )
+            }
         }
     ) { innerPadding ->
-        LazyColumn(
-            state = lazyListState,
+        val activeName = subscriptions
+            .firstOrNull { it.guid == selectedGroupId }
+            ?.subscription
+            ?.remarks
+            .orEmpty()
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScrollbar(lazyListState),
-            contentPadding = NavigationBarsBottomPadding()
         ) {
-            itemsIndexed(
-                items = subscriptions,
-                key = { _, item -> item.guid }
-            ) { _, subCache ->
-                val usageInfo = subCache.subscription.usageInfo
-                val usageText = usageInfo?.let { info ->
-                    val totalText = if (info.total > 0L) {
-                        info.total.toTrafficString()
-                    } else {
-                        stringResource(R.string.sub_info_unlimited)
-                    }
-                    stringResource(
-                        R.string.sub_info_traffic,
-                        info.used.toTrafficString(),
-                        totalText
+            if (activeName.isNotEmpty()) {
+                CurrentProfileHeader(
+                    name = activeName,
+                    onSelect = { onApplyGroup(selectedGroupId) }
+                )
+            }
+            if (subscriptions.isEmpty()) {
+                EmptySubscriptionsState(
+                    onAddClick = onAddClick,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScrollbar(lazyListState),
+                    // The floating add button reserves 96dp, so the last card stays reachable.
+                    contentPadding = PaddingValues(
+                        bottom = NavigationBarsBottomPadding().calculateBottomPadding() + SUB_FAB_RESERVE
                     )
-                }
-                val usageRatio = usageInfo
-                    ?.takeIf { it.total > 0L }
-                    ?.let { (it.used.toFloat() / it.total.toFloat()).coerceIn(0f, 1f) }
-                ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
-                    ReorderableListItem(
-                        scope = this,
-                        isDragging = isDragging
-                    ) {
-                        SubscriptionCard(
-                            remarks = subCache.subscription.remarks,
-                            url = subCache.subscription.url,
-                            enabled = subCache.subscription.enabled,
-                            usageText = usageText,
-                            usageRatio = usageRatio,
-                            updatedText = Utils.formatTimestamp(subCache.subscription.lastUpdated),
-                            isActive = subCache.guid == selectedGroupId,
-                            onSelect = { onApplyGroup(subCache.guid) },
-                            onEnabledChange = { checked ->
-                                val updated = subCache.subscription.copy()
-                                updated.enabled = checked
-                                viewModel.update(subCache.guid, updated)
-                            },
-                            onMenu = {
-                                menuTarget = SubscriptionMenuTarget(
-                                    guid = subCache.guid,
+                ) {
+                    itemsIndexed(
+                        items = subscriptions,
+                        key = { _, item -> item.guid }
+                    ) { _, subCache ->
+                        val usageInfo = subCache.subscription.usageInfo
+                        val usageText = usageInfo?.let { info ->
+                            val totalText = if (info.total > 0L) {
+                                info.total.toTrafficString()
+                            } else {
+                                stringResource(R.string.sub_info_unlimited)
+                            }
+                            stringResource(
+                                R.string.sub_info_traffic,
+                                info.used.toTrafficString(),
+                                totalText
+                            )
+                        }
+                        val usageRatio = usageInfo
+                            ?.takeIf { it.total > 0L }
+                            ?.let { (it.used.toFloat() / it.total.toFloat()).coerceIn(0f, 1f) }
+                        ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
+                            ReorderableListItem(
+                                scope = this,
+                                isDragging = isDragging
+                            ) {
+                                SubscriptionCard(
+                                    remarks = subCache.subscription.remarks,
                                     url = subCache.subscription.url,
-                                    name = subCache.subscription.remarks
+                                    enabled = subCache.subscription.enabled,
+                                    usageText = usageText,
+                                    usageRatio = usageRatio,
+                                    updatedText = Utils.formatTimestamp(subCache.subscription.lastUpdated),
+                                    isActive = subCache.guid == selectedGroupId,
+                                    onSelect = { onApplyGroup(subCache.guid) },
+                                    onEnabledChange = { checked ->
+                                        val updated = subCache.subscription.copy()
+                                        updated.enabled = checked
+                                        viewModel.update(subCache.guid, updated)
+                                    },
+                                    onMenu = {
+                                        menuTarget = SubscriptionMenuTarget(
+                                            guid = subCache.guid,
+                                            url = subCache.subscription.url,
+                                            name = subCache.subscription.remarks
+                                        )
+                                    }
                                 )
                             }
-                        )
+                        }
                     }
                 }
-            }
-            item(key = "add-subscription") {
-                AddSubscriptionCard(onClick = onAddClick)
             }
         }
     }
@@ -331,6 +396,96 @@ private val SUB_CARD_SHAPE = RoundedCornerShape(20.dp)
 /** Radius of the tile that carries a profile's initial, as Bettbox's profile cards do. */
 private val SUB_CARD_TILE = RoundedCornerShape(14.dp)
 
+/** Margin of the floating add button from the screen edge. */
+private val SUB_FAB_MARGIN = 16.dp
+
+/** Room kept under the last card so the floating add button never covers it. */
+private val SUB_FAB_RESERVE = 96.dp
+
+/** The rounded square that shows a profile's initial, shared by the card and the header block. */
+@Composable
+private fun ProfileInitialTile(text: String) {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(SUB_CARD_TILE)
+            .background(accent.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text.take(1).uppercase(),
+            style = MaterialTheme.typography.titleMedium,
+            color = accent
+        )
+    }
+}
+
+/**
+ * The block above the list that names the profile currently in use. Hidden by the caller when no
+ * profile is selected, so an empty selection never leaves an empty strip behind the top bar.
+ */
+@Composable
+private fun CurrentProfileHeader(name: String, onSelect: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SUB_CARD_MARGIN, vertical = SUB_CARD_MARGIN)
+            .clip(SUB_CARD_SHAPE)
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.55f), SUB_CARD_SHAPE)
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.dashboard_current_node),
+            style = MaterialTheme.typography.labelMedium,
+            color = accent
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ProfileInitialTile(text = name)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** What the screen shows instead of the list when no subscription exists yet. */
+@Composable
+private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = stringResource(R.string.title_update_subscription_no_subscription),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onAddClick) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add_24dp),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = stringResource(R.string.acc_add_subscription))
+        }
+    }
+}
+
 /**
  * One profile as a Bettbox-style card: an initial tile, the name and source url, the on/off switch,
  * an overflow menu holding update/share/edit/delete, the traffic bar when the provider reports a
@@ -365,7 +520,7 @@ private fun SubscriptionCard(
             )
             .then(
                 if (isActive) {
-                    Modifier.border(1.dp, accent.copy(alpha = 0.5f), SUB_CARD_SHAPE)
+                    Modifier.border(1.dp, accent.copy(alpha = 0.55f), SUB_CARD_SHAPE)
                 } else {
                     Modifier
                 }
@@ -374,19 +529,7 @@ private fun SubscriptionCard(
             .padding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(SUB_CARD_TILE)
-                    .background(accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = remarks.take(1).uppercase(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = accent
-                )
-            }
+            ProfileInitialTile(text = remarks)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -455,38 +598,5 @@ private fun SubscriptionCard(
                 maxLines = 1
             )
         }
-    }
-}
-
-/** The outlined tile that closes the profile list, standing in for Bettbox's add button. */
-@Composable
-private fun AddSubscriptionCard(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SUB_CARD_MARGIN, vertical = SUB_CARD_GAP)
-            .clip(SUB_CARD_SHAPE)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = SUB_CARD_SHAPE
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 18.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_add_24dp),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(R.string.acc_add_subscription),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
     }
 }

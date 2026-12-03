@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +52,16 @@ import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.StateFlow
 
 private val TAB_BAR_PADDING = 3.dp
-private val TAB_SPACING = 2.dp
+private val TAB_SPACING = 4.dp
 private val TAB_HEIGHT = 30.dp
 private val SELECTED_TAB_MARGIN = 12.dp
+
+/** Horizontal padding inside a chip; the pill stays short so more groups fit on one screen. */
+private val TAB_CONTENT_PADDING = 11.dp
+
+/** Hairline of the selected chip, and the softer one every other chip carries. */
+private val SELECTED_TAB_BORDER = 0.8.dp
+private val UNSELECTED_TAB_BORDER = 0.5.dp
 
 /**
  * Subscription group tabs: a floating rounded bar whose selected tab is a tinted pill and whose
@@ -182,15 +190,25 @@ private fun GroupTabItem(
         }
     }
 
-    // One selectable node: name, count and selected state are announced together.
+    // One selectable node: name, count and selected state are announced together. The selected
+    // chip is the Bettbox pill: a primary tint under a hairline, with the label in full primary.
     Row(
         modifier = Modifier
             .bringIntoViewRequester(bringIntoView)
             .onSizeChanged { size = it }
             .clip(CircleShape)
             .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .border(
+                width = if (selected) SELECTED_TAB_BORDER else UNSELECTED_TAB_BORDER,
+                color = if (selected) {
+                    colors.primary.copy(alpha = 0.45f)
+                } else {
+                    colors.outlineVariant.copy(alpha = 0.30f)
+                },
+                shape = CircleShape
+            )
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = TAB_CONTENT_PADDING),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
