@@ -51,6 +51,72 @@ LOCAL INSTRUCTIONS - START
 - 同步上游：`git fetch upstream master` 后 merge 到本地分支，冲突时保留第 1–6 节的分发改动（`AppConfig` 的 URL 段、`CheckUpdateViewModel`/`CheckUpdateActivity` 的下载流程、`AppUpdateManager`、`build.yml`、`tools/`）。
 - 与上游代码同名的资源键、`BuildConfig.DISTRIBUTION` 分支、`fdroid` flavor 逻辑保持上游行为，只在确实影响本项目分发时改动。
 
+## 8. 参考项目与 UI 方法（新会话先读这一节）
+
+本项目的界面目标是对齐 FlClash 的移动端观感。参考源码保留在工作区同级目录：
+
+| 项目 | 本地路径 | 用途 |
+|---|---|---|
+| FlClash | `../FlClash` | 布局、导航结构、主题配置结构 |
+| prism_ui | `../prism_ui` | FlClash 的 Flutter 组件库（上游是私有 submodule，需单独 clone） |
+| haze | `../haze-src` | Compose 背景模糊库源码，核对 API 用 |
+
+### 从 FlClash 抄过来的数值
+
+| 参数 | FlClash 原值 | 本项目实现 | 落点 |
+|---|---|---|---|
+| 底栏高 | `_barHeight = 62` | 62dp | `NAV_HEIGHT` |
+| 左右边距 | `_edgeMargin = 21` | 21dp | `NAV_EDGE_MARGIN` |
+| 图标 | `_iconSize = 28` | 26dp（Android 上更稳） | `NAV_ICON_SIZE` |
+| 标签字号 | `_labelSize = 10` | 10sp | `NavItem` |
+| 背景模糊 | `blur: 12` | 12dp | `NAV_GLASS_BLUR` / `GLASS_BLUR` |
+| 玻璃底色 | alpha 0.55（亮）/ 0.62（暗） | 同值 | `glassStyle` |
+| 发光细边 | `hairlineWidth: 0.67` | 0.7dp | `NAV_HAIRLINE` |
+| 强调色板 | `defaultPrimaryColors` | 8 色 | `ThemeSeed.kt` |
+
+代码落点：
+
+- 底栏组件 `V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/component/MainNavigationBar.kt`
+- 玻璃连接条 `.../main/component/MainBottomBar.kt`
+- 主题色板 `.../ui/mobile/compose/ThemeSeed.kt`
+- 主题状态 `.../ui/mobile/compose/Theme.kt` 的 `ThemeManager`
+
+### UI 实现方法（改界面前必须遵守）
+
+1. **玻璃效果**：悬浮容器用带 `hazeBlur(input = HazeInput.Sources(state), style)` 的层，同时**内容层必须挂 `.hazeSource(state)`**。没有 source 的页面，玻璃层只剩底色。
+2. **可内嵌页面**：新页面要能当 tab 用时，加 `embedded: Boolean = false` 参数；内嵌时通过 `AppTopBar(visible = false)` 隐藏自带顶栏，由宿主提供顶栏。
+3. **颜色**：只用 `MaterialTheme.colorScheme`，不写死色值（`colorPing` 这类语义色除外）。
+4. **尺寸**：图标 24–28dp，底部标签 10sp，卡片圆角 ≥ 18dp，悬浮元素圆角用全圆胶囊。
+5. **动效从简**：不做 FlClash 的 lens 放大、jelly 挤压、hover 磁吸——那是 2000 行 Flutter 自绘，Android 上收益不匹配。
+6. **不复制 Flutter 实现**：FlClash 的 `navigation_dock.dart`、`liquid_glass.dart` 只能用来取参数，不能逐行翻译。
+
+## 9. 已有的定制功能（不要重复实现）
+
+- **更新通道**：`AppConfig` 的 `APP_REPO_*` → `UpdateCheckerManager`（查 release）→ `AppUpdateManager`（下载）→ `ShizukuInstaller` / 系统安装器。
+- **Shizuku 静默安装**：`handler/ShizukuInstaller.kt` + `service/UserService.kt` + `aidl/com/v2ray/ang/IUserService.aidl`。`Shizuku.newProcess` 在 13.1.5 已是 private，不要再尝试。
+- **主题**：8 个强调色 + 纯黑 + 动态取色，状态在 `ThemeManager`，设置项在 `SettingsScreen` 顶部 UI 组。
+- **底栏**：`MainNavigationBar` 四个 tab（节点/订阅/路由/设置）。抽屉已移除；`MainDrawer.kt` 保留但无人调用。
+- **设置页「更多」分组**：承载原抽屉的分流/资产/备份/日志/更新/关于入口。
+
+## 10. 已知问题与下一步（接手时从这里继续）
+
+已知问题：
+
+1. 玻璃只在 **API 31+** 是真实背景模糊，低版本 Haze 自动降级为半透明色块。
+2. **TV 端**（`ui/tv/`）未适配新底栏和主题色，仍是旧界面。
+3. 导航栏选中态是静态淡色胶囊，没有 FlClash 的滑动跟随动画。
+4. 路由 tab 内嵌后，预设规则/二维码导入只在独立 `RoutingSettingActivity` 里；tab 内只有剪贴板导入导出。
+5. 包名仍是 `com.v2ray.ang`，签名与官方版不同，安装前需卸载官方版。
+6. **未做真机验证**：玻璃渲染性能（低端机掉帧）、Shizuku 授权→静默安装闭环。
+7. `MainDrawer.kt` / `MainDrawerContent` / `MainDestination` 仍是死代码，清理前先确认没有外部引用。
+
+下一步建议（按产品价值排序）：
+
+1. **国家策略组首屏**：用现成的 `ProfileItem.policyGroupFilter`（正则过滤节点备注）+ `BalancerStrategyType.leastPing` 实现「日本/美国/新加坡」一键切换，零内核改动。
+2. **仪表盘首页**：连接大按钮 + 当前出口国家（`IPAPIInfo` 已可解析）+ 延迟，替代现在的连接条。
+3. **流量看板**：`CoreServiceManager.queryAllOutboundTrafficStats()` 已经能取每个出站的实时上下行，目前只喂给通知栏。
+4. **TV 端适配**底栏与主题。
+
 LOCAL INSTRUCTIONS - END
 
 ## Scope and precedence
