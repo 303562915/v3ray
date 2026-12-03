@@ -28,7 +28,7 @@ import com.v2ray.ang.enums.CountryPreset
  * One country chip: how many profiles name that region, and the policy group that already serves
  * it (null when tapping the chip still has to create one).
  */
-internal data class CountryPresetUi(
+data class CountryPresetUi(
     val preset: CountryPreset,
     val nodeCount: Int,
     val policyGroupGuid: String?,
