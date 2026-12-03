@@ -772,16 +772,6 @@ fun SettingsScreen(
             )
             if (moreSectionsExpanded) {
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_per_apps_24dp),
-                    title = stringResource(R.string.per_app_proxy_settings),
-                    onClick = { context.startActivity(Intent(context, PerAppProxyActivity::class.java)) }
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_file_24dp),
-                    title = stringResource(R.string.title_user_asset_setting),
-                    onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
-                )
-                SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_backup_24dp),
                     title = stringResource(R.string.title_configuration_backup_restore),
                     onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) }

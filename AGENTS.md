@@ -95,8 +95,19 @@ LOCAL INSTRUCTIONS - START
 - **更新通道**：`AppConfig` 的 `APP_REPO_*` → `UpdateCheckerManager`（查 release）→ `AppUpdateManager`（下载）→ `ShizukuInstaller` / 系统安装器。
 - **Shizuku 静默安装**：`handler/ShizukuInstaller.kt` + `service/UserService.kt` + `aidl/com/v2ray/ang/IUserService.aidl`。`Shizuku.newProcess` 在 13.1.5 已是 private，不要再尝试。
 - **主题**：8 个强调色 + 纯黑 + 动态取色，状态在 `ThemeManager`，设置项在 `SettingsScreen` 顶部 UI 组。
-- **底栏**：`MainNavigationBar` 四个 tab（节点/订阅/路由/设置）。抽屉已移除；`MainDrawer.kt` 保留但无人调用。
-- **设置页「更多」分组**：承载原抽屉的分流/资产/备份/日志/更新/关于入口。
+- **底栏**：`MainNavigationBar` 四个 tab。抽屉已移除；`MainDrawer.kt` 保留但无人调用。页面归属见下表。
+- **设置页「更多」分组**：只保留系统级入口（备份恢复、日志、检查更新、关于）。
+
+### 页面归属表（新增功能按此归位，不要往设置页堆）
+
+| Tab | 主内容 | 顶栏入口 | 二级页面 |
+|---|---|---|---|
+| 节点 | 连接状态条 + 分组 tab + 节点列表 | 搜索；`+` 导入（二维码/剪贴板/文件/各协议/策略组/代理链）；`⋮` 批量操作（测速/排序/删除/定位/更新订阅/**分应用代理**） | 节点编辑器、代理链、分组管理、AppPicker |
+| 订阅 | 订阅列表（可拖拽排序） | `+` 新建订阅；更新全部 | SubEdit、订阅设置 |
+| 路由 | 路由规则列表（可拖拽、域名策略） | `+` 新建规则；`⋮` 剪贴板导入导出、**用户资产**、**分应用代理** | RoutingEdit、UserAsset、UserAssetUrl |
+| 设置 | 全部配置项（UI/主题/语言/VPN/DNS/核心/MUX/分片/观测器/高级/模式/root） | — | 更多分组：备份恢复、日志、检查更新、关于 |
+
+TV 端（`ui/tv/`）是独立界面，不受此表约束。
 
 ## 10. 已知问题与下一步（接手时从这里继续）
 

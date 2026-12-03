@@ -42,11 +42,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingEditActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingScreen
 import com.v2ray.ang.ui.mobile.SettingsScreen
 import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
+import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
@@ -221,6 +223,9 @@ fun MainScreen(
                             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
                             MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
+                            MainMoreMenuAction.PerAppProxy -> context.startActivity(
+                                Intent(context, PerAppProxyActivity::class.java)
+                            )
                         }
                     }
                 )
@@ -280,6 +285,24 @@ fun MainScreen(
                                         onClick = {
                                             showRoutingMenu = false
                                             routingViewModel.exportToClipboard()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.title_user_asset_setting)) },
+                                        onClick = {
+                                            showRoutingMenu = false
+                                            context.startActivity(
+                                                Intent(context, UserAssetActivity::class.java)
+                                            )
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.per_app_proxy_settings)) },
+                                        onClick = {
+                                            showRoutingMenu = false
+                                            context.startActivity(
+                                                Intent(context, PerAppProxyActivity::class.java)
+                                            )
                                         }
                                     )
                                 }
