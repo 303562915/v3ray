@@ -218,6 +218,8 @@
     <string name="release_ui_exit">Prosesi sonlandır</string>
     <string name="title_battery_optimization">Fonda işləmə (batareya optimallaşdırması)</string>
     <string name="summary_battery_optimization">v3ray interfeys bağlandıqdan sonra nüvəni işlək saxlasın.</string>
+    <string name="settings_group_advanced">Qabaqcıl</string>
+    <string name="title_advanced_settings">Qabaqcıl parametrlər</string>
     <string name="title_advanced">Ətraflı Tənzimləmələr</string>
     <string name="title_core_settings">Nüvə Tənzimləmələri</string>
     <string name="title_vpn_settings">VPN Tənzimləmələri</string>

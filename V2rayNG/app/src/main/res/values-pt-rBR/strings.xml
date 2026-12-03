@@ -214,6 +214,8 @@
     <string name="release_ui_exit">Encerrar o processo</string>
     <string name="title_battery_optimization">Manter em segundo plano (otimização de bateria)</string>
     <string name="summary_battery_optimization">Permitir que o v3ray mantenha o núcleo ativo após fechar a interface.</string>
+    <string name="settings_group_advanced">Avançado</string>
+    <string name="title_advanced_settings">Configurações avançadas</string>
     <string name="title_advanced">Configurações avançadas</string>
     <string name="title_core_settings">Configurações do núcleo</string>
     <string name="title_vpn_settings">Configurações de VPN</string>

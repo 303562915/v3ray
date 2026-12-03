@@ -700,35 +700,8 @@ fun AdvancedSettingsPage(
     onSystemVpnSettingsClicked: () -> Unit
 ) {
     val context = LocalContext.current
+    PreferenceGroupHeader(title = stringResource(R.string.settings_group_advanced))
 
-    PreferenceGroupHeader(title = stringResource(R.string.routing_settings_title))
-    SettingsMenuItem(
-        icon = painterResource(R.drawable.ic_routing_24dp),
-        title = stringResource(R.string.routing_settings_title),
-        showChevron = true,
-        onClick = { context.startActivity(Intent(context, RoutingSettingActivity::class.java)) }
-    )
-    SettingsMenuItem(
-        icon = painterResource(R.drawable.ic_file_24dp),
-        title = stringResource(R.string.title_user_asset_setting),
-        showChevron = true,
-        onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
-    )
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_mux_settings))
-    MuxSettingsPage()
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_fragment_settings))
-    FragmentSettingsPage()
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
-    ObservatorySettingsPage(viewModel = viewModel)
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_advanced))
-    AdvancedCoreSettingsPage(
-        systemVpnSettingsAvailable = systemVpnSettingsAvailable,
-        onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
-    )
     var releaseUiMode by remember {
         mutableStateOf(
             MmkvManager.decodeSettingsString(
@@ -760,5 +733,34 @@ fun AdvancedSettingsPage(
         title = stringResource(R.string.title_battery_optimization),
         subtitle = stringResource(R.string.summary_battery_optimization),
         onClick = { viewModel.openBatteryOptimizationSettings(context) }
+    )
+
+    PreferenceGroupHeader(title = stringResource(R.string.routing_settings_title))
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_routing_24dp),
+        title = stringResource(R.string.routing_settings_title),
+        showChevron = true,
+        onClick = { context.startActivity(Intent(context, RoutingSettingActivity::class.java)) }
+    )
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_file_24dp),
+        title = stringResource(R.string.title_user_asset_setting),
+        showChevron = true,
+        onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
+    )
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_mux_settings))
+    MuxSettingsPage()
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_fragment_settings))
+    FragmentSettingsPage()
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
+    ObservatorySettingsPage(viewModel = viewModel)
+
+    PreferenceGroupHeader(title = stringResource(R.string.title_advanced))
+    AdvancedCoreSettingsPage(
+        systemVpnSettingsAvailable = systemVpnSettingsAvailable,
+        onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
     )
 }

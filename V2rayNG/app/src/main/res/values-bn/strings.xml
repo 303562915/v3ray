@@ -218,6 +218,8 @@
     <string name="release_ui_exit">প্রসেস শেষ করুন</string>
     <string name="title_battery_optimization">ব্যাকগ্রাউন্ডে সক্রিয় (ব্যাটারি অপ্টিমাইজেশন)</string>
     <string name="summary_battery_optimization">অ্যাপ বন্ধ করার পরেও v3ray কোর চালু রাখতে দেয়।</string>
+    <string name="settings_group_advanced">উন্নত</string>
+    <string name="title_advanced_settings">উন্নত সেটিংস</string>
     <string name="title_advanced">এডভান্সড সেটিংস</string>
     <string name="title_core_settings">কোর সেটিংস</string>
     <string name="title_vpn_settings">VPN সেটিংস</string>

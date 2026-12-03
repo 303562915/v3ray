@@ -218,6 +218,8 @@
     <string name="release_ui_exit">پایان فرآیند</string>
     <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
     <string name="summary_battery_optimization">اجازه بده v3ray هسته را پس از بستن برنامه فعال نگه دارد.</string>
+    <string name="settings_group_advanced">پیشرفته</string>
+    <string name="title_advanced_settings">تنظیمات پیشرفته</string>
     <string name="title_advanced">تنظیمات پیشرفته</string>
     <string name="title_core_settings">تنظیمات هسته</string>
     <string name="title_vpn_settings">تنظیمات VPN</string>

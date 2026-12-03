@@ -218,6 +218,8 @@
     <string name="release_ui_exit">结束进程</string>
     <string name="title_battery_optimization">后台保活（电池优化）</string>
     <string name="summary_battery_optimization">允许 v3ray 在界面被划掉后继续运行内核。</string>
+    <string name="settings_group_advanced">高级</string>
+    <string name="title_advanced_settings">高级设置</string>
     <string name="title_advanced">进阶设置</string>
     <string name="title_core_settings">核心设置</string>
     <string name="title_vpn_settings">VPN 设置</string>

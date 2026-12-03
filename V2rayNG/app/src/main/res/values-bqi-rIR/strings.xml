@@ -218,6 +218,8 @@
     <string name="release_ui_exit">تموم کردن فرآیند</string>
     <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
     <string name="summary_battery_optimization">اجازه بده v3ray هسته ن پس از بستن برنامه فعال نگه داره.</string>
+    <string name="settings_group_advanced">پیشرفته</string>
+    <string name="title_advanced_settings">تنظیمات پیشرفته</string>
     <string name="title_advanced">سامووا پؽش رئڌه</string>
     <string name="title_core_settings">سامووا هسته</string>
     <string name="title_vpn_settings">سامووا VPN</string>

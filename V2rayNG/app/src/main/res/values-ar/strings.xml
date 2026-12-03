@@ -218,6 +218,8 @@
     <string name="release_ui_exit">إنهاء العملية</string>
     <string name="title_battery_optimization">البقاء في الخلفية (تحسين البطارية)</string>
     <string name="summary_battery_optimization">السماح لـ v3ray بإبقاء النواة تعمل بعد إغلاق الواجهة.</string>
+    <string name="settings_group_advanced">متقدم</string>
+    <string name="title_advanced_settings">إعدادات متقدمة</string>
     <string name="title_advanced">إعدادات متقدمة</string>
     <string name="title_core_settings">إعدادات النواة</string>
     <string name="title_vpn_settings">إعدادات VPN</string>

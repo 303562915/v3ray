@@ -53,7 +53,7 @@ enum class SettingsPage(
     Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp),
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
     Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
-    Advanced(R.string.title_advanced, R.drawable.ic_edit_24dp),
+    Advanced(R.string.title_advanced_settings, R.drawable.ic_edit_24dp),
 }
 
 /** Settings host: shows the entry list, or the selected section over it. */
@@ -193,9 +193,11 @@ private fun SettingsHomeScreen(
                 showChevron = true,
                 onClick = { onPageSelected(SettingsPage.Appearance) }
             )
+
+            PreferenceGroupHeader(title = stringResource(R.string.settings_group_advanced))
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_edit_24dp),
-                title = stringResource(R.string.title_advanced),
+                title = stringResource(R.string.title_advanced_settings),
                 showChevron = true,
                 onClick = { onPageSelected(SettingsPage.Advanced) }
             )
