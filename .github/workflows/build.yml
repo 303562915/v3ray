@@ -285,10 +285,10 @@ jobs:
           notes="dev build ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:8} · ${VERSION_NAME} (${VERSION_CODE})"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" out/*.apk out/update.json --clobber
-            gh release edit "$tag" --title "v3ray dev" --notes "$notes" --prerelease
+            gh release edit "$tag" --title "v3ray dev · build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease
           else
             gh release create "$tag" out/*.apk out/update.json \
-              --title "v3ray dev" --notes "$notes" --prerelease
+              --title "v3ray dev · build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease
           fi
 
       # Mirror of the dev build. A failure here is a warning, not a red run: GitHub stays
