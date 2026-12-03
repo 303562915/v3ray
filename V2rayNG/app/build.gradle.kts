@@ -9,7 +9,8 @@ android {
     namespace = "com.v2ray.ang"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            // io.github.kyant0:backdrop 2.0.2 publishes an AAR that requires API 37.2.
+            minorApiLevel = 2
         }
     }
 
