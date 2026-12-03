@@ -132,6 +132,8 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+        // IUserService.aidl backs the Shizuku user service used for silent updates.
+        aidl = true
     }
 
     androidResources {

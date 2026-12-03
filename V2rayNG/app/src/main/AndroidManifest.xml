@@ -284,6 +284,11 @@
                 android:value="test" />
         </service>
 
+        <!-- Runs commands with Shizuku's identity for silent self-updates. -->
+        <service
+            android:name=".service.UserService"
+            android:exported="false" />
+
         <service
             android:name=".service.SubscriptionUpdateService"
             android:exported="false"
