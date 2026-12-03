@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import android.app.Activity
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
+import com.v2ray.ang.AppConfig.RELEASE_UI_EXIT
+import com.v2ray.ang.AppConfig.RELEASE_UI_FINISH
+import com.v2ray.ang.AppConfig.RELEASE_UI_OFF
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingEditActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingScreen
@@ -145,6 +150,21 @@ fun MainScreen(
             .takeIf { it >= 0 } ?: 0
         if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
             pagerState.scrollToPage(selectedIndex)
+        }
+    }
+
+    // Once the service reports it is up, the UI can step aside so the core keeps running in its own
+    // process while this one is reclaimed. Off by default: the user opts in under advanced settings.
+    val releaseUiMode = remember {
+        MmkvManager.decodeSettingsString(AppConfig.PREF_RELEASE_UI_ON_CONNECT, RELEASE_UI_OFF)
+            ?: RELEASE_UI_OFF
+    }
+    LaunchedEffect(isRunning) {
+        if (!isRunning || releaseUiMode == RELEASE_UI_OFF) return@LaunchedEffect
+        val activity = context as? Activity ?: return@LaunchedEffect
+        activity.finishAndRemoveTask()
+        if (releaseUiMode == RELEASE_UI_EXIT) {
+            android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
 

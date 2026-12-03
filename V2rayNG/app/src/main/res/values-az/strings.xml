@@ -212,6 +212,10 @@
     <string name="dashboard_timeout">Vaxt bitdi</string>
     <string name="dashboard_status_running">İşləyir</string>
     <string name="dashboard_status_stopped">Qoşulmayıb</string>
+    <string name="title_release_ui_on_connect">Qoşulduqdan sonra interfeysi azad et</string>
+    <string name="release_ui_off">İnterfeysi saxla</string>
+    <string name="release_ui_finish">Tapşırığı bağla</string>
+    <string name="release_ui_exit">Prosesi sonlandır</string>
     <string name="title_battery_optimization">Fonda işləmə (batareya optimallaşdırması)</string>
     <string name="summary_battery_optimization">v3ray interfeys bağlandıqdan sonra nüvəni işlək saxlasın.</string>
     <string name="title_advanced">Ətraflı Tənzimləmələr</string>

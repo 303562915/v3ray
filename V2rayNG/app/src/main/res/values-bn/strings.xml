@@ -212,6 +212,10 @@
     <string name="dashboard_timeout">সময় শেষ</string>
     <string name="dashboard_status_running">চলছে</string>
     <string name="dashboard_status_stopped">সংযুক্ত নয়</string>
+    <string name="title_release_ui_on_connect">সংযোগের পরে ইন্টারফেস ছেড়ে দিন</string>
+    <string name="release_ui_off">ইন্টারফেস রাখুন</string>
+    <string name="release_ui_finish">টাস্ক বন্ধ করুন</string>
+    <string name="release_ui_exit">প্রসেস শেষ করুন</string>
     <string name="title_battery_optimization">ব্যাকগ্রাউন্ডে সক্রিয় (ব্যাটারি অপ্টিমাইজেশন)</string>
     <string name="summary_battery_optimization">অ্যাপ বন্ধ করার পরেও v3ray কোর চালু রাখতে দেয়।</string>
     <string name="title_advanced">এডভান্সড সেটিংস</string>

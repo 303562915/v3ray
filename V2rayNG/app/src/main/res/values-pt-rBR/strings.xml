@@ -208,6 +208,10 @@
     <string name="dashboard_timeout">Tempo esgotado</string>
     <string name="dashboard_status_running">Em execução</string>
     <string name="dashboard_status_stopped">Desconectado</string>
+    <string name="title_release_ui_on_connect">Liberar a interface após conectar</string>
+    <string name="release_ui_off">Manter a interface</string>
+    <string name="release_ui_finish">Fechar a tarefa</string>
+    <string name="release_ui_exit">Encerrar o processo</string>
     <string name="title_battery_optimization">Manter em segundo plano (otimização de bateria)</string>
     <string name="summary_battery_optimization">Permitir que o v3ray mantenha o núcleo ativo após fechar a interface.</string>
     <string name="title_advanced">Configurações avançadas</string>

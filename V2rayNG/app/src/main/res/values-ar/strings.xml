@@ -212,6 +212,10 @@
     <string name="dashboard_timeout">انتهاء المهلة</string>
     <string name="dashboard_status_running">قيد التشغيل</string>
     <string name="dashboard_status_stopped">غير متصل</string>
+    <string name="title_release_ui_on_connect">تحرير الواجهة بعد الاتصال</string>
+    <string name="release_ui_off">إبقاء الواجهة</string>
+    <string name="release_ui_finish">إنهاء المهمة</string>
+    <string name="release_ui_exit">إنهاء العملية</string>
     <string name="title_battery_optimization">البقاء في الخلفية (تحسين البطارية)</string>
     <string name="summary_battery_optimization">السماح لـ v3ray بإبقاء النواة تعمل بعد إغلاق الواجهة.</string>
     <string name="title_advanced">إعدادات متقدمة</string>

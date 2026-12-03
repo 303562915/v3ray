@@ -212,6 +212,10 @@
     <string name="dashboard_timeout">Timeout</string>
     <string name="dashboard_status_running">Running</string>
     <string name="dashboard_status_stopped">Not connected</string>
+    <string name="title_release_ui_on_connect">Release the UI after connecting</string>
+    <string name="release_ui_off">Keep the window</string>
+    <string name="release_ui_finish">Finish the task</string>
+    <string name="release_ui_exit">Exit the process</string>
     <string name="title_battery_optimization">Background keep-alive (battery optimization)</string>
     <string name="summary_battery_optimization">Let v3ray keep the core running after the app is swiped away.</string>
     <string name="title_advanced">Advanced Settings</string>

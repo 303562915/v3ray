@@ -212,6 +212,10 @@
     <string name="dashboard_timeout">Hết giờ</string>
     <string name="dashboard_status_running">Đang chạy</string>
     <string name="dashboard_status_stopped">Chưa kết nối</string>
+    <string name="title_release_ui_on_connect">Giải phóng giao diện sau khi kết nối</string>
+    <string name="release_ui_off">Giữ giao diện</string>
+    <string name="release_ui_finish">Đóng tác vụ</string>
+    <string name="release_ui_exit">Thoát tiến trình</string>
     <string name="title_battery_optimization">Giữ chạy nền (tối ưu pin)</string>
     <string name="summary_battery_optimization">Cho phép v3ray tiếp tục chạy nhân sau khi vuốt bỏ giao diện.</string>
     <string name="title_advanced">Cài đặt nâng cao</string>

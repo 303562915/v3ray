@@ -729,6 +729,32 @@ fun AdvancedSettingsPage(
         systemVpnSettingsAvailable = systemVpnSettingsAvailable,
         onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
     )
+    var releaseUiMode by remember {
+        mutableStateOf(
+            MmkvManager.decodeSettingsString(
+                AppConfig.PREF_RELEASE_UI_ON_CONNECT,
+                AppConfig.RELEASE_UI_OFF
+            ) ?: AppConfig.RELEASE_UI_OFF
+        )
+    }
+    SettingsListItem(
+        title = stringResource(R.string.title_release_ui_on_connect),
+        entries = listOf(
+            stringResource(R.string.release_ui_off),
+            stringResource(R.string.release_ui_finish),
+            stringResource(R.string.release_ui_exit)
+        ),
+        values = listOf(
+            AppConfig.RELEASE_UI_OFF,
+            AppConfig.RELEASE_UI_FINISH,
+            AppConfig.RELEASE_UI_EXIT
+        ),
+        selectedValue = releaseUiMode,
+        onSelected = { mode ->
+            releaseUiMode = mode
+            MmkvManager.encodeSettings(AppConfig.PREF_RELEASE_UI_ON_CONNECT, mode)
+        }
+    )
     SettingsMenuItem(
         icon = painterResource(R.drawable.ic_lock_24dp),
         title = stringResource(R.string.title_battery_optimization),
