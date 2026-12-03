@@ -2,11 +2,13 @@ package com.v2ray.ang.handler
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.multiprocess.RemoteWorkManager
 import androidx.work.workDataOf
@@ -74,6 +76,7 @@ object SubscriptionUpdater {
      * Call from: when a subscription is deleted.
      */
     fun cancelOne(context: Context = AngApplication.application, subId: String) {
+        ensureWorkManagerInitialized(context)
         RemoteWorkManager.getInstance(context)
             .cancelUniqueWork(taskName(subId))
     }
@@ -95,12 +98,26 @@ object SubscriptionUpdater {
 
     private fun taskName(subId: String) = "${AppConfig.SUBSCRIPTION_UPDATE_TASK_NAME}_$subId"
 
+    /**
+     * WorkManager is created on demand; make sure the first scheduling call initializes it with the
+     * application configuration instead of failing on an uninitialized singleton.
+     */
+    private fun ensureWorkManagerInitialized(context: Context) {
+        if (WorkManager.isInitialized()) return
+        val app = context.applicationContext
+        val configuration = (app as? Configuration.Provider)?.workManagerConfiguration
+            ?: Configuration.Builder().build()
+        runCatching { WorkManager.initialize(app, configuration) }
+            .onFailure { LogUtil.e(AppConfig.TAG, "Failed to initialize WorkManager", it) }
+    }
+
     private fun scheduleOne(
         context: Context,
         subId: String,
         existingWorkPolicy: ExistingPeriodicWorkPolicy
     ) {
         val subItem = MmkvManager.decodeSubscription(subId) ?: return
+        ensureWorkManagerInitialized(context)
         val rw = RemoteWorkManager.getInstance(context)
         if (!subItem.autoUpdate) {
             cancelOne(context, subId)
