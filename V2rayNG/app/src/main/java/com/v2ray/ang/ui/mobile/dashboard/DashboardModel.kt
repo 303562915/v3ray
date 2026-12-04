@@ -30,21 +30,6 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
          * address are one tap away in the editor.
          */
         val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Memory, Quick)
-
-        /**
-         * Card lists earlier builds shipped as their default. A stored layout equal to one of them
-         * is replaced by [DEFAULT_ORDER], so an untouched install follows the new default; a layout
-         * the user actually arranged never matches and is left alone.
-         */
-        private val SUPERSEDED_DEFAULTS: Set<String> = setOf(
-            "status,speed,groups,memory,intranet,quick",
-            "status,speed,groups,memory,intranet",
-            "status,speed,groups,memory",
-            "status,speed,profile,groups,memory,intranet",
-        )
-
-        internal fun isSupersededDefault(cards: List<DashboardCard>): Boolean =
-            cards.joinToString(",") { it.key } in SUPERSEDED_DEFAULTS
     }
 }
 
@@ -56,19 +41,21 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
  */
 internal object DashboardLayoutStore {
 
-    /** Owned here so this feature never fights other settings keys. */
-    private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout"
+    /**
+     * Owned here so this feature never fights other settings keys.
+     *
+     * Bumped when the shipped default changed to status/memory/shortcuts: the previous key is left
+     * untouched (nothing is destroyed), but an install that was only ever showing the old default
+     * has to actually open with the new one instead of keeping whatever the old build wrote.
+     */
+    private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout_v2"
 
     fun load(): List<DashboardCard> {
         val raw = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT)
         if (raw.isNullOrBlank()) {
             return withRequired(migrateLegacy() ?: DashboardCard.DEFAULT_ORDER).also { save(it) }
         }
-        val stored = decode(raw)
-        // A layout nobody arranged is still one of the old defaults; follow the new one instead.
-        val cards = if (DashboardCard.isSupersededDefault(stored)) DashboardCard.DEFAULT_ORDER
-        else stored
-        return withRequired(cards).also { save(it) }
+        return withRequired(decode(raw)).also { save(it) }
     }
 
     fun save(cards: List<DashboardCard>) {
@@ -88,12 +75,15 @@ internal object DashboardLayoutStore {
     private fun withRequired(cards: List<DashboardCard>): List<DashboardCard> =
         if (DashboardCard.Status in cards) cards else listOf(DashboardCard.Status) + cards
 
-    /** Earlier builds stored other card ids plus an order list; translate them once. */
+    /**
+     * The two keys the very first dashboard build used. They are only read when the current key is
+     * empty, and the previous combined key is deliberately not read: it holds the old default that
+     * this release replaced.
+     */
     private fun migrateLegacy(): List<DashboardCard>? {
         val legacyVisible = MmkvManager.decodeSettingsString("pref_dashboard_visible_cards")
         val legacyOrder = MmkvManager.decodeSettingsString("pref_dashboard_card_order")
-        val legacyLayout = MmkvManager.decodeSettingsString("pref_dashboard_layout")
-        if (legacyVisible.isNullOrBlank() && legacyOrder.isNullOrBlank() && legacyLayout.isNullOrBlank()) {
+        if (legacyVisible.isNullOrBlank() && legacyOrder.isNullOrBlank()) {
             return null
         }
 
@@ -108,7 +98,7 @@ internal object DashboardLayoutStore {
             "shortcuts" to DashboardCard.Quick,
             "quick" to DashboardCard.Quick,
         )
-        val source = legacyLayout ?: legacyOrder ?: legacyVisible
+        val source = legacyOrder ?: legacyVisible
         val mapped = source
             .orEmpty()
             .split(',')
