@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -44,7 +44,7 @@ import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import java.util.Locale
 
-/** Everything a tile needs to draw itself, sampled once per tick. */
+/** Everything a card needs to draw itself, sampled once per tick. */
 internal data class DashboardViewState(
     val isRunning: Boolean,
     val statusText: String,
@@ -57,39 +57,37 @@ internal data class DashboardViewState(
     val tick: DashboardTick,
 )
 
-/** Callbacks the tiles raise; kept together so every widget takes the same arguments. */
+/** Callbacks the cards raise; kept together so every card takes the same arguments. */
 internal data class DashboardCallbacks(
     val onToggle: () -> Unit,
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
     val onOpenPerApp: () -> Unit,
-    /** False in edit mode: a tap there means "resize", so tiles must not run their action. */
+    /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
 )
 
-internal val TILE_SHAPE = RoundedCornerShape(24.dp)
-internal val TILE_PADDING = 16.dp
+internal val CARD_SHAPE = RoundedCornerShape(28.dp)
+internal val CARD_PADDING_H = 18.dp
+internal val CARD_PADDING_V = 16.dp
 
-/**
- * Card shell shared by every tile: 24 dp corners, 16 dp padding and Bettbox's oversized watermark
- * icon in the corner.
- */
+/** Card shell: FlClash's rounded surface with a hairline edge, watermark icon in the corner. */
 @Composable
-internal fun DashboardTileCard(
+internal fun DashboardCardShell(
     watermarkRes: Int? = null,
     onClick: (() -> Unit)? = null,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clip(TILE_SHAPE)
+            .clip(CARD_SHAPE)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(
                 width = 0.7.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                shape = TILE_SHAPE
+                shape = CARD_SHAPE
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
@@ -100,16 +98,21 @@ internal fun DashboardTileCard(
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .size(80.dp)
-                    .padding(4.dp)
+                    .size(96.dp)
+                    .padding(6.dp)
             )
         }
-        Column(modifier = Modifier.padding(TILE_PADDING)) { content() }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = CARD_PADDING_H, vertical = CARD_PADDING_V),
+            content = content
+        )
     }
 }
 
 @Composable
-internal fun TileHeader(
+private fun CardHeader(
     iconRes: Int,
     title: String,
     trailing: @Composable () -> Unit = {},
@@ -124,7 +127,7 @@ internal fun TileHeader(
         Spacer(Modifier.width(6.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -135,25 +138,29 @@ internal fun TileHeader(
 }
 
 @Composable
-private fun TileValue(text: String, emphasized: Boolean = true, secondaryColor: Boolean = false) {
+private fun BigValue(text: String) {
     Text(
         text = text,
-        style = if (emphasized) {
-            MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
-        } else {
-            MaterialTheme.typography.bodyMedium
-        },
-        color = if (secondaryColor) {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
 }
 
-/** Bettbox draws a live polyline behind its speed value; same idea with a plain canvas. */
+@Composable
+private fun SmallValue(text: String, muted: Boolean = true) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+/** Rate polyline; FlClash folds its sample buffer into a peak before drawing. */
 @Composable
 private fun SpeedSparkline(samples: List<Long>, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.primary
@@ -185,16 +192,10 @@ private fun SpeedSparkline(samples: List<Long>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ConnectKnob(
-    sizeDp: Int,
-    isRunning: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
+private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean, sizeDp: Int = 64) {
     val isDarkTheme = LocalDarkTheme.current
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(sizeDp.dp)
             .clip(CircleShape)
             .background(
@@ -213,7 +214,7 @@ private fun ConnectKnob(
                 if (isRunning) R.string.acc_stop else R.string.acc_start
             ),
             tint = Color.White,
-            modifier = Modifier.size((sizeDp * 0.43f).dp)
+            modifier = Modifier.size((sizeDp * 0.42f).dp)
         )
     }
 }
@@ -244,92 +245,111 @@ private fun DelayChip(delay: Long?, testing: Boolean) {
     )
 }
 
-/** Renders one widget at the footprint it was given. */
 @Composable
-internal fun DashboardTileBody(
-    widget: DashboardWidget,
-    size: TileSize,
+private fun QuickChip(
+    iconRes: Int,
+    labelRes: Int,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Draws one card at the height the model gave it. */
+@Composable
+internal fun DashboardCardBody(
+    card: DashboardCard,
     view: DashboardViewState,
     callbacks: DashboardCallbacks,
 ) {
-    when (widget) {
-        DashboardWidget.Start -> StartTile(size, view, callbacks)
-        DashboardWidget.Profile -> ProfileTile(size, view, callbacks)
-        DashboardWidget.Speed -> SpeedTile(size, view, callbacks)
-        DashboardWidget.Traffic -> TrafficTile(size, view)
-        DashboardWidget.Exit -> ExitTile(size, view, callbacks)
-        DashboardWidget.Intranet -> IntranetTile(size, view)
-        DashboardWidget.Memory -> MemoryTile(size, view)
-        DashboardWidget.Quick -> QuickTile(size, callbacks)
+    when (card) {
+        DashboardCard.Start -> StartCard(view, callbacks)
+        DashboardCard.Profile -> ProfileCard(view, callbacks)
+        DashboardCard.Speed -> SpeedCard(view, callbacks)
+        DashboardCard.Traffic -> TrafficCard(view)
+        DashboardCard.Exit -> ExitCard(view, callbacks)
+        DashboardCard.Intranet -> IntranetCard(view)
+        DashboardCard.Memory -> MemoryCard(view)
+        DashboardCard.Quick -> QuickCard(callbacks)
     }
 }
 
 @Composable
-private fun StartTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
-    val uptime = formatUptime(view.tick.uptimeMillis)
-    DashboardTileCard(watermarkRes = R.drawable.ic_home_24dp, onClick = if (callbacks.interactive) callbacks.onToggle else null) {
-        if (size.rows == 2) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                ConnectKnob(
-                    sizeDp = 56,
-                    isRunning = view.isRunning,
-                    onToggle = callbacks.onToggle,
-                    enabled = callbacks.interactive
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = if (view.isRunning) uptime else stringResource(R.string.dashboard_status_stopped),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(4.dp))
-                DelayChip(delay = view.delayMillis, testing = view.testing)
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ConnectKnob(
-                    sizeDp = if (size.cross == 1) 40 else 48,
-                    isRunning = view.isRunning,
-                    onToggle = callbacks.onToggle,
-                    enabled = callbacks.interactive
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(
-                            if (view.isRunning) R.string.dashboard_status_running
-                            else R.string.dashboard_status_stopped
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (view.isRunning) {
-                        Text(
-                            text = uptime,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                DelayChip(delay = view.delayMillis, testing = view.testing)
-            }
+private fun StartCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    DashboardCardShell(
+        watermarkRes = R.drawable.ic_home_24dp,
+        onClick = if (callbacks.interactive) callbacks.onToggle else null
+    ) {
+        CardHeader(
+            iconRes = R.drawable.ic_home_24dp,
+            title = stringResource(
+                if (view.isRunning) R.string.dashboard_status_running
+                else R.string.dashboard_status_stopped
+            ),
+            trailing = { DelayChip(delay = view.delayMillis, testing = view.testing) }
+        )
+        Spacer(Modifier.weight(1f))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ConnectKnob(
+                isRunning = view.isRunning,
+                onToggle = callbacks.onToggle,
+                enabled = callbacks.interactive
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = if (view.isRunning) {
+                    formatUptime(view.tick.uptimeMillis)
+                } else {
+                    stringResource(R.string.dashboard_no_profile)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        Spacer(Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun ProfileTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardTileCard(watermarkRes = R.drawable.ic_qu_switch_24dp, onClick = if (callbacks.interactive) callbacks.onTestCurrent else null) {
-        TileHeader(
+private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    DashboardCardShell(
+        watermarkRes = R.drawable.ic_qu_switch_24dp,
+        onClick = if (callbacks.interactive) callbacks.onTestCurrent else null
+    ) {
+        CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_current_node),
             trailing = { DelayChip(delay = view.delayMillis, testing = view.testing) }
         )
-        Spacer(Modifier.height(if (size.rows == 2) 12.dp else 6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = view.profileName.ifEmpty { stringResource(R.string.dashboard_no_profile) },
             style = MaterialTheme.typography.titleMedium,
@@ -338,104 +358,60 @@ private fun ProfileTile(size: TileSize, view: DashboardViewState, callbacks: Das
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(2.dp))
-        Text(
-            text = view.profileServer.ifEmpty { view.statusText },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        SmallValue(view.profileServer.ifEmpty { view.statusText })
+    }
+}
+
+@Composable
+private fun SpeedCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    DashboardCardShell(
+        watermarkRes = R.drawable.ic_promotion_24dp,
+        onClick = if (callbacks.interactive) callbacks.onTestCurrent else null
+    ) {
+        CardHeader(
+            iconRes = R.drawable.ic_promotion_24dp,
+            title = stringResource(R.string.dashboard_speed_title)
         )
-        if (size.rows == 2) {
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.dashboard_uptime),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.width(6.dp))
-                TileValue(
-                    text = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else "—",
-                    emphasized = false
-                )
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(modifier = Modifier.weight(1f)) {
+                BigValue(formatRate(view.tick.downBps))
+                Spacer(Modifier.height(2.dp))
+                SmallValue("↑ ${formatRate(view.tick.upBps)}")
             }
         }
+        Spacer(Modifier.weight(1f))
+        SpeedSparkline(
+            samples = view.tick.speedHistory,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+        )
     }
 }
 
 @Composable
-private fun SpeedTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
-    val tick = view.tick
-    DashboardTileCard(watermarkRes = R.drawable.ic_promotion_24dp, onClick = if (callbacks.interactive) callbacks.onTestCurrent else null) {
-        if (size.cross == 2) {
-            TileHeader(
-                iconRes = R.drawable.ic_promotion_24dp,
-                title = stringResource(R.string.dashboard_speed_title)
-            )
-        }
-        Spacer(Modifier.height(if (size.cross == 2) 8.dp else 4.dp))
-        if (size.cross == 2) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(modifier = Modifier.weight(1f)) {
-                    TileValue(text = formatRate(tick.downBps))
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "↑ ${formatRate(tick.upBps)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (size.rows == 2) {
-                    Spacer(Modifier.width(12.dp))
-                    SpeedSparkline(
-                        samples = tick.speedHistory,
-                        modifier = Modifier
-                            .width(132.dp)
-                            .height(56.dp)
-                    )
-                }
-            }
-        } else {
-            TileValue(text = formatRate(tick.downBps))
-            Text(
-                text = "↑ ${formatRate(tick.upBps)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (size.rows == 2 && size.cross == 1) {
-            Spacer(Modifier.weight(1f))
-            SpeedSparkline(samples = tick.speedHistory, modifier = Modifier.fillMaxWidth().height(48.dp))
-        }
-    }
-}
-
-@Composable
-private fun TrafficTile(size: TileSize, view: DashboardViewState) {
+private fun TrafficCard(view: DashboardViewState) {
     val total = view.tick.totalDown + view.tick.totalUp
     val downFraction = if (total <= 0L) 0f else (view.tick.totalDown.toFloat() / total).coerceIn(0f, 1f)
-    DashboardTileCard(watermarkRes = R.drawable.ic_cloud_download_24dp) {
-        TileHeader(
+    DashboardCardShell(watermarkRes = R.drawable.ic_cloud_download_24dp) {
+        CardHeader(
             iconRes = R.drawable.ic_cloud_download_24dp,
-            title = stringResource(R.string.dashboard_traffic_title)
+            title = stringResource(R.string.dashboard_traffic_title),
+            trailing = {
+                SmallValue(stringResource(R.string.dashboard_total_traffic, formatBytes(total)))
+            }
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.dashboard_download),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(6.dp))
-            TileValue(text = formatBytes(view.tick.totalDown), emphasized = false)
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.dashboard_upload),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(6.dp))
-            TileValue(text = formatBytes(view.tick.totalUp), emphasized = false)
+            Column(modifier = Modifier.weight(1f)) {
+                SmallValue(stringResource(R.string.dashboard_download))
+                BigValue(formatBytes(view.tick.totalDown))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                SmallValue(stringResource(R.string.dashboard_upload))
+                BigValue(formatBytes(view.tick.totalUp))
+            }
         }
         Spacer(Modifier.weight(1f))
         Row(
@@ -458,26 +434,21 @@ private fun TrafficTile(size: TileSize, view: DashboardViewState) {
                     .background(colorFabActive.copy(alpha = 0.55f))
             )
         }
-        if (size.rows == 2) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.dashboard_total_traffic, formatBytes(total)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
 @Composable
-private fun ExitTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardTileCard(watermarkRes = R.drawable.ic_explore_24dp, onClick = if (callbacks.interactive) callbacks.onTestCurrent else null) {
-        TileHeader(
+private fun ExitCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    DashboardCardShell(
+        watermarkRes = R.drawable.ic_explore_24dp,
+        onClick = if (callbacks.interactive) callbacks.onTestCurrent else null
+    ) {
+        CardHeader(
             iconRes = R.drawable.ic_explore_24dp,
             title = stringResource(R.string.dashboard_exit_title),
             trailing = { DelayChip(delay = view.delayMillis, testing = view.testing) }
         )
-        Spacer(Modifier.height(if (size.rows == 2) 12.dp else 6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = view.country?.takeIf { it.isNotBlank() }
                 ?: stringResource(R.string.dashboard_no_country),
@@ -487,82 +458,50 @@ private fun ExitTile(size: TileSize, view: DashboardViewState, callbacks: Dashbo
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(2.dp))
-        Text(
-            text = view.ipAddress?.takeIf { it.isNotBlank() } ?: if (view.testing) "…" else "—",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        SmallValue(
+            view.ipAddress?.takeIf { it.isNotBlank() } ?: if (view.testing) "…" else "—"
         )
-        if (size.rows == 2) {
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.dashboard_exit_ip),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
 @Composable
-private fun IntranetTile(size: TileSize, view: DashboardViewState) {
-    DashboardTileCard(watermarkRes = R.drawable.ic_explore_24dp) {
-        TileHeader(
+private fun IntranetCard(view: DashboardViewState) {
+    DashboardCardShell(watermarkRes = R.drawable.ic_explore_24dp) {
+        CardHeader(
             iconRes = R.drawable.ic_explore_24dp,
             title = stringResource(R.string.dashboard_intranet_title),
             trailing = {
-                view.tick.intranetTransport?.let { transport ->
-                    TileValue(text = transport, emphasized = false, secondaryColor = true)
-                }
+                view.tick.intranetTransport?.let { transport -> SmallValue(transport) }
             }
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = view.tick.intranetIp ?: "—",
-            style = if (size.cross == 1) {
-                MaterialTheme.typography.bodyMedium
-            } else {
-                MaterialTheme.typography.titleMedium
-            },
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        if (size.cross == 2) {
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.dashboard_intranet_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
 @Composable
-private fun MemoryTile(size: TileSize, view: DashboardViewState) {
+private fun MemoryCard(view: DashboardViewState) {
     val memory = view.tick.memory
-    DashboardTileCard(watermarkRes = R.drawable.ic_source_code_24dp) {
-        TileHeader(
+    DashboardCardShell(watermarkRes = R.drawable.ic_source_code_24dp) {
+        CardHeader(
             iconRes = R.drawable.ic_source_code_24dp,
             title = stringResource(R.string.dashboard_memory_title),
-            trailing = {
-                TileValue(text = formatBytes(memory.processBytes), emphasized = false)
-            }
+            trailing = { SmallValue(formatBytes(memory.processBytes)) }
         )
-        Spacer(Modifier.height(8.dp))
-        if (size.cross == 2) {
-            Text(
-                text = stringResource(
-                    R.string.dashboard_memory_usage,
-                    formatBytes(memory.systemUsedBytes),
-                    formatBytes(memory.systemTotalBytes)
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Spacer(Modifier.height(6.dp))
+        SmallValue(
+            stringResource(
+                R.string.dashboard_memory_usage,
+                formatBytes(memory.systemUsedBytes),
+                formatBytes(memory.systemTotalBytes)
             )
-        }
+        )
         Spacer(Modifier.weight(1f))
         Box(
             modifier = Modifier
@@ -582,13 +521,13 @@ private fun MemoryTile(size: TileSize, view: DashboardViewState) {
 }
 
 @Composable
-private fun QuickTile(size: TileSize, callbacks: DashboardCallbacks) {
-    DashboardTileCard(watermarkRes = R.drawable.ic_flash_on_24dp) {
-        TileHeader(
+private fun QuickCard(callbacks: DashboardCallbacks) {
+    DashboardCardShell(watermarkRes = R.drawable.ic_flash_on_24dp) {
+        CardHeader(
             iconRes = R.drawable.ic_flash_on_24dp,
             title = stringResource(R.string.dashboard_shortcuts)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         val actions = listOf(
             Triple(R.drawable.ic_stopwatch_24dp, R.string.dashboard_test_current, callbacks.onTestCurrent),
             Triple(R.drawable.ic_refresh_24dp, R.string.dashboard_test_all, callbacks.onTestAll),
@@ -607,50 +546,14 @@ private fun QuickTile(size: TileSize, callbacks: DashboardCallbacks) {
                             iconRes = iconRes,
                             labelRes = labelRes,
                             onClick = action,
-                            modifier = Modifier.weight(1f),
-                            enabled = callbacks.interactive
+                            enabled = callbacks.interactive,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
-        if (size.rows == 2) {
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun QuickChip(
-    iconRes: Int,
-    labelRes: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

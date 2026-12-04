@@ -5,20 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,12 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
@@ -57,12 +52,12 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyGridState
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * Home dashboard, arranged the way Bettbox arranges its dashboard: a two-column grid of widgets
- * whose footprints cycle through small / wide / tall / large, with an edit mode that lets the user
- * add, remove and drag tiles and remembers the result.
+ * Home dashboard, arranged the way FlClash arranges its dashboard: one column of fixed-height
+ * cards in a user-chosen order. Edit mode lets the user drag a card, remove it (the connection card
+ * stays) and add cards back from a sheet; the order is stored and the first card opens every time.
  *
  * All the data comes from one 1 s tick ([rememberDashboardTick]) owned by this page.
  */
@@ -79,7 +74,7 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
-    var tiles by remember { mutableStateOf(DashboardLayoutStore.load()) }
+    var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
     var showAddSheet by remember { mutableStateOf(false) }
     val tick = rememberDashboardTick(isRunning)
 
@@ -111,29 +106,32 @@ fun DashboardScreen(
                 )
             )
         },
+        interactive = !editing,
     )
 
-    val persist: (List<DashboardTile>) -> Unit = { updated -> tiles = updated }
-
-    // A drag emits a new list on every frame; only the settled layout reaches the settings store.
-    LaunchedEffect(tiles) {
+    // A drag emits a new list on every frame; only the settled order reaches the settings store.
+    LaunchedEffect(cards) {
         delay(LAYOUT_SAVE_DEBOUNCE_MS)
-        DashboardLayoutStore.save(tiles)
+        DashboardLayoutStore.save(cards)
     }
 
-    val gridState = rememberLazyGridState()
-    val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
-        val list = tiles.toMutableList()
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val list = cards.toMutableList()
         val moved = list.removeAt(from.index)
         list.add(to.index.coerceIn(0, list.size), moved)
-        persist(list)
+        cards = list
     }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.menu_home)) },
+                title = {
+                    Text(
+                        stringResource(R.string.menu_home)
+                    )
+                },
                 actions = {
                     if (editing) {
                         IconButton(onClick = { showAddSheet = true }) {
@@ -145,9 +143,7 @@ fun DashboardScreen(
                     }
                     TextButton(onClick = { editing = !editing }) {
                         Text(
-                            text = stringResource(
-                                if (editing) R.string.acc_save else R.string.action_edit
-                            )
+                            stringResource(if (editing) R.string.acc_save else R.string.action_edit)
                         )
                     }
                 },
@@ -158,58 +154,30 @@ fun DashboardScreen(
             )
         }
     ) { innerPadding ->
-        BoxWithUnitHeight(
+        LazyColumn(
+            state = listState,
             modifier = modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-        ) { unitHeightDp ->
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Fixed(DashboardMetrics.COLUMNS),
-                contentPadding = PaddingValues(
-                    start = DashboardMetrics.PAGE_PADDING_DP.dp,
-                    end = DashboardMetrics.PAGE_PADDING_DP.dp,
-                    top = 4.dp,
-                    bottom = 16.dp + contentPaddingBottom
-                ),
-                horizontalArrangement = Arrangement.spacedBy(DashboardMetrics.SPACING_DP.dp),
-                verticalArrangement = Arrangement.spacedBy(DashboardMetrics.SPACING_DP.dp)
-            ) {
-                items(
-                    items = tiles,
-                    key = { it.widget.key },
-                    // A tile that spans two columns is a property of the grid cell, not of the
-                    // reorderable item inside it, so the span is declared here.
-                    span = { tile -> GridItemSpan(tile.size.cross) }
-                ) { tile ->
-                    ReorderableItem(
-                        state = reorderState,
-                        key = tile.widget.key,
-                    ) { isDragging ->
-                        DashboardTileHolder(
-                            tile = tile,
-                            dragging = isDragging,
-                            editing = editing,
-                            unitHeightDp = unitHeightDp,
-                            view = view,
-                            callbacks = callbacks,
-                            onResize = {
-                                persist(
-                                    tiles.map {
-                                        if (it.widget == tile.widget) {
-                                            it.copy(size = tile.widget.nextSize(it.size))
-                                        } else {
-                                            it
-                                        }
-                                    }
-                                )
-                            },
-                            onRemove = {
-                                persist(tiles.filterNot { it.widget == tile.widget })
-                            },
-                            dragHandle = reorderableDragHandle(),
-                        )
-                    }
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = DashboardMetrics.PAGE_PADDING_DP.dp,
+                end = DashboardMetrics.PAGE_PADDING_DP.dp,
+                top = 4.dp,
+                bottom = 16.dp + contentPaddingBottom
+            ),
+            verticalArrangement = Arrangement.spacedBy(DashboardMetrics.SPACING_DP.dp)
+        ) {
+            items(cards, key = { it.key }) { card ->
+                ReorderableItem(state = reorderState, key = card.key) { isDragging ->
+                    DashboardCardSlot(
+                        card = card,
+                        dragging = isDragging,
+                        editing = editing,
+                        view = view,
+                        callbacks = callbacks,
+                        onRemove = { cards = cards.filterNot { it == card } },
+                        dragHandle = reorderableDragHandle(),
+                    )
                 }
             }
         }
@@ -217,11 +185,14 @@ fun DashboardScreen(
 
     if (showAddSheet) {
         val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(onDismissRequest = { showAddSheet = false }, sheetState = sheetState) {
-            AddWidgetSheet(
-                placed = tiles.map { it.widget }.toSet(),
-                onAdd = { widget ->
-                    persist(tiles + DashboardTile(widget, widget.nativeSize))
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            sheetState = sheetState
+        ) {
+            AddCardSheet(
+                placed = cards.toSet(),
+                onAdd = { card ->
+                    cards = cards + card
                     showAddSheet = false
                 }
             )
@@ -229,64 +200,32 @@ fun DashboardScreen(
     }
 }
 
-/**
- * Measures the viewport so the unit row height can honour Bettbox's rule: five rows have to fit the
- * screen without scrolling.
- */
+/** One card plus its edit-mode chrome: remove badge and the drag handle. */
 @Composable
-private fun BoxWithUnitHeight(
-    modifier: Modifier = Modifier,
-    content: @Composable (Float) -> Unit,
-) {
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val density = LocalDensity.current
-    Box(modifier = modifier.onSizeChanged { size = it }) {
-        val widthDp = with(density) { size.width.toDp().value }
-        val heightDp = with(density) { size.height.toDp().value }
-        content(DashboardMetrics.unitHeightDp(widthDp, heightDp))
-    }
-}
-
-/** One tile plus its edit-mode chrome: remove badge, size arrow and the drag handle. */
-@Composable
-private fun DashboardTileHolder(
-    tile: DashboardTile,
+private fun DashboardCardSlot(
+    card: DashboardCard,
     dragging: Boolean,
     editing: Boolean,
-    unitHeightDp: Float,
     view: DashboardViewState,
     callbacks: DashboardCallbacks,
-    onResize: () -> Unit,
     onRemove: () -> Unit,
     dragHandle: Modifier,
 ) {
-    val height = DashboardMetrics.tileHeightDp(tile.size, unitHeightDp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(height.dp)
+            .height(card.heightDp.dp)
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
-            .clickable(
-                enabled = editing,
-                onClickLabel = stringResource(R.string.dashboard_resize_widget),
-                role = Role.Button,
-                onClick = onResize
-            )
     ) {
-        DashboardTileBody(
-            widget = tile.widget,
-            size = tile.size,
-            view = view,
-            callbacks = if (editing) callbacks.copy(interactive = false) else callbacks,
-        )
-        if (editing) {
-            // Bettbox puts the remove badge top-start and a non-interactive resize hint top-end.
+        DashboardCardBody(card = card, view = view, callbacks = callbacks)
+        if (editing && card.deletable) {
+            // FlClash puts the remove badge on the card's top-start corner and blocks the rest.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp)
-                    .size(22.dp)
+                    .padding(8.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error)
                     .clickable(onClick = onRemove),
@@ -296,28 +235,19 @@ private fun DashboardTileHolder(
                     painter = painterResource(R.drawable.ic_delete_24dp),
                     contentDescription = stringResource(R.string.dashboard_remove_widget),
                     tint = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
-            Icon(
-                painter = painterResource(R.drawable.ic_expand_more_24dp),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(16.dp)
-            )
         }
     }
 }
 
 @Composable
-private fun AddWidgetSheet(
-    placed: Set<DashboardWidget>,
-    onAdd: (DashboardWidget) -> Unit,
+private fun AddCardSheet(
+    placed: Set<DashboardCard>,
+    onAdd: (DashboardCard) -> Unit,
 ) {
-    val available = DashboardWidget.entries.filterNot { it in placed }
+    val available = DashboardCard.entries.filterNot { it in placed }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,11 +266,11 @@ private fun AddWidgetSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            available.forEach { widget ->
+            available.forEach { card ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onAdd(widget) }
+                        .clickable { onAdd(card) }
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -350,9 +280,9 @@ private fun AddWidgetSheet(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(Modifier.size(10.dp))
+                    Spacer(Modifier.width(10.dp))
                     Text(
-                        text = stringResource(widget.titleRes),
+                        text = stringResource(card.titleRes),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -368,5 +298,5 @@ private fun AddWidgetSheet(
     }
 }
 
-/** Quiet period before a rearranged layout is written to the settings store. */
+/** Quiet period before a rearranged card list is written to the settings store. */
 private const val LAYOUT_SAVE_DEBOUNCE_MS = 400L
