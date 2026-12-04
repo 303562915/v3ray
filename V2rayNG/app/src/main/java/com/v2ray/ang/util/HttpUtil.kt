@@ -223,6 +223,83 @@ object HttpUtil {
         throw IOException("Too many redirects")
     }
 
+    /**
+     * Reads the headers of a subscription URL and drops its body unread.
+     *
+     * Account information (traffic, expiry, support link) travels in response headers, so a
+     * refresh that only wants those must not pull the profile again: closing the body keeps a
+     * large subscription from costing bandwidth every time the list is opened.
+     *
+     * @return the headers of the final response of the redirect chain.
+     */
+    @Throws(IOException::class)
+    fun fetchResponseHeaders(request: UrlContentRequest): Headers? {
+        var currentUrl = request.url
+        var redirects = 0
+        val maxRedirects = 3
+        val originalUrl = requireNotNull(request.url).toHttpUrl()
+        val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
+
+        while (redirects++ < maxRedirects) {
+            if (currentUrl == null) continue
+            val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
+            val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
+                "v2rayNG/${BuildConfig.VERSION_NAME}"
+            } else {
+                request.userAgent
+            }
+            val requestBuilder = Request.Builder()
+                .url(currentUrl)
+                .get()
+                .header("User-agent", finalUserAgent)
+                .header("Connection", "close")
+
+            val targetUrl = currentUrl.toHttpUrl()
+            val sameOrigin =
+                targetUrl.scheme == originalUrl.scheme &&
+                targetUrl.host == originalUrl.host &&
+                targetUrl.port == originalUrl.port
+
+            if (sameOrigin) {
+                applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
+
+                for ((key, value) in headersMap) {
+                    try {
+                        requestBuilder.header(key, value)
+                    } catch (_: IllegalArgumentException) {
+                    }
+                }
+            }
+            client.newCall(requestBuilder.build()).execute().use { response ->
+                when {
+                    response.isRedirect -> {
+                        val location = response.header("Location")
+                        if (location.isNullOrEmpty()) {
+                            throw IOException("Redirect location not found")
+                        }
+                        val nextUrl = resolveLocation(currentUrl, location)
+                            ?.toHttpUrlOrNull()
+                            ?: throw IOException("Failed to resolve redirect location")
+
+                        if (targetUrl.isHttps && !nextUrl.isHttps) {
+                            throw IOException("HTTPS to HTTP redirect is not allowed")
+                        }
+
+                        currentUrl = nextUrl.toString()
+                        continue
+                    }
+
+                    response.isSuccessful -> return response.headers
+
+                    else -> {
+                        throw IOException("Request failed with status code ${response.code}")
+                    }
+                }
+            }
+        }
+        throw IOException("Too many redirects")
+    }
+
     private fun applyEmbeddedBasicAuthHeader(rawUrl: String, requestBuilder: Request.Builder) {
         val parsed = runCatching { URL(rawUrl) }.getOrNull() ?: return
         parsed.userInfo?.let { userInfo ->

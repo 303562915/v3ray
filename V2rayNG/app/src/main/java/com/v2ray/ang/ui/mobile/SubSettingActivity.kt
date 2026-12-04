@@ -38,6 +38,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,6 +176,10 @@ fun SubSettingScreen(
     embedded: Boolean = false
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
+    // The traffic and expiry on a card ride in the subscription's response headers, which used to
+    // arrive only on a full update. The list asks for those headers when it opens instead, so a
+    // card never sits on a quota from days ago — the view model throttles the repeated calls.
+    LaunchedEffect(Unit) { viewModel.refreshUsageInfo() }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdateSubId by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
