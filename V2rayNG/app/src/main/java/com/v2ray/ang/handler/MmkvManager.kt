@@ -921,6 +921,17 @@ object MmkvManager {
      * @param key The settings key.
      * @return The settings value.
      */
+    /**
+     * Whether a setting has ever been written.
+     *
+     * [decodeSettingsString] answers null both for a key that was never written and for one whose
+     * stored type is not a string, which is not enough to tell "the user turned it off" from "this
+     * install predates the setting".
+     */
+    fun hasSettings(key: String): Boolean {
+        return settingsStorage.containsKey(key)
+    }
+
     fun decodeSettingsString(key: String): String? {
         return settingsStorage.decodeString(key)
     }

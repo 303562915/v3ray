@@ -256,8 +256,15 @@ fun MainNavigationBar(
     val glassActive =
         !docked && liquidGlass.isGlass && glassEnabled && backdrop != null &&
             isGlassBackdropSupported()
-    val containerColor =
-        if (docked) surfaceColor else surfaceColor.copy(alpha = if (isDarkTheme) 0.72f else 0.66f)
+    // A thin tint over the blur is what makes the bar read as glass; the per-level alphas are in
+    // [LiquidGlass] so the setting and the painting cannot drift apart.
+    val containerColor = if (docked) {
+        surfaceColor
+    } else {
+        surfaceColor.copy(
+            alpha = if (isDarkTheme) liquidGlass.tintAlphaDark else liquidGlass.tintAlphaLight
+        )
+    }
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
 
     val density = LocalDensity.current

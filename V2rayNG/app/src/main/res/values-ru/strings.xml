@@ -797,4 +797,5 @@
     <string name="theme_accent_add">Добавить цвет</string>
     <string name="theme_accent_remove">Удалить этот цвет</string>
     <string name="theme_accent_reset">Очистить добавленные цвета</string>
+    <string name="liquid_glass_unsupported">Устройство старше Android 12, поэтому панель рисует полупрозрачный цвет вместо настоящего размытия.</string>
 </resources>

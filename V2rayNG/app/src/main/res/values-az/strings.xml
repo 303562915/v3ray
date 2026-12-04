@@ -795,4 +795,5 @@
     <string name="theme_accent_add">Rəng əlavə et</string>
     <string name="theme_accent_remove">Bu rəngi sil</string>
     <string name="theme_accent_reset">Əlavə edilmiş rəngləri sıfırla</string>
+    <string name="liquid_glass_unsupported">Bu cihaz Android 12-dən köhnədir, ona görə zolaq həqiqi bulanıqlıq əvəzinə yarımşəffaf rəng çəkir.</string>
 </resources>

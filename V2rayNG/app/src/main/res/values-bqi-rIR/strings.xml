@@ -793,4 +793,5 @@
     <string name="theme_accent_add">رنگ اضافه کو</string>
     <string name="theme_accent_remove">ای رنگ نه بردیر</string>
     <string name="theme_accent_reset">رنگ‌های اضافه شده نه پاک کو</string>
+    <string name="liquid_glass_unsupported">ای دستگاه کهنه‌تر از اندروید ۱۲ ایس، پس شیر یه جای بلور واقعی یه رنگ نیمه‌شفاف میکشه.</string>
 </resources>

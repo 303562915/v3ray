@@ -26,9 +26,13 @@ enum class DockStyle(val stored: String) {
  * How much glass the floating bar draws, and with which numbers.
  *
  * The three steps are the reference app's `LiquidGlassMode`: [NONE] paints an opaque surface,
- * [STANDARD] is the frosted capsule this app has drawn so far, and [ULTRA] thickens both the
- * gaussian and the lens so the bar reads as a thick piece of glass on a busy page. The values live
- * here so the bar and the settings page name the same thing.
+ * [STANDARD] is the frosted capsule, and [ULTRA] thins the tint and thickens both the gaussian and
+ * the lens so the bar reads as a thick piece of glass on a busy page. The values live here so the
+ * bar and the settings page name the same thing.
+ *
+ * [tintAlphaLight] / [tintAlphaDark] are how much of the surface colour stays over the blur. They
+ * are deliberately low: a tint at two thirds opacity covers the blurred page almost completely,
+ * which is what a "glass" bar looks like when it stops reading as glass.
  */
 enum class LiquidGlass(
     val stored: String,
@@ -36,27 +40,30 @@ enum class LiquidGlass(
     val blur: Dp,
     /** Refraction strength of the glass rim. */
     val lens: Dp,
+    /** Surface tint kept over the blur, in the light and in the dark scheme. */
+    val tintAlphaLight: Float,
+    val tintAlphaDark: Float,
     /** Whether the rim splits the light into a slight chromatic edge. */
     val chromaticAberration: Boolean
 ) {
-    NONE("none", 0.dp, 0.dp, false),
-    STANDARD("standard", 20.dp, 22.dp, true),
-    ULTRA("ultra", 30.dp, 34.dp, true);
+    NONE("none", 0.dp, 0.dp, 1f, 1f, false),
+    STANDARD("standard", 24.dp, 28.dp, 0.42f, 0.50f, true),
+    ULTRA("ultra", 36.dp, 44.dp, 0.30f, 0.38f, true);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean
         get() = this != NONE
 
     companion object {
-        /** What an install that never touched the setting gets: no glass, as before. */
-        val Default = NONE
+        /** What a fresh install gets: the glass this app is about. */
+        val Default = STANDARD
 
-        /** A stored value; unknown and missing values fall back to [Default]. */
+        /** A stored value; unknown values fall back to [Default]. */
         fun ofStored(value: String?): LiquidGlass = entries.firstOrNull { it.stored == value } ?: Default
 
         /**
          * The pre-enum switch: on meant the standard glass, off meant none. Mapping it this way is
-         * what keeps an existing install looking the same after the upgrade.
+         * what keeps an install that had the switch looking the same after the upgrade.
          */
         fun fromLegacySwitch(enabled: Boolean): LiquidGlass = if (enabled) STANDARD else NONE
     }

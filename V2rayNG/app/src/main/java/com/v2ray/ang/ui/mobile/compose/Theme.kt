@@ -66,16 +66,11 @@ object ThemeManager {
     val dockStyle: StateFlow<DockStyle> = _dockStyle.asStateFlow()
 
     /**
-     * The glass level, migrated from the on/off switch this setting used to be. An install that
-     * had it on gets [LiquidGlass.STANDARD] — the look it already had — and one that never touched
-     * it gets [LiquidGlass.NONE].
+     * The glass level. A fresh install gets the glass; an install that still carries the old
+     * on/off switch gets whatever that switch said, so turning it off is not quietly undone by an
+     * upgrade.
      */
-    private val _liquidGlass = MutableStateFlow(
-        MmkvManager.decodeSettingsString(AppConfig.PREF_LIQUID_GLASS)?.let { LiquidGlass.ofStored(it) }
-            ?: LiquidGlass.fromLegacySwitch(
-                MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
-            )
-    )
+    private val _liquidGlass = MutableStateFlow(readLiquidGlass())
 
     /** How much glass the bar draws. */
     val liquidGlass: StateFlow<LiquidGlass> = _liquidGlass.asStateFlow()
@@ -234,6 +229,22 @@ object ThemeManager {
     private fun encodeCustomAccents(values: List<Long>): String =
         values.joinToString(",") { it.toString(16) }
 
+    private fun readLiquidGlass(): LiquidGlass {
+        MmkvManager.decodeSettingsString(AppConfig.PREF_LIQUID_GLASS)?.let {
+            return LiquidGlass.ofStored(it)
+        }
+        // Nothing stored under the new key: this is either a fresh install or one that predates the
+        // enum. The old switch only speaks for the second case — and only when it was really
+        // written, because its default is `false`.
+        return if (MmkvManager.hasSettings(AppConfig.PREF_GLASS_BOTTOM_BAR)) {
+            LiquidGlass.fromLegacySwitch(
+                MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
+            )
+        } else {
+            LiquidGlass.Default
+        }
+    }
+
     /** Drops every accent the user added and returns the theme to the built-in palette. */
     fun resetCustomAccents() {
         MmkvManager.encodeSettings(AppConfig.PREF_THEME_CUSTOM_ACCENTS, "")
@@ -263,11 +274,7 @@ object ThemeManager {
             MmkvManager.decodeSettingsBool(AppConfig.PREF_PURE_BLACK, false)
         _dockStyle.value =
             DockStyle.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_DOCK_STYLE))
-        _liquidGlass.value =
-            MmkvManager.decodeSettingsString(AppConfig.PREF_LIQUID_GLASS)?.let { LiquidGlass.ofStored(it) }
-                ?: LiquidGlass.fromLegacySwitch(
-                    MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
-                )
+        _liquidGlass.value = readLiquidGlass()
         _glassBottomBar.value = _liquidGlass.value.isGlass
         _colorStyle.value =
             ColorStyle.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_COLOR_STYLE))

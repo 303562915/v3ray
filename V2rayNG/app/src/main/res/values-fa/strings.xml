@@ -793,4 +793,5 @@
     <string name="theme_accent_add">افزودن رنگ</string>
     <string name="theme_accent_remove">حذف این رنگ</string>
     <string name="theme_accent_reset">پاک کردن رنگ‌های افزوده</string>
+    <string name="liquid_glass_unsupported">این دستگاه قدیمی‌تر از اندروید ۱۲ است، بنابراین نوار به‌جای تاری واقعی یک رنگ نیمه‌شفاف می‌کشد.</string>
 </resources>

@@ -916,6 +916,11 @@ fun AppearanceSettingsPage() {
             onSelect = { ThemeManager.setLiquidGlass(it) }
         )
         ThemeHint(stringResource(R.string.summary_pref_liquid_glass))
+        // A real gaussian needs Android 12; below it the bar can only paint a translucent colour,
+        // and saying so beats letting the setting look broken.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            ThemeHint(stringResource(R.string.liquid_glass_unsupported))
+        }
     }
 
     Spacer(modifier = Modifier.height(12.dp))
