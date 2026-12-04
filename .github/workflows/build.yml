@@ -315,6 +315,7 @@ jobs:
       # Tag builds stay out of the mirror: the stable channel downloads from the release assets
       # only, so mirroring them would leave one unread 5-APK set behind per release.
       - name: Mirror to image bed
+        id: mirror
         if: ${{ !startsWith(github.ref, 'refs/tags/') && env.IMAGEBED_TOKEN != '' }}
         run: |
           set -uo pipefail
@@ -369,15 +370,20 @@ jobs:
           done
           if [ "$status" != "0" ]; then
             echo "::warning::image bed mirror incomplete; GitHub remains the authoritative source"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
       # The image bed has no anonymous listing API, so old objects cannot be enumerated: they are
       # deleted by the name this workflow itself gave them, `v3ray_<versionName>_<abi>.apk`. Every
       # dev build keeps only its own set and sweeps the previous few run numbers, so the mirror
       # never accumulates the ~30 MB per APK that a run number change would otherwise leave there.
+      # It only runs after a complete mirror: deleting the previous set while this build failed to
+      # land would empty the mirror for every client that still reads the old manifest.
       # The delete endpoint is idempotent (`existed:false`), so a run that never mirrored is fine.
       - name: Prune old image bed builds
-        if: ${{ !startsWith(github.ref, 'refs/tags/') && env.IMAGEBED_TOKEN != '' }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && env.IMAGEBED_TOKEN != '' && steps.mirror.outputs.ok == 'true' }}
         run: |
           set -uo pipefail
           base="${VERSION_NAME%.*}"
