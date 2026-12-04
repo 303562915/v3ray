@@ -178,8 +178,9 @@ internal fun AllGroupsNodeList(
         // there. Only the trailing action differs: it applies the region instead of testing it.
         regionCards.forEach { (ui, nodes) ->
             val folded = foldedRegions[ui.preset.name] != false
-            val label = stringResource(ui.preset.labelRes)
             item(key = REGION_HEADER_ITEM_KEY_PREFIX + ui.preset.name) {
+                // Resolved inside the item: the lazy-list content lambda is not a composable scope.
+                val label = stringResource(ui.preset.labelRes)
                 GroupHeaderCard(
                     title = label,
                     nodeCount = nodes.size,
