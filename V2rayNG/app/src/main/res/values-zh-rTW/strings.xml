@@ -234,12 +234,12 @@
     <string name="release_ui_finish">關閉任務</string>
     <string name="release_ui_exit">結束進程</string>
     <string name="title_battery_optimization">背景保活（電池最佳化）</string>
-    <string name="summary_battery_optimization">允許 v3ray 在介面被滑掉後繼續執行核心。</string>
+    <string name="summary_battery_optimization">避免系統清理背景</string>
     <string name="settings_group_advanced">進階</string>
     <string name="title_kernel_toggle">啟動 / 停止核心</string>
-    <string name="summary_kernel_toggle">與下拉快捷開關相同的一次切換，由核心進程判斷目前該啟動還是停止。</string>
+    <string name="summary_kernel_toggle">立即啟停核心</string>
     <string name="title_kernel_auto_restore">被系統結束後自動恢復核心</string>
-    <string name="summary_kernel_auto_restore">關閉後，系統清理背景時不會再自動拉起核心。</string>
+    <string name="summary_kernel_auto_restore">關閉後不再自動拉起核心</string>
     <string name="title_advanced_settings">進階設定</string>
     <string name="title_advanced">進階</string>
     <string name="title_core_settings">核心設定</string>
@@ -247,9 +247,9 @@
     <string name="title_pref_per_app_proxy">個別應用程式代理</string>
     <string name="summary_pref_per_app_proxy">一般：已勾選的應用程式使用代理，未勾選的應用程式直接連線；\n繞行模式：已勾選的應用程式直接連線，未勾選的應用程式使用代理。\n選單中可自動選取需要使用代理的應用程式。</string>
     <string name="title_pref_is_booted">裝置開機後自動連線</string>
-    <string name="summary_pref_is_booted">裝置開機後自動連線至所選伺服器。Android 可能會限制背景啟動。</string>
+    <string name="summary_pref_is_booted">開機後自動連線</string>
     <string name="title_system_vpn_settings">系統 VPN 設定</string>
-    <string name="summary_system_vpn_settings">開啟 Android VPN 設定，設定永遠開啟的 VPN（若此裝置支援）。</string>
+    <string name="summary_system_vpn_settings">開啟系統的 VPN 設定</string>
     <string name="toast_system_vpn_settings_unavailable">系統 VPN 設定無法使用。</string>
 
 
@@ -263,7 +263,7 @@
 
     <string name="title_mux_settings">Mux 設定</string>
     <string name="title_pref_mux_enabled">啟用 Mux 多路復用</string>
-    <string name="summary_pref_mux_enabled">速度更快，但可能導致連線不穩定。\n可在下方自訂 TCP、UDP 和 QUIC 的處理方式。</string>
+    <string name="summary_pref_mux_enabled">更快，可能不穩定</string>
     <string name="title_pref_mux_concurrency">TCP 多工子連線數（可填 -1 至 1024）</string>
     <string name="title_pref_mux_xudp_concurrency">XUDP 多工子連線數（可填 -1 至 1024）</string>
     <string name="title_pref_mux_xudp_quic">QUIC 流量處理方式</string>
@@ -274,24 +274,24 @@
     </string-array>
 
     <string name="title_pref_speed_enabled">啟用速度顯示</string>
-    <string name="summary_pref_speed_enabled">在通知中顯示目前速度。\n圖示會指出代理流量或直接連線流量何者較多。</string>
+    <string name="summary_pref_speed_enabled">通知列顯示即時速度</string>
 
     <string name="title_pref_sniffing_enabled">啟用流量探測 (Sniffing)</string>
-    <string name="summary_pref_sniffing_enabled">從流量中探測目標網域（預設啟用）。</string>
+    <string name="summary_pref_sniffing_enabled">從流量辨識網域</string>
     <string name="title_pref_route_only_enabled">啟用 routeOnly</string>
-    <string name="summary_pref_route_only_enabled">將嗅探得到的網域只用於路由，代理目標位址仍為 IP</string>
+    <string name="summary_pref_route_only_enabled">嗅探網域僅用於路由</string>
 
     <string name="title_pref_local_dns_enabled">啟用本機 DNS</string>
-    <string name="summary_pref_local_dns_enabled">DNS 由核心的 DNS 模組處理（若需要路由略過區域網路和中國大陸位址，建議啟用）。</string>
+    <string name="summary_pref_local_dns_enabled">由核心處理 DNS</string>
 
     <string name="title_pref_fake_dns_enabled">啟用偽造 DNS (FakeDNS)</string>
-    <string name="summary_pref_fake_dns_enabled">FakeDNS 解析網域時會傳回虛構的 IP 位址（速度較快，但可能不適用於部分應用程式）。</string>
+    <string name="summary_pref_fake_dns_enabled">回傳虛構 IP 加速解析</string>
 
     <string name="title_pref_ipv6_enabled">啟用 IPv6</string>
-    <string name="summary_pref_ipv6_enabled">為 VPN 介面新增 IPv6 位址和路由</string>
+    <string name="summary_pref_ipv6_enabled">為 VPN 啟用 IPv6</string>
 
     <string name="title_pref_prefer_ipv6">IPv6 偏好</string>
-    <string name="summary_pref_prefer_ipv6">解析網域名稱時優先使用 IPv6 位址</string>
+    <string name="summary_pref_prefer_ipv6">解析網域優先 IPv6</string>
 
     <string name="title_pref_remote_dns">遠端 DNS（UDP/TCP/HTTPS/QUIC，可選）</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
@@ -308,12 +308,12 @@
     <string name="summary_pref_domestic_dns" translatable="false">DNS</string>
 
     <string name="title_pref_dns_validate_region">Validate Region</string>
-    <string name="summary_pref_dns_validate_region">Check the region of local DNS results and fall back to remote DNS on mismatch.</string>
+    <string name="summary_pref_dns_validate_region">歸屬地不符則用遠端 DNS</string>
 
     <string name="title_dns_parallel_query">DNS Parallel Query</string>
-    <string name="summary_dns_parallel_query">Query multiple DNS servers in parallel and use the fastest response.</string>
+    <string name="summary_dns_parallel_query">平行查詢，取最快</string>
     <string name="title_dns_serve_stale">DNS Serve Stale</string>
-    <string name="summary_dns_serve_stale">When enabled, reduces DNS lookup waits; expired results are still used while the latest result is fetched.</string>
+    <string name="summary_dns_serve_stale">過期結果也先回傳</string>
 
     <string name="title_pref_dns_hosts">DNS 主機對應（格式：domain:address,…）</string>
     <string name="summary_pref_dns_hosts">domain:address,…</string>
@@ -326,17 +326,17 @@
     <string name="summary_pref_ip_api_url" translatable="false">URL</string>
 
     <string name="title_pref_proxy_sharing_enabled">允許來自區域網路的連線</string>
-    <string name="summary_pref_proxy_sharing_enabled">其他裝置可以透過您的 IP 位址連線到本機代理。請只在受信任的網路中啟用，以避免未經授權的連線。</string>
+    <string name="summary_pref_proxy_sharing_enabled">分享代理給同網段裝置</string>
     <string name="toast_warning_pref_proxysharing_short">已允許來自區域網路的連線。請確認目前使用的是受信任的網路。</string>
 
     <string name="title_pref_socks_port">本機代理埠</string>
     <string name="title_pref_enable_local_proxy">啟用本機代理</string>
-    <string name="summary_pref_enable_local_proxy">停用時不會提供 SOCKS 代理，因此訂閱更新等操作無法使用代理。</string>
+    <string name="summary_pref_enable_local_proxy">關閉後沒有本機 SOCKS 代理</string>
     <string name="title_pref_socks_enable_udp" translatable="false">SOCKS5 UDP</string>
-    <string name="summary_pref_socks_enable_udp">使用 UDP 時，SOCKS5 驗證並不完全安全。</string>
+    <string name="summary_pref_socks_enable_udp">UDP 下認證不完整</string>
     <string name="summary_pref_socks_port">本機代理埠</string>
     <string name="title_pref_dynamic_socks_port">啟用動態本機代理埠</string>
-    <string name="summary_pref_dynamic_socks_port">為每個輸入連線（inbound）使用隨機的本機代理埠</string>
+    <string name="summary_pref_dynamic_socks_port">每個入站使用隨機埠</string>
     <string name="title_pref_socks_username">本機代理使用者名稱（可選）</string>
     <string name="summary_pref_socks_username">使用者名稱</string>
     <string name="title_pref_socks_password">本機代理密碼（可選）</string>
@@ -346,17 +346,17 @@
     <string name="summary_pref_local_dns_port">本機 DNS 埠</string>
 
     <string name="title_pref_confirm_remove">刪除設定檔確認</string>
-    <string name="summary_pref_confirm_remove">刪除設定檔時是否要求使用者再次確認</string>
+    <string name="summary_pref_confirm_remove">刪除前二次確認</string>
 
 
     <string name="title_pref_append_http_proxy">將 HTTP 代理加入 VPN</string>
-    <string name="summary_pref_append_http_proxy">瀏覽器和部分支援的應用程式會直接使用 HTTP 代理，而不經過虛擬網路介面（Android 10+）。</string>
+    <string name="summary_pref_append_http_proxy">繞過虛擬網卡直連 HTTP 代理</string>
 
     <string name="title_pref_double_column_display">啟用雙列顯示</string>
-    <string name="summary_pref_double_column_display">設定檔清單以雙列顯示，允許在螢幕上顯示更多內容。</string>
+    <string name="summary_pref_double_column_display">清單雙欄顯示</string>
 
     <string name="title_pref_group_all_display">顯示「全部」群組分頁</string>
-    <string name="summary_pref_group_all_display">在一個分頁中彙整所有訂閱群組的設定檔。</string>
+    <string name="summary_pref_group_all_display">彙總所有訂閱群組</string>
 
     <!-- AboutActivity -->
     <string name="title_pref_feedback">意見回饋</string>
@@ -385,17 +385,17 @@
     <string name="title_ui_settings">介面顯示設定</string>
     <string name="title_pref_ui_mode_night">深色模式</string>
     <string name="title_pref_dynamic_color">開啟莫奈取色</string>
-    <string name="summary_pref_dynamic_color">僅在 Android 12+ 裝置上工作</string>
+    <string name="summary_pref_dynamic_color">Android 12+ 取色</string>
     <string name="title_pref_use_hev_tunnel">啟用 Hev TUN 功能</string>
-    <string name="summary_pref_use_hev_tunnel">啟用後，TUN 會使用 hev-socks5-tunnel；否則使用 xray-core。</string>
+    <string name="summary_pref_use_hev_tunnel">TUN 使用 hev-socks5-tunnel</string>
     <string name="title_pref_hev_tunnel_loglevel">Hev TUN 日誌層級</string>
     <string name="title_pref_hev_tunnel_rw_timeout">Hev TUN 讀寫逾時（秒；TCP/UDP 預設 300/60）</string>
     <string name="title_mode_settings">模式設定</string>
     <string name="title_root_mode_enabled">啟用 Root 模式 (僅限 Root 使用者)</string>
-    <string name="summary_root_mode_enabled">使用 Root 權限實作底層透明代理。Root 模式不使用 Android 的 VPN 服務，而是直接處理網路流量。啟用期間，一般模式、個別應用程式路由及相關 VPN 設定不會生效。</string>
+    <string name="summary_root_mode_enabled">Root 透明代理，取代 VPN 服務</string>
     <string name="toast_root_required">此功能需要 Root 權限</string>
     <string name="title_root_lan_sharing">與區域網路 / 熱點裝置共用 VPN (僅限 Root 使用者)</string>
-    <string name="summary_root_lan_sharing">將 Wi-Fi 熱點和 USB 網路共享裝置的流量透過 VPN 轉送。</string>
+    <string name="summary_root_lan_sharing">熱點與共享網路走 VPN</string>
 
     <string name="title_logcat" translatable="false">Logcat</string>
     <string name="logcat_copy">複製</string>
@@ -654,11 +654,11 @@
     <string name="title_pref_theme_color">主題色</string>
     <string name="summary_pref_theme_color">選擇強調色；跟隨系統動態取色開啟時此項不生效</string>
     <string name="title_pref_pure_black">純黑模式</string>
-    <string name="summary_pref_pure_black">深色模式下使用純黑背景，適合 OLED 螢幕</string>
+    <string name="summary_pref_pure_black">OLED 純黑背景</string>
     <string name="title_pref_glass_bottom_bar">玻璃底欄</string>
-    <string name="summary_pref_glass_bottom_bar">底欄背景模糊，呈現毛玻璃效果</string>
+    <string name="summary_pref_glass_bottom_bar">底欄毛玻璃</string>
     <string name="title_pref_shizuku_install">使用 Shizuku 靜默安裝更新</string>
-    <string name="summary_pref_shizuku_install">已授權 Shizuku 時直接背景下載安裝，不再彈出系統安裝器</string>
+    <string name="summary_pref_shizuku_install">用 Shizuku 靜默安裝</string>
     <string name="update_install_shizuku_done">已透過 Shizuku 安裝完成</string>
     <string name="update_install_shizuku_permission">請在 Shizuku 中允許本應用程式，然後重試</string>
     <string-array name="theme_seed_entries">
