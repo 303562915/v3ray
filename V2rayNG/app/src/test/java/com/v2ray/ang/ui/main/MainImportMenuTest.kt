@@ -16,6 +16,8 @@ class MainImportMenuTest {
                 MainMoreMenuAction.RestartService,
                 MainMoreMenuAction.DeleteAll,
                 MainMoreMenuAction.PerAppProxy,
+                MainMoreMenuAction.NodesListView,
+                MainMoreMenuAction.GroupVisibility,
             ),
             MainMoreMenuAction.entries - tvMoreMenuActions.toSet(),
         )
