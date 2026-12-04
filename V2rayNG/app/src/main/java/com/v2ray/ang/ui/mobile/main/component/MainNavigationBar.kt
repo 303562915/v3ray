@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -135,6 +137,12 @@ private const val NAV_MIN_LABEL_SCALE = 0.9f
 
 // The glass is a setting now: [LiquidGlass] owns the gaussian and lens radii, so the numbers the
 // dock draws with and the numbers the settings page names cannot drift apart.
+
+/** The hairline a glass bar keeps at its rim, in the builds that cannot blur. */
+private val GLASS_HAIRLINE = 0.7.dp
+
+/** A faint sheen along the top edge, so a bar that cannot blur still reads as glass. */
+private const val GLASS_SHEEN_ALPHA = 0.10f
 
 // Lens motion: 8 dp of growth on every side while it is lifted, and a stretch along the travel
 // that reaches 20 % at three slots per second.
@@ -266,6 +274,7 @@ fun MainNavigationBar(
         )
     }
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
+    val outlineColor = colors.outlineVariant.copy(alpha = 0.6f)
 
     val density = LocalDensity.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -374,11 +383,38 @@ fun MainNavigationBar(
                         )
                 )
             } else {
+                // No backdrop: either the bar is docked, or the user turned the glass off, or this
+                // Android build has no RenderEffect to blur with. The last case still draws a glass
+                // *look* — a tinted, hairline-edged surface with a light sheen along the top edge —
+                // because a flat colour is what makes people think the setting did nothing.
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(surfaceColor)
+                        .background(if (docked) surfaceColor else containerColor)
                 )
+                if (!docked && liquidGlass.isGlass) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = GLASS_SHEEN_ALPHA),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .border(
+                                width = GLASS_HAIRLINE,
+                                color = outlineColor,
+                                shape = NAV_STADIUM
+                            )
+                    )
+                }
             }
 
             // The destinations sit above the system navigation inset when the bar covers it.
