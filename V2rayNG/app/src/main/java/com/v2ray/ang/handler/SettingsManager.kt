@@ -43,6 +43,9 @@ object SettingsManager {
         AppConfig.NODES_DENSITY_TIGHT,
     )
 
+    /** Storage key for the node page's folded groups; UI-only state, so it stays out of AppConfig. */
+    private const val PREF_COLLAPSED_GROUP_IDS = "pref_nodes_collapsed_groups"
+
     fun initApp(context: Context) {
         ensureDefaultSettings()
         //ensureDefaultSubscription()
@@ -327,6 +330,25 @@ object SettingsManager {
 
     fun setShowHiddenServersEnabled(enabled: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_SHOW_HIDDEN_SERVERS, enabled)
+    }
+
+    /**
+     * Groups folded on the node page's flat list. Kept here rather than in the composition so a
+     * fold survives leaving the tab, and so "fold all" can write the whole set at once.
+     */
+    fun collapsedGroupIds(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(PREF_COLLAPSED_GROUP_IDS)?.toSet() ?: emptySet()
+    }
+
+    fun setGroupCollapsed(groupId: String, collapsed: Boolean) {
+        if (groupId.isBlank()) return
+        val current = collapsedGroupIds().toMutableSet()
+        if (collapsed) current.add(groupId) else current.remove(groupId)
+        MmkvManager.encodeSettings(PREF_COLLAPSED_GROUP_IDS, current)
+    }
+
+    fun setCollapsedGroupIds(groupIds: Set<String>) {
+        MmkvManager.encodeSettings(PREF_COLLAPSED_GROUP_IDS, groupIds.toMutableSet())
     }
 
     /**

@@ -54,6 +54,8 @@ internal fun NodePageSettingsDialog(
     onCardDensityChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
     onShowHiddenServersChange: (Boolean) -> Unit,
+    onCollapseAll: () -> Unit,
+    onExpandAll: () -> Unit,
     onOpenGroupVisibility: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -103,6 +105,19 @@ internal fun NodePageSettingsDialog(
                     checked = showHiddenServers,
                     onCheckedChange = onShowHiddenServersChange
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onCollapseAll, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.nodes_collapse_all))
+                    }
+                    TextButton(onClick = onExpandAll, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.nodes_expand_all))
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

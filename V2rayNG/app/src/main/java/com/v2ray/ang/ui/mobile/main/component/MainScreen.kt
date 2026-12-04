@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -76,6 +77,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+
+/** Room between the test pill and the dock, so the glass bar never covers it. */
+private val NODE_TEST_FAB_BOTTOM_INSET = 76.dp
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -296,6 +300,14 @@ fun MainScreen(
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
             onShowHiddenServersChange = { enabled -> mainViewModel.setShowHiddenServers(enabled) },
+            onCollapseAll = {
+                mainViewModel.collapseAllGroups()
+                showNodePageSettings = false
+            },
+            onExpandAll = {
+                mainViewModel.expandAllGroups()
+                showNodePageSettings = false
+            },
             // The group list keeps its own dialog: it can be long, and it has to stay a checklist
             // rather than a second column inside this panel.
             onOpenGroupVisibility = {
@@ -362,7 +374,35 @@ fun MainScreen(
                 )
             }
         },
-        floatingActionButton = {},
+        floatingActionButton = {
+            // The reference client puts the bulk delay test on a floating pill; it only makes sense
+            // on the flat list, where every group is on screen at once.
+            if (currentTab == MainTab.Nodes && nodesListView) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        onAction(if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers)
+                    },
+                    modifier = Modifier.padding(bottom = NODE_TEST_FAB_BOTTOM_INSET),
+                    icon = {
+                        Icon(
+                            painterResource(
+                                if (uiState.isTesting) R.drawable.ic_stop_24dp
+                                else R.drawable.ic_stopwatch_24dp
+                            ),
+                            contentDescription = null
+                        )
+                    },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (uiState.isTesting) R.string.connection_test_testing
+                                else R.string.dashboard_test_all
+                            )
+                        )
+                    }
+                )
+            }
+        },
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
         val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }

@@ -780,4 +780,6 @@
     <string name="liquid_glass_standard">Standart</string>
     <string name="liquid_glass_ultra">Ultra</string>
     <string name="summary_pref_liquid_glass">Zolağın arxasındakı məzmunu bulanıqlaşdırır. «Standart» buzlu kapsuldur; «Ultra» şüşəni qalınlaşdırır və kənarını əyir.</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>

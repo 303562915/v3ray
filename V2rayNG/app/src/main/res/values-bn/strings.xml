@@ -778,4 +778,6 @@
     <string name="liquid_glass_standard">স্ট্যান্ডার্ড</string>
     <string name="liquid_glass_ultra">আল্ট্রা</string>
     <string name="summary_pref_liquid_glass">বারের পেছনের বিষয়বস্তু ঝাপসা করে। «স্ট্যান্ডার্ড» হলো হিমায়িত ক্যাপসুল; «আল্ট্রা» কাচ ঘন করে ও প্রান্ত বাঁকায়।</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>

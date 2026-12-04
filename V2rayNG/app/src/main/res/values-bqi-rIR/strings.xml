@@ -778,4 +778,6 @@
     <string name="liquid_glass_standard">استاندارد</string>
     <string name="liquid_glass_ultra">اولترا</string>
     <string name="summary_pref_liquid_glass">محتوای پشت شیر نه محو ایبو. استاندارد کپسول مات ایس؛ اولترا شیشه نه ضخیم تر کو و لبه نه خم کو.</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>

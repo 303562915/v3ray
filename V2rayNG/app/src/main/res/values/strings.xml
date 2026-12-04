@@ -779,4 +779,6 @@
     <string name="liquid_glass_standard">Standard</string>
     <string name="liquid_glass_ultra">Ultra</string>
     <string name="summary_pref_liquid_glass">Blur the content behind the bar. Standard is the frosted capsule; Ultra thickens the glass and bends its rim.</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>

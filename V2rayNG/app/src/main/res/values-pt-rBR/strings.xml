@@ -761,4 +761,6 @@
     <string name="liquid_glass_standard">Padrão</string>
     <string name="liquid_glass_ultra">Ultra</string>
     <string name="summary_pref_liquid_glass">Desfoca o conteúdo atrás da barra. «Padrão» é a cápsula fosca; «Ultra» engrossa o vidro e curva a borda.</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>

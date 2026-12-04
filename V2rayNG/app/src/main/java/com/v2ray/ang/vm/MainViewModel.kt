@@ -218,6 +218,10 @@ class MainViewModel(
     private val _showHiddenServers = MutableStateFlow(SettingsManager.isShowHiddenServersEnabled())
     val showHiddenServers: StateFlow<Boolean> = _showHiddenServers.asStateFlow()
 
+    /** Groups folded on the node page's flat list; persisted so a fold survives leaving the tab. */
+    private val _collapsedGroupIds = MutableStateFlow(SettingsManager.collapsedGroupIds())
+    val collapsedGroupIds: StateFlow<Set<String>> = _collapsedGroupIds.asStateFlow()
+
     private val _countryPresets = MutableStateFlow<List<CountryPresetUi>>(emptyList())
 
     /** Region shortcuts derived from every stored profile; empty until the first group load. */
@@ -422,6 +426,22 @@ class MainViewModel(
         if (_showHiddenServers.value == enabled) return
         SettingsManager.setShowHiddenServersEnabled(enabled)
         _showHiddenServers.value = enabled
+    }
+
+    fun setGroupCollapsed(groupId: String, collapsed: Boolean) {
+        SettingsManager.setGroupCollapsed(groupId, collapsed)
+        _collapsedGroupIds.value = SettingsManager.collapsedGroupIds()
+    }
+
+    /** Fold every group currently in the tab; the effect is a single write instead of N toggles. */
+    fun collapseAllGroups() {
+        SettingsManager.setCollapsedGroupIds(uiState.value.groups.map { it.id }.toSet())
+        _collapsedGroupIds.value = SettingsManager.collapsedGroupIds()
+    }
+
+    fun expandAllGroups() {
+        SettingsManager.setCollapsedGroupIds(emptySet())
+        _collapsedGroupIds.value = emptySet()
     }
 
     fun serversForGroup(groupId: String): StateFlow<List<ServersCache>> =

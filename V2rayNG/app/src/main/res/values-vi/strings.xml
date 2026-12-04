@@ -776,4 +776,6 @@
     <string name="liquid_glass_standard">Tiêu chuẩn</string>
     <string name="liquid_glass_ultra">Cực mạnh</string>
     <string name="summary_pref_liquid_glass">Làm mờ nội dung phía sau thanh. «Tiêu chuẩn» là viên nang mờ; «Cực mạnh» làm dày kính và uốn cong mép.</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>

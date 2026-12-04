@@ -776,4 +776,6 @@
     <string name="liquid_glass_standard">標準</string>
     <string name="liquid_glass_ultra">加強</string>
     <string name="summary_pref_liquid_glass">把底欄後面的內容模糊掉。「標準」是磨砂膠囊；「加強」加厚玻璃並彎曲邊緣。</string>
+    <string name="nodes_collapse_all">全部收合</string>
+    <string name="nodes_expand_all">全部展開</string>
 </resources>

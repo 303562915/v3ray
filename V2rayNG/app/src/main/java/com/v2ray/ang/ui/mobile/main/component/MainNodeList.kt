@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -14,11 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
@@ -83,10 +87,10 @@ internal fun AllGroupsNodeList(
         )
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    // Fold state lives in the view model: the settings panel can fold or unfold everything, and a
+    // fold has to survive leaving the tab.
+    val collapsedGroupIds by mainViewModel.collapsedGroupIds.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    // Folding is per page visit: it survives rotation because it is saveable, and it goes away with
-    // the composition instead of becoming one more preference the user has to clean up.
-    var collapsedGroupIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
 
     // One state per visible group, collected here because the header and its rows are separate
     // list items and must agree on the same snapshot.
@@ -114,7 +118,7 @@ internal fun AllGroupsNodeList(
             val collapsed = group.id in collapsedGroupIds
             if (group.id == target.groupId) {
                 // A folded group cannot show the target row, so locating it opens the group first.
-                if (collapsed) collapsedGroupIds = collapsedGroupIds - group.id
+                if (collapsed) mainViewModel.setGroupCollapsed(group.id, false)
                 val rowIndex = rows.indexOfFirst { it.guid == target.serverGuid }
                 listState.animateScrollToItem(if (rowIndex >= 0) index + 1 + rowIndex else index)
                 onLocateHandled()
@@ -128,6 +132,7 @@ internal fun AllGroupsNodeList(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .topEdgeFade(state = listState, enabled = !stickyHeader)
             .verticalScrollbar(listState),
         contentPadding = contentPadding
     ) {
@@ -135,11 +140,7 @@ internal fun AllGroupsNodeList(
             val collapsed = group.id in collapsedGroupIds
             val isSelectedGroup = group.id == uiState.selectedGroupId
             val onToggle = {
-                collapsedGroupIds = if (collapsed) {
-                    collapsedGroupIds - group.id
-                } else {
-                    collapsedGroupIds + group.id
-                }
+                mainViewModel.setGroupCollapsed(group.id, !collapsed)
             }
             if (stickyHeader) {
                 stickyHeader(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) {
@@ -192,6 +193,35 @@ internal fun AllGroupsNodeList(
 
 /** Prefix of the group header item key; a server row key is "group:guid", so the two never collide. */
 private const val GROUP_HEADER_ITEM_KEY_PREFIX = "group-header-"
+
+/** Height of the fade the flat list draws over its own top edge. */
+private val EDGE_FADE_HEIGHT = 24.dp
+
+/**
+ * Fades the top edge while the list can still scroll up. The reference client does the same and
+ * only when the header is not pinned: a pinned header already covers that seam, so adding a fade
+ * there would just dim the header.
+ */
+@Composable
+private fun Modifier.topEdgeFade(state: LazyListState, enabled: Boolean): Modifier {
+    if (!enabled) return this
+    val background = MaterialTheme.colorScheme.surface
+    val fadeHeight = with(LocalDensity.current) { EDGE_FADE_HEIGHT.toPx() }
+    return this.drawWithContent {
+        drawContent()
+        if (state.canScrollBackward) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(background, background.copy(alpha = 0f)),
+                    startY = 0f,
+                    endY = fadeHeight,
+                ),
+                topLeft = Offset.Zero,
+                size = Size(size.width, fadeHeight),
+            )
+        }
+    }
+}
 
 /**
  * One group header of the flat list. The header itself carries an opaque background strip so a

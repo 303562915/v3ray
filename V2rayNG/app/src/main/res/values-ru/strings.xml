@@ -782,4 +782,6 @@
     <string name="liquid_glass_standard">Стандарт</string>
     <string name="liquid_glass_ultra">Ультра</string>
     <string name="summary_pref_liquid_glass">Размывает содержимое под панелью. «Стандарт» — матовая капсула; «Ультра» утолщает стекло и искривляет его край.</string>
+    <string name="nodes_collapse_all">Collapse all</string>
+    <string name="nodes_expand_all">Expand all</string>
 </resources>
