@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,12 +35,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +65,7 @@ import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.max
@@ -95,6 +100,7 @@ fun DashboardScreen(
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
     }
     val test = (status as? MainStatus.ConnectionTest)?.result
+    val testing = status is MainStatus.Testing
 
     // Bettbox lets the dashboard be rearranged; here the same idea is reduced to choosing which
     // cards are shown. The choice is a short comma-joined list in the settings store, so a hidden
@@ -159,6 +165,7 @@ fun DashboardScreen(
                         profileServer = profile?.server.orEmpty(),
                         displayText = displayText,
                         delay = test?.delayMillis,
+                        testing = testing,
                         onToggle = { onAction(MainAction.ToggleService) },
                         onTest = { onAction(MainAction.TestCurrentServer) },
                         onHide = if (editing) ({ setCardVisible(DashboardSection.Connection, false) }) else null
@@ -307,6 +314,7 @@ private fun ConnectionCard(
     profileServer: String,
     displayText: String,
     delay: Long?,
+    testing: Boolean,
     onToggle: () -> Unit,
     onTest: () -> Unit,
     onHide: (() -> Unit)? = null,
@@ -364,7 +372,7 @@ private fun ConnectionCard(
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DelayBadge(delay = delay, onClick = onTest)
+            DelayBadge(delay = delay, testing = testing, onClick = onTest)
         }
     }
 }
@@ -559,12 +567,36 @@ private fun StatusChip(isRunning: Boolean) {
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
     val actionLabel = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
+    val scope = rememberCoroutineScope()
+    // The spin that used to sit on the node tab's connect bar: press to start winds the icon a
+    // little over two turns while the service comes up, and stopping snaps it back to zero.
+    val spin = remember { Animatable(0f) }
+    LaunchedEffect(isRunning) {
+        if (!isRunning) spin.snapTo(0f)
+    }
     Box(
         modifier = Modifier
             .size(56.dp)
             .clip(CircleShape)
             .background(if (isRunning) colorFabActive else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-            .clickable(onClick = onToggle)
+            .then(
+                if (isRunning) {
+                    Modifier.border(1.dp, colorFabActive.copy(alpha = 0.45f), CircleShape)
+                } else {
+                    Modifier
+                }
+            )
+            .clickable {
+                if (!isRunning) {
+                    scope.launch {
+                        spin.animateTo(
+                            targetValue = 720f,
+                            animationSpec = tween(durationMillis = 3000)
+                        )
+                    }
+                }
+                onToggle()
+            }
             .semantics {
                 contentDescription = actionLabel
             },
@@ -576,7 +608,9 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
             ),
             contentDescription = null,
             tint = if (isRunning) Color.White else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier
+                .size(26.dp)
+                .graphicsLayer { rotationZ = spin.value }
         )
     }
 }
@@ -617,8 +651,11 @@ private fun SpeedValue(label: String, bps: Long, secondary: Boolean = false) {
 }
 
 @Composable
-private fun DelayBadge(delay: Long?, onClick: () -> Unit) {
+private fun DelayBadge(delay: Long?, testing: Boolean, onClick: () -> Unit) {
     val (text, color) = when {
+        // The first probe after connect runs by itself, so the badge has to show it is working
+        // rather than sit on a dash the user has to interpret.
+        delay == null && testing -> "…" to MaterialTheme.colorScheme.primary
         delay == null -> "—" to MaterialTheme.colorScheme.onSurfaceVariant
         delay < 0 -> stringResource(R.string.dashboard_timeout) to colorPingRed
         delay < 600 -> "$delay ms" to colorPing
