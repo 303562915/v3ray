@@ -61,6 +61,9 @@ object ShizukuInstaller {
 
     private const val SHELL = "/system/bin/sh"
 
+    /** One install at a time: every channel stages through the same `/data/local/tmp` package. */
+    private val installLock = Mutex()
+
     /** Ceiling on a plain script answer; `pm install` gets its own, longer one. */
     private const val SHELL_TIMEOUT_MS = 30_000L
 
