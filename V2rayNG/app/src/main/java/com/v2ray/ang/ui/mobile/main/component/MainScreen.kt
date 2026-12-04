@@ -87,7 +87,6 @@ fun MainScreen(
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val groups = uiState.groups
-    val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
@@ -425,14 +424,8 @@ fun MainScreen(
                                             end = innerPadding.calculateEndPadding(layoutDirection)
                                         )
                                 ) {
-                                    CountryPresetBar(
-                                        presets = countryPresets,
-                                        selectedGuid = selectedGuid,
-                                        onPresetClick = { preset, label ->
-                                            onAction(MainAction.ApplyCountryPreset(preset, label))
-                                        }
-                                    )
-
+                                    // No region chips and no group tab bar above the cards: the page
+                                    // is the stack of group cards, the reference client's layout.
                                     // One layout only: every group is a card on the page, and its
                                     // proxies are the two-column grid underneath it once it is
                                     // open. The group tab bar and its pager were removed with this.

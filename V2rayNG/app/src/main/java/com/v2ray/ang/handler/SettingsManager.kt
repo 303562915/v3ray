@@ -46,6 +46,9 @@ object SettingsManager {
     /** Storage key for the node page's folded groups; UI-only state, so it stays out of AppConfig. */
     private const val PREF_COLLAPSED_GROUP_IDS = "pref_nodes_collapsed_groups"
 
+    /** Storage key for "the fold set above is the user's own choice, not the first-run default". */
+    private const val PREF_COLLAPSED_GROUP_STATE_SET = "pref_nodes_collapsed_groups_set"
+
     fun initApp(context: Context) {
         ensureDefaultSettings()
         //ensureDefaultSubscription()
@@ -338,6 +341,19 @@ object SettingsManager {
      */
     fun collapsedGroupIds(): Set<String> {
         return MmkvManager.decodeSettingsStringSet(PREF_COLLAPSED_GROUP_IDS)?.toSet() ?: emptySet()
+    }
+
+    /**
+     * True once the node page has written its fold state at least once. Until then the page opens
+     * with every group folded, which is a default rather than a stored choice, so it must not
+     * swallow the user's own fold state later on.
+     */
+    fun hasCollapsedGroupState(): Boolean {
+        return MmkvManager.decodeSettingsBool(PREF_COLLAPSED_GROUP_STATE_SET, false)
+    }
+
+    fun markCollapsedGroupState() {
+        MmkvManager.encodeSettings(PREF_COLLAPSED_GROUP_STATE_SET, true)
     }
 
     fun setGroupCollapsed(groupId: String, collapsed: Boolean) {

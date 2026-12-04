@@ -116,6 +116,12 @@ internal fun AllGroupsNodeList(
         group to filterNodeRows(state.rows, hiddenServerGuids, showHiddenServers)
     }
 
+    // The first visit opens the page with every group folded, the way the reference client shows
+    // its proxy list; from then on the stored fold set is the user's own and is left alone.
+    LaunchedEffect(visibleGroups) {
+        if (visibleGroups.isNotEmpty()) mainViewModel.applyDefaultGroupCollapse()
+    }
+
     LaunchedEffect(locateTarget, groupRows) {
         val target = locateTarget ?: return@LaunchedEffect
         var index = 0

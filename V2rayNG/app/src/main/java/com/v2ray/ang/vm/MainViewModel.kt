@@ -480,17 +480,34 @@ class MainViewModel(
 
     fun setGroupCollapsed(groupId: String, collapsed: Boolean) {
         SettingsManager.setGroupCollapsed(groupId, collapsed)
+        SettingsManager.markCollapsedGroupState()
         _collapsedGroupIds.value = SettingsManager.collapsedGroupIds()
     }
 
     /** Fold every group currently in the tab; the effect is a single write instead of N toggles. */
     fun collapseAllGroups() {
         SettingsManager.setCollapsedGroupIds(uiState.value.groups.map { it.id }.toSet())
+        SettingsManager.markCollapsedGroupState()
         _collapsedGroupIds.value = SettingsManager.collapsedGroupIds()
+    }
+
+    /**
+     * The page opens with every group folded, the way the reference client shows it, but only the
+     * first time: once the user has folded or unfolded anything the stored set wins, so a fold is
+     * never undone behind their back on the next launch.
+     */
+    fun applyDefaultGroupCollapse() {
+        if (SettingsManager.hasCollapsedGroupState()) return
+        val ids = uiState.value.groups.map { it.id }.toSet()
+        if (ids.isEmpty()) return
+        SettingsManager.setCollapsedGroupIds(ids)
+        SettingsManager.markCollapsedGroupState()
+        _collapsedGroupIds.value = ids
     }
 
     fun expandAllGroups() {
         SettingsManager.setCollapsedGroupIds(emptySet())
+        SettingsManager.markCollapsedGroupState()
         _collapsedGroupIds.value = emptySet()
     }
 
