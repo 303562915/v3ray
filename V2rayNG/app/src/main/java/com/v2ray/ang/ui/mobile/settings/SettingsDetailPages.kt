@@ -56,10 +56,9 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
-import com.v2ray.ang.handler.SubscriptionNoticeFilter
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
-import com.v2ray.ang.ui.mobile.NoticeFilterActivity
+import com.v2ray.ang.ui.mobile.NodeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.ColorPickerDialog
@@ -1370,50 +1369,34 @@ fun AdvancedSettingsPage(
         }
     }
 
-    // 订阅通知过滤留在页尾、不塞进上面折叠的「不常用设置」：伪节点默认就被剔除，开关状态得一眼可见。
-    SettingsGroupCard(title = stringResource(R.string.settings_sub_notice_filter)) {
-        var noticeFilterEnabled by rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
-        var noticeFilterWords by rememberMmkvString(AppConfig.PREF_SUB_NOTICE_FILTER_WORDS, "")
-        // 设置页是 tab 内嵌页，被关键字页压住时不销毁也不重组，`rememberMmkvString` 不会再读一次；
-        // 所以经 launcher 打开，回来时从 MMKV 重读，摘要才不会停在旧词。
-        val noticeWordsLauncher = rememberLauncherForActivityResult(
+    // 节点过滤留在页尾、不塞进上面折叠的「不常用设置」：伪节点默认就被剔除，开关状态得一眼可见。
+    SettingsGroupCard(title = stringResource(R.string.settings_node_filter)) {
+        var nodeFilterEnabled by rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
+        var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
+        // 设置页是 tab 内嵌页，被规则页压住时不销毁也不重组，`remember` 不会再读一次；
+        // 所以经 launcher 打开，回来时从 MMKV 重读，摘要才不会停在旧的条数。
+        val nodeFilterRulesLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartActivityForResult()
         ) {
-            noticeFilterWords =
-                MmkvManager.decodeSettingsString(AppConfig.PREF_SUB_NOTICE_FILTER_WORDS, "") ?: ""
+            nodeFilterRules = MmkvManager.readNodeFilterRules()
         }
 
         SettingsSwitchItem(
-            title = stringResource(R.string.settings_sub_notice_filter),
-            summary = stringResource(R.string.settings_sub_notice_filter_summary),
-            checked = noticeFilterEnabled,
-            onCheckedChange = { noticeFilterEnabled = it },
+            title = stringResource(R.string.settings_node_filter),
+            summary = stringResource(R.string.settings_node_filter_summary),
+            checked = nodeFilterEnabled,
+            onCheckedChange = { nodeFilterEnabled = it },
             divider = true,
         )
         SettingsMenuItem(
-            title = stringResource(R.string.settings_sub_notice_filter_words),
-            subtitle = noticeWordsSummary(
-                raw = noticeFilterWords,
-                none = stringResource(R.string.settings_sub_notice_filter_words_none)
+            title = stringResource(R.string.settings_node_filter_rules),
+            subtitle = stringResource(
+                R.string.settings_node_filter_rules_count,
+                nodeFilterRules.count { it.enabled },
+                nodeFilterRules.size
             ),
             showChevron = true,
-            onClick = { noticeWordsLauncher.launch(Intent(context, NoticeFilterActivity::class.java)) }
+            onClick = { nodeFilterRulesLauncher.launch(Intent(context, NodeFilterActivity::class.java)) }
         )
     }
 }
-
-/**
- * The keywords already saved, short enough for a settings row: `必看、测试、直连…`.
- *
- * Split with the same parser the rule layer uses, so what the row says is exactly what the filter
- * sees — a raw string with commas, ideographic commas or spaces all land here as separate words.
- */
-private fun noticeWordsSummary(raw: String, none: String): String {
-    val words = SubscriptionNoticeFilter.parseExtraWords(raw)
-    if (words.isEmpty()) return none
-    val shown = words.take(NOTICE_SUMMARY_WORDS).joinToString("、")
-    return if (words.size > NOTICE_SUMMARY_WORDS) "$shown…" else shown
-}
-
-/** How many keywords the settings row prints before it gives up and adds an ellipsis. */
-private const val NOTICE_SUMMARY_WORDS = 3

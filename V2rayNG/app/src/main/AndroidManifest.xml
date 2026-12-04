@@ -157,7 +157,10 @@
             android:name=".ui.mobile.LogcatActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.mobile.NoticeFilterActivity"
+            android:name=".ui.mobile.NodeFilterActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.mobile.NodeFilterRuleActivity"
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity

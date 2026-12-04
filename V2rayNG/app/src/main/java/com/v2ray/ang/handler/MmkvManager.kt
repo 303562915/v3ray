@@ -15,6 +15,7 @@ import com.tencent.mmkv.MMKVRecoverStrategic
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_APP_POLICIES
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
+import com.v2ray.ang.AppConfig.PREF_NODE_FILTER_RULES
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
 import com.v2ray.ang.AppConfig.PREF_SUB_NOTICE_FILTER
 import com.v2ray.ang.AppConfig.PREF_SUB_NOTICE_FILTER_WORDS
@@ -1031,18 +1032,58 @@ object MmkvManager {
     }
 
     /**
-     * Snapshot of the subscription notice-filter settings for one parse run.
+     * Snapshot of the editable node-filter rules for one parse run.
      *
      * Plain read instead of a `remember*` helper: subscriptions are parsed on a background thread, where Compose state
      * outside a composition is not available.
+     *
+     * One migration runs here and nowhere else: an install that predates [PREF_NODE_FILTER_RULES] still carries its
+     * keywords in [PREF_SUB_NOTICE_FILTER_WORDS], and those become one ordinary rule behind the shipped list. The
+     * migrated list is written back immediately, so the rule is not appended twice.
      */
-    fun readNoticeFilterRules(): NoticeFilterRules {
-        return NoticeFilterRules(
-            enabled = decodeSettingsBool(PREF_SUB_NOTICE_FILTER, true),
-            extraWords = SubscriptionNoticeFilter.parseExtraWords(
-                decodeSettingsString(PREF_SUB_NOTICE_FILTER_WORDS, "")
-            ),
-        )
+    fun readNodeFilterRules(): List<NodeFilterRule> {
+        val stored = decodeSettingsString(PREF_NODE_FILTER_RULES, "")?.takeIf { it.isNotBlank() }
+        if (stored != null) {
+            // A broken or hand-edited JSON falls back to the shipped rules; it never widens what gets deleted.
+            val rules = JsonUtil.fromJsonSafe(stored, Array<StoredNodeFilterRule>::class.java)
+                ?.mapNotNull { it.toRule() }
+            return rules ?: NodeFilter.defaultRules()
+        }
+
+        val defaults = NodeFilter.defaultRules()
+        val legacyRule = NodeFilter.legacyWordsToRule(
+            NodeFilter.parseLegacyWords(decodeSettingsString(PREF_SUB_NOTICE_FILTER_WORDS, ""))
+        ) ?: return defaults
+        val migrated = defaults + legacyRule
+        saveNodeFilterRules(migrated)
+        return migrated
+    }
+
+    /**
+     * Persists the whole rule list. An empty list is stored as `[]` on purpose: falling back to the shipped rules here
+     * would resurrect every rule the user just deleted.
+     */
+    fun saveNodeFilterRules(rules: List<NodeFilterRule>) {
+        encodeSettings(PREF_NODE_FILTER_RULES, JsonUtil.toJson(rules))
+    }
+
+    /** The global switch, shared with the legacy installs that already set [PREF_SUB_NOTICE_FILTER]. */
+    fun isNodeFilterEnabled(): Boolean {
+        return decodeSettingsBool(PREF_SUB_NOTICE_FILTER, true)
+    }
+
+    /**
+     * Lenient storage shape: a missing or blank field in stored JSON must not produce a rule that matches everything.
+     */
+    private data class StoredNodeFilterRule(
+        val label: String? = null,
+        val pattern: String? = null,
+        val enabled: Boolean? = null,
+    ) {
+        fun toRule(): NodeFilterRule? {
+            val text = pattern?.takeIf { it.isNotBlank() } ?: return null
+            return NodeFilterRule(label ?: "", text, enabled ?: true)
+        }
     }
 
     //endregion
@@ -1110,6 +1151,31 @@ object MmkvManager {
                 .distinctUntilChanged()
                 .collectLatest { value ->
                     encodeSettings(key, value)
+                    SettingsChangeManager.notifySettingChanged(key)
+                }
+        }
+        return state
+    }
+
+    /**
+     * MMKV-backed node-filter rule list state, auto-persists and notifies on change.
+     *
+     * The list identity is the filter's compile-cache key ([NodeFilter.isFiltered]), so every edit must publish a new
+     * list instance: `state.value = state.value + rule` does, an in-place mutation would keep stale regexes alive.
+     */
+    @Composable
+    fun rememberNodeFilterRules(): MutableState<List<NodeFilterRule>> {
+        val key = PREF_NODE_FILTER_RULES
+        val state = remember(key) {
+            mutableStateOf(readNodeFilterRules())
+        }
+
+        LaunchedEffect(key) {
+            snapshotFlow { state.value }
+                .drop(1)
+                .distinctUntilChanged()
+                .collectLatest { rules ->
+                    saveNodeFilterRules(rules)
                     SettingsChangeManager.notifySettingChanged(key)
                 }
         }
