@@ -59,8 +59,10 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -106,10 +108,19 @@ private val NAV_EDGE_MARGIN = 21.dp
 private val NAV_SHADOW_ROOM = 8.dp
 private val NAV_ICON_SIZE = 28.dp
 private val NAV_LABEL_SIZE = 10.sp
+private val NAV_LABEL_LINE = 14.5.sp
 private val NAV_LABEL_GAP = 2.dp
+private val NAV_LABEL_INSET = 2.dp
 private const val NAV_MAX_ITEM_EXTENT = 86f
 private const val NAV_MIN_LENS_WIDTH = 84f
 private const val NAV_FULL_WIDTH_COUNT = 5
+
+/**
+ * How far a label that does not fit its slot may shrink before it is cut off. The dock keeps every
+ * label visible — an icon alone makes people guess which tab they are on — so a long translation
+ * (Russian, Portuguese) is drawn smaller instead of being replaced by an ellipsis.
+ */
+private const val NAV_MIN_LABEL_SCALE = 0.9f
 
 /**
  * Gaussian radius of the frosted layer. FlClash ships 12 dp for its dock; the extra reach here is
@@ -233,6 +244,10 @@ fun MainNavigationBar(
         NAV_EDGE_MARGIN,
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     )
+    // The bar grows with the label's line so a larger system font is not clipped, as the dock in
+    // the reference project does.
+    val scaledLabelLine = with(density) { NAV_LABEL_SIZE.toDp() }
+    val barHeight = NAV_HEIGHT + (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
 
     val tabs = MainTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
@@ -274,7 +289,7 @@ fun MainNavigationBar(
                     top = NAV_SHADOW_ROOM,
                     bottom = bottomMargin
                 )
-                .height(NAV_HEIGHT)
+                .height(barHeight)
                 .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
                 .fillMaxWidth()
                 // A press swells the bar the way FlClash's ElasticPress does: it only paints,
@@ -468,6 +483,28 @@ private fun DockContents(
     val growth = (NAV_LENS_GROWTH * 2f).dp.value * density.density
     val horizontalInset = with(density) { layout.inset.toDp() }
 
+    // A label wider than its slot shrinks, down to the smallest size the dock allows, instead of
+    // being cut off: four slots leave each one fairly narrow in the longer translations.
+    val labels = tabs.map { stringResource(it.labelRes) }
+    val measurer = rememberTextMeasurer()
+    val labelStyle = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = NAV_LABEL_SIZE,
+        lineHeight = NAV_LABEL_LINE
+    )
+    val widest = remember(labels, labelStyle, measurer) {
+        labels.maxOf { label ->
+            measurer.measure(AnnotatedString(label), labelStyle, maxLines = 1).size.width.toFloat()
+        }
+    }
+    val labelInset = NAV_LABEL_INSET.value * density.density
+    val room = layout.pitch - labelInset * 2f
+    val labelScale = when {
+        widest <= room || widest <= 0f -> 1f
+        else -> maxOf(room / widest, NAV_MIN_LABEL_SCALE)
+    }
+    val labelTextStyle = labelStyle.copy(fontSize = NAV_LABEL_SIZE * labelScale)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -501,6 +538,8 @@ private fun DockContents(
             tabs.forEachIndexed { index, tab ->
                 BarEntry(
                     tab = tab,
+                    label = labels[index],
+                    textStyle = labelTextStyle,
                     selected = index == selectedIndex,
                     tinted = index == tintedIndex,
                     onClick = { onSelect(index) },
@@ -516,6 +555,8 @@ private fun DockContents(
 @Composable
 private fun BarEntry(
     tab: MainTab,
+    label: String,
+    textStyle: TextStyle,
     selected: Boolean,
     tinted: Boolean,
     onClick: () -> Unit,
@@ -527,7 +568,6 @@ private fun BarEntry(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val label = stringResource(tab.labelRes)
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.Tab
@@ -550,10 +590,7 @@ private fun BarEntry(
         Text(
             text = label,
             color = color,
-            style = TextStyle(
-                fontWeight = FontWeight.Medium,
-                fontSize = NAV_LABEL_SIZE
-            ),
+            style = textStyle,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
