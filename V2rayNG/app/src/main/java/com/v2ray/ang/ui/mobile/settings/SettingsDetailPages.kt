@@ -1,18 +1,41 @@
 package com.v2ray.ang.ui.mobile.settings
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
@@ -27,11 +50,17 @@ import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
+import com.v2ray.ang.ui.mobile.compose.SegmentedControl
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
+import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
+import com.v2ray.ang.ui.mobile.compose.SettingsGroupDivider
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
+import com.v2ray.ang.ui.mobile.compose.hexLabel
+import com.v2ray.ang.ui.mobile.compose.perceivedLuminance
+import com.v2ray.ang.ui.mobile.compose.themeSeedSwatches
 import com.v2ray.ang.vm.SettingsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
@@ -599,96 +628,271 @@ fun AppearanceSettingsPage() {
     val languageValues = stringArrayResource(R.array.language_select_value).toList()
     val uiModeNightEntries = stringArrayResource(R.array.ui_mode_night).toList()
     val uiModeNightValues = stringArrayResource(R.array.ui_mode_night_value).toList()
-    val themeSeedEntries = stringArrayResource(R.array.theme_seed_entries).toList()
-    val themeSeedValues = stringArrayResource(R.array.theme_seed_values).toList()
+    val nightIndex = uiModeNightValues.indexOf(uiModeNight).coerceAtLeast(0)
+    val swatchIndex = themeSeedIndex.coerceIn(0, themeSeedSwatches.lastIndex)
 
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_speed_enabled),
-        summary = stringResource(R.string.summary_pref_speed_enabled),
-        checked = speedEnabled,
-        onCheckedChange = { speedEnabled = it }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_confirm_remove),
-        summary = stringResource(R.string.summary_pref_confirm_remove),
-        checked = confirmRemove,
-        onCheckedChange = { confirmRemove = it }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_double_column_display),
-        summary = stringResource(R.string.summary_pref_double_column_display),
-        checked = doubleColumnDisplay,
-        onCheckedChange = {
-            doubleColumnDisplay = it
-            SettingsChangeManager.makeSetupGroupTab()
-        }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_group_all_display),
-        summary = stringResource(R.string.summary_pref_group_all_display),
-        checked = groupAllDisplay,
-        onCheckedChange = {
-            groupAllDisplay = it
-            SettingsChangeManager.makeSetupGroupTab()
-        }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_dynamic_color),
-        summary = stringResource(R.string.summary_pref_dynamic_color),
-        checked = dynamicColor,
-        enabled = dynamicColorSupported,
-        onCheckedChange = {
-            dynamicColor = it
-            ThemeManager.setDynamicColorEnabled(it)
-        }
-    )
-    SettingsListItem(
-        title = stringResource(R.string.title_pref_theme_color),
-        entries = themeSeedEntries,
-        values = themeSeedValues,
-        selectedValue = themeSeedIndex.toString(),
-        enabled = !dynamicColor,
-        onSelected = { ThemeManager.setSeedIndex(it.toIntOrNull() ?: 0) }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_pure_black),
-        summary = stringResource(R.string.summary_pref_pure_black),
-        checked = pureBlackMode,
-        onCheckedChange = { ThemeManager.setPureBlack(it) }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_glass_bottom_bar),
-        summary = stringResource(R.string.summary_pref_glass_bottom_bar),
-        checked = glassBottomBar,
-        onCheckedChange = { ThemeManager.setGlassBottomBar(it) }
-    )
-    SettingsSwitchItem(
-        title = stringResource(R.string.title_pref_shizuku_install),
-        summary = stringResource(R.string.summary_pref_shizuku_install),
-        checked = useShizukuInstall,
-        onCheckedChange = { useShizukuInstall = it }
-    )
-    SettingsListItem(
-        title = stringResource(R.string.title_language),
-        entries = languageEntries,
-        values = languageValues,
-        selectedValue = language,
-        onSelected = {
-            language = it
-            AppLocaleManager.setApplicationLanguage(it)
-        }
-    )
-    SettingsListItem(
-        title = stringResource(R.string.title_pref_ui_mode_night),
-        entries = uiModeNightEntries,
-        values = uiModeNightValues,
-        selectedValue = uiModeNight,
-        onSelected = {
-            uiModeNight = it
-            ThemeManager.setThemeMode(it)
-        }
+    // One card for the theme itself, the way the reference apps stack it: a live preview, the
+    // swatches, then the dark-mode switch. Everything below is ordinary display preference.
+    SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
+        ThemePreview(accent = Color(themeSeedSwatches[swatchIndex]))
+        SettingsGroupDivider()
+        ThemeSectionLabel(stringResource(R.string.title_pref_theme_color))
+        ThemeAccentPicker(
+            selectedIndex = swatchIndex,
+            onSelect = { index ->
+                ThemeManager.setSeedIndex(index)
+                // A swatch is a choice of accent; dynamic colour would silently win over it, so
+                // picking one also turns it off instead of leaving the page unresponsive.
+                if (dynamicColor) {
+                    dynamicColor = false
+                    ThemeManager.setDynamicColorEnabled(false)
+                }
+            }
+        )
+        SettingsGroupDivider()
+        ThemeSectionLabel(stringResource(R.string.title_pref_ui_mode_night))
+        SegmentedControl(
+            segments = uiModeNightEntries,
+            selectedIndex = nightIndex,
+            onSelect = { index ->
+                val value = uiModeNightValues.getOrNull(index) ?: return@SegmentedControl
+                uiModeNight = value
+                ThemeManager.setThemeMode(value)
+            }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_dynamic_color),
+            summary = stringResource(R.string.summary_pref_dynamic_color),
+            checked = dynamicColor,
+            enabled = dynamicColorSupported,
+            onCheckedChange = {
+                dynamicColor = it
+                ThemeManager.setDynamicColorEnabled(it)
+            }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_pure_black),
+            summary = stringResource(R.string.summary_pref_pure_black),
+            checked = pureBlackMode,
+            onCheckedChange = { ThemeManager.setPureBlack(it) }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_glass_bottom_bar),
+            summary = stringResource(R.string.summary_pref_glass_bottom_bar),
+            checked = glassBottomBar,
+            onCheckedChange = { ThemeManager.setGlassBottomBar(it) }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+    SettingsGroupCard {
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_speed_enabled),
+            summary = stringResource(R.string.summary_pref_speed_enabled),
+            checked = speedEnabled,
+            onCheckedChange = { speedEnabled = it }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_confirm_remove),
+            summary = stringResource(R.string.summary_pref_confirm_remove),
+            checked = confirmRemove,
+            onCheckedChange = { confirmRemove = it }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_double_column_display),
+            summary = stringResource(R.string.summary_pref_double_column_display),
+            checked = doubleColumnDisplay,
+            onCheckedChange = {
+                doubleColumnDisplay = it
+                SettingsChangeManager.makeSetupGroupTab()
+            }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_group_all_display),
+            summary = stringResource(R.string.summary_pref_group_all_display),
+            checked = groupAllDisplay,
+            onCheckedChange = {
+                groupAllDisplay = it
+                SettingsChangeManager.makeSetupGroupTab()
+            }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+    SettingsGroupCard {
+        SettingsListItem(
+            title = stringResource(R.string.title_language),
+            entries = languageEntries,
+            values = languageValues,
+            selectedValue = language,
+            onSelected = {
+                language = it
+                AppLocaleManager.setApplicationLanguage(it)
+            }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_shizuku_install),
+            summary = stringResource(R.string.summary_pref_shizuku_install),
+            checked = useShizukuInstall,
+            onCheckedChange = { useShizukuInstall = it }
+        )
+    }
+}
+
+/** Side inset inside a card: the same 16dp the rows of this page use. */
+private val ThemeRowInset = 16.dp
+
+/** A small label over one block of the theme card: the row below it needs a name. */
+@Composable
+private fun ThemeSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            start = ThemeRowInset,
+            end = ThemeRowInset,
+            top = 12.dp,
+            bottom = 2.dp
+        )
     )
 }
+
+/** How many accent swatches share a row; eight accents make two even rows of four. */
+private const val ACCENTS_PER_ROW = 4
+
+/** Outer diameter of one accent swatch, ring included. */
+private val AccentSwatchSize = 38.dp
+
+/**
+ * The accent as the app actually fills things: a pill on primary, a dot on its container and one
+ * on the secondary container. It repaints the moment a swatch is picked, because the theme is
+ * applied above this page.
+ */
+@Composable
+private fun ThemePreview(accent: Color) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ThemeRowInset, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.primary)
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = accent.hexLabel(),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onPrimary
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.primaryContainer)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.secondaryContainer)
+        )
+    }
+}
+
+/**
+ * The accent swatches, four to a row: a bare circle each, and the selected one is ringed rather
+ * than filled with a badge over its own colour.
+ */
+@Composable
+private fun ThemeAccentPicker(selectedIndex: Int, onSelect: (Int) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ThemeRowInset, vertical = 10.dp)
+    ) {
+        themeSeedSwatches.indices.toList().chunked(ACCENTS_PER_ROW).forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                row.forEach { index ->
+                    AccentSwatch(
+                        index = index,
+                        selected = index == selectedIndex,
+                        onSelect = onSelect,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // The last row may be short; the empty slots keep the columns aligned.
+                repeat(ACCENTS_PER_ROW - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentSwatch(
+    index: Int,
+    selected: Boolean,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = Color(themeSeedSwatches[index])
+    // A ring in the text colour rather than in primary: on the accent's own circle a primary ring
+    // would be the very same colour and read as no ring at all.
+    val ring = if (selected) scheme.onSurface else scheme.outlineVariant.copy(alpha = 0.6f)
+    val label = stringResource(R.string.title_pref_theme_color) + " " + fill.hexLabel()
+    Box(
+        modifier = modifier.padding(vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(AccentSwatchSize)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = ring,
+                    shape = CircleShape
+                )
+                .padding(4.dp)
+                .clip(CircleShape)
+                .background(fill)
+                .semantics {
+                    this.selected = selected
+                    contentDescription = label
+                }
+                .clickable(role = Role.RadioButton) { onSelect(index) },
+            contentAlignment = Alignment.Center
+        ) {
+            // The selected accent keeps a dot of its own ink so it still reads on bright fills.
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (fill.perceivedLuminance() > 0.45f) Color(0xFF16181D) else Color.White
+                        )
+                )
+            }
+        }
+    }
+}
+
 /**
  * Everything that is set once and then rarely touched: routing rules, MUX, fragmentation,
  * observatory tuning and the diagnostic knobs. Kept behind one entry so the settings list stays

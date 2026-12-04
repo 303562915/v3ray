@@ -27,6 +27,22 @@ val themeSeedPalette: List<Long> = listOf(
 /** Default seed index; 0 means "use the built-in palette". */
 const val THEME_SEED_DEFAULT = 0
 
+/**
+ * The accents the theme page draws as swatches, in the order [ThemeManager.seedIndex] stores them.
+ *
+ * Index 0 is the built-in FlClash palette (`#007AFF`), and from there on these are
+ * [themeSeedPalette] from index 1: `themeSeedPalette[0]` is a blue the built-in palette already
+ * draws, so offering it separately would be a second blue that changes nothing.
+ */
+val themeSeedSwatches: List<Long> = listOf(0xFF007AFF) + themeSeedPalette.drop(1)
+
+/** Perceived brightness of a colour, 0–1: which ink a fill can carry. */
+fun Color.perceivedLuminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
+
+/** `#RRGGBB`, the label of a swatch that carries no text of its own. */
+fun Color.hexLabel(): String =
+    "#" + (toArgb() and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()
+
 private fun tone(hue: Float, saturation: Float, value: Float): Color {
     val hsv = floatArrayOf(
         ((hue % 360f) + 360f) % 360f,
