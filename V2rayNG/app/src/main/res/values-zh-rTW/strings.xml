@@ -203,6 +203,8 @@
     <string name="dashboard_speed_title">網路速度</string>
     <string name="dashboard_hidden_cards">已隱藏的卡片</string>
     <string name="dashboard_hide_card">隱藏此卡片</string>
+    <string name="dashboard_move_up">上移</string>
+    <string name="dashboard_move_down">下移</string>
     <string name="dashboard_total_traffic">總流量 %1$s</string>
     <string name="dashboard_download">下載</string>
     <string name="dashboard_upload">上傳</string>

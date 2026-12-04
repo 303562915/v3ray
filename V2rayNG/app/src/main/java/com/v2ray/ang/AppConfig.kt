@@ -66,6 +66,9 @@ object AppConfig {
 
     /** Comma-joined ids of the home dashboard cards the user hid. */
     const val PREF_DASHBOARD_HIDDEN_CARDS = "pref_dashboard_hidden_cards"
+
+    /** Comma-joined ids of the home dashboard cards in display order. */
+    const val PREF_DASHBOARD_CARD_ORDER = "pref_dashboard_card_order"
     const val PREF_GLASS_BOTTOM_BAR = "pref_glass_bottom_bar"
     const val PREF_USE_SHIZUKU_INSTALL = "pref_use_shizuku_install"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"

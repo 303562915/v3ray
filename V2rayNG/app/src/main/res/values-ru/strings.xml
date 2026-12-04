@@ -203,6 +203,8 @@
     <string name="dashboard_speed_title">Скорость сети</string>
     <string name="dashboard_hidden_cards">Скрытые карточки</string>
     <string name="dashboard_hide_card">Скрыть эту карточку</string>
+    <string name="dashboard_move_up">Переместить вверх</string>
+    <string name="dashboard_move_down">Переместить вниз</string>
     <string name="dashboard_total_traffic">Всего %1$s</string>
     <string name="dashboard_download">Загрузка</string>
     <string name="dashboard_upload">Отдача</string>

@@ -203,6 +203,8 @@
     <string name="dashboard_speed_title">سرعت شبکه</string>
     <string name="dashboard_hidden_cards">کارت‌های پنهان</string>
     <string name="dashboard_hide_card">این کارت را پنهان کن</string>
+    <string name="dashboard_move_up">بالا بردن</string>
+    <string name="dashboard_move_down">پایین بردن</string>
     <string name="dashboard_total_traffic">جمع %1$s</string>
     <string name="dashboard_download">دریافت</string>
     <string name="dashboard_upload">ارسال</string>

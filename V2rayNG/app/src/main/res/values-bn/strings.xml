@@ -203,6 +203,8 @@
     <string name="dashboard_speed_title">নেটওয়ার্ক গতি</string>
     <string name="dashboard_hidden_cards">লুকানো কার্ড</string>
     <string name="dashboard_hide_card">এই কার্ডটি লুকান</string>
+    <string name="dashboard_move_up">উপরে সরান</string>
+    <string name="dashboard_move_down">নিচে সরান</string>
     <string name="dashboard_total_traffic">মোট %1$s</string>
     <string name="dashboard_download">ডাউনলোড</string>
     <string name="dashboard_upload">আপলোড</string>

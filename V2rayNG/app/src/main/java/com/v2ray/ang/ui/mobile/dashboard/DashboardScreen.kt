@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -102,14 +104,23 @@ fun DashboardScreen(
     val test = (status as? MainStatus.ConnectionTest)?.result
     val testing = status is MainStatus.Testing
 
-    // Bettbox lets the dashboard be rearranged; here the same idea is reduced to choosing which
-    // cards are shown. The choice is a short comma-joined list in the settings store, so a hidden
-    // card costs no memory and survives restarts.
+    // Bettbox lets the dashboard be rearranged; here that becomes choosing which cards are shown
+    // and in what order. Both choices are short comma-joined lists in the settings store, so the
+    // layout costs no memory and survives restarts.
     var editing by rememberSaveable { mutableStateOf(false) }
     var hiddenCards by remember { mutableStateOf(readHiddenCards()) }
+    var cardOrder by remember { mutableStateOf(readCardOrder()) }
     val setCardVisible: (DashboardSection, Boolean) -> Unit = { card, visible ->
         hiddenCards = if (visible) hiddenCards - card else hiddenCards + card
         writeHiddenCards(hiddenCards)
+    }
+    val moveCard: (DashboardSection, Int) -> Unit = { card, delta ->
+        val from = cardOrder.indexOf(card)
+        val to = from + delta
+        if (from >= 0 && to in cardOrder.indices) {
+            cardOrder = cardOrder.toMutableList().apply { add(to, removeAt(from)) }
+            writeCardOrder(cardOrder)
+        }
     }
 
     Scaffold(
@@ -118,12 +129,9 @@ fun DashboardScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.menu_home)) },
                 actions = {
-                    IconButton(onClick = { editing = !editing }) {
-                        Icon(
-                            painter = painterResource(
-                                if (editing) R.drawable.ic_save_24dp else R.drawable.ic_edit_24dp
-                            ),
-                            contentDescription = stringResource(
+                    TextButton(onClick = { editing = !editing }) {
+                        Text(
+                            text = stringResource(
                                 if (editing) R.string.acc_save else R.string.action_edit
                             )
                         )
@@ -156,53 +164,63 @@ fun DashboardScreen(
                     )
                 }
             }
-            if (DashboardSection.Connection !in hiddenCards) {
-                item(key = DashboardSection.Connection.key) {
-                    ConnectionCard(
-                        isRunning = isRunning,
-                        uptimeMillis = uptimeMillis,
-                        profileName = profile?.remarks.orEmpty(),
-                        profileServer = profile?.server.orEmpty(),
-                        displayText = displayText,
-                        delay = test?.delayMillis,
-                        testing = testing,
-                        onToggle = { onAction(MainAction.ToggleService) },
-                        onTest = { onAction(MainAction.TestCurrentServer) },
-                        onHide = if (editing) ({ setCardVisible(DashboardSection.Connection, false) }) else null
-                    )
+            val visibleCards = cardOrder.filter { it !in hiddenCards }
+            visibleCards.forEachIndexed { index, section ->
+                // While editing, every card gets a small strip above it with the move controls, so
+                // the order can be changed without a drag gesture that fights the list scroll.
+                if (editing) {
+                    item(key = "${section.key}-order") {
+                        CardOrderBar(
+                            title = stringResource(section.titleRes),
+                            canMoveUp = index > 0,
+                            canMoveDown = index < visibleCards.lastIndex,
+                            onMoveUp = { moveCard(section, -1) },
+                            onMoveDown = { moveCard(section, 1) }
+                        )
+                    }
                 }
-            }
-            if (DashboardSection.Speed !in hiddenCards) {
-                item(key = DashboardSection.Speed.key) {
-                    SpeedCard(
-                        traffic = traffic,
-                        onHide = if (editing) ({ setCardVisible(DashboardSection.Speed, false) }) else null
-                    )
-                }
-            }
-            if (DashboardSection.Shortcuts !in hiddenCards) {
-                item(key = DashboardSection.Shortcuts.key) {
-                    ShortcutCard(
-                        onTest = { onAction(MainAction.TestCurrentServer) },
-                        onTestAll = { onAction(MainAction.TestAllServers) },
-                        onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
-                        onOpenPerApp = {
-                            context.startActivity(
-                                android.content.Intent(
-                                    context,
-                                    com.v2ray.ang.ui.mobile.PerAppProxyActivity::class.java
+                item(key = section.key) {
+                    when (section) {
+                        DashboardSection.Connection -> ConnectionCard(
+                            isRunning = isRunning,
+                            uptimeMillis = uptimeMillis,
+                            profileName = profile?.remarks.orEmpty(),
+                            profileServer = profile?.server.orEmpty(),
+                            displayText = displayText,
+                            delay = test?.delayMillis,
+                            testing = testing,
+                            onToggle = { onAction(MainAction.ToggleService) },
+                            onTest = { onAction(MainAction.TestCurrentServer) },
+                            onHide = if (editing) ({ setCardVisible(DashboardSection.Connection, false) }) else null
+                        )
+
+                        DashboardSection.Speed -> SpeedCard(
+                            traffic = traffic,
+                            onHide = if (editing) ({ setCardVisible(DashboardSection.Speed, false) }) else null
+                        )
+
+                        DashboardSection.Shortcuts -> ShortcutCard(
+                            onTest = { onAction(MainAction.TestCurrentServer) },
+                            onTestAll = { onAction(MainAction.TestAllServers) },
+                            onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
+                            onOpenPerApp = {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        context,
+                                        com.v2ray.ang.ui.mobile.PerAppProxyActivity::class.java
+                                    )
                                 )
-                            )
-                        },
-                        onHide = if (editing) ({ setCardVisible(DashboardSection.Shortcuts, false) }) else null
-                    )
+                            },
+                            onHide = if (editing) ({ setCardVisible(DashboardSection.Shortcuts, false) }) else null
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** Cards the home dashboard can hide, in display order. The [key] doubles as the stored id. */
+/** Cards the home dashboard can hide and reorder. The [key] doubles as the stored id. */
 private enum class DashboardSection(val key: String, val titleRes: Int) {
     Connection("connection", R.string.dashboard_current_node),
     Speed("speed", R.string.dashboard_speed_title),
@@ -224,6 +242,20 @@ private fun writeHiddenCards(cards: Set<DashboardSection>) {
     MmkvManager.encodeSettings(
         AppConfig.PREF_DASHBOARD_HIDDEN_CARDS,
         DashboardSection.entries.filter { it in cards }.joinToString(",") { it.key }
+    )
+}
+
+private fun readCardOrder(): List<DashboardSection> {
+    val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_DASHBOARD_CARD_ORDER).orEmpty()
+    val stored = raw.split(',').mapNotNull { DashboardSection.fromKey(it.trim()) }.distinct()
+    // Ids added by a newer build are appended in declaration order, so an upgrade never loses a card.
+    return stored + DashboardSection.entries.filter { it !in stored }
+}
+
+private fun writeCardOrder(order: List<DashboardSection>) {
+    MmkvManager.encodeSettings(
+        AppConfig.PREF_DASHBOARD_CARD_ORDER,
+        order.joinToString(",") { it.key }
     )
 }
 
@@ -514,6 +546,52 @@ private fun HideCardButton(onHide: () -> Unit) {
     }
 }
 
+/** Edit-mode strip above a card: its name plus the two buttons that move it up or down. */
+@Composable
+private fun CardOrderBar(
+    title: String,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 4.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(32.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = stringResource(R.string.dashboard_move_up),
+                tint = if (canMoveUp) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { rotationZ = 180f }
+            )
+        }
+        IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(32.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = stringResource(R.string.dashboard_move_down),
+                tint = if (canMoveDown) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
 //endregion
 
 //region pieces
@@ -577,14 +655,20 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
     Box(
         modifier = Modifier
             .size(56.dp)
+            // The node tab's bar drew its knob out of live backdrop glass. A card sits inside the
+            // captured layer, so real refraction there would sample itself; the knob keeps the same
+            // read with a lifted shadow, a translucent fill and a hairline rim instead.
+            .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
             .background(if (isRunning) colorFabActive else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-            .then(
-                if (isRunning) {
-                    Modifier.border(1.dp, colorFabActive.copy(alpha = 0.45f), CircleShape)
+            .border(
+                width = 0.7.dp,
+                color = if (isRunning) {
+                    Color.White.copy(alpha = 0.35f)
                 } else {
-                    Modifier
-                }
+                    Color.White.copy(alpha = 0.45f)
+                },
+                shape = CircleShape
             )
             .clickable {
                 if (!isRunning) {

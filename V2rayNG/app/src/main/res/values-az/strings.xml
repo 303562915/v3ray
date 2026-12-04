@@ -203,6 +203,8 @@
     <string name="dashboard_speed_title">Şəbəkə sürəti</string>
     <string name="dashboard_hidden_cards">Gizli kartlar</string>
     <string name="dashboard_hide_card">Bu kartı gizlət</string>
+    <string name="dashboard_move_up">Yuxarı köçür</string>
+    <string name="dashboard_move_down">Aşağı köçür</string>
     <string name="dashboard_total_traffic">Cəmi %1$s</string>
     <string name="dashboard_download">Endirmə</string>
     <string name="dashboard_upload">Yükləmə</string>

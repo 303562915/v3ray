@@ -203,6 +203,8 @@
     <string name="dashboard_speed_title">Tốc độ mạng</string>
     <string name="dashboard_hidden_cards">Thẻ đã ẩn</string>
     <string name="dashboard_hide_card">Ẩn thẻ này</string>
+    <string name="dashboard_move_up">Di chuyển lên</string>
+    <string name="dashboard_move_down">Di chuyển xuống</string>
     <string name="dashboard_total_traffic">Tổng %1$s</string>
     <string name="dashboard_download">Tải xuống</string>
     <string name="dashboard_upload">Tải lên</string>
