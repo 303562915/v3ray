@@ -305,6 +305,7 @@ fun SubSettingScreen(
                             ) {
                                 SubscriptionCard(
                                     remarks = subCache.subscription.remarks,
+                                    url = subCache.subscription.url,
                                     enabled = subCache.subscription.enabled,
                                     usageText = usageText,
                                     usageRatio = usageRatio,
@@ -520,6 +521,7 @@ private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier =
 @Composable
 private fun SubscriptionCard(
     remarks: String,
+    url: String,
     enabled: Boolean,
     usageText: String?,
     usageRatio: Float?,
@@ -565,13 +567,20 @@ private fun SubscriptionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 // The traffic line sits right under the name, where the reference profile card
-                // prints it, instead of the subscription URL: the URL is long, unreadable at a
-                // glance and already reachable through the card's menu.
-                if (!usageText.isNullOrEmpty()) {
+                // prints it. A panel that sends no account headers leaves that line empty, and an
+                // empty card says nothing about which subscription it is, so the URL stays as the
+                // fallback until the next update fills the quota in.
+                val subtitle = usageText?.takeIf { it.isNotEmpty() } ?: url.takeIf { it.isNotEmpty() }
+                if (subtitle != null) {
+                    val fromQuota = !usageText.isNullOrEmpty()
                     Text(
-                        text = usageText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
+                        text = subtitle,
+                        style = if (fromQuota) {
+                            MaterialTheme.typography.bodyMedium
+                        } else {
+                            MaterialTheme.typography.bodySmall
+                        },
+                        fontWeight = if (fromQuota) FontWeight.Medium else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
