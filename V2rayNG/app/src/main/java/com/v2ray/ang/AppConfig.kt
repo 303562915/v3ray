@@ -63,6 +63,9 @@ object AppConfig {
     const val PREF_DYNAMIC_COLOR = "pref_dynamic_color"
     const val PREF_THEME_SEED_COLOR = "pref_theme_seed_color"
     const val PREF_PURE_BLACK = "pref_pure_black"
+
+    /** Comma-joined ids of the home dashboard cards the user hid. */
+    const val PREF_DASHBOARD_HIDDEN_CARDS = "pref_dashboard_hidden_cards"
     const val PREF_GLASS_BOTTOM_BAR = "pref_glass_bottom_bar"
     const val PREF_USE_SHIZUKU_INSTALL = "pref_use_shizuku_install"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"

@@ -220,6 +220,7 @@ class MainViewModel(
 
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
+    private var autoDelayTestJob: Job? = null
 
     private val initialPageReady = CompletableDeferred<Unit>()
 
@@ -1142,6 +1143,8 @@ class MainViewModel(
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
+        if (!running) autoDelayTestJob?.cancel()
+        val becameRunning = running && !uiState.value.isRunning
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
@@ -1149,6 +1152,22 @@ class MainViewModel(
                 status = if (!clearTestingText && state.isRunning == running) state.status
                 else if (running) MainStatus.Connected else MainStatus.Disconnected
             )
+        }
+        if (becameRunning) scheduleDelayTestAfterConnect()
+    }
+
+    /**
+     * Probes the current node once on its own right after the tunnel comes up, so the home dashboard
+     * shows a delay without a tap. One finite job: it never repeats and it is dropped as soon as the
+     * service stops or the ViewModel is cleared.
+     */
+    private fun scheduleDelayTestAfterConnect() {
+        autoDelayTestJob?.cancel()
+        autoDelayTestJob = viewModelScope.launch {
+            // The tunnel needs a moment before the first probe can reach the probe URL through it.
+            delay(CONNECT_DELAY_TEST_DELAY_MS)
+            if (!uiState.value.isRunning || uiState.value.isTesting) return@launch
+            testCurrentServerRealPing()
         }
     }
 
@@ -1158,6 +1177,8 @@ class MainViewModel(
         selectedGroupLoadJob?.cancel()
         reloadJob?.cancel()
         filterJob?.cancel()
+        autoDelayTestJob?.cancel()
+        autoDelayTestJob = null
         cancelAllPing()
         unregisterServiceReceiver()
         super.onCleared()
@@ -1299,5 +1320,8 @@ class MainViewModel(
     private companion object {
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+
+        /** Grace period between the tunnel reporting up and the automatic first delay probe. */
+        const val CONNECT_DELAY_TEST_DELAY_MS = 1_200L
     }
 }

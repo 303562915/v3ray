@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,11 +96,33 @@ fun DashboardScreen(
     }
     val test = (status as? MainStatus.ConnectionTest)?.result
 
+    // Bettbox lets the dashboard be rearranged; here the same idea is reduced to choosing which
+    // cards are shown. The choice is a short comma-joined list in the settings store, so a hidden
+    // card costs no memory and survives restarts.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var hiddenCards by remember { mutableStateOf(readHiddenCards()) }
+    val setCardVisible: (DashboardCard, Boolean) -> Unit = { card, visible ->
+        hiddenCards = if (visible) hiddenCards - card else hiddenCards + card
+        writeHiddenCards(hiddenCards)
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.menu_home)) },
+                actions = {
+                    IconButton(onClick = { editing = !editing }) {
+                        Icon(
+                            painter = painterResource(
+                                if (editing) R.drawable.ic_save_24dp else R.drawable.ic_edit_24dp
+                            ),
+                            contentDescription = stringResource(
+                                if (editing) R.string.acc_save else R.string.action_edit
+                            )
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface
@@ -118,38 +142,82 @@ fun DashboardScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(CARD_GAP)
         ) {
-            item(key = "connection") {
-                ConnectionCard(
-                    isRunning = isRunning,
-                    uptimeMillis = uptimeMillis,
-                    profileName = profile?.remarks.orEmpty(),
-                    profileServer = profile?.server.orEmpty(),
-                    displayText = displayText,
-                    delay = test?.delayMillis,
-                    onToggle = { onAction(MainAction.ToggleService) },
-                    onTest = { onAction(MainAction.TestCurrentServer) }
-                )
+            if (editing && hiddenCards.isNotEmpty()) {
+                item(key = "hidden-cards") {
+                    HiddenCardsCard(
+                        hiddenCards = hiddenCards,
+                        onRestore = { card -> setCardVisible(card, true) }
+                    )
+                }
             }
-            item(key = "speed") {
-                SpeedCard(traffic = traffic)
+            if (DashboardCard.Connection !in hiddenCards) {
+                item(key = DashboardCard.Connection.key) {
+                    ConnectionCard(
+                        isRunning = isRunning,
+                        uptimeMillis = uptimeMillis,
+                        profileName = profile?.remarks.orEmpty(),
+                        profileServer = profile?.server.orEmpty(),
+                        displayText = displayText,
+                        delay = test?.delayMillis,
+                        onToggle = { onAction(MainAction.ToggleService) },
+                        onTest = { onAction(MainAction.TestCurrentServer) },
+                        onHide = if (editing) ({ setCardVisible(DashboardCard.Connection, false) }) else null
+                    )
+                }
             }
-            item(key = "shortcuts") {
-                ShortcutCard(
-                    onTest = { onAction(MainAction.TestCurrentServer) },
-                    onTestAll = { onAction(MainAction.TestAllServers) },
-                    onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
-                    onOpenPerApp = {
-                        context.startActivity(
-                            android.content.Intent(
-                                context,
-                                com.v2ray.ang.ui.mobile.PerAppProxyActivity::class.java
+            if (DashboardCard.Speed !in hiddenCards) {
+                item(key = DashboardCard.Speed.key) {
+                    SpeedCard(
+                        traffic = traffic,
+                        onHide = if (editing) ({ setCardVisible(DashboardCard.Speed, false) }) else null
+                    )
+                }
+            }
+            if (DashboardCard.Shortcuts !in hiddenCards) {
+                item(key = DashboardCard.Shortcuts.key) {
+                    ShortcutCard(
+                        onTest = { onAction(MainAction.TestCurrentServer) },
+                        onTestAll = { onAction(MainAction.TestAllServers) },
+                        onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
+                        onOpenPerApp = {
+                            context.startActivity(
+                                android.content.Intent(
+                                    context,
+                                    com.v2ray.ang.ui.mobile.PerAppProxyActivity::class.java
+                                )
                             )
-                        )
-                    }
-                )
+                        },
+                        onHide = if (editing) ({ setCardVisible(DashboardCard.Shortcuts, false) }) else null
+                    )
+                }
             }
         }
     }
+}
+
+/** Cards the home dashboard can hide, in display order. The [key] doubles as the stored id. */
+private enum class DashboardCard(val key: String, val titleRes: Int) {
+    Connection("connection", R.string.dashboard_current_node),
+    Speed("speed", R.string.dashboard_speed_title),
+    Shortcuts("shortcuts", R.string.dashboard_shortcuts);
+
+    companion object {
+        fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
+    }
+}
+
+private fun readHiddenCards(): Set<DashboardCard> {
+    val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_DASHBOARD_HIDDEN_CARDS).orEmpty()
+    if (raw.isEmpty()) return emptySet()
+    return raw.split(',').mapNotNull { DashboardCard.fromKey(it.trim()) }.toSet()
+}
+
+private fun writeHiddenCards(cards: Set<DashboardCard>) {
+    // Stored in declaration order so the value is stable and diffable.
+    MmkvManager.encodeSettings(
+        AppConfig.PREF_DASHBOARD_HIDDEN_CARDS,
+        DashboardCard.entries.filter { it in cards }.joinToString(",") { it.key }
+    )
 }
 
 //region sampling
@@ -241,6 +309,7 @@ private fun ConnectionCard(
     delay: Long?,
     onToggle: () -> Unit,
     onTest: () -> Unit,
+    onHide: (() -> Unit)? = null,
 ) {
     DashboardCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,10 +323,14 @@ private fun ConnectionCard(
             Text(
                 text = stringResource(R.string.dashboard_current_node),
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.weight(1f))
             StatusChip(isRunning = isRunning)
+            if (onHide != null) {
+                Spacer(Modifier.width(4.dp))
+                HideCardButton(onHide)
+            }
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,7 +370,7 @@ private fun ConnectionCard(
 }
 
 @Composable
-private fun SpeedCard(traffic: DashboardTraffic) {
+private fun SpeedCard(traffic: DashboardTraffic, onHide: (() -> Unit)? = null) {
     DashboardCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -321,6 +394,10 @@ private fun SpeedCard(traffic: DashboardTraffic) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (onHide != null) {
+                Spacer(Modifier.width(4.dp))
+                HideCardButton(onHide)
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Bottom) {
@@ -343,13 +420,20 @@ private fun ShortcutCard(
     onTestAll: () -> Unit,
     onUpdateSubscriptions: () -> Unit,
     onOpenPerApp: () -> Unit,
+    onHide: (() -> Unit)? = null,
 ) {
     DashboardCard {
-        Text(
-            text = stringResource(R.string.dashboard_shortcuts),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.dashboard_shortcuts),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (onHide != null) {
+                HideCardButton(onHide)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ShortcutChip(
@@ -380,6 +464,45 @@ private fun ShortcutCard(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+/** Hidden cards stay reachable while the dashboard is being edited, so nothing can be lost. */
+@Composable
+private fun HiddenCardsCard(
+    hiddenCards: Set<DashboardCard>,
+    onRestore: (DashboardCard) -> Unit,
+) {
+    DashboardCard {
+        Text(
+            text = stringResource(R.string.dashboard_hidden_cards),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            hiddenCards.forEach { card ->
+                ShortcutChip(
+                    iconRes = R.drawable.ic_add_24dp,
+                    label = stringResource(card.titleRes),
+                    onClick = { onRestore(card) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/** Small trailing button that hides its card; only composed while the dashboard is edited. */
+@Composable
+private fun HideCardButton(onHide: () -> Unit) {
+    IconButton(onClick = onHide, modifier = Modifier.size(32.dp)) {
+        Icon(
+            painter = painterResource(R.drawable.ic_delete_24dp),
+            contentDescription = stringResource(R.string.dashboard_hide_card),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 

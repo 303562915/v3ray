@@ -31,6 +31,8 @@ https://github.com/303562915/v3ray/releases
 
 资产命名固定为 `v3ray_<version>_<abi>.apk`，ABI 为 `arm64-v8a` / `armeabi-v7a` / `x86_64` / `x86`，另有 `universal` 整包。
 
+开发版版本号是「基线版本 + 构建号」（例如 `2.4.4.512`），每次构建都不同，客户端靠它判断有没有新构建；同一个 `dev` 预发布只保留最新一版资产。
+
 > [!IMPORTANT]
 > 包名与官方版相同（`com.v2ray.ang`），但签名证书不同。**安装前请先卸载官方 v2rayNG**，否则会提示签名冲突。覆盖升级只在本项目的包之间成立。
 >
@@ -42,7 +44,8 @@ https://github.com/303562915/v3ray/releases
 
 - **应用内更新**：自带更新通道（图床清单 → GitHub），多源探测、失败自动切换；稳定版与开发版互不串包。
 - **Shizuku 静默安装**：检测到 Shizuku 授权时走静默安装，否则交系统安装器。
-- **界面重做**：Compose + 玻璃悬浮底栏（节点 / 订阅 / 路由 / 设置四个 tab）、8 个强调色 + 纯黑 + 动态取色主题。参考 FlClash 的移动端观感。
+- **首页仪表盘**：连接开关、当前节点与运行时长、实时上下行，以及测当前节点 / 全部测速 / 更新订阅 / 分应用代理四个快捷入口。
+- **界面重做**：Compose + 悬浮底栏（首页 / 节点 / 订阅 / 设置四个 tab）、8 个强调色 + 纯黑 + 动态取色主题。参考 FlClash 的移动端观感。玻璃透视底栏默认关闭，在「设置 → 界面」里开启；真实背景模糊需要 API 31 及以上，低版本降级为半透明色块。
 - **路由与策略**：路由规则移入「设置 → 高级」，支持分组策略（策略组 / 代理链 / 分应用代理）。
 - **分发**：更新源、图床镜像、下载页全部指向本仓库，不依赖上游发布。
 
@@ -65,7 +68,7 @@ https://github.com/303562915/v3ray/releases
 
 **出包只在 GitHub Actions**，唯一入口 `.github/workflows/build.yml`：
 
-- 推 `master` → 构建未签名产物（artifact）+ 同步图床 + 生成 `update.json` + 更新 `dev` 预发布
+- 推 `master` → 构建未签名产物（artifact）+ 同步图床 + 生成 `update.json` + 更新 `dev` 预发布；`dev` 版本号取检出中的基线版本追加构建号（如 `2.4.4.512`），上传前清空上一版资产
 - 推 `v<纯数字点分>` tag → 构建、签名并自动创建 release；`versionName` 取 tag 去掉 `v` 前缀
 
 签名需要四个 secrets：`APP_KEYSTORE_BASE64`、`APP_KEYSTORE_PASSWORD`、`APP_KEY_ALIAS`、`APP_KEY_PASSWORD`。缺少时只出 debug 签名包且不发布。
