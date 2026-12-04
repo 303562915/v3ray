@@ -76,7 +76,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
 import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.DockStyle
@@ -142,7 +141,7 @@ private const val NAV_MIN_LABEL_SCALE = 0.9f
 private val GLASS_HAIRLINE = 0.7.dp
 
 /** A faint sheen along the top edge, so a bar that cannot blur still reads as glass. */
-private const val GLASS_SHEEN_ALPHA = 0.10f
+private const val GLASS_SHEEN_ALPHA = 0.14f
 
 // Lens motion: 8 dp of growth on every side while it is lifted, and a stretch along the travel
 // that reaches 20 % at three slots per second.
@@ -274,7 +273,8 @@ fun MainNavigationBar(
         )
     }
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
-    val outlineColor = colors.outlineVariant.copy(alpha = 0.6f)
+    // The rim reads as light, not as an outline: the reference draws a white hairline at 0.67 dp.
+    val hairlineColor = Color.White.copy(alpha = if (isDarkTheme) 0.28f else 0.50f)
 
     val density = LocalDensity.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -377,44 +377,47 @@ fun MainNavigationBar(
                                     chromaticAberration = liquidGlass.chromaticAberration
                                 )
                             },
-                            highlight = { Highlight.Default },
+                            highlight = null,
                             shadow = null,
                             onDrawSurface = { drawRect(containerColor) }
                         )
                 )
             } else {
                 // No backdrop: either the bar is docked, or the user turned the glass off, or this
-                // Android build has no RenderEffect to blur with. The last case still draws a glass
-                // *look* — a tinted, hairline-edged surface with a light sheen along the top edge —
-                // because a flat colour is what makes people think the setting did nothing.
+                // Android build has no RenderEffect to blur with.
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(if (docked) surfaceColor else containerColor)
                 )
-                if (!docked && liquidGlass.isGlass) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = GLASS_SHEEN_ALPHA),
-                                        Color.Transparent
-                                    )
+            }
+
+            if (!docked && liquidGlass.isGlass) {
+                // The rim the reference shader draws on every pane: a sheen along the top edge and
+                // a bright hairline (`kLine`, 0.67 dp) around it. Without them a blurred bar just
+                // looks like a lighter block; they are what makes it read as a pane of glass.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = GLASS_SHEEN_ALPHA),
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = GLASS_SHEEN_ALPHA / 3f)
                                 )
                             )
-                    )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .border(
-                                width = GLASS_HAIRLINE,
-                                color = outlineColor,
-                                shape = NAV_STADIUM
-                            )
-                    )
-                }
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .border(
+                            width = GLASS_HAIRLINE,
+                            color = hairlineColor,
+                            shape = NAV_STADIUM
+                        )
+                )
             }
 
             // The destinations sit above the system navigation inset when the bar covers it.

@@ -25,10 +25,11 @@ enum class DockStyle(val stored: String) {
 /**
  * How much glass the floating bar draws, and with which numbers.
  *
- * The three steps are the reference app's `LiquidGlassMode`: [NONE] paints an opaque surface,
- * [STANDARD] is the frosted capsule, and [ULTRA] thins the tint and thickens both the gaussian and
- * the lens so the bar reads as a thick piece of glass on a busy page. The values live here so the
- * bar and the settings page name the same thing.
+ * The numbers are taken from the reference dock itself (FlClash's `prism_ui`
+ * `LiquidGlassStyle.pill`): a light tint of `#F4F4F4` at 58 % over a 15.6 dp frost, with a 0.67 dp
+ * bright hairline at the rim. [NONE] paints an opaque surface; [STANDARD] is that pill; [ULTRA]
+ * leans harder on the lens and the colour split, which is the closest this side of the renderer
+ * gets to the reference's "ultra" warp.
  *
  * [tintAlphaLight] / [tintAlphaDark] are how much of the surface colour stays over the blur. They
  * are deliberately low: a tint at two thirds opacity covers the blurred page almost completely,
@@ -36,9 +37,9 @@ enum class DockStyle(val stored: String) {
  */
 enum class LiquidGlass(
     val stored: String,
-    /** Gaussian radius of the frosted layer. */
+    /** Gaussian radius of the frosted layer; the reference's `hazeBlur` is 15.6 dp. */
     val blur: Dp,
-    /** Refraction strength of the glass rim. */
+    /** Refraction strength of the glass rim; the reference's `refraction` is 60 dp at the rim. */
     val lens: Dp,
     /** Surface tint kept over the blur, in the light and in the dark scheme. */
     val tintAlphaLight: Float,
@@ -47,8 +48,8 @@ enum class LiquidGlass(
     val chromaticAberration: Boolean
 ) {
     NONE("none", 0.dp, 0.dp, 1f, 1f, false),
-    STANDARD("standard", 24.dp, 28.dp, 0.42f, 0.50f, true),
-    ULTRA("ultra", 36.dp, 44.dp, 0.30f, 0.38f, true);
+    STANDARD("standard", 15.6f.dp, 30.dp, 0.58f, 0.48f, false),
+    ULTRA("ultra", 18.dp, 46.dp, 0.52f, 0.44f, true);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean
