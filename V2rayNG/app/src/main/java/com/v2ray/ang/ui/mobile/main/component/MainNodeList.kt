@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -27,11 +28,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
@@ -56,6 +60,12 @@ import com.v2ray.ang.vm.MainViewModel
 @Composable
 internal fun AllGroupsNodeList(
     groups: List<GroupMapItem>,
+    /**
+     * The region cards, drawn with the same card as a group: the reference client has no region
+     * strip, a region is just a group whose name carries a flag. A region is a card of its own here
+     * because the policies behind it are generated on demand rather than stored as a group.
+     */
+    presetGroups: List<CountryPresetUi>,
     mainViewModel: MainViewModel,
     selectedGuid: String?,
     locateTarget: LocateTarget?,
@@ -70,6 +80,7 @@ internal fun AllGroupsNodeList(
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
     onHideServer: (String) -> Unit,
+    onApplyPreset: (CountryPreset, String) -> Unit,
     onLocateHandled: () -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -116,15 +127,28 @@ internal fun AllGroupsNodeList(
         group to filterNodeRows(state.rows, hiddenServerGuids, showHiddenServers)
     }
 
+    // Region cards are a filter over the rows the groups already loaded, so a card costs no second
+    // copy of the list and fetches nothing of its own.
+    val regionCards = remember(presetGroups, groupRows) {
+        val allRows = groupRows.flatMap { it.second }.distinctBy { it.guid }
+        presetGroups.map { ui -> ui to allRows.filter { ui.preset.matches(it.remarks) } }
+    }
+    // A region card has no profile behind it until it is applied, so its fold lives in memory and
+    // starts folded, exactly like the group cards.
+    val foldedRegions = remember { mutableStateMapOf<String, Boolean>() }
+    val regionItemCount = regionCards.sumOf { (ui, nodes) ->
+        if (foldedRegions[ui.preset.name] != false) 1 else 1 + nodes.chunked(NODE_GRID_COLUMNS).size
+    }
+
     // The first visit opens the page with every group folded, the way the reference client shows
     // its proxy list; from then on the stored fold set is the user's own and is left alone.
     LaunchedEffect(visibleGroups) {
         if (visibleGroups.isNotEmpty()) mainViewModel.applyDefaultGroupCollapse()
     }
 
-    LaunchedEffect(locateTarget, groupRows) {
+    LaunchedEffect(locateTarget, groupRows, regionItemCount) {
         val target = locateTarget ?: return@LaunchedEffect
-        var index = 0
+        var index = regionItemCount
         for ((group, rows) in groupRows) {
             val collapsed = group.id in collapsedGroupIds
             if (group.id == target.groupId) {
@@ -149,6 +173,40 @@ internal fun AllGroupsNodeList(
             .verticalScrollbar(listState),
         contentPadding = contentPadding
     ) {
+        // Region cards come first, with the same card and the same two-column grid as a group; the
+        // reference client has no separate strip for them because a region is an ordinary group
+        // there. Only the trailing action differs: it applies the region instead of testing it.
+        regionCards.forEach { (ui, nodes) ->
+            val folded = foldedRegions[ui.preset.name] != false
+            val label = stringResource(ui.preset.labelRes)
+            item(key = REGION_HEADER_ITEM_KEY_PREFIX + ui.preset.name) {
+                GroupHeaderCard(
+                    title = label,
+                    nodeCount = nodes.size,
+                    isTesting = false,
+                    canTest = false,
+                    onTestToggle = {},
+                    collapsed = folded,
+                    onToggle = { foldedRegions[ui.preset.name] = !folded },
+                    selectedRemarks = nodes.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    applyIconRes = R.drawable.ic_play_24dp,
+                    onApply = { onApplyPreset(ui.preset, label) }
+                )
+            }
+            if (!folded) {
+                val rowPairs = nodes.chunked(NODE_GRID_COLUMNS)
+                items(items = rowPairs, key = { pair -> "${ui.preset.name}:${pair.first().guid}" }) { pair ->
+                    NodeCardRow(
+                        row = pair,
+                        selectedGuid = selectedGuid,
+                        actions = actions,
+                        cardDensity = cardDensity,
+                        onMoreServer = onMoreServer
+                    )
+                }
+            }
+        }
+
         groupRows.forEach { (group, rows) ->
             val collapsed = group.id in collapsedGroupIds
             val isSelectedGroup = group.id == uiState.selectedGroupId
@@ -187,35 +245,58 @@ internal fun AllGroupsNodeList(
                 // taller card so a long remark never leaves a ragged edge.
                 val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
                 items(items = rowPairs, key = { pair -> "${group.id}:${pair.first().guid}" }) { pair ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                    ) {
-                        pair.forEach { row ->
-                            ServerListItem(
-                                row = row,
-                                isSelected = row.guid == selectedGuid,
-                                compact = true,
-                                actions = actions,
-                                density = cardDensity,
-                                onLongClick = { onMoreServer(row.guid, row.profile) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                actionsInFooter = true
-                            )
-                        }
-                        // The odd card in the last row keeps its half width instead of stretching.
-                        if (pair.size < NODE_GRID_COLUMNS) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
+                    NodeCardRow(
+                        row = pair,
+                        selectedGuid = selectedGuid,
+                        actions = actions,
+                        cardDensity = cardDensity,
+                        onMoreServer = onMoreServer
+                    )
                 }
             }
         }
     }
 }
+
+/**
+ * One row of the node grid: up to [NODE_GRID_COLUMNS] cards side by side, and a spacer keeping the
+ * odd last card at half width. The row itself takes the height of its taller card.
+ */
+@Composable
+private fun NodeCardRow(
+    row: List<ServerRowUiModel>,
+    selectedGuid: String?,
+    actions: ServerRowActions,
+    cardDensity: String,
+    onMoreServer: (String, ProfileItem) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+    ) {
+        row.forEach { item ->
+            ServerListItem(
+                row = item,
+                isSelected = item.guid == selectedGuid,
+                compact = true,
+                actions = actions,
+                density = cardDensity,
+                onLongClick = { onMoreServer(item.guid, item.profile) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                actionsInFooter = true
+            )
+        }
+        if (row.size < NODE_GRID_COLUMNS) {
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Prefix of a region card's item key; a server row key is "region:guid", so the two never collide. */
+private const val REGION_HEADER_ITEM_KEY_PREFIX = "region-header-"
 
 /** Cards per row of the group grid: two, so a card stays wide enough for a two-line remark. */
 internal const val NODE_GRID_COLUMNS = 2

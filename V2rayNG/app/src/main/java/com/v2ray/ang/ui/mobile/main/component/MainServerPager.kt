@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -443,7 +444,9 @@ internal fun GroupHeaderCard(
     onToggle: (() -> Unit)? = null,
     selectedRemarks: String? = null,
     showLocate: Boolean = false,
-    onLocate: (() -> Unit)? = null
+    onLocate: (() -> Unit)? = null,
+    @DrawableRes applyIconRes: Int? = null,
+    onApply: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val testLabel = stringResource(
@@ -502,8 +505,7 @@ internal fun GroupHeaderCard(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (showLocate && onLocate != null) {
-            Box(
+        if (showLocate && onLocate != null) {            Box(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
@@ -515,6 +517,25 @@ internal fun GroupHeaderCard(
                     contentDescription = stringResource(R.string.title_locate_selected_config),
                     tint = colors.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        // A country card has no profile behind it until the user applies it, so its one action is
+        // "use this region": create or reuse the policy group and select it.
+        if (applyIconRes != null && onApply != null) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary.copy(alpha = 0.12f))
+                    .clickable(onClick = onApply),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(applyIconRes),
+                    contentDescription = stringResource(R.string.policy_group_auto),
+                    tint = colors.primary,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
