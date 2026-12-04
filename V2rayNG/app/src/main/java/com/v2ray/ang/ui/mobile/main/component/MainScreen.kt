@@ -58,7 +58,6 @@ import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
-import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
@@ -100,7 +99,6 @@ fun MainScreen(
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
     val context = LocalContext.current
-    val isDarkTheme = LocalDarkTheme.current
     // Recording the page into a graphics layer is only worth its memory when the glass bars can
     // actually sample it. With the switch off, or below API 31 where RenderEffect is missing, the
     // layer is never attached and the screen keeps its plain path.
@@ -173,8 +171,7 @@ fun MainScreen(
     }
 
     val latestGroups by rememberUpdatedState(groups)
-    // Height of the floating connection bar and the navigation bar, so the lists can scroll clear.
-    var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+    // Height of the floating navigation bar, so the lists and the test button can scroll clear.
     var navBarHeightPx by remember { mutableIntStateOf(0) }
 
     // The floating bars retreat while the user scrolls down and come back on the first upward
@@ -311,7 +308,6 @@ fun MainScreen(
         floatingActionButton = {},
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
         val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
 
         Box(
@@ -401,7 +397,7 @@ fun MainScreen(
                                         start = 0.dp,
                                         top = 0.dp,
                                         end = 0.dp,
-                                        bottom = bottomBarHeight + navBarHeight + 8.dp
+                                        bottom = navBarHeight + 8.dp
                                     )
                                 )
                             }
@@ -461,25 +457,8 @@ fun MainScreen(
             )
 
             if (currentTab == MainTab.Nodes) {
-                MainBottomBar(
-                    isRunning = isRunning,
-                    isDarkTheme = isDarkTheme,
-                    onAction = onAction,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = navBarHeight)
-                        .graphicsLayer {
-                            translationY = barShift.toPx()
-                            alpha = barAlpha
-                        }
-                        .onSizeChanged { bottomBarHeightPx = it.height },
-                    backdrop = backdrop,
-                    glassEnabled = glassActive,
-                    navigationInsets = false
-                )
-
-                // Bettbox keeps its delay test in a thumb-reach button instead of a menu entry; the
-                // node tab gets the same shortcut and shares the floating bars' retreat.
+                // The connection bar lives on the home dashboard now, so the node tab is a pure list;
+                // only the delay test keeps a thumb-reach shortcut here.
                 SmallFloatingActionButton(
                     onClick = {
                         if (uiState.isTesting) {
@@ -490,7 +469,7 @@ fun MainScreen(
                     },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 21.dp, bottom = navBarHeight + bottomBarHeight + 12.dp)
+                        .padding(end = 21.dp, bottom = navBarHeight + 12.dp)
                         .graphicsLayer {
                             translationY = barShift.toPx()
                             alpha = barAlpha
@@ -524,8 +503,8 @@ fun MainScreen(
 /** Distance the floating bars slide down when they retreat. */
 private val BARS_HIDE_SHIFT = 140.dp
 
-/** Scroll distance, in dp, that has to accumulate in one direction before the bars move. */
-private val BARS_HIDE_SCROLL_THRESHOLD = 24.dp
+/** Threshold the workspace's unicanta dock uses: 12 dp, so a small wobble never hides the bars. */
+private val BARS_HIDE_SCROLL_THRESHOLD = 12.dp
 
 /**
  * Hides the floating bars while the page scrolls down and brings them back on the first upward
