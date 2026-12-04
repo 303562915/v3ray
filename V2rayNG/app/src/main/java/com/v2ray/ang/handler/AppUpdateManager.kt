@@ -114,8 +114,15 @@ object AppUpdateManager {
         val usable = routes.filter { it.url.isNotBlank() }
         if (usable.isEmpty()) return@withContext null
 
-        clearDownloads(context)
         val target = File(updateDirectory(context), fileName)
+        // A package that is already here and still matches the manifest is reused: the
+        // install path is retried whenever the system installer was refused, and downloading
+        // the same 75 MB again on every retry is what makes a failed update feel endless.
+        if (target.exists() && target.length() > 0L && matchesSha256(target, expectedSha256)) {
+            LogUtil.i(AppConfig.TAG, "复用已下载的更新包：${target.name}")
+            return@withContext target
+        }
+        clearDownloads(context)
 
         val proxyPort = runCatching { SettingsManager.getHttpPort() }.getOrDefault(0)
         val preferred = UpdateSourceProbe.firstReachable(usable, proxyPort)

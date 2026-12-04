@@ -11,10 +11,14 @@ import com.v2ray.ang.dto.UpdateDownloadState
 import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.handler.AppUpdateManager
+import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.UpdateCheckerManager
 import com.v2ray.ang.util.LogUtil
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +40,15 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     private val _downloadState = MutableStateFlow(UpdateDownloadState())
     val downloadState: StateFlow<UpdateDownloadState> = _downloadState.asStateFlow()
 
+    /**
+     * What the silent-install route grants right now, read off Shizuku.
+     *
+     * The dialog shows this before the tap: "the update opened the system installer" is
+     * otherwise a mystery the user cannot resolve from the screen that showed it.
+     */
+    private val _installAccess = MutableStateFlow<ShizukuInstaller.Access?>(null)
+    val installAccess: StateFlow<ShizukuInstaller.Access?> = _installAccess.asStateFlow()
+
     val versionText: String by lazy {
         val libVersion = CoreNativeManager.getLibVersion()
         "v${BuildConfig.VERSION_NAME} ($libVersion)"
@@ -46,7 +59,24 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         MmkvManager.encodeSettings(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, enabled)
     }
 
+    /** Re-reads the privileged route; cheap enough to call whenever the screen opens. */
+    fun refreshInstallAccess() {
+        viewModelScope.launch {
+            _installAccess.value = withContext(Dispatchers.IO) { ShizukuInstaller.access(app) }
+        }
+    }
+
+    /** Asks Shizuku for the grant and re-reads it once the dialog has had time to appear. */
+    fun requestInstallAccess() {
+        ShizukuInstaller.requestPermission()
+        viewModelScope.launch {
+            delay(1_500)
+            _installAccess.value = withContext(Dispatchers.IO) { ShizukuInstaller.access(app) }
+        }
+    }
+
     fun checkForUpdates() {
+        refreshInstallAccess()
         launchLoading {
             try {
                 val result = UpdateCheckerManager.checkForUpdate(_checkPreRelease.value)

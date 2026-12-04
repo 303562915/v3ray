@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile
 
 import android.os.Bundle
 import androidx.activity.viewModels
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.UpdateChannel
 import com.v2ray.ang.dto.UpdateInstallStage
+import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -65,6 +67,7 @@ fun CheckUpdateScreen(
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
+    val installAccess by viewModel.installAccess.collectAsStateWithLifecycle()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -153,6 +156,34 @@ fun CheckUpdateScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 12.dp)
                         )
+                    }
+                    // Which route the install will take, before the tap. Reuses the settings
+                    // row's four states, so "the update went to the system installer" has a
+                    // reason on screen and, when it is a missing grant, a place to fix it.
+                    if (!downloadState.isBusy) {
+                        val accessResId = when (installAccess) {
+                            ShizukuInstaller.Access.READY -> R.string.shizuku_state_ready
+                            ShizukuInstaller.Access.UNAUTHORIZED -> R.string.shizuku_state_unauthorized
+                            ShizukuInstaller.Access.NOT_RUNNING -> R.string.shizuku_state_not_running
+                            ShizukuInstaller.Access.MISSING -> R.string.shizuku_state_missing
+                            null -> null
+                        }
+                        if (accessResId != null) {
+                            Text(
+                                text = stringResource(accessResId),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (installAccess == ShizukuInstaller.Access.READY) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .clickable(
+                                        enabled = installAccess == ShizukuInstaller.Access.UNAUTHORIZED
+                                    ) { viewModel.requestInstallAccess() }
+                            )
+                        }
                     }
                 }
             },

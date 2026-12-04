@@ -297,7 +297,7 @@ object ShizukuInstaller {
             LogUtil.w(AppConfig.TAG, "Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             onStage(UpdateInstallStage.STAGING, UpdateInstallStage.PROGRESS_UNKNOWN)
-            val staged = stageInDownloads(context, file)
+            val staged = stageInDownloads(context, file, onStage)
             try {
                 val stagedPath = staged?.first
                 // 1) Public Downloads → one `cp` → /data/local/tmp → `pm install`. The shell reads
@@ -590,7 +590,11 @@ object ShizukuInstaller {
      * the `DATA` column is read back.
      */
     @Suppress("DEPRECATION") // MediaStore.MediaColumns.DATA: `pm install` takes a path, not a URI.
-    private fun stageInDownloads(context: Context, file: File): Pair<String, Uri>? =
+    private fun stageInDownloads(
+        context: Context,
+        file: File,
+        onStage: (UpdateInstallStage, Int) -> Unit,
+    ): Pair<String, Uri>? =
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             null
         } else {
@@ -622,9 +626,26 @@ object ShizukuInstaller {
                     )
                 } ?: return null
 
-                resolver.openOutputStream(uri, "wt")
-                    ?.use { output -> file.inputStream().use { input -> input.copyTo(output) } }
-                    ?: return null
+                // Copied in chunks so this step can say how far along it is: writing a 75 MB
+                // package into shared storage is the longest thing that happens before `pm`
+                // runs, and a line frozen on "preparing" through all of it reads as a hang.
+                val total = file.length().coerceAtLeast(1L)
+                var written = 0L
+                resolver.openOutputStream(uri, "wt")?.use { output ->
+                    file.inputStream().use { input ->
+                        val buffer = ByteArray(512 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            written += read
+                            onStage(
+                                UpdateInstallStage.STAGING,
+                                ((written * 100L) / total).toInt().coerceIn(0, 100)
+                            )
+                        }
+                    }
+                } ?: return null
 
                 val where = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
                     ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
