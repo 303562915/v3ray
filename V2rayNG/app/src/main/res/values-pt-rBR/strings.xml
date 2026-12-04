@@ -197,6 +197,8 @@
     <string name="dashboard_refresh">Atualizar</string>
     <string name="dashboard_no_country">Região desconhecida</string>
     <string name="dashboard_speed_title">Velocidade da rede</string>
+    <string name="dashboard_hidden_cards">Cartões ocultos</string>
+    <string name="dashboard_hide_card">Ocultar este cartão</string>
     <string name="dashboard_total_traffic">Total %1$s</string>
     <string name="dashboard_download">Download</string>
     <string name="dashboard_upload">Upload</string>

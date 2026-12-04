@@ -201,6 +201,8 @@
     <string name="dashboard_refresh">تحديث</string>
     <string name="dashboard_no_country">منطقة غير معروفة</string>
     <string name="dashboard_speed_title">سرعة الشبكة</string>
+    <string name="dashboard_hidden_cards">البطاقات المخفية</string>
+    <string name="dashboard_hide_card">إخفاء هذه البطاقة</string>
     <string name="dashboard_total_traffic">الإجمالي %1$s</string>
     <string name="dashboard_download">تنزيل</string>
     <string name="dashboard_upload">رفع</string>

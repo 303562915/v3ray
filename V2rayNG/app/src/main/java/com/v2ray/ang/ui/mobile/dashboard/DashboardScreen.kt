@@ -101,7 +101,7 @@ fun DashboardScreen(
     // card costs no memory and survives restarts.
     var editing by rememberSaveable { mutableStateOf(false) }
     var hiddenCards by remember { mutableStateOf(readHiddenCards()) }
-    val setCardVisible: (DashboardCard, Boolean) -> Unit = { card, visible ->
+    val setCardVisible: (DashboardSection, Boolean) -> Unit = { card, visible ->
         hiddenCards = if (visible) hiddenCards - card else hiddenCards + card
         writeHiddenCards(hiddenCards)
     }
@@ -150,8 +150,8 @@ fun DashboardScreen(
                     )
                 }
             }
-            if (DashboardCard.Connection !in hiddenCards) {
-                item(key = DashboardCard.Connection.key) {
+            if (DashboardSection.Connection !in hiddenCards) {
+                item(key = DashboardSection.Connection.key) {
                     ConnectionCard(
                         isRunning = isRunning,
                         uptimeMillis = uptimeMillis,
@@ -161,20 +161,20 @@ fun DashboardScreen(
                         delay = test?.delayMillis,
                         onToggle = { onAction(MainAction.ToggleService) },
                         onTest = { onAction(MainAction.TestCurrentServer) },
-                        onHide = if (editing) ({ setCardVisible(DashboardCard.Connection, false) }) else null
+                        onHide = if (editing) ({ setCardVisible(DashboardSection.Connection, false) }) else null
                     )
                 }
             }
-            if (DashboardCard.Speed !in hiddenCards) {
-                item(key = DashboardCard.Speed.key) {
+            if (DashboardSection.Speed !in hiddenCards) {
+                item(key = DashboardSection.Speed.key) {
                     SpeedCard(
                         traffic = traffic,
-                        onHide = if (editing) ({ setCardVisible(DashboardCard.Speed, false) }) else null
+                        onHide = if (editing) ({ setCardVisible(DashboardSection.Speed, false) }) else null
                     )
                 }
             }
-            if (DashboardCard.Shortcuts !in hiddenCards) {
-                item(key = DashboardCard.Shortcuts.key) {
+            if (DashboardSection.Shortcuts !in hiddenCards) {
+                item(key = DashboardSection.Shortcuts.key) {
                     ShortcutCard(
                         onTest = { onAction(MainAction.TestCurrentServer) },
                         onTestAll = { onAction(MainAction.TestAllServers) },
@@ -187,7 +187,7 @@ fun DashboardScreen(
                                 )
                             )
                         },
-                        onHide = if (editing) ({ setCardVisible(DashboardCard.Shortcuts, false) }) else null
+                        onHide = if (editing) ({ setCardVisible(DashboardSection.Shortcuts, false) }) else null
                     )
                 }
             }
@@ -196,27 +196,27 @@ fun DashboardScreen(
 }
 
 /** Cards the home dashboard can hide, in display order. The [key] doubles as the stored id. */
-private enum class DashboardCard(val key: String, val titleRes: Int) {
+private enum class DashboardSection(val key: String, val titleRes: Int) {
     Connection("connection", R.string.dashboard_current_node),
     Speed("speed", R.string.dashboard_speed_title),
     Shortcuts("shortcuts", R.string.dashboard_shortcuts);
 
     companion object {
-        fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
+        fun fromKey(key: String): DashboardSection? = entries.firstOrNull { it.key == key }
     }
 }
 
-private fun readHiddenCards(): Set<DashboardCard> {
+private fun readHiddenCards(): Set<DashboardSection> {
     val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_DASHBOARD_HIDDEN_CARDS).orEmpty()
     if (raw.isEmpty()) return emptySet()
-    return raw.split(',').mapNotNull { DashboardCard.fromKey(it.trim()) }.toSet()
+    return raw.split(',').mapNotNull { DashboardSection.fromKey(it.trim()) }.toSet()
 }
 
-private fun writeHiddenCards(cards: Set<DashboardCard>) {
+private fun writeHiddenCards(cards: Set<DashboardSection>) {
     // Stored in declaration order so the value is stable and diffable.
     MmkvManager.encodeSettings(
         AppConfig.PREF_DASHBOARD_HIDDEN_CARDS,
-        DashboardCard.entries.filter { it in cards }.joinToString(",") { it.key }
+        DashboardSection.entries.filter { it in cards }.joinToString(",") { it.key }
     )
 }
 
@@ -470,8 +470,8 @@ private fun ShortcutCard(
 /** Hidden cards stay reachable while the dashboard is being edited, so nothing can be lost. */
 @Composable
 private fun HiddenCardsCard(
-    hiddenCards: Set<DashboardCard>,
-    onRestore: (DashboardCard) -> Unit,
+    hiddenCards: Set<DashboardSection>,
+    onRestore: (DashboardSection) -> Unit,
 ) {
     DashboardCard {
         Text(
