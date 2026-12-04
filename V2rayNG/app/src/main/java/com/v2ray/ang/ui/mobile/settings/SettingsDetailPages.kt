@@ -1,6 +1,11 @@
 package com.v2ray.ang.ui.mobile.settings
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -606,7 +612,6 @@ fun AppearanceSettingsPage() {
     var groupAllDisplay by rememberMmkvBool(AppConfig.PREF_GROUP_ALL_DISPLAY, false)
     var dynamicColor by rememberMmkvBool(AppConfig.PREF_DYNAMIC_COLOR, true)
     var uiModeNight by rememberMmkvString(AppConfig.PREF_UI_MODE_NIGHT, "0")
-    var useShizukuInstall by rememberMmkvBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
     var language by remember {
         mutableStateOf(
             MmkvManager.decodeSettingsString(AppConfig.PREF_LANGUAGE, "auto") ?: "auto"
@@ -736,18 +741,11 @@ fun AppearanceSettingsPage() {
                 AppLocaleManager.setApplicationLanguage(it)
             }
         )
-        SettingsGroupDivider()
-        SettingsSwitchItem(
-            title = stringResource(R.string.title_pref_shizuku_install),
-            summary = stringResource(R.string.summary_pref_shizuku_install),
-            checked = useShizukuInstall,
-            onCheckedChange = { useShizukuInstall = it }
-        )
     }
 }
 
-/** Side inset inside a card: the same 16dp the rows of this page use. */
-private val ThemeRowInset = 16.dp
+/** Side inset inside a card: the same 14dp the reference theme page uses. */
+private val ThemeRowInset = 14.dp
 
 /** A small label over one block of the theme card: the row below it needs a name. */
 @Composable
@@ -765,11 +763,11 @@ private fun ThemeSectionLabel(text: String) {
     )
 }
 
-/** How many accent swatches share a row; eight accents make two even rows of four. */
-private const val ACCENTS_PER_ROW = 4
+/** How many accent swatches share a row; twelve accents make two even rows of six. */
+private const val ACCENTS_PER_ROW = 6
 
 /** Outer diameter of one accent swatch, ring included. */
-private val AccentSwatchSize = 38.dp
+private val AccentSwatchSize = 34.dp
 
 /**
  * The accent as the app actually fills things: a pill on primary, a dot on its container and one
@@ -905,6 +903,7 @@ fun AdvancedSettingsPage(
     onSystemVpnSettingsClicked: () -> Unit
 ) {
     val context = LocalContext.current
+    var rareExpanded by rememberSaveable { mutableStateOf(false) }
     PreferenceGroupHeader(title = stringResource(R.string.settings_group_advanced))
     SettingsMenuItem(
         icon = painterResource(R.drawable.ic_qu_switch_24dp),
@@ -967,18 +966,32 @@ fun AdvancedSettingsPage(
         onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
     )
 
-    PreferenceGroupHeader(title = stringResource(R.string.title_mux_settings))
-    MuxSettingsPage()
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_fragment_settings))
-    FragmentSettingsPage()
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
-    ObservatorySettingsPage(viewModel = viewModel)
-
-    PreferenceGroupHeader(title = stringResource(R.string.title_advanced))
-    AdvancedCoreSettingsPage(
-        systemVpnSettingsAvailable = systemVpnSettingsAvailable,
-        onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
+    // MUX、分片、观测器和高级内核：调一次就不碰的东西收在一次展开里，上面只留真正会改的那几项。
+    SettingsMenuItem(
+        icon = painterResource(R.drawable.ic_expand_more_24dp),
+        title = stringResource(R.string.title_rare_settings),
+        onClick = { rareExpanded = !rareExpanded }
     )
+    AnimatedVisibility(
+        visible = rareExpanded,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut()
+    ) {
+        Column {
+            PreferenceGroupHeader(title = stringResource(R.string.title_mux_settings))
+            MuxSettingsPage()
+
+            PreferenceGroupHeader(title = stringResource(R.string.title_fragment_settings))
+            FragmentSettingsPage()
+
+            PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
+            ObservatorySettingsPage(viewModel = viewModel)
+
+            PreferenceGroupHeader(title = stringResource(R.string.title_advanced))
+            AdvancedCoreSettingsPage(
+                systemVpnSettingsAvailable = systemVpnSettingsAvailable,
+                onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
+            )
+        }
+    }
 }

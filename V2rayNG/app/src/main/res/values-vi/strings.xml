@@ -729,4 +729,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">Quyền điện thoại</string>
+    <string name="shizuku_state_ready">Đã cấp quyền · cập nhật cài đặt im lặng</string>
+    <string name="shizuku_state_unauthorized">Chưa cấp quyền · chạm để cho phép</string>
+    <string name="shizuku_state_not_running">Shizuku không chạy</string>
+    <string name="shizuku_state_missing">Chưa cài Shizuku · dùng trình cài đặt hệ thống</string>
+    <string name="shizuku_state_disabled">Đã tắt · dùng trình cài đặt hệ thống</string>
+    <string name="title_rare_settings">Cài đặt ít dùng</string>
 </resources>

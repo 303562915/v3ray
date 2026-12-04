@@ -731,4 +731,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">ফোন অনুমতি</string>
+    <string name="shizuku_state_ready">অনুমোদিত · আপডেট নীরবে ইনস্টল হয়</string>
+    <string name="shizuku_state_unauthorized">অনুমোদিত নয় · ট্যাপ করে অনুমতি দিন</string>
+    <string name="shizuku_state_not_running">Shizuku চলছে না</string>
+    <string name="shizuku_state_missing">Shizuku ইনস্টল নেই · সিস্টেম ইনস্টলার</string>
+    <string name="shizuku_state_disabled">বন্ধ · সিস্টেম ইনস্টলার</string>
+    <string name="title_rare_settings">কম ব্যবহৃত সেটিংস</string>
 </resources>

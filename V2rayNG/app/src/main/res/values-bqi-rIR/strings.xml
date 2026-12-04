@@ -731,4 +731,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">دسترسی گوشی</string>
+    <string name="shizuku_state_ready">اجازه داده شد · بروزرسانی‌ها بی صدا نصب می‌شوند</string>
+    <string name="shizuku_state_unauthorized">اجازه داده نشده · بزنید تا اجازه دهید</string>
+    <string name="shizuku_state_not_running">Shizuku اجرا نمی‌شود</string>
+    <string name="shizuku_state_missing">Shizuku نصب نیست · نصب‌کننده سیستم</string>
+    <string name="shizuku_state_disabled">خاموش · نصب‌کننده سیستم</string>
+    <string name="title_rare_settings">تنظیمات کم استفاده</string>
 </resources>

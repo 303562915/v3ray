@@ -137,6 +137,40 @@ object ShizukuInstaller {
     }
 
     /**
+     * What stands between the user and a silent install, for the settings row.
+     *
+     * The four answers lead to different actions — install a runtime, start it, grant this app,
+     * or nothing at all — so the row names the one that applies instead of showing a bare switch.
+     */
+    enum class Access {
+        /** Runtime is up and this app is authorized: installs go silently. */
+        READY,
+
+        /** Runtime is up but this app has not been granted access yet. */
+        UNAUTHORIZED,
+
+        /** A runtime is installed but its service is not running. */
+        NOT_RUNNING,
+
+        /** Neither Shizuku nor Stellar is on this phone. */
+        MISSING,
+    }
+
+    /** Shizuku, and the Stellar fork that speaks the same API under its own package. */
+    private val RUNTIME_PACKAGES = listOf("moe.shizuku.privileged.api", "roro.stellar.manager")
+
+    fun access(context: Context): Access = when {
+        isAvailable() -> if (hasPermission()) Access.READY else Access.UNAUTHORIZED
+        runtimeInstalled(context) -> Access.NOT_RUNNING
+        else -> Access.MISSING
+    }
+
+    private fun runtimeInstalled(context: Context): Boolean = RUNTIME_PACKAGES.any { name ->
+        runCatching { context.packageManager.getLaunchIntentForPackage(name) != null }
+            .getOrDefault(false)
+    }
+
+    /**
      * Install [file] silently, trying every channel that can work on this Android version.
      *
      * The channels are ordered by what is actually able to succeed, not by tidiness: on Q+ the two

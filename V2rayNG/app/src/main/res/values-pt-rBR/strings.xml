@@ -714,4 +714,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">Acesso do telefone</string>
+    <string name="shizuku_state_ready">Concedido · atualizações instalam em silêncio</string>
+    <string name="shizuku_state_unauthorized">Não concedido · toque para permitir</string>
+    <string name="shizuku_state_not_running">O Shizuku não está em execução</string>
+    <string name="shizuku_state_missing">Shizuku não instalado · instalador do sistema</string>
+    <string name="shizuku_state_disabled">Desativado · instalador do sistema</string>
+    <string name="title_rare_settings">Ajustes raros</string>
 </resources>

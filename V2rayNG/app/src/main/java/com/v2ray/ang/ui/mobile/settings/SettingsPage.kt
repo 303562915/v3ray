@@ -26,6 +26,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,7 +36,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.BackupActivity
 import com.v2ray.ang.ui.mobile.CheckUpdateActivity
@@ -44,8 +49,12 @@ import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupDivider
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
+import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Secondary settings screens.
@@ -190,6 +199,20 @@ private fun SettingsHomeScreen(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
+    val useShizukuInstall = MmkvManager.rememberMmkvBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
+
+    // What the runtime currently grants, read off the binder rather than remembered: a phone that
+    // was authorized yesterday and denied today has to say so on the row that opens the grant.
+    var shizukuAccess by remember { mutableStateOf<ShizukuInstaller.Access?>(null) }
+    var accessProbe by remember { mutableIntStateOf(0) }
+    LaunchedEffect(accessProbe) {
+        shizukuAccess = withContext(Dispatchers.IO) { ShizukuInstaller.access(context) }
+        if (accessProbe > 0) {
+            // The grant dialog is answered outside this app; give it a moment, then read again.
+            delay(1_200)
+            shizukuAccess = withContext(Dispatchers.IO) { ShizukuInstaller.access(context) }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -209,6 +232,18 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
+            // What this phone grants the updater, first: the settings screen is where someone looks
+            // after an update refused to install, so the answer belongs above everything else.
+            ShizukuAccessCard(
+                enabled = useShizukuInstall.value,
+                onEnabledChange = { useShizukuInstall.value = it },
+                access = shizukuAccess,
+                onRequestAccess = {
+                    ShizukuInstaller.requestPermission()
+                    accessProbe++
+                }
+            )
+
             // Every group is one card, the way the reference apps stack their settings rows.
             SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
                 SettingsMenuItem(
@@ -240,30 +275,12 @@ private fun SettingsHomeScreen(
                 )
             }
 
-            SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_source_code_24dp),
-                    title = stringResource(R.string.title_core_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Core) }
-                )
-            }
-
             SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_settings_24dp),
                     title = stringResource(R.string.title_ui_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.Appearance) }
-                )
-            }
-
-            SettingsGroupCard(title = stringResource(R.string.settings_group_advanced)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_edit_24dp),
-                    title = stringResource(R.string.title_advanced_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Advanced) }
                 )
             }
 
@@ -293,8 +310,66 @@ private fun SettingsHomeScreen(
                 )
             }
 
+            // Set once and forgotten: the core knobs and the deep settings share one card at the
+            // bottom instead of each claiming a group of its own.
+            SettingsGroupCard(title = stringResource(R.string.settings_group_advanced)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_source_code_24dp),
+                    title = stringResource(R.string.title_core_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Core) }
+                )
+                SettingsGroupDivider()
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_edit_24dp),
+                    title = stringResource(R.string.title_advanced_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Advanced) }
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
         }
+    }
+}
+
+/**
+ * The privileged route the updater can use, with the state it is in right now.
+ *
+ * A bare switch cannot answer "why did the update open the system installer", which is the question
+ * this row exists for: it names the missing step (install a runtime, start it, grant this app) and
+ * the tap asks for that grant.
+ */
+@Composable
+private fun ShizukuAccessCard(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    access: ShizukuInstaller.Access?,
+    onRequestAccess: () -> Unit
+) {
+    val status = when {
+        !enabled -> stringResource(R.string.shizuku_state_disabled)
+        access == ShizukuInstaller.Access.READY -> stringResource(R.string.shizuku_state_ready)
+        access == ShizukuInstaller.Access.UNAUTHORIZED -> stringResource(R.string.shizuku_state_unauthorized)
+        access == ShizukuInstaller.Access.NOT_RUNNING -> stringResource(R.string.shizuku_state_not_running)
+        access == ShizukuInstaller.Access.MISSING -> stringResource(R.string.shizuku_state_missing)
+        else -> ""
+    }
+
+    SettingsGroupCard(title = stringResource(R.string.settings_group_phone_access)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_lock_24dp),
+            title = stringResource(R.string.title_pref_shizuku_install),
+            subtitle = status,
+            onClick = { if (enabled) onRequestAccess() }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_shizuku_install),
+            summary = stringResource(R.string.summary_pref_shizuku_install),
+            checked = enabled,
+            onCheckedChange = onEnabledChange
+        )
     }
 }

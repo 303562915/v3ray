@@ -735,4 +735,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">Доступ телефона</string>
+    <string name="shizuku_state_ready">Разрешено · обновления ставятся без окон</string>
+    <string name="shizuku_state_unauthorized">Не разрешено · нажмите, чтобы разрешить</string>
+    <string name="shizuku_state_not_running">Shizuku не запущен</string>
+    <string name="shizuku_state_missing">Shizuku не установлен · системный установщик</string>
+    <string name="shizuku_state_disabled">Выключено · системный установщик</string>
+    <string name="title_rare_settings">Редко меняемые</string>
 </resources>

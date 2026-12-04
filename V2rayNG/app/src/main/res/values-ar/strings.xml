@@ -739,4 +739,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">إذن الهاتف</string>
+    <string name="shizuku_state_ready">ممنوح · تُثبَّت التحديثات بصمت</string>
+    <string name="shizuku_state_unauthorized">غير ممنوح · اضغط للسماح</string>
+    <string name="shizuku_state_not_running">Shizuku لا يعمل</string>
+    <string name="shizuku_state_missing">Shizuku غير مثبّت · مُثبّت النظام</string>
+    <string name="shizuku_state_disabled">مغلق · مُثبّت النظام</string>
+    <string name="title_rare_settings">إعدادات نادرة</string>
 </resources>

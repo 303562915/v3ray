@@ -729,4 +729,12 @@
     <string name="nodes_list_view">列表视图</string>
     <string name="nodes_group_visibility">分组显示</string>
     <string name="nodes_group_visibility_title">选择要显示的分组</string>
+
+    <string name="settings_group_phone_access">手机权限</string>
+    <string name="shizuku_state_ready">已授权 · 更新包静默安装</string>
+    <string name="shizuku_state_unauthorized">未授权 · 点一下授权</string>
+    <string name="shizuku_state_not_running">Shizuku 没在运行</string>
+    <string name="shizuku_state_missing">没装 Shizuku · 更新走系统安装器</string>
+    <string name="shizuku_state_disabled">已关闭 · 更新走系统安装器</string>
+    <string name="title_rare_settings">不常用设置</string>
 </resources>

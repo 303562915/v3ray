@@ -733,4 +733,12 @@
     <string name="nodes_list_view">List view</string>
     <string name="nodes_group_visibility">Visible groups</string>
     <string name="nodes_group_visibility_title">Groups to show</string>
+
+    <string name="settings_group_phone_access">Telefon icazəsi</string>
+    <string name="shizuku_state_ready">İcazə verildi · yeniləmələr səssiz quraşdırılır</string>
+    <string name="shizuku_state_unauthorized">İcazə yoxdur · toxunub icazə verin</string>
+    <string name="shizuku_state_not_running">Shizuku işləmir</string>
+    <string name="shizuku_state_missing">Shizuku quraşdırılmayıb · sistem quraşdırıcısı</string>
+    <string name="shizuku_state_disabled">Söndürülüb · sistem quraşdırıcısı</string>
+    <string name="title_rare_settings">Az dəyişdirilən</string>
 </resources>

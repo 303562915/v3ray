@@ -8,33 +8,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
 /**
- * Accent seeds ported from FlClash's iOS-style accent palette.
+ * Accent seeds, in the order the theme page draws its swatches: the twelve the reference app
+ * ships, same hues, same order.
  *
- * Ordered like the iOS system colors: blue, purple, pink, red, orange, yellow, green, gray.
- * Index 0 doubles as the "no accent chosen" value, which keeps the stock v2rayNG palette.
+ * Index 0 is FlClash's own `#007AFF` — the seed the built-in [FlPalette] was generated from — so a
+ * fresh install draws exactly the stock scheme until someone picks another swatch.
  */
-val themeSeedPalette: List<Long> = listOf(
-    0xFF0A84FF, // blue
-    0xFFCB30E0, // purple
-    0xFFFF2D55, // pink
-    0xFFFF383C, // red
-    0xFFFF8D28, // orange
-    0xFFFFCC00, // yellow
-    0xFF34C759, // green
-    0xFF8E8E93, // gray
+val themeSeedSwatches: List<Long> = listOf(
+    0xFF007AFF, // blue — the built-in palette
+    0xFFF44336, // red
+    0xFFFF9800, // orange
+    0xFFFFC107, // amber
+    0xFFCDDC39, // lime
+    0xFF4CAF50, // green
+    0xFF009688, // teal
+    0xFF00BCD4, // cyan
+    0xFF3F51B5, // indigo
+    0xFF9C27B0, // purple
+    0xFF673AB7, // deep purple
+    0xFFE91E63, // pink
 )
 
 /** Default seed index; 0 means "use the built-in palette". */
 const val THEME_SEED_DEFAULT = 0
 
 /**
- * The accents the theme page draws as swatches, in the order [ThemeManager.seedIndex] stores them.
+ * The seed behind each swatch index.
  *
- * Index 0 is the built-in FlClash palette (`#007AFF`), and from there on these are
- * [themeSeedPalette] from index 1: `themeSeedPalette[0]` is a blue the built-in palette already
- * draws, so offering it separately would be a second blue that changes nothing.
+ * Index 0 keeps the built-in palette and never reaches [themedColorScheme]; the entry is here only
+ * so this list lines up with [themeSeedSwatches] and a stored index always means the same colour.
  */
-val themeSeedSwatches: List<Long> = listOf(0xFF007AFF) + themeSeedPalette.drop(1)
+val themeSeedPalette: List<Long> = themeSeedSwatches
 
 /** Perceived brightness of a colour, 0–1: which ink a fill can carry. */
 fun Color.perceivedLuminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
