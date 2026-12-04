@@ -271,7 +271,12 @@ object AngConfigManager {
                 }
 
             val v2raynConfigs = V2rayNFmt.parse(v2raynLines, subid)
-            val allConfigs = v2raynConfigs + configs
+            val parsedConfigs = v2raynConfigs + configs
+            val allConfigs = parsedConfigs.filterNot { SubscriptionNoticeFilter.isNotice(it.remarks) }
+            val noticeCount = parsedConfigs.size - allConfigs.size
+            if (noticeCount > 0) {
+                LogUtil.i(AppConfig.TAG, "Skipped $noticeCount account-notice entries")
+            }
 
             if (allConfigs.isNotEmpty()) {
                 commitProfiles(
@@ -340,14 +345,18 @@ object AngConfigManager {
                     JsonUtil.fromJson(server, Array<Any>::class.java) ?: arrayOf()
 
                 if (serverList.isNotEmpty()) {
-                    val configs = serverList.reversed().map { srv ->
+                    val configs = serverList.reversed().mapNotNull { srv ->
                         val config = CustomFmt.parse(JsonUtil.toJson(srv))
+                        if (SubscriptionNoticeFilter.isNotice(config.remarks)) return@mapNotNull null
                         config.subscriptionId = subid
                         config.description = generateDescription(config)
                         ParsedProfile(
                             profile = config,
                             rawConfig = JsonUtil.toJsonPretty(srv) ?: "",
                         )
+                    }
+                    if (configs.isEmpty()) {
+                        return 0
                     }
                     commitProfiles(configs, subid, append)
                     return configs.size
