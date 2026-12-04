@@ -227,6 +227,7 @@
     <string name="dashboard_groups_empty_hint">启动服务后，代理组会显示在这里</string>
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 个节点</string>
+    <string name="dashboard_group_sheet_empty">暂无节点</string>
     <string name="dashboard_group_unit">个</string>
     <string name="dashboard_profile_refresh">刷新配置</string>
     <string name="dashboard_updated_at">更新于 %1$s 前</string>

@@ -422,6 +422,8 @@ fun MainScreen(
                                 selectedGuid = selectedGuid,
                                 groups = groups,
                                 selectedGroupId = uiState.selectedGroupId,
+                                serversOfGroup = mainViewModel::serverGroupState,
+                                onEnsureGroup = mainViewModel::ensureGroupServers,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,

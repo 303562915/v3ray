@@ -25,11 +25,12 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
         fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
 
         /**
-         * Order a fresh install opens with: status, memory and the shortcut row — the three cards
-         * that answer "is it on, how much is it using, what can I do". Speed, groups and the local
-         * address are one tap away in the editor.
+         * Order a fresh install opens with: status, the group switcher, memory and the shortcut
+         * row. The group card is on the first screen the way Bettbox opens on its profile card —
+         * the home page has to show which group/node is live and let it be changed in place.
+         * Speed and the local address stay one tap away in the editor.
          */
-        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Memory, Quick)
+        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Groups, Memory, Quick)
     }
 }
 
@@ -44,18 +45,25 @@ internal object DashboardLayoutStore {
     /**
      * Owned here so this feature never fights other settings keys.
      *
-     * Bumped when the shipped default changed to status/memory/shortcuts: the previous key is left
-     * untouched (nothing is destroyed), but an install that was only ever showing the old default
-     * has to actually open with the new one instead of keeping whatever the old build wrote.
+     * Bumped when the shipped default changed to status/group/memory/shortcuts. The v2 key is read
+     * next, so a page someone arranged themselves under the previous build is kept exactly as it
+     * is and only an untouched default (or a fresh install) picks up the new order.
      */
-    private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout_v2"
+    private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout_v3"
+
+    /** The previous key; read once so this bump never rewrites a personalised page. */
+    private const val PREF_DASHBOARD_LAYOUT_V2 = "pref_dashboard_layout_v2"
 
     fun load(): List<DashboardCard> {
-        val raw = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT)
-        if (raw.isNullOrBlank()) {
-            return withRequired(migrateLegacy() ?: DashboardCard.DEFAULT_ORDER).also { save(it) }
+        val current = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT)
+        if (!current.isNullOrBlank()) {
+            return withRequired(decode(current)).also { save(it) }
         }
-        return withRequired(decode(raw)).also { save(it) }
+        val previous = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT_V2)
+        if (!previous.isNullOrBlank()) {
+            return withRequired(decode(previous)).also { save(it) }
+        }
+        return withRequired(migrateLegacy() ?: DashboardCard.DEFAULT_ORDER).also { save(it) }
     }
 
     fun save(cards: List<DashboardCard>) {

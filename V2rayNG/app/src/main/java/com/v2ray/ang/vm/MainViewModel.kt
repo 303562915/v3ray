@@ -534,6 +534,25 @@ class MainViewModel(
     internal fun serverGroupState(groupId: String): StateFlow<ServerGroupUiState> =
         mutableServerGroupState(groupId).asStateFlow()
 
+    /**
+     * Loads one group's rows for a reader that is not the node page — the home page's group sheet.
+     * The current group is left untouched, so opening the sheet never moves the selection on its
+     * own; only a tapped node does that.
+     */
+    fun ensureGroupServers(groupId: String) {
+        // A blank id is the "all groups" entry, so only an id the group list does not know is refused.
+        if (_uiState.value.groups.none { it.id == groupId }) return
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                updateGroupUi(groupId, loadGroup(groupId))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to load group for the home sheet: $groupId", error)
+            }
+        }
+    }
+
     private fun mutableServerGroupState(groupId: String): MutableStateFlow<ServerGroupUiState> =
         groupUiFlows.computeIfAbsent(groupId) { MutableStateFlow(ServerGroupUiState()) }
 

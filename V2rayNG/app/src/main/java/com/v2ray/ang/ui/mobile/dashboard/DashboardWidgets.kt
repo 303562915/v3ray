@@ -93,10 +93,10 @@ internal data class DashboardCallbacks(
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
-    /** Leaves for the nodes tab; the group card is the shortcut into it. */
+    /** Leaves for the nodes tab; the group card's "all" chip is the shortcut into it. */
     val onOpenNodes: () -> Unit,
-    /** Picks a policy group as the current exit and shows its nodes. */
-    val onSelectGroup: (String) -> Unit,
+    /** Opens the group's node sheet in place, the way Bettbox switches inside the home page. */
+    val onOpenGroup: (String) -> Unit,
     val onOpenPerApp: () -> Unit,
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
@@ -754,8 +754,8 @@ private fun SpeedTile(
 }
 
 /**
- * Policy groups, the way the reference client's proxy sheet reads: one row per group, the selected
- * one marked, and a tap switches the exit and shows that group's nodes.
+ * Policy groups, the way Bettbox's home card reads: one row per group, the selected one marked and
+ * showing the node it is on, and a tap opens that group's node sheet in place.
  *
  * The subscription card is gone on purpose — a subscription is what groups are made of, so the
  * home page talks about groups only.
@@ -802,8 +802,10 @@ private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             view.groups.take(GROUP_ROWS).forEach { group ->
                 GroupRow(
                     group = group,
+                    // The live row answers "which node is on" the way Bettbox's node pill does.
+                    currentNode = view.profileName.takeIf { group.selected },
                     enabled = callbacks.interactive,
-                    onClick = { callbacks.onSelectGroup(group.id) }
+                    onClick = { callbacks.onOpenGroup(group.id) }
                 )
             }
         } else {
@@ -823,7 +825,12 @@ private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
 }
 
 @Composable
-private fun GroupRow(group: DashboardGroup, enabled: Boolean, onClick: () -> Unit) {
+private fun GroupRow(
+    group: DashboardGroup,
+    currentNode: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val selected = group.selected
     Row(
         modifier = Modifier
@@ -861,10 +868,13 @@ private fun GroupRow(group: DashboardGroup, enabled: Boolean, onClick: () -> Uni
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
+                text = currentNode?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.dashboard_group_nodes, group.nodeCount),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                color = if (selected && !currentNode.isNullOrBlank()) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         if (selected) {

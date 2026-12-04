@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.TrafficSample
@@ -51,8 +52,10 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -69,13 +72,17 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(
+internal fun DashboardScreen(
     isRunning: Boolean,
     status: MainStatus,
     displayText: String,
     selectedGuid: String?,
     groups: List<GroupMapItem>,
     selectedGroupId: String,
+    /** Rows of one group, for the in-place node sheet; the owner decides how they are cached. */
+    serversOfGroup: (String) -> StateFlow<ServerGroupUiState>,
+    /** Asks the owner to load a group whose rows the sheet is about to show. */
+    onEnsureGroup: (String) -> Unit,
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -85,6 +92,9 @@ fun DashboardScreen(
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
     var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
+    // The group whose nodes the sheet is showing; null means no sheet. Bettbox switches nodes from
+    // the home page itself, so a tap on a group row never navigates away.
+    var sheetGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val tick = rememberDashboardTick(isRunning, traffic)
 
     val profile = remember(selectedGuid) {
@@ -132,9 +142,11 @@ fun DashboardScreen(
         onTestAll = { onAction(MainAction.TestAllServers) },
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
         onOpenNodes = onOpenNodes,
-        onSelectGroup = { groupId ->
+        onOpenGroup = { groupId ->
+            // Opening a group is also selecting it: the sheet's test button and the nodes tab then
+            // both talk about the group the user just tapped, exactly as before but without a jump.
             onAction(MainAction.SelectGroup(groupId))
-            onOpenNodes()
+            sheetGroupId = groupId
         },
         onOpenPerApp = {
             context.startActivity(
@@ -240,6 +252,29 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+
+    val sheetId = sheetGroupId
+    if (sheetId != null) {
+        val groupState by serversOfGroup(sheetId).collectAsStateWithLifecycle()
+        LaunchedEffect(sheetId) { onEnsureGroup(sheetId) }
+        GroupServersSheet(
+            groupName = groups.firstOrNull { it.id == sheetId }?.remarks.orEmpty(),
+            state = groupState,
+            selectedGuid = selectedGuid,
+            isTesting = status is MainStatus.Testing,
+            onDismiss = { sheetGroupId = null },
+            onSelect = { guid ->
+                onAction(MainAction.SelectServer(guid))
+                sheetGroupId = null
+            },
+            onToggleTest = {
+                onAction(
+                    if (status is MainStatus.Testing) MainAction.CancelTesting
+                    else MainAction.TestAllServers
+                )
+            }
+        )
     }
 }
 

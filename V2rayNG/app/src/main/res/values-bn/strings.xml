@@ -227,6 +227,7 @@
     <string name="dashboard_groups_empty_hint">পরিষেবা চালু করলে গ্রুপগুলো এখানে দেখা যাবে</string>
     <string name="dashboard_groups_all">সব গ্রুপ</string>
     <string name="dashboard_group_nodes">%1$d নোড</string>
+    <string name="dashboard_group_sheet_empty">এখনো কোনো নোড নেই</string>
     <string name="dashboard_group_unit">গ্রুপ</string>
     <string name="dashboard_profile_refresh">প্রোফাইল রিফ্রেশ</string>
     <string name="dashboard_updated_at">%1$s আগে হালনাগাদ</string>
