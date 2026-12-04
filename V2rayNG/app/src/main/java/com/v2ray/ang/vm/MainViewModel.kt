@@ -202,6 +202,22 @@ class MainViewModel(
     private val _hiddenGroupIds = MutableStateFlow(SettingsManager.hiddenGroupIds())
     val hiddenGroupIds: StateFlow<Set<String>> = _hiddenGroupIds.asStateFlow()
 
+    /** Node page card density: loose / standard / tight. */
+    private val _nodesCardDensity = MutableStateFlow(SettingsManager.nodesCardDensity())
+    val nodesCardDensity: StateFlow<String> = _nodesCardDensity.asStateFlow()
+
+    /** Whether the flat list pins the current group header while its rows scroll. */
+    private val _nodesStickyHeader = MutableStateFlow(SettingsManager.isNodesStickyHeaderEnabled())
+    val nodesStickyHeader: StateFlow<Boolean> = _nodesStickyHeader.asStateFlow()
+
+    /** Servers hidden from the node page; their profiles stay stored. */
+    private val _hiddenServerGuids = MutableStateFlow(SettingsManager.hiddenServerGuids())
+    val hiddenServerGuids: StateFlow<Set<String>> = _hiddenServerGuids.asStateFlow()
+
+    /** Reveal hidden servers without unhiding them, so they can be managed in place. */
+    private val _showHiddenServers = MutableStateFlow(SettingsManager.isShowHiddenServersEnabled())
+    val showHiddenServers: StateFlow<Boolean> = _showHiddenServers.asStateFlow()
+
     private val _countryPresets = MutableStateFlow<List<CountryPresetUi>>(emptyList())
 
     /** Region shortcuts derived from every stored profile; empty until the first group load. */
@@ -383,6 +399,29 @@ class MainViewModel(
     fun setGroupHidden(groupId: String, hidden: Boolean) {
         SettingsManager.setGroupHidden(groupId, hidden)
         _hiddenGroupIds.value = SettingsManager.hiddenGroupIds()
+    }
+
+    fun setNodesCardDensity(value: String) {
+        if (_nodesCardDensity.value == value) return
+        SettingsManager.setNodesCardDensity(value)
+        _nodesCardDensity.value = SettingsManager.nodesCardDensity()
+    }
+
+    fun setNodesStickyHeader(enabled: Boolean) {
+        if (_nodesStickyHeader.value == enabled) return
+        SettingsManager.setNodesStickyHeaderEnabled(enabled)
+        _nodesStickyHeader.value = enabled
+    }
+
+    fun setServerHidden(guid: String, hidden: Boolean) {
+        SettingsManager.setServerHidden(guid, hidden)
+        _hiddenServerGuids.value = SettingsManager.hiddenServerGuids()
+    }
+
+    fun setShowHiddenServers(enabled: Boolean) {
+        if (_showHiddenServers.value == enabled) return
+        SettingsManager.setShowHiddenServersEnabled(enabled)
+        _showHiddenServers.value = enabled
     }
 
     fun serversForGroup(groupId: String): StateFlow<List<ServersCache>> =

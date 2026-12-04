@@ -95,6 +95,10 @@ fun MainScreen(
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
     val nodesListView by mainViewModel.nodesListView.collectAsStateWithLifecycle()
     val hiddenGroupIds by mainViewModel.hiddenGroupIds.collectAsStateWithLifecycle()
+    val nodesCardDensity by mainViewModel.nodesCardDensity.collectAsStateWithLifecycle()
+    val nodesStickyHeader by mainViewModel.nodesStickyHeader.collectAsStateWithLifecycle()
+    val hiddenServerGuids by mainViewModel.hiddenServerGuids.collectAsStateWithLifecycle()
+    val showHiddenServers by mainViewModel.showHiddenServers.collectAsStateWithLifecycle()
     val visibleGroups = remember(groups, hiddenGroupIds) {
         groups.filter { group -> group.id !in hiddenGroupIds }
     }
@@ -133,6 +137,7 @@ fun MainScreen(
     }
     var showUpdateSubDialog by remember { mutableStateOf(false) }
     var showGroupVisibility by remember { mutableStateOf(false) }
+    var showNodePageSettings by remember { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -253,6 +258,7 @@ fun MainScreen(
             onDismiss = { shareTarget = null },
             onAction = onAction,
             onRemove = removeServer,
+            onHide = { targetGuid -> mainViewModel.setServerHidden(targetGuid, true) },
         )
     }
     if (shareQRCodeBitmap != null) {
@@ -277,6 +283,26 @@ fun MainScreen(
         )
     }
 
+    if (showNodePageSettings) {
+        NodePageSettingsDialog(
+            listView = nodesListView,
+            cardDensity = nodesCardDensity,
+            stickyHeader = nodesStickyHeader,
+            showHiddenServers = showHiddenServers,
+            onListViewChange = { listView -> mainViewModel.setNodesListView(listView) },
+            onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
+            onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
+            onShowHiddenServersChange = { enabled -> mainViewModel.setShowHiddenServers(enabled) },
+            // The group list keeps its own dialog: it can be long, and it has to stay a checklist
+            // rather than a second column inside this panel.
+            onOpenGroupVisibility = {
+                showNodePageSettings = false
+                showGroupVisibility = true
+            },
+            onDismiss = { showNodePageSettings = false }
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -294,6 +320,7 @@ fun MainScreen(
                     onMenuClick = { selectedTab = MainTab.Settings.ordinal },
                     menuIconRes = R.drawable.ic_settings_24dp,
                     menuContentDescription = R.string.title_settings,
+                    onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {
@@ -310,8 +337,7 @@ fun MainScreen(
                             MainMoreMenuAction.PerAppProxy -> context.startActivity(
                                 Intent(context, PerAppProxyActivity::class.java)
                             )
-                            MainMoreMenuAction.NodesListView -> mainViewModel.setNodesListView(!nodesListView)
-                            MainMoreMenuAction.GroupVisibility -> showGroupVisibility = true
+                            MainMoreMenuAction.NodePageSettings -> showNodePageSettings = true
                         }
                     }
                 )
@@ -387,6 +413,10 @@ fun MainScreen(
                                     selectedGuid = selectedGuid,
                                     locateTarget = uiState.locateTarget,
                                     hiddenGroupIds = hiddenGroupIds,
+                                    cardDensity = nodesCardDensity,
+                                    stickyHeader = nodesStickyHeader,
+                                    hiddenServerGuids = hiddenServerGuids,
+                                    showHiddenServers = showHiddenServers,
                                     onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                     onEditServer = { guid, profile ->
                                         onAction(MainAction.EditServer(guid, profile))
@@ -398,6 +428,7 @@ fun MainScreen(
                                         shareTarget = Triple(guid, profile, true)
                                     },
                                     onRemoveServer = removeServer,
+                                    onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
                                     onLocateHandled = {
                                         uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
                                     },

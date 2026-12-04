@@ -40,8 +40,9 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     TestAllRealPing(R.string.title_real_ping_all_server),
     UpdateSubscriptions(R.string.title_sub_update),
     PerAppProxy(R.string.per_app_proxy_settings),
-    NodesListView(R.string.nodes_list_view),
-    GroupVisibility(R.string.nodes_group_visibility)
+    // The node page's layout, density and group filters live in one panel now; the two old entries
+    // toggled a single value each and could not show what the current setting was.
+    NodePageSettings(R.string.nodes_page_settings)
 }
 
 internal enum class ServerMenuAction(
@@ -53,6 +54,7 @@ internal enum class ServerMenuAction(
     ShareClipboard(R.string.share_method_clipboard, isShareAction = true, supportsComplexProfiles = false),
     ShareFullContent(R.string.share_method_full_content, isShareAction = true, supportsComplexProfiles = true),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
+    HideServer(R.string.nodes_hide_server, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
 
@@ -85,28 +87,36 @@ fun ShareMethodDialog(
     onDismiss: () -> Unit,
     onAction: (MainAction) -> Unit,
     onRemove: (String, String) -> Unit,
+    onHide: ((String) -> Unit)? = null,
 ) {
     val menuActions = serverMenuActions(
         isComplexProfile = profile.configType.isComplexType(),
         includeManagementActions = more,
-    )
+    ).filter { action -> action != ServerMenuAction.HideServer || onHide != null }
     SelectListDialog(
         options = menuActions,
         optionText = { stringResource(it.labelRes) },
         onSelected = { action ->
             onDismiss()
-            action.dispatch(guid, profile, onAction, onRemove)
+            action.dispatch(guid, profile, onAction, onRemove, onHide ?: {})
         },
         onDismiss = onDismiss
     )
 }
 
-internal fun ServerMenuAction.dispatch(guid: String, profile: ProfileItem, onAction: (MainAction) -> Unit, onRemove: (String, String) -> Unit) {
+internal fun ServerMenuAction.dispatch(
+    guid: String,
+    profile: ProfileItem,
+    onAction: (MainAction) -> Unit,
+    onRemove: (String, String) -> Unit,
+    onHide: (String) -> Unit = {},
+) {
     when (this) {
         ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
         ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
         ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
+        ServerMenuAction.HideServer -> onHide(guid)
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }
 }

@@ -1,8 +1,10 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -211,6 +216,24 @@ internal val SERVER_CARD_GAP = 4.dp
 
 /** Corner radius of a server card, matching the other rounded surfaces in the app. */
 internal val SERVER_CARD_SHAPE = RoundedCornerShape(20.dp)
+
+/**
+ * Minimum height of a server card per density. The reference client keeps the three densities on
+ * fixed row heights (two-line name with two footer lines, two-line name with one, one-line name)
+ * rather than letting the content decide, so a group keeps the same rhythm whatever the names are.
+ */
+private fun serverCardMinHeight(density: String) = when (density) {
+    AppConfig.NODES_DENSITY_LOOSE -> 104.dp
+    AppConfig.NODES_DENSITY_TIGHT -> 64.dp
+    else -> 84.dp
+}
+
+/** Vertical padding inside a server card: the room the density adds on top of the minimum height. */
+private fun serverCardVerticalPadding(density: String) = when (density) {
+    AppConfig.NODES_DENSITY_LOOSE -> 14.dp
+    AppConfig.NODES_DENSITY_TIGHT -> 6.dp
+    else -> 10.dp
+}
 
 /** Keys of the two list items that are not servers; a GUID can never collide with them. */
 private const val GROUP_HEADER_KEY = "group-header"
@@ -396,6 +419,10 @@ private fun GroupSectionHeader(
 /**
  * The per-group header Bettbox puts above its proxy list: the group name on the left, the node
  * count as a small pill, then one button that starts or cancels the delay test of the group.
+ *
+ * [collapsed] and [onToggle] belong to the flat list: that layout stacks every group, so each
+ * header doubles as the fold control for the rows underneath. The pager layout leaves them, and
+ * the header stays a plain card.
  */
 @Composable
 internal fun GroupHeaderCard(
@@ -403,7 +430,9 @@ internal fun GroupHeaderCard(
     nodeCount: Int,
     isTesting: Boolean,
     canTest: Boolean,
-    onTestToggle: () -> Unit
+    onTestToggle: () -> Unit,
+    collapsed: Boolean = false,
+    onToggle: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val testLabel = stringResource(
@@ -420,6 +449,7 @@ internal fun GroupHeaderCard(
                 color = colors.outlineVariant.copy(alpha = 0.45f),
                 shape = SERVER_CARD_SHAPE
             )
+            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -466,6 +496,18 @@ internal fun GroupHeaderCard(
                     modifier = Modifier.size(18.dp)
                 )
             }
+        }
+        if (onToggle != null) {
+            // One chevron, rotated: the darker arrow-down is the closed state, the lighter arrow-up
+            // the open one, which is how the reference client draws its fold control.
+            Icon(
+                painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier
+                    .size(22.dp)
+                    .rotate(if (collapsed) 0f else 180f)
+            )
         }
     }
 }
@@ -550,13 +592,20 @@ private fun LocateTargetEffect(
  * [compact] is the two-column layout: the card is half as wide, so the name keeps two lines, the
  * footer shares its width through weights, and the trailing controls shrink instead of pushing the
  * text out of the card.
+ *
+ * [density] is the node page's card density setting; it only moves the vertical padding and the
+ * minimum card height, so the type scale is the same in every density. [onLongClick] is the flat
+ * list's shortcut to the same menu the trailing button opens.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ServerListItem(
     row: ServerRowUiModel,
     isSelected: Boolean,
     compact: Boolean,
-    actions: ServerRowActions
+    actions: ServerRowActions,
+    density: String = AppConfig.NODES_DENSITY_STANDARD,
+    onLongClick: (() -> Unit)? = null
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
@@ -577,6 +626,7 @@ internal fun ServerListItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SERVER_CARD_MARGIN, vertical = SERVER_CARD_GAP)
+            .heightIn(min = serverCardMinHeight(density))
             .clip(SERVER_CARD_SHAPE)
             .background(cardColor)
             .then(
@@ -595,8 +645,21 @@ internal fun ServerListItem(
                     stateDescription = selectedStateDescription
                 }
             }
-            .clickable { actions.select(row.guid) }
-            .padding(start = if (compact) 12.dp else 14.dp, top = 10.dp, bottom = 10.dp)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        onClick = { actions.select(row.guid) },
+                        onLongClick = onLongClick
+                    )
+                } else {
+                    Modifier.clickable { actions.select(row.guid) }
+                }
+            )
+            .padding(
+                start = if (compact) 12.dp else 14.dp,
+                top = serverCardVerticalPadding(density),
+                bottom = serverCardVerticalPadding(density)
+            )
     ) {
         Column(Modifier.weight(1f)) {
             Text(

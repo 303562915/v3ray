@@ -16,8 +16,7 @@ class MainImportMenuTest {
                 MainMoreMenuAction.RestartService,
                 MainMoreMenuAction.DeleteAll,
                 MainMoreMenuAction.PerAppProxy,
-                MainMoreMenuAction.NodesListView,
-                MainMoreMenuAction.GroupVisibility,
+                MainMoreMenuAction.NodePageSettings,
             ),
             MainMoreMenuAction.entries - tvMoreMenuActions.toSet(),
         )
@@ -54,6 +53,7 @@ class MainImportMenuTest {
         val expected = listOf(
             ServerMenuAction.ShareFullContent,
             ServerMenuAction.Edit,
+            ServerMenuAction.HideServer,
             ServerMenuAction.Delete,
         )
         assertEquals(expected, serverMenuActions(isComplexProfile = true, includeManagementActions = true))

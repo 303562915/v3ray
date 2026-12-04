@@ -1,15 +1,23 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.dto.GroupMapItem
@@ -20,12 +28,22 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 
 /**
- * Bettbox's second proxies layout: every group is laid out one after another, each under its own
+ * Bettbox's default proxies layout: every group is laid out one after another, each under its own
  * header card, instead of hiding the other groups behind a tab.
  *
  * The group tab bar remains the alternative layout; this one is what a user picks when they want
- * to compare servers across groups without switching tabs.
+ * to compare servers across groups without switching tabs. The header doubles as the fold control
+ * for the rows below it, and can be pinned while they scroll.
+ *
+ * @param cardDensity one of the [com.v2ray.ang.AppConfig.NODES_DENSITY_*] values; it only changes
+ * the card's vertical rhythm, never the type scale.
+ * @param stickyHeader pins the current group header at the top while its rows scroll under it.
+ * @param hiddenServerGuids servers the user hid from the page; they stay stored and connectable.
+ * @param showHiddenServers brings the hidden servers back without unhiding them.
+ * @param onHideServer hides one server. The row menu that offers it is the next step: hiding exists
+ * in the settings and is persisted, but no row action calls it yet, so it is wired here already.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AllGroupsNodeList(
     groups: List<GroupMapItem>,
@@ -33,11 +51,16 @@ internal fun AllGroupsNodeList(
     selectedGuid: String?,
     locateTarget: LocateTarget?,
     hiddenGroupIds: Set<String>,
+    cardDensity: String,
+    stickyHeader: Boolean,
+    hiddenServerGuids: Set<String>,
+    showHiddenServers: Boolean,
     onSelectServer: (String) -> Unit,
     onEditServer: (String, ProfileItem) -> Unit,
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
+    onHideServer: (String) -> Unit,
     onLocateHandled: () -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -61,6 +84,9 @@ internal fun AllGroupsNodeList(
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    // Folding is per page visit: it survives rotation because it is saveable, and it goes away with
+    // the composition instead of becoming one more preference the user has to clean up.
+    var collapsedGroupIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
 
     // One state per visible group, collected here because the header and its rows are separate
     // list items and must agree on the same snapshot.
@@ -73,18 +99,28 @@ internal fun AllGroupsNodeList(
         }
     }
 
-    LaunchedEffect(locateTarget, visibleGroups) {
+    // The rows each group actually renders: the hidden ones are filtered out before anything counts
+    // them, so the header's pill always matches what is on screen.
+    val groupRows = visibleGroups.map { group ->
+        val state = groupStates.firstOrNull { it.first.id == group.id }?.second
+            ?: ServerGroupUiState()
+        group to filterNodeRows(state.rows, hiddenServerGuids, showHiddenServers)
+    }
+
+    LaunchedEffect(locateTarget, groupRows) {
         val target = locateTarget ?: return@LaunchedEffect
         var index = 0
-        for (group in visibleGroups) {
-            val rows = groupStates.firstOrNull { it.first.id == group.id }?.second?.rows.orEmpty()
+        for ((group, rows) in groupRows) {
+            val collapsed = group.id in collapsedGroupIds
             if (group.id == target.groupId) {
+                // A folded group cannot show the target row, so locating it opens the group first.
+                if (collapsed) collapsedGroupIds = collapsedGroupIds - group.id
                 val rowIndex = rows.indexOfFirst { it.guid == target.serverGuid }
                 listState.animateScrollToItem(if (rowIndex >= 0) index + 1 + rowIndex else index)
                 onLocateHandled()
                 return@LaunchedEffect
             }
-            index += 1 + rows.size
+            index += if (collapsed) 1 else 1 + rows.size
         }
     }
 
@@ -95,33 +131,95 @@ internal fun AllGroupsNodeList(
             .verticalScrollbar(listState),
         contentPadding = contentPadding
     ) {
-        visibleGroups.forEach { group ->
-            val state = groupStates.firstOrNull { it.first.id == group.id }?.second
-                ?: ServerGroupUiState()
-            val rows = state.rows
+        groupRows.forEach { (group, rows) ->
+            val collapsed = group.id in collapsedGroupIds
             val isSelectedGroup = group.id == uiState.selectedGroupId
-
-            item(key = "group-header-${group.id}") {
-                GroupHeaderCard(
-                    title = group.remarks,
-                    nodeCount = rows.size,
-                    isTesting = isSelectedGroup && uiState.isTesting,
-                    canTest = isSelectedGroup,
-                    onTestToggle = {
-                        mainViewModel.onAction(
-                            if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
-                        )
-                    }
-                )
+            val onToggle = {
+                collapsedGroupIds = if (collapsed) {
+                    collapsedGroupIds - group.id
+                } else {
+                    collapsedGroupIds + group.id
+                }
             }
-            items(items = rows, key = { row -> "${group.id}:${row.guid}" }) { row ->
-                ServerListItem(
-                    row = row,
-                    isSelected = row.guid == selectedGuid,
-                    compact = false,
-                    actions = actions
-                )
+            if (stickyHeader) {
+                stickyHeader(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) {
+                    NodeGroupHeader(
+                        title = group.remarks,
+                        nodeCount = rows.size,
+                        isTesting = isSelectedGroup && uiState.isTesting,
+                        canTest = isSelectedGroup,
+                        collapsed = collapsed,
+                        onTestToggle = {
+                            mainViewModel.onAction(
+                                if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+                            )
+                        },
+                        onToggle = onToggle
+                    )
+                }
+            } else {
+                item(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) {
+                    NodeGroupHeader(
+                        title = group.remarks,
+                        nodeCount = rows.size,
+                        isTesting = isSelectedGroup && uiState.isTesting,
+                        canTest = isSelectedGroup,
+                        collapsed = collapsed,
+                        onTestToggle = {
+                            mainViewModel.onAction(
+                                if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+                            )
+                        },
+                        onToggle = onToggle
+                    )
+                }
+            }
+            if (!collapsed) {
+                items(items = rows, key = { row -> "${group.id}:${row.guid}" }) { row ->
+                    ServerListItem(
+                        row = row,
+                        isSelected = row.guid == selectedGuid,
+                        compact = false,
+                        actions = actions,
+                        density = cardDensity,
+                        onLongClick = { onMoreServer(row.guid, row.profile) }
+                    )
+                }
             }
         }
+    }
+}
+
+/** Prefix of the group header item key; a server row key is "group:guid", so the two never collide. */
+private const val GROUP_HEADER_ITEM_KEY_PREFIX = "group-header-"
+
+/**
+ * One group header of the flat list. The header itself carries an opaque background strip so a
+ * pinned header never lets the rows scrolling under it show through the card's rounded corners.
+ */
+@Composable
+private fun NodeGroupHeader(
+    title: String,
+    nodeCount: Int,
+    isTesting: Boolean,
+    canTest: Boolean,
+    collapsed: Boolean,
+    onTestToggle: () -> Unit,
+    onToggle: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        GroupHeaderCard(
+            title = title,
+            nodeCount = nodeCount,
+            isTesting = isTesting,
+            canTest = canTest,
+            onTestToggle = onTestToggle,
+            collapsed = collapsed,
+            onToggle = onToggle
+        )
     }
 }

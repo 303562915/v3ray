@@ -37,6 +37,12 @@ import kotlin.random.Random
 
 object SettingsManager {
 
+    private val NODE_DENSITY_VALUES = setOf(
+        AppConfig.NODES_DENSITY_LOOSE,
+        AppConfig.NODES_DENSITY_STANDARD,
+        AppConfig.NODES_DENSITY_TIGHT,
+    )
+
     fun initApp(context: Context) {
         ensureDefaultSettings()
         //ensureDefaultSubscription()
@@ -271,14 +277,56 @@ object SettingsManager {
 
     /**
      * Whether the node page uses the flat list (every group one after another) instead of the
-     * group-tab pager.
+     * group-tab pager. The flat list is the default: it is the layout the reference client opens
+     * with, and the tab pager stays available from the page settings.
      */
     fun isNodesListView(): Boolean {
-        return MmkvManager.decodeSettingsBool(AppConfig.PREF_NODES_LIST_VIEW, false)
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_NODES_LIST_VIEW, true)
     }
 
     fun setNodesListView(listView: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_NODES_LIST_VIEW, listView)
+    }
+
+    /** Card density of the node page: [AppConfig.NODES_DENSITY_LOOSE] / STANDARD / TIGHT. */
+    fun nodesCardDensity(): String {
+        val value = MmkvManager.decodeSettingsString(AppConfig.PREF_NODES_CARD_DENSITY)
+        return value?.takeIf { it in NODE_DENSITY_VALUES } ?: AppConfig.NODES_DENSITY_STANDARD
+    }
+
+    fun setNodesCardDensity(value: String) {
+        if (value !in NODE_DENSITY_VALUES) return
+        MmkvManager.encodeSettings(AppConfig.PREF_NODES_CARD_DENSITY, value)
+    }
+
+    /** Whether the flat list pins the current group header while its rows scroll. */
+    fun isNodesStickyHeaderEnabled(): Boolean {
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_NODES_STICKY_HEADER, true)
+    }
+
+    fun setNodesStickyHeaderEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_NODES_STICKY_HEADER, enabled)
+    }
+
+    /** Servers the user hid from the node page; they stay stored and connectable. */
+    fun hiddenServerGuids(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_HIDDEN_SERVER_GUIDS)?.toSet() ?: emptySet()
+    }
+
+    fun setServerHidden(guid: String, hidden: Boolean) {
+        if (guid.isBlank()) return
+        val current = hiddenServerGuids().toMutableSet()
+        if (hidden) current.add(guid) else current.remove(guid)
+        MmkvManager.encodeSettings(AppConfig.PREF_HIDDEN_SERVER_GUIDS, current)
+    }
+
+    /** Show hidden servers again, without unhiding them, so they can be managed in place. */
+    fun isShowHiddenServersEnabled(): Boolean {
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_SHOW_HIDDEN_SERVERS, false)
+    }
+
+    fun setShowHiddenServersEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_SHOW_HIDDEN_SERVERS, enabled)
     }
 
     /**

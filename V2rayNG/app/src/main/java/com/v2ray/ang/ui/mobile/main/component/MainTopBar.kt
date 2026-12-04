@@ -42,7 +42,10 @@ fun MainTopBar(
     onAction: (MainAction) -> Unit,
     onMoreMenuAction: (MainMoreMenuAction) -> Unit,
     @DrawableRes menuIconRes: Int = R.drawable.ic_menu_24dp,
-    @StringRes menuContentDescription: Int = R.string.acc_open_menu
+    @StringRes menuContentDescription: Int = R.string.acc_open_menu,
+    // The locate shortcut sits beside the search icon; a caller that has nothing to locate (an
+    // empty list, another tab) leaves it out by passing null.
+    onLocateClick: (() -> Unit)? = null
 ) {
     var showImportMenu by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -74,6 +77,14 @@ fun MainTopBar(
         },
         actions = {
             if (!showSearch) {
+                if (onLocateClick != null) {
+                    IconButton(onClick = onLocateClick) {
+                        Icon(
+                            painterResource(R.drawable.ic_my_location_24dp),
+                            contentDescription = stringResource(R.string.title_locate_selected_config)
+                        )
+                    }
+                }
                 IconButton(onClick = { onSearchToggle(true) }) {
                     Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
                 }
