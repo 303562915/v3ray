@@ -34,6 +34,14 @@ object RootShell {
         return exec("timeout -s TERM -k 2 25 sh '$safePath'")
     }
 
+    /**
+     * Runs [command] as root with the same contract as [runScript].
+     *
+     * The timeout is an argument because `pm install` of a 30–75 MB package legitimately takes a
+     * minute, while the ceiling inside [runScript] is sized for the routing scripts that live there.
+     */
+    fun runCommand(command: String, timeoutSeconds: Long = 30): Result = exec(command, timeoutSeconds)
+
     private fun exec(command: String, timeoutSeconds: Long = 30): Result {
         return try {
             val outcome = RootProcessRunner.run(listOf("su", "-c", command), timeoutSeconds * 1000)

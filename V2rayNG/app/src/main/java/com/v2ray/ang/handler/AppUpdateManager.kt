@@ -185,29 +185,30 @@ object AppUpdateManager {
         if (!apkFile.exists() || apkFile.length() <= 0L) return InstallResult(InstallOutcome.FAILED, "安装包不见了")
 
         val useShizuku = MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
-        var shizukuReport = ""
-        if (useShizuku && ShizukuInstaller.isAvailable()) {
-            if (!ShizukuInstaller.hasPermission()) {
+        var silentReport = ""
+        if (useShizuku) {
+            // Authorization is asked for here, but the attempt goes ahead either way: inside
+            // `install` an unavailable or unauthorized Shizuku only skips its own channels, so the
+            // root route still gets its turn instead of the whole silent path being abandoned.
+            if (ShizukuInstaller.isAvailable() && !ShizukuInstaller.hasPermission()) {
                 ShizukuInstaller.requestPermission()
-                shizukuReport = "Shizuku 没被授权"
-            } else {
-                val outcome = ShizukuInstaller.install(context, apkFile)
-                if (outcome.installed) return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
-                shizukuReport = outcome.report
             }
+            val outcome = ShizukuInstaller.install(context, apkFile)
+            if (outcome.installed) return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
+            silentReport = outcome.report
         }
 
         if (!canRequestPackageInstalls(context)) {
             openInstallPermissionSettings(context)
-            return InstallResult(InstallOutcome.PERMISSION_REQUIRED, shizukuReport)
+            return InstallResult(InstallOutcome.PERMISSION_REQUIRED, silentReport)
         }
 
         return if (openInstaller(context, apkFile)) {
-            InstallResult(InstallOutcome.INSTALLER_OPENED, shizukuReport)
+            InstallResult(InstallOutcome.INSTALLER_OPENED, silentReport)
         } else {
             InstallResult(
                 InstallOutcome.FAILED,
-                shizukuReport.ifBlank { "没有安装器接这个更新包" },
+                silentReport.ifBlank { "没有安装器接这个更新包" },
             )
         }
     }

@@ -14,11 +14,15 @@ import android.provider.MediaStore
 import android.util.Base64
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.IUserService
+import com.v2ray.ang.root.RootManager
+import com.v2ray.ang.root.RootShell
 import com.v2ray.ang.service.UserService
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
@@ -63,6 +67,9 @@ object ShizukuInstaller {
     /** A 30–75 MB install on a busy phone legitimately takes a minute. */
     private const val PM_TIMEOUT_MS = 180_000L
 
+    /** The root route installs the same package through `su`, on its own timeout. */
+    private const val ROOT_TIMEOUT_SECONDS = 120L
+
     private const val TMP_APK = "/data/local/tmp/.v3ray-update.apk"
     private const val TMP_BASE = "/data/local/tmp/.v3ray-update"
 
@@ -75,6 +82,32 @@ object ShizukuInstaller {
 
     /** How much of one channel failure the report keeps; the full text stays in the log. */
     private const val REPORT_CHARS = 160
+
+    /** Where a `su` binary usually is: AOSP's own, the older xbin, and the paths Magisk uses. */
+    private val SU_PATHS = listOf(
+        "/system/bin/su",
+        "/system/xbin/su",
+        "/sbin/su",
+        "/su/bin/su",
+        "/debug_ramdisk/su",
+        "/vendor/bin/su",
+        "/system_ext/bin/su",
+        "/product/bin/su",
+        "/odm/bin/su",
+    )
+
+    /**
+     * Root managers this build knows. Any of them means "ask for root", file on disk or not:
+     * Magisk (stable, alpha, delta), KernelSU and its Next fork, APatch.
+     */
+    private val ROOT_MANAGER_PACKAGES = listOf(
+        "com.topjohnwu.magisk",
+        "io.github.vvb2060.magisk",
+        "io.github.huskydg.magisk",
+        "me.weishu.kernelsu",
+        "com.rifsxd.ksunext",
+        "me.bmax.apatch",
+    )
 
     /** How the last install attempt ended, plus one line per channel that refused. */
     data class Outcome(val installed: Boolean, val report: String = "")
@@ -102,9 +135,20 @@ object ShizukuInstaller {
      * them there. Each refusal keeps its own line — "装不上" is not actionable, "复制到
      * /data/local/tmp 失败" is.
      */
-    suspend fun install(context: Context, file: File): Outcome = withContext(Dispatchers.IO) {
+    suspend fun install(context: Context, file: File): Outcome =
+        installLock.withLock { installLocked(context, file) }
+
+    /**
+     * The body of [install]; only ever runs while [installLock] is held.
+     *
+     * One `pm install` at a time: every channel stages through the same
+     * `/data/local/tmp/.v3ray-update.apk`, so a second attempt would delete the package the first
+     * one is about to hand to `pm`.
+     */
+    private suspend fun installLocked(context: Context, file: File): Outcome = withContext(Dispatchers.IO) {
+        // This attempt's start, for the "pm was cut off but the package landed" check at the end.
+        val startedAt = System.currentTimeMillis()
         if (!file.exists() || file.length() <= 0L) return@withContext Outcome(false, "安装包不见了")
-        if (!hasPermission()) return@withContext Outcome(false, "Shizuku 没被授权")
 
         val expectedBytes = file.length()
         val attempts = linkedMapOf<String, String>()
@@ -125,7 +169,12 @@ object ShizukuInstaller {
             return false
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // Shizuku 不在运行、或本应用没被授权：三条静默通道一条都不试。硬试只会每条都回同一句
+        // `requires permission`，白等三次超时；运行时不在了就该交给 root / 系统安装器。
+        if (!isAvailable() || !hasPermission()) {
+            attempts["Shizuku"] = if (!isAvailable()) "没在运行：改用下面的通道" else "没被授权：改用下面的通道"
+            LogUtil.w(AppConfig.TAG, "Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val staged = stageInDownloads(context, file)
             try {
                 val stagedPath = staged?.first
@@ -134,22 +183,24 @@ object ShizukuInstaller {
                 if (stagedPath != null &&
                     attempt("Shizuku·临时目录") { copyToTmpAndInstall(context, stagedPath, expectedBytes) }
                 ) {
-                    return@withContext succeeded(attempts, "Shizuku·临时目录")
+                    return@withContext succeeded(attempts, "Shizuku·临时目录", file)
                 }
 
                 // 2) MediaStore wrote nothing (no downloads access / storage full) or the shell
                 //    cannot read shared storage: push chunk by chunk. Slower, but it only needs
                 //    Shizuku to work.
                 if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file) }) {
-                    return@withContext succeeded(attempts, "Shizuku·临时目录（推送）")
+                    return@withContext succeeded(attempts, "Shizuku·临时目录（推送）", file)
                 }
 
                 // 3) The two FUSE channels: expected to be refused on Q+, kept for ROMs that never
-                //    closed the hole. They are the last thing tried, so a working channel above
-                //    never pays for them.
-                attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath) }
-                if (stagedPath != null) {
-                    attempt("Shizuku·下载目录") { installFrom(context, stagedPath) }
+                //    closed the hole. They are tried last, so a working channel above never pays
+                //    for them — but a ROM that does allow them still counts as installed here.
+                if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath) }) {
+                    return@withContext succeeded(attempts, "Shizuku·应用目录", file)
+                }
+                if (stagedPath != null && attempt("Shizuku·下载目录") { installFrom(context, stagedPath) }) {
+                    return@withContext succeeded(attempts, "Shizuku·下载目录", file)
                 }
             } finally {
                 // The download's MediaStore row is only useful for this attempt: success or
@@ -161,29 +212,136 @@ object ShizukuInstaller {
         } else {
             // Before Q there is no scoped storage: `pm` reads the app's own directory directly.
             if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath) }) {
-                return@withContext succeeded(attempts, "Shizuku·应用目录")
+                return@withContext succeeded(attempts, "Shizuku·应用目录", file)
             }
             if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file) }) {
-                return@withContext succeeded(attempts, "Shizuku·临时目录（推送）")
+                return@withContext succeeded(attempts, "Shizuku·临时目录（推送）", file)
             }
         }
 
-        Outcome(false, report(attempts))
+        // root is the last privileged route, and it is only worth asking for when a channel failed
+        // for a reason root can actually change — the APK could not be read, or the runtime was not
+        // there. An `INSTALL_FAILED_*` answer is about the package: it comes back the same whoever
+        // asks, so a root prompt for it would be a prompt for nothing.
+        //
+        //「这台手机没有 su」不算一条失败尝试，只算这条路没得走：把它塞进 attempts 会让报告多一行
+        // 与本次失败无关的内容。
+        val rootSkipped: String
+        if (!rootMayBeAvailable(context)) {
+            rootSkipped = "root：这台手机没有 su"
+        } else if (!attempts.values.any { looksLikeAccessProblem(it) }) {
+            rootSkipped = "root：没试：上面的失败不是权限或路径问题"
+        } else if (attempt("root") { installAsRoot(file) }) {
+            return@withContext succeeded(attempts, "root", file)
+        } else {
+            rootSkipped = ""
+        }
+
+        // `pm install` replaces this very package, and Android kills the process as part of doing
+        // so: the shell call can come back with nothing even though the APK did land. Asking the
+        // package manager whether this app was updated after [startedAt] separates "it really
+        // failed" from "it succeeded and the shell was cut short" — without it the system
+        // installer opens over an update that is already in place, which reads as「又弹安装」.
+        if (wasReplacedSince(context, startedAt)) {
+            LogUtil.i(AppConfig.TAG, "pm 说失败，但包已经被替换（实际装上了）：${report(attempts, rootSkipped)}")
+            return@withContext Outcome(true, "pm 被切断，包已替换")
+        }
+
+        Outcome(false, report(attempts, rootSkipped))
     }
 
-    private fun succeeded(attempts: Map<String, String>, channel: String): Outcome {
+    /**
+     * Whether this app's package was replaced at or after [since], epoch milliseconds.
+     *
+     * The two-second margin exists because `lastUpdateTime` comes from the package manager's own
+     * clock and can be truncated to the second; reading a success as a failure is what reopens the
+     * system installer over an update that already landed.
+     */
+    @Suppress("DEPRECATION") // getPackageInfo(String, Int) is the only overload below API 33.
+    private fun wasReplacedSince(context: Context, since: Long): Boolean = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime >= since - 2_000L
+    }.getOrDefault(false)
+
+    private fun succeeded(attempts: Map<String, String>, channel: String, file: File): Outcome {
         LogUtil.i(
             AppConfig.TAG,
             "更新包由「$channel」装上；前面失败：${attempts.keys.joinToString().ifBlank { "无" }}"
         )
+        // The package is installed, so the copy on disk has no further use. A failure here only
+        // leaves a 30 MB file behind; it must never turn a successful install into a failed one.
+        if (!file.delete()) {
+            LogUtil.w(AppConfig.TAG, "装上了但删不掉本地安装包：${file.absolutePath}")
+        }
         return Outcome(true)
     }
 
-    private fun report(attempts: Map<String, String>): String {
-        if (attempts.isEmpty()) return "没有可用的 Shizuku 通道"
-        return attempts.entries.joinToString("\n") { (channel, why) ->
-            "$channel：${summarized(why)}"
+    private fun report(attempts: Map<String, String>, rootSkipped: String = ""): String {
+        val lines = attempts.entries.map { (channel, why) -> "$channel：${summarized(why)}" }
+        return (lines + listOfNotNull(rootSkipped.ifBlank { null })).joinToString("\n")
+            .ifBlank { "没有可用的安装通道" }
+    }
+
+    /**
+     * Installs as root, retrying through `/data/local/tmp`.
+     *
+     * Root reads this app's own `cacheDir` directly, so the first attempt usually works. The retry
+     * exists because `pm` itself still runs inside system_server and answers `avc: denied … fuse`
+     * for a path it cannot open, whatever the caller's identity is.
+     */
+    private fun installAsRoot(file: File): String? {
+        val direct = installFromRoot(file.absolutePath)
+        if (direct == null) return null
+        val copied = RootShell.runCommand("cp ${quote(file.absolutePath)} '$TMP_APK'", ROOT_TIMEOUT_SECONDS)
+        if (copied.code != 0) {
+            val why = copied.output.trim().take(200).ifBlank { "cp 退出码 ${copied.code}" }
+            return "$direct\nroot 也读不到这个包：$why"
         }
+        return try {
+            installFromRoot(TMP_APK)
+        } finally {
+            RootShell.runCommand("rm -f '$TMP_APK'")
+        }
+    }
+
+    /** One `pm install -r -d` as root; null on success, otherwise what `pm` printed. */
+    private fun installFromRoot(where: String): String? {
+        val result = RootShell.runCommand("pm install -r -d ${quote(where)}", ROOT_TIMEOUT_SECONDS)
+        if (result.code == 0 && !result.output.contains("Failure", ignoreCase = true)) return null
+        return result.output.ifBlank { "pm install 退出码 ${result.code}" }
+    }
+
+    /**
+     * Whether asking for root is worth it on this phone: a `su` file somewhere, or a root manager
+     * app.
+     *
+     * Checked as files and packages rather than by running `su`: a probe here would put the root
+     * manager's prompt on screen merely because an update was attempted. Magisk, KernelSU and
+     * APatch mount `su` only while their daemon runs and inside their own mount namespace, which a
+     * plain file check cannot see — the package check is what covers them.
+     */
+    private fun rootMayBeAvailable(context: Context): Boolean =
+        RootManager.cachedRoot() || SU_PATHS.any { File(it).exists() } ||
+            ROOT_MANAGER_PACKAGES.any { name ->
+                runCatching { context.packageManager.getLaunchIntentForPackage(name) != null }
+                    .getOrDefault(false)
+            }
+
+    /**
+     * Whether a channel failed for a reason root could change: the package could not be read, or
+     * the runtime was not there. An `INSTALL_FAILED_*` answer is about the package, not about who
+     * asked, so it is not worth a root prompt.
+     */
+    private fun looksLikeAccessProblem(error: String): Boolean {
+        val text = error.lowercase()
+        if ("install_failed" in text) return false
+        return listOf(
+            "shizuku", "permission", "denied", "eacces", "consider using a file",
+            "unable to open", "failed to open", "no such file", "not found",
+            "没有输出", "没运行", "没授权", "没有响应", "服务异常", "通道异常",
+            "这台手机没装 shizuku", "没找到 shizuku", "这台手机没有 su",
+            "没被 shizuku 授权", "shizuku 没在运行", "没答上来", "没有可用的 shizuku",
+            "binder haven't been received", "adduserservice", "requires permission",
+        ).any { it in text }
     }
 
     /** One line that names the cause without filling the toast; the whole text stays in the log. */
