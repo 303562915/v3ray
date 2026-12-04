@@ -39,6 +39,9 @@ jobs:
       IMAGEBED_UPLOAD_URL: ${{ vars.IMAGEBED_UPLOAD_URL || 'https://cloudflare-imgbed-erh.pages.dev/api/upload' }}
       IMAGEBED_ROOT: v3ray
       IMAGEBED_TOKEN: ${{ secrets.IMAGEBED_TOKEN }}
+      # Kept at job level on purpose: a step `if` cannot read its own `env:` block, only the
+      # job/workflow one, so the "is the webhook configured" guard needs it here.
+      DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
       APP_UPDATE_DEV_TAG: dev
 
     steps:
@@ -448,7 +451,6 @@ jobs:
       - name: Notify DingTalk
         if: ${{ success() && env.DINGTALK_WEBHOOK != '' && (!startsWith(github.ref, 'refs/tags/v') || env.KEYSTORE_BASE64 != '') }}
         env:
-          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
           MIRROR_OK: ${{ steps.mirror.outputs.ok }}
         run: |
           set -euo pipefail
