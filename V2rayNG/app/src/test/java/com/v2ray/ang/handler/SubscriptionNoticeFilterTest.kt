@@ -29,6 +29,9 @@ class SubscriptionNoticeFilterTest {
             "Telegram 群组",
             "TG 频道",
             "Website: example.com",
+            "订阅链接：https://example.com/sub?token=abc",
+            "请重新订阅",
+            "https://example.com",
         )
         notices.forEach { assertTrue(SubscriptionNoticeFilter.isNotice(it), it) }
     }
@@ -49,6 +52,12 @@ class SubscriptionNoticeFilterTest {
             "🇭🇰 HK IPLC",
             "🇯🇵 JP-大阪-01",
             "新加坡 家宽 02",
+            // Routing names that reuse a notice keyword: still servers, no notice shape around it.
+            "香港-TG-01",
+            "TG 专线 日本",
+            "Reset 01",
+            "Traffic 美国",
+            "US 大流量 IEPL",
             "",
             "   ",
         )

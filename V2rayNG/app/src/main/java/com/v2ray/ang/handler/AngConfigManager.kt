@@ -370,6 +370,7 @@ object AngConfigManager {
             try {
                 // For compatibility
                 val config = CustomFmt.parse(server)
+                if (SubscriptionNoticeFilter.isNotice(config.remarks)) return 0
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 commitProfiles(
@@ -387,6 +388,7 @@ object AngConfigManager {
         } else if (!server.contains("outbounds") && server.contains("protocol")) {
             try {
                 val (config, rawOutbound) = CustomOutboundFmt.parse(server)
+                if (SubscriptionNoticeFilter.isNotice(config.remarks)) return 0
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 commitProfiles(
@@ -404,6 +406,7 @@ object AngConfigManager {
         } else if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
             try {
                 val config = WireguardFmt.parseWireguardConfFile(server)
+                if (SubscriptionNoticeFilter.isNotice(config.remarks)) return 0
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 commitProfiles(
