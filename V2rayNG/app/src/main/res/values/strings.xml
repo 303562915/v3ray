@@ -790,7 +790,7 @@
     <string name="tab_animation_slide">Slide</string>
     <string name="tab_animation_fade">Fade</string>
     <string name="title_pref_text_scale">Text size</string>
-    <string name="summary_pref_text_scale">Draw the app's text larger or smaller than the system size</string>
+    <string name="summary_pref_text_scale">Draw the app text larger or smaller than the system size</string>
     <string name="theme_accent_add">Add a colour</string>
     <string name="theme_accent_remove">Remove this colour</string>
 </resources>
