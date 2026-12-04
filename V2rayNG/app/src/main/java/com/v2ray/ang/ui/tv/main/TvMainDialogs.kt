@@ -80,20 +80,27 @@ internal fun TvMainDialogs(
             { stringResource(it.labelRes) },
             { action ->
                 shareTarget = null
-                action.dispatch(target.origin.guid, target.profile, { selectedAction ->
-                    when (selectedAction) {
-                        is MainAction.EditServer -> onEdit(selectedAction, target.origin)
-                        is MainAction.ShareQRCode -> {
-                            qrOrigin = target.origin
-                            onAction(selectedAction)
-                        }
+                action.dispatch(
+                    guid = target.origin.guid,
+                    profile = target.profile,
+                    onAction = { selectedAction ->
+                        when (selectedAction) {
+                            is MainAction.EditServer -> onEdit(selectedAction, target.origin)
+                            is MainAction.ShareQRCode -> {
+                                qrOrigin = target.origin
+                                onAction(selectedAction)
+                            }
 
-                        else -> {
-                            onAction(selectedAction)
-                            onRestoreFocus(target.origin)
+                            else -> {
+                                onAction(selectedAction)
+                                onRestoreFocus(target.origin)
+                            }
                         }
-                    }
-                }) { _, name -> deleteTarget = TvDeleteTarget(name, target.origin, target.neighbor) }
+                    },
+                    onRemove = { _, name ->
+                        deleteTarget = TvDeleteTarget(name, target.origin, target.neighbor)
+                    },
+                )
             },
             {
                 shareTarget = null
