@@ -8,6 +8,7 @@ import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.UpdateChannel
 import com.v2ray.ang.dto.UpdateDownloadState
+import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.handler.AppUpdateManager
 import com.v2ray.ang.handler.MmkvManager
@@ -116,9 +117,22 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                 return@launch
             }
 
-            _downloadState.value = UpdateDownloadState(progressPercent = 100, source = result.source)
+            // The dialog stays up across the handover: everything before the system installer runs
+            // in the background, so closing it here leaves the user staring at a list with no sign
+            // that a privileged install is in flight.
+            _downloadState.value = UpdateDownloadState(
+                progressPercent = 100,
+                source = result.source,
+                stage = UpdateInstallStage.PREPARING,
+            )
+            val installResult = AppUpdateManager.install(app, apkFile) { stage, percent ->
+                _downloadState.value = _downloadState.value.copy(stage = stage, stagePercent = percent)
+            }
+            _downloadState.value = _downloadState.value.copy(
+                stage = null,
+                stagePercent = UpdateInstallStage.PROGRESS_UNKNOWN,
+            )
             _showUpdateDialog.value = false
-            val installResult = AppUpdateManager.install(app, apkFile)
             if (installResult.detail.isNotBlank()) {
                 LogUtil.w(AppConfig.TAG, "更新安装：${installResult.outcome}\n${installResult.detail}")
             }
@@ -147,7 +161,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     }
 
     fun dismissUpdateDialog() {
-        if (_downloadState.value.isDownloading) return
+        if (_downloadState.value.isBusy) return
         _showUpdateDialog.value = false
     }
 }

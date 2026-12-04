@@ -575,7 +575,7 @@
     </string-array>
 
     <string-array name="ui_mode_night">
-        <item>اتبع النظام</item>
+        <item>النظام</item>
         <item>فاتح</item>
         <item>داكن</item>
         <item>تلقائي</item>
@@ -773,4 +773,8 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="install_stage_staging">جارٍ تجهيز الحزمة</string>
+    <string name="install_stage_pushing">جارٍ إرسال الحزمة %1$d%%</string>
+    <string name="install_stage_installing">جارٍ التثبيت</string>
+    <string name="install_stage_root">التثبيت عبر root</string>
 </resources>

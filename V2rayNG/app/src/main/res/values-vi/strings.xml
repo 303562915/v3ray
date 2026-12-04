@@ -565,7 +565,7 @@
     </string-array>
 
     <string-array name="ui_mode_night">
-        <item>Theo hệ thống</item>
+        <item>Hệ thống</item>
         <item>Sáng</item>
         <item>Tối</item>
         <item>Tự động</item>
@@ -763,4 +763,8 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="install_stage_staging">Đang chuẩn bị gói cài</string>
+    <string name="install_stage_pushing">Đang truyền gói %1$d%%</string>
+    <string name="install_stage_installing">Đang cài đặt</string>
+    <string name="install_stage_root">Đang cài qua root</string>
 </resources>

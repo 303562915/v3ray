@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.UpdateChannel
+import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -104,16 +105,22 @@ fun CheckUpdateScreen(
             title = { Text(stringResource(R.string.update_new_version_found, result.latestVersion ?: "")) },
             text = {
                 Column {
-                    if (downloadState.isDownloading) {
+                    if (downloadState.isBusy) {
+                        val known = if (downloadState.isDownloading) {
+                            downloadState.progressPercent
+                        } else {
+                            downloadState.stagePercent
+                        }
                         LinearProgressIndicator(
-                            progress = { downloadState.progressPercent / 100f },
+                            progress = { if (known >= 0) known / 100f else 0f },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = stringResource(
-                                R.string.update_downloading,
-                                downloadState.progressPercent
-                            ),
+                            text = if (downloadState.isDownloading) {
+                                stringResource(R.string.update_downloading, downloadState.progressPercent)
+                            } else {
+                                installStageText(downloadState.stage, downloadState.stagePercent)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(top = 12.dp)
                         )
@@ -145,7 +152,7 @@ fun CheckUpdateScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !downloadState.isDownloading,
+                    enabled = !downloadState.isBusy,
                     onClick = { viewModel.downloadAndInstallUpdate() }
                 ) {
                     Text(
@@ -159,7 +166,7 @@ fun CheckUpdateScreen(
             },
             dismissButton = {
                 TextButton(
-                    enabled = !downloadState.isDownloading,
+                    enabled = !downloadState.isBusy,
                     onClick = {
                         viewModel.dismissUpdateDialog()
                         result.downloadUrl?.let { Utils.openUri(context, it) }
@@ -171,4 +178,20 @@ fun CheckUpdateScreen(
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
+}
+
+/**
+ * The line under the progress bar while the package is being installed.
+ *
+ * Stages that cannot report progress fall back to the preparing text: at that point the question is
+ * "is anything happening", not "how far".
+ */
+@Composable
+private fun installStageText(stage: UpdateInstallStage?, percent: Int): String = when (stage) {
+    UpdateInstallStage.PUSHING ->
+        stringResource(R.string.install_stage_pushing, percent.coerceIn(0, 100))
+
+    UpdateInstallStage.INSTALLING -> stringResource(R.string.install_stage_installing)
+    UpdateInstallStage.ROOT -> stringResource(R.string.install_stage_root)
+    else -> stringResource(R.string.install_stage_staging)
 }

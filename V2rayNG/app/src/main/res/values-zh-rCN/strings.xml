@@ -763,4 +763,8 @@
     <string name="nodes_sticky_header">分组头吸顶</string>
     <string name="nodes_show_hidden">显示已隐藏节点</string>
     <string name="nodes_hide_server">隐藏此节点</string>
+    <string name="install_stage_staging">正在准备安装包</string>
+    <string name="install_stage_pushing">正在推送安装包 %1$d%%</string>
+    <string name="install_stage_installing">正在安装</string>
+    <string name="install_stage_root">正在通过 root 安装</string>
 </resources>

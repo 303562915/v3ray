@@ -571,7 +571,7 @@
     </string-array>
 
     <string-array name="ui_mode_night">
-        <item>Как в системе</item>
+        <item>Система</item>
         <item>Светлая</item>
         <item>Тёмная</item>
         <item>Авто</item>
@@ -769,4 +769,8 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="install_stage_staging">Подготовка пакета</string>
+    <string name="install_stage_pushing">Передача пакета %1$d%%</string>
+    <string name="install_stage_installing">Установка</string>
+    <string name="install_stage_root">Установка через root</string>
 </resources>

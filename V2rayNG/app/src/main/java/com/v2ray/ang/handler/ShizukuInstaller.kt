@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.IUserService
+import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.root.RootShell
 import com.v2ray.ang.service.UserService
@@ -211,17 +212,24 @@ object ShizukuInstaller {
      * them there. Each refusal keeps its own line — "装不上" is not actionable, "复制到
      * /data/local/tmp 失败" is.
      */
-    suspend fun install(context: Context, file: File): Outcome =
-        installLock.withLock { installLocked(context, file) }
+    suspend fun install(
+        context: Context,
+        file: File,
+        onStage: (UpdateInstallStage, Int) -> Unit = { _, _ -> },
+    ): Outcome = installLock.withLock { installLocked(context, file, onStage) }
 
     /**
      * The body of [install]; only ever runs while [installLock] is held.
      *
-     * One `pm install` at a time: every channel stages through the same
-     * `/data/local/tmp/.v3ray-update.apk`, so a second attempt would delete the package the first
-     * one is about to hand to `pm`.
+     * [onStage] is called on the IO thread before every step that can take a noticeable amount of
+     * time, with [UpdateInstallStage.PROGRESS_UNKNOWN] for the ones that cannot report progress.
      */
-    private suspend fun installLocked(context: Context, file: File): Outcome = withContext(Dispatchers.IO) {
+    private suspend fun installLocked(
+        context: Context,
+        file: File,
+        onStage: (UpdateInstallStage, Int) -> Unit,
+    ): Outcome = withContext(Dispatchers.IO) {
+        onStage(UpdateInstallStage.PREPARING, UpdateInstallStage.PROGRESS_UNKNOWN)
         // This attempt's start, for the "pm was cut off but the package landed" check at the end.
         val startedAt = System.currentTimeMillis()
         if (!file.exists() || file.length() <= 0L) return@withContext Outcome(false, "安装包不见了")
@@ -251,13 +259,14 @@ object ShizukuInstaller {
             attempts["Shizuku"] = if (!isAvailable()) "没在运行：改用下面的通道" else "没被授权：改用下面的通道"
             LogUtil.w(AppConfig.TAG, "Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            onStage(UpdateInstallStage.STAGING, UpdateInstallStage.PROGRESS_UNKNOWN)
             val staged = stageInDownloads(context, file)
             try {
                 val stagedPath = staged?.first
                 // 1) Public Downloads → one `cp` → /data/local/tmp → `pm install`. The shell reads
                 //    shared storage, system_server reads tmp, so both ends can see the bytes.
                 if (stagedPath != null &&
-                    attempt("Shizuku·临时目录") { copyToTmpAndInstall(context, stagedPath, expectedBytes) }
+                    attempt("Shizuku·临时目录") { copyToTmpAndInstall(context, stagedPath, expectedBytes, onStage) }
                 ) {
                     return@withContext succeeded(attempts, "Shizuku·临时目录", file)
                 }
@@ -265,17 +274,17 @@ object ShizukuInstaller {
                 // 2) MediaStore wrote nothing (no downloads access / storage full) or the shell
                 //    cannot read shared storage: push chunk by chunk. Slower, but it only needs
                 //    Shizuku to work.
-                if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file) }) {
+                if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file, onStage) }) {
                     return@withContext succeeded(attempts, "Shizuku·临时目录（推送）", file)
                 }
 
                 // 3) The two FUSE channels: expected to be refused on Q+, kept for ROMs that never
                 //    closed the hole. They are tried last, so a working channel above never pays
                 //    for them — but a ROM that does allow them still counts as installed here.
-                if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath) }) {
+                if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath, onStage) }) {
                     return@withContext succeeded(attempts, "Shizuku·应用目录", file)
                 }
-                if (stagedPath != null && attempt("Shizuku·下载目录") { installFrom(context, stagedPath) }) {
+                if (stagedPath != null && attempt("Shizuku·下载目录") { installFrom(context, stagedPath, onStage) }) {
                     return@withContext succeeded(attempts, "Shizuku·下载目录", file)
                 }
             } finally {
@@ -287,10 +296,10 @@ object ShizukuInstaller {
             }
         } else {
             // Before Q there is no scoped storage: `pm` reads the app's own directory directly.
-            if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath) }) {
+            if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath, onStage) }) {
                 return@withContext succeeded(attempts, "Shizuku·应用目录", file)
             }
-            if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file) }) {
+            if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file, onStage) }) {
                 return@withContext succeeded(attempts, "Shizuku·临时目录（推送）", file)
             }
         }
@@ -307,7 +316,7 @@ object ShizukuInstaller {
             rootSkipped = "root：这台手机没有 su"
         } else if (!attempts.values.any { looksLikeAccessProblem(it) }) {
             rootSkipped = "root：没试：上面的失败不是权限或路径问题"
-        } else if (attempt("root") { installAsRoot(file) }) {
+        } else if (attempt("root") { installAsRoot(file, onStage) }) {
             return@withContext succeeded(attempts, "root", file)
         } else {
             rootSkipped = ""
@@ -364,7 +373,11 @@ object ShizukuInstaller {
      * exists because `pm` itself still runs inside system_server and answers `avc: denied … fuse`
      * for a path it cannot open, whatever the caller's identity is.
      */
-    private fun installAsRoot(file: File): String? {
+    private fun installAsRoot(
+        file: File,
+        onStage: (UpdateInstallStage, Int) -> Unit,
+    ): String? {
+        onStage(UpdateInstallStage.ROOT, UpdateInstallStage.PROGRESS_UNKNOWN)
         val direct = installFromRoot(file.absolutePath)
         if (direct == null) return null
         val copied = RootShell.runCommand("cp ${quote(file.absolutePath)} '$TMP_APK'", ROOT_TIMEOUT_SECONDS)
@@ -437,7 +450,9 @@ object ShizukuInstaller {
         context: Context,
         source: String,
         expectedBytes: Long,
+        onStage: (UpdateInstallStage, Int) -> Unit,
     ): String? {
+        onStage(UpdateInstallStage.STAGING, UpdateInstallStage.PROGRESS_UNKNOWN)
         run(context, "rm -f '$TMP_APK'")
         val copy = run(
             context,
@@ -449,7 +464,7 @@ object ShizukuInstaller {
             run(context, "rm -f '$TMP_APK'")
             return "复制到 /data/local/tmp 失败：${copy.output.ifBlank { "没有输出" }}"
         }
-        val failure = installFrom(context, TMP_APK)
+        val failure = installFrom(context, TMP_APK, onStage)
         run(context, "rm -f '$TMP_APK'")
         return failure
     }
@@ -460,9 +475,14 @@ object ShizukuInstaller {
      * Chunks are read and encoded one at a time: the universal package is 75 MB, and a single
      * `readBytes()` + `encodeToString()` pair would hold both copies on the heap at once.
      */
-    private suspend fun pushToTmpAndInstall(context: Context, file: File): String? {
+    private suspend fun pushToTmpAndInstall(
+        context: Context,
+        file: File,
+        onStage: (UpdateInstallStage, Int) -> Unit,
+    ): String? {
         run(context, "rm -f '$TMP_BASE.b64' '$TMP_BASE.apk'")
         val buffer = ByteArray(CHUNK_BYTES)
+        var sent = 0L
         file.inputStream().use { input ->
             while (true) {
                 var filled = 0
@@ -473,6 +493,11 @@ object ShizukuInstaller {
                 }
                 if (filled == 0) break
                 val chunk = Base64.encodeToString(buffer, 0, filled, Base64.NO_WRAP)
+                onStage(
+                    UpdateInstallStage.PUSHING,
+                    ((sent * 100L) / file.length()).toInt().coerceIn(0, 100)
+                )
+                sent += filled
                 val pushed = run(context, "printf %s '$chunk' >> '$TMP_BASE.b64'")
                 if (pushed.exitCode != 0) {
                     run(context, "rm -f '$TMP_BASE.b64'")
@@ -491,7 +516,7 @@ object ShizukuInstaller {
             run(context, "rm -f '$TMP_BASE.b64' '$TMP_BASE.apk'")
             return "暂存的包校验失败：${verify.output.ifBlank { "没有输出" }}"
         }
-        val failure = installFrom(context, "$TMP_BASE.apk")
+        val failure = installFrom(context, "$TMP_BASE.apk", onStage)
         run(context, "rm -f '$TMP_BASE.apk'")
         return failure
     }
@@ -504,7 +529,12 @@ object ShizukuInstaller {
      * `INSTALL_FAILED_VERSION_DOWNGRADE` and the update can never be applied. `pm` exits 0 even
      * when it refuses the package, so `Failure` in the output is part of the success test.
      */
-    private suspend fun installFrom(context: Context, where: String): String? {
+    private suspend fun installFrom(
+        context: Context,
+        where: String,
+        onStage: (UpdateInstallStage, Int) -> Unit,
+    ): String? {
+        onStage(UpdateInstallStage.INSTALLING, UpdateInstallStage.PROGRESS_UNKNOWN)
         val result = run(context, "pm install -r -d ${quote(where)}", PM_TIMEOUT_MS)
         if (result.exitCode == 0 && !result.output.contains("Failure", ignoreCase = true)) return null
         return result.output.ifBlank { "pm install 退出码 ${result.exitCode}" }

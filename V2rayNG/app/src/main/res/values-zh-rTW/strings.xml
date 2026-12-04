@@ -763,4 +763,8 @@
     <string name="nodes_sticky_header">分組標題置頂</string>
     <string name="nodes_show_hidden">顯示已隱藏節點</string>
     <string name="nodes_hide_server">隱藏此節點</string>
+    <string name="install_stage_staging">正在準備安裝包</string>
+    <string name="install_stage_pushing">正在推送安裝包 %1$d%%</string>
+    <string name="install_stage_installing">正在安裝</string>
+    <string name="install_stage_root">正在透過 root 安裝</string>
 </resources>

@@ -568,7 +568,7 @@
     </string-array>
 
     <string-array name="ui_mode_night">
-        <item>Sistem Standartı</item>
+        <item>Sistem</item>
         <item>İşıqlı</item>
         <item>Qaranlıq</item>
         <item>Avtomatik</item>
@@ -767,4 +767,8 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="install_stage_staging">Paket hazırlanır</string>
+    <string name="install_stage_pushing">Paket göndərilir %1$d%%</string>
+    <string name="install_stage_installing">Quraşdırılır</string>
+    <string name="install_stage_root">root ilə quraşdırılır</string>
 </resources>

@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.UpdateChannel
+import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
@@ -194,7 +195,11 @@ object AppUpdateManager {
      * requested and the system installer is opened right away, so one tap on "update" always puts
      * an install dialog on screen instead of only a toast.
      */
-    suspend fun install(context: Context, apkFile: File): InstallResult {
+    suspend fun install(
+        context: Context,
+        apkFile: File,
+        onStage: (UpdateInstallStage, Int) -> Unit = { _, _ -> },
+    ): InstallResult {
         if (!apkFile.exists() || apkFile.length() <= 0L) return InstallResult(InstallOutcome.FAILED, "安装包不见了")
 
         val useShizuku = MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
@@ -206,7 +211,7 @@ object AppUpdateManager {
             if (ShizukuInstaller.isAvailable() && !ShizukuInstaller.hasPermission()) {
                 ShizukuInstaller.requestPermission()
             }
-            val outcome = ShizukuInstaller.install(context, apkFile)
+            val outcome = ShizukuInstaller.install(context, apkFile, onStage)
             if (outcome.installed) return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
             silentReport = outcome.report
         }
@@ -216,6 +221,7 @@ object AppUpdateManager {
             return InstallResult(InstallOutcome.PERMISSION_REQUIRED, silentReport)
         }
 
+        onStage(UpdateInstallStage.SYSTEM, UpdateInstallStage.PROGRESS_UNKNOWN)
         return if (openInstaller(context, apkFile)) {
             InstallResult(InstallOutcome.INSTALLER_OPENED, silentReport)
         } else {
