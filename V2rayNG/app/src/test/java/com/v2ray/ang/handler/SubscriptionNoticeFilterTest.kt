@@ -32,6 +32,12 @@ class SubscriptionNoticeFilterTest {
             "订阅链接：https://example.com/sub?token=abc",
             "请重新订阅",
             "https://example.com",
+            "建议使用 Clash 客户端",
+            "点击此处查看教程",
+            "⚠️ 注意：本订阅仅供个人使用",
+            "邀请好友得 10 GB",
+            "客户端下载地址",
+            "续费后请重新获取订阅",
         )
         notices.forEach { assertTrue(SubscriptionNoticeFilter.isNotice(it), it) }
     }

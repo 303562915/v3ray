@@ -16,10 +16,16 @@ package com.v2ray.ang.handler
  */
 object SubscriptionNoticeFilter {
 
-    /** Unambiguous: no airport names a working server this way. */
+    /**
+     * Unambiguous: no airport names a working server this way. The second line is the copy notices
+     * actually carry — "建议使用 Clash 客户端", "点击此处查看教程", "续费请访问官网" — none of which an
+     * airport uses as a node name.
+     */
     private val NOTICE_WORDS = Regex(
         """(?i)剩余|剩餘|已用|到期|过期|過期|有效期|官网|官網|网址|網址|域名|公告|套餐|客服""" +
-            """|群组|群組|频道|頻道|订阅|website"""
+            """|群组|群組|频道|頻道|订阅|website""" +
+            """|建议|建議|推荐|推薦|提示|注意|通知|教程|客户端|客戶端|续费|續費|充值|退款|邀请""" +
+            """|售后|更新|点击|點擊"""
     )
 
     /** Also used in routing names (TG 专线, 大流量, Reset), so these need [NOTICE_SHAPE] too. */
