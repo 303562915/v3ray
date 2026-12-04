@@ -8,24 +8,23 @@ import com.v2ray.ang.handler.MmkvManager
  * themselves from their content, not a grid of resizable tiles.
  */
 internal enum class DashboardCard(val key: String, val titleRes: Int) {
-    Start("start", R.string.dashboard_start_title),
-    Profile("profile", R.string.dashboard_current_node),
+    Status("status", R.string.dashboard_state_title),
     Speed("speed", R.string.dashboard_speed_title),
-    Traffic("traffic", R.string.dashboard_traffic_title),
-    Exit("exit", R.string.dashboard_exit_title),
-    Intranet("intranet", R.string.dashboard_intranet_title),
+    Profile("profile", R.string.dashboard_profile_title),
+    Groups("groups", R.string.dashboard_groups_title),
     Memory("memory", R.string.dashboard_memory_title),
+    Intranet("intranet", R.string.dashboard_intranet_title),
     Quick("quick", R.string.dashboard_shortcuts);
 
     /** FlClash keeps the card holding the start button: it has nowhere else to go. */
-    val removable: Boolean get() = this != Start
+    val removable: Boolean get() = this != Status
 
     companion object {
         fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
 
         /** Order a fresh install opens with. */
         val DEFAULT_ORDER: List<DashboardCard> = listOf(
-            Start, Profile, Speed, Traffic, Exit, Intranet, Memory, Quick
+            Status, Speed, Profile, Groups, Memory, Intranet
         )
     }
 }
@@ -34,7 +33,7 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
  * Reads and writes the card list.
  *
  * Only ids are persisted — never indexes — and a stored list is authoritative, so a removed card
- * stays removed. [DashboardCard.Start] is always appended when missing.
+ * stays removed. [DashboardCard.Status] is always present.
  */
 internal object DashboardLayoutStore {
 
@@ -63,34 +62,38 @@ internal object DashboardLayoutStore {
             .mapNotNull { entry -> DashboardCard.fromKey(entry.substringBefore(':').trim()) }
             .distinct()
 
-    /** Keeps the list usable: the card holding the start button can never be missing. */
     private fun withRequired(cards: List<DashboardCard>): List<DashboardCard> =
-        if (DashboardCard.Start in cards) cards else listOf(DashboardCard.Start) + cards
+        if (DashboardCard.Status in cards) cards else listOf(DashboardCard.Status) + cards
 
-    /** Earlier builds stored five card ids plus an order list; translate them once. */
+    /** Earlier builds stored other card ids plus an order list; translate them once. */
     private fun migrateLegacy(): List<DashboardCard>? {
         val legacyVisible = MmkvManager.decodeSettingsString("pref_dashboard_visible_cards")
         val legacyOrder = MmkvManager.decodeSettingsString("pref_dashboard_card_order")
-        if (legacyVisible.isNullOrBlank() && legacyOrder.isNullOrBlank()) return null
+        val legacyLayout = MmkvManager.decodeSettingsString("pref_dashboard_layout")
+        if (legacyVisible.isNullOrBlank() && legacyOrder.isNullOrBlank() && legacyLayout.isNullOrBlank()) {
+            return null
+        }
 
         val legacyToCard = mapOf(
-            "connection" to DashboardCard.Start,
-            "exit" to DashboardCard.Exit,
+            "connection" to DashboardCard.Status,
+            "start" to DashboardCard.Status,
+            "exit" to DashboardCard.Status,
             "speed" to DashboardCard.Speed,
+            "profile" to DashboardCard.Profile,
+            "groups" to DashboardCard.Groups,
             "memory" to DashboardCard.Memory,
+            "intranet" to DashboardCard.Intranet,
             "shortcuts" to DashboardCard.Quick,
+            "quick" to DashboardCard.Quick,
         )
-        val visible = legacyVisible
-            ?.split(',')
-            ?.mapNotNull { legacyToCard[it.trim()] }
-            ?.toSet()
-        val order = legacyOrder
-            ?.split(',')
-            ?.mapNotNull { legacyToCard[it.trim()] }
+        val source = legacyLayout ?: legacyOrder ?: legacyVisible
+        val mapped = source
             .orEmpty()
-        val base = if (order.isEmpty()) DashboardCard.DEFAULT_ORDER else order
-        val kept = base.filter { visible == null || it in visible }
-        return kept + DashboardCard.entries.filter { it !in kept }
+            .split(',')
+            .mapNotNull { legacyToCard[it.substringBefore(':').trim()] }
+            .distinct()
+        val base = if (mapped.isEmpty()) DashboardCard.DEFAULT_ORDER else mapped
+        return base + DashboardCard.entries.filter { it !in base }
     }
 }
 
@@ -99,11 +102,13 @@ internal object DashboardLayoutStore {
  * - mobile card padding 20 × 18, corner radius 34 (`widgets/card.dart:15-32`)
  * - card gap 8 on mobile (`common/layout.dart:73-78`)
  * - the mobile column is centred and capped at 560 dp (`views/dashboard/layout.dart:9-15`)
+ * - inner blocks are 20 dp rounded panels, chips are full capsules (`widgets/card.dart:402-443`)
  */
 internal object DashboardMetrics {
     const val CARD_PADDING_H = 20
     const val CARD_PADDING_V = 18
     const val CARD_RADIUS = 34
+    const val BLOCK_RADIUS = 20
     const val CARD_GAP = 8
     const val MAX_COLUMN_WIDTH = 560
     const val MIN_SIDE_PADDING = 16

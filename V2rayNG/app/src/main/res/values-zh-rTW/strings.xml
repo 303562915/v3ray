@@ -210,6 +210,16 @@
     <string name="dashboard_memory_title">記憶體</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">連線</string>
+    <string name="dashboard_state_title">狀態</string>
+    <string name="dashboard_profile_title">設定</string>
+    <string name="dashboard_groups_title">策略組</string>
+    <string name="dashboard_group_unit">個</string>
+    <string name="dashboard_profile_refresh">重新整理設定</string>
+    <string name="dashboard_updated_at">更新於 %1$s 前</string>
+    <string name="dashboard_remaining_days">剩餘 %1$d 天</string>
+    <string name="dashboard_used_label">已用</string>
+    <string name="dashboard_memory_app">應用 %1$s</string>
+    <string name="dashboard_memory_other">其它 %1$s</string>
     <string name="dashboard_traffic_title">流量</string>
     <string name="dashboard_intranet_title">區域網路</string>
     <string name="dashboard_intranet_hint">本機位址</string>

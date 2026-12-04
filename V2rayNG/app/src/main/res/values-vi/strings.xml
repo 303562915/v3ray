@@ -210,6 +210,16 @@
     <string name="dashboard_memory_title">Bộ nhớ</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">Kết nối</string>
+    <string name="dashboard_state_title">Trạng thái</string>
+    <string name="dashboard_profile_title">Hồ sơ</string>
+    <string name="dashboard_groups_title">Nhóm chính sách</string>
+    <string name="dashboard_group_unit">nhóm</string>
+    <string name="dashboard_profile_refresh">Làm mới hồ sơ</string>
+    <string name="dashboard_updated_at">Cập nhật %1$s trước</string>
+    <string name="dashboard_remaining_days">Còn %1$d ngày</string>
+    <string name="dashboard_used_label">đã dùng</string>
+    <string name="dashboard_memory_app">Ứng dụng %1$s</string>
+    <string name="dashboard_memory_other">Khác %1$s</string>
     <string name="dashboard_traffic_title">Lưu lượng</string>
     <string name="dashboard_intranet_title">Mạng nội bộ</string>
     <string name="dashboard_intranet_hint">Địa chỉ thiết bị này</string>

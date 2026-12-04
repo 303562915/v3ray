@@ -210,6 +210,16 @@
     <string name="dashboard_memory_title">الذاكرة</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">الاتصال</string>
+    <string name="dashboard_state_title">الحالة</string>
+    <string name="dashboard_profile_title">الملف</string>
+    <string name="dashboard_groups_title">المجموعات</string>
+    <string name="dashboard_group_unit">مجموعات</string>
+    <string name="dashboard_profile_refresh">تحديث الملف</string>
+    <string name="dashboard_updated_at">تم التحديث قبل %1$s</string>
+    <string name="dashboard_remaining_days">متبقي %1$d يوم</string>
+    <string name="dashboard_used_label">مستخدم</string>
+    <string name="dashboard_memory_app">التطبيق %1$s</string>
+    <string name="dashboard_memory_other">أخرى %1$s</string>
     <string name="dashboard_traffic_title">حركة البيانات</string>
     <string name="dashboard_intranet_title">الشبكة المحلية</string>
     <string name="dashboard_intranet_hint">عنوان هذا الجهاز</string>

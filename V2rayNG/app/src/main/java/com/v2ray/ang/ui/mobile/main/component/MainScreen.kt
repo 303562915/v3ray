@@ -476,6 +476,8 @@ fun MainScreen(
                                 status = uiState.status,
                                 displayText = displayText,
                                 selectedGuid = selectedGuid,
+                                groups = groups,
+                                selectedGroupId = uiState.selectedGroupId,
                                 onAction = dispatchAction,
                                 contentPaddingBottom = navBarHeight
                             )

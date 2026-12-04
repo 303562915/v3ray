@@ -210,6 +210,16 @@
     <string name="dashboard_memory_title">Memory</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">Connection</string>
+    <string name="dashboard_state_title">Status</string>
+    <string name="dashboard_profile_title">Profile</string>
+    <string name="dashboard_groups_title">Policy groups</string>
+    <string name="dashboard_group_unit">groups</string>
+    <string name="dashboard_profile_refresh">Refresh profile</string>
+    <string name="dashboard_updated_at">Updated %1$s ago</string>
+    <string name="dashboard_remaining_days">%1$d days left</string>
+    <string name="dashboard_used_label">used</string>
+    <string name="dashboard_memory_app">App %1$s</string>
+    <string name="dashboard_memory_other">Other %1$s</string>
     <string name="dashboard_traffic_title">Traffic</string>
     <string name="dashboard_intranet_title">Local network</string>
     <string name="dashboard_intranet_hint">Address of this device</string>

@@ -206,6 +206,16 @@
     <string name="dashboard_memory_title">Memória</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">Conexão</string>
+    <string name="dashboard_state_title">Status</string>
+    <string name="dashboard_profile_title">Perfil</string>
+    <string name="dashboard_groups_title">Grupos de política</string>
+    <string name="dashboard_group_unit">grupos</string>
+    <string name="dashboard_profile_refresh">Atualizar perfil</string>
+    <string name="dashboard_updated_at">Atualizado há %1$s</string>
+    <string name="dashboard_remaining_days">%1$d dias restantes</string>
+    <string name="dashboard_used_label">usado</string>
+    <string name="dashboard_memory_app">App %1$s</string>
+    <string name="dashboard_memory_other">Outros %1$s</string>
     <string name="dashboard_traffic_title">Tráfego</string>
     <string name="dashboard_intranet_title">Rede local</string>
     <string name="dashboard_intranet_hint">Endereço deste dispositivo</string>

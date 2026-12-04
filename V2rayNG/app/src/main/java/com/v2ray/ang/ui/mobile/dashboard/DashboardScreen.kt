@@ -16,17 +16,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -58,7 +58,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * of cards that size themselves from their content, 8 dp apart, in a user-chosen order.
  *
  * Edit mode follows FlClash's editor: long-press to drag a card, remove it with the corner badge
- * (the start card stays), and add cards back from the list that appears at the bottom.
+ * (the status card stays), and add cards back from the list at the bottom.
  *
  * All data comes from one 1 s tick ([rememberDashboardTick]) owned by this page; nothing here polls
  * while the screen is not resumed.
@@ -70,6 +70,8 @@ fun DashboardScreen(
     status: MainStatus,
     displayText: String,
     selectedGuid: String?,
+    groups: List<GroupMapItem>,
+    selectedGroupId: String,
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
@@ -82,7 +84,12 @@ fun DashboardScreen(
     val profile = remember(selectedGuid) {
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
     }
+    val subscription = remember(selectedGroupId) {
+        MmkvManager.decodeSubscription(selectedGroupId)
+    }
+    val usage = remember(subscription) { subscription?.usageInfo }
     val test = (status as? MainStatus.ConnectionTest)?.result
+
     val view = DashboardViewState(
         isRunning = isRunning,
         statusText = displayText,
@@ -93,6 +100,12 @@ fun DashboardScreen(
         profileName = profile?.remarks.orEmpty(),
         profileServer = profile?.server.orEmpty(),
         tick = tick,
+        subscriptionName = subscription?.remarks.orEmpty(),
+        subscriptionUpdatedAt = subscription?.lastUpdated ?: 0L,
+        usageUsed = usage?.used ?: 0L,
+        usageTotal = usage?.total ?: 0L,
+        usageExpireSeconds = usage?.expire ?: 0L,
+        groupNames = groups.map { it.remarks },
     )
     val callbacks = DashboardCallbacks(
         onToggle = { onAction(MainAction.ToggleService) },
@@ -130,10 +143,26 @@ fun DashboardScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.menu_home)) },
                 actions = {
-                    TextButton(onClick = { editing = !editing }) {
-                        Text(
-                            stringResource(if (editing) R.string.acc_save else R.string.action_edit)
-                        )
+                    // FlClash puts editing behind a round pencil button and swaps it for a check.
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IconButton(onClick = { editing = !editing }) {
+                            Icon(
+                                painter = painterResource(
+                                    if (editing) R.drawable.ic_action_done else R.drawable.ic_edit_24dp
+                                ),
+                                contentDescription = stringResource(
+                                    if (editing) R.string.acc_save else R.string.action_edit
+                                ),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -148,18 +177,13 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // FlClash centres the mobile column and caps it at 560 dp, so tablets get the same
-            // readable line length as a phone instead of a stretched card.
             val side = maxOf(
-                DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
-                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2f
+                DashboardMetrics.MIN_SIDE_PADDING,
+                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2
             ).dp
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = DashboardMetrics.MAX_COLUMN_WIDTH.dp + side * 2)
-                    .align(Alignment.TopCenter),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = side,
                     end = side,

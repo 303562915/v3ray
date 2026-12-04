@@ -210,6 +210,16 @@
     <string name="dashboard_memory_title">حافظه</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">اتصال</string>
+    <string name="dashboard_state_title">وضعیت</string>
+    <string name="dashboard_profile_title">پروفایل</string>
+    <string name="dashboard_groups_title">گروه‌های سیاست</string>
+    <string name="dashboard_group_unit">گروه</string>
+    <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>
+    <string name="dashboard_updated_at">%1$s پیش به‌روز شد</string>
+    <string name="dashboard_remaining_days">%1$d روز مانده</string>
+    <string name="dashboard_used_label">مصرف‌شده</string>
+    <string name="dashboard_memory_app">برنامه %1$s</string>
+    <string name="dashboard_memory_other">دیگر %1$s</string>
     <string name="dashboard_traffic_title">ترافیک</string>
     <string name="dashboard_intranet_title">شبکه محلی</string>
     <string name="dashboard_intranet_hint">نشانی این دستگاه</string>

@@ -210,6 +210,16 @@
     <string name="dashboard_memory_title">মেমরি</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_start_title">সংযোগ</string>
+    <string name="dashboard_state_title">অবস্থা</string>
+    <string name="dashboard_profile_title">প্রোফাইল</string>
+    <string name="dashboard_groups_title">পলিসি গ্রুপ</string>
+    <string name="dashboard_group_unit">গ্রুপ</string>
+    <string name="dashboard_profile_refresh">প্রোফাইল রিফ্রেশ</string>
+    <string name="dashboard_updated_at">%1$s আগে হালনাগাদ</string>
+    <string name="dashboard_remaining_days">%1$d দিন বাকি</string>
+    <string name="dashboard_used_label">ব্যবহৃত</string>
+    <string name="dashboard_memory_app">অ্যাপ %1$s</string>
+    <string name="dashboard_memory_other">অন্য %1$s</string>
     <string name="dashboard_traffic_title">ট্রাফিক</string>
     <string name="dashboard_intranet_title">স্থানীয় নেটওয়ার্ক</string>
     <string name="dashboard_intranet_hint">এই ডিভাইসের ঠিকানা</string>
