@@ -178,8 +178,8 @@ fun DashboardScreen(
                 .padding(innerPadding)
         ) {
             val side = maxOf(
-                DashboardMetrics.MIN_SIDE_PADDING,
-                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2
+                DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
+                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2f
             ).dp
             LazyColumn(
                 state = listState,
