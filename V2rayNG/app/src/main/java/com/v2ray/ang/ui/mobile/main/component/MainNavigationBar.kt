@@ -74,7 +74,9 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.FlSurfaceLevel
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
+import com.v2ray.ang.ui.mobile.compose.colorOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
@@ -216,16 +218,14 @@ fun MainNavigationBar(
     onTabReselected: (MainTab) -> Unit = {},
 ) {
     val isDarkTheme = LocalDarkTheme.current
-    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val glassActive = glassEnabled && backdrop != null && isGlassBackdropSupported()
-    val containerColor = surfaceColor.copy(alpha = if (isDarkTheme) 0.62f else 0.55f)
+    val colors = MaterialTheme.colorScheme
     // The dock stands one surface level above the page, its lens one above that, as FlClash's
-    // NavigationDock and unicanta's dock both do.
-    val lensColor = if (isDarkTheme) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    // NavigationDock and unicanta's dock both do; the levels are the ones FlPalette resolves.
+    val floating = FlSurfaceLevel.floatingOf(colors)
+    val surfaceColor = floating.colorOf(colors)
+    val lensColor = floating.raised.colorOf(colors)
+    val glassActive = glassEnabled && backdrop != null && isGlassBackdropSupported()
+    val containerColor = surfaceColor.copy(alpha = if (isDarkTheme) 0.72f else 0.66f)
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
 
     val density = LocalDensity.current
