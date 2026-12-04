@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">新增元件</string>
     <string name="dashboard_add_widget_empty">所有元件都已在首頁</string>
     <string name="dashboard_add_widget_hint">新增</string>
+    <string name="dashboard_reset_widgets">恢復預設卡片</string>
     <string name="dashboard_resize_widget">改尺寸</string>
     <string name="dashboard_remove_widget">移除元件</string>
     <string name="dashboard_total_traffic">總流量 %1$s</string>

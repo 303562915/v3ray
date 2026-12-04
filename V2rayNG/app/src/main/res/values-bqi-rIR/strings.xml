@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">افزودن کارت</string>
     <string name="dashboard_add_widget_empty">همه کارت‌ها در صفحه اصلی هستند</string>
     <string name="dashboard_add_widget_hint">افزودن</string>
+    <string name="dashboard_reset_widgets">بازگردانی کارت‌های پیش‌فرض</string>
     <string name="dashboard_resize_widget">تغییر اندازه</string>
     <string name="dashboard_remove_widget">حذف کارت</string>
     <string name="dashboard_total_traffic">جمع %1$s</string>

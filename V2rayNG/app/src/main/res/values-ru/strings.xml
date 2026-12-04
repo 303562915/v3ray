@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">Добавить карточку</string>
     <string name="dashboard_add_widget_empty">Все карточки уже на главной</string>
     <string name="dashboard_add_widget_hint">Добавить</string>
+    <string name="dashboard_reset_widgets">Вернуть карточки по умолчанию</string>
     <string name="dashboard_resize_widget">Изменить размер</string>
     <string name="dashboard_remove_widget">Удалить карточку</string>
     <string name="dashboard_total_traffic">Всего %1$s</string>

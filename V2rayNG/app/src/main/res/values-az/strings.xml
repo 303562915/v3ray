@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">Vidcet əlavə et</string>
     <string name="dashboard_add_widget_empty">Bütün vidcetlər artıq əsas səhifədədir</string>
     <string name="dashboard_add_widget_hint">Əlavə et</string>
+    <string name="dashboard_reset_widgets">Defolt kartları bərpa et</string>
     <string name="dashboard_resize_widget">Ölçünü dəyiş</string>
     <string name="dashboard_remove_widget">Vidceti sil</string>
     <string name="dashboard_total_traffic">Cəmi %1$s</string>

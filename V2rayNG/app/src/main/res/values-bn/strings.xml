@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">উইজেট যোগ করুন</string>
     <string name="dashboard_add_widget_empty">সব উইজেট ইতিমধ্যে হোম পেজে আছে</string>
     <string name="dashboard_add_widget_hint">যোগ করুন</string>
+    <string name="dashboard_reset_widgets">ডিফল্ট কার্ড পুনরুদ্ধার</string>
     <string name="dashboard_resize_widget">আকার পরিবর্তন</string>
     <string name="dashboard_remove_widget">উইজেট সরান</string>
     <string name="dashboard_total_traffic">মোট %1$s</string>

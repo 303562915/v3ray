@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">إضافة بطاقة</string>
     <string name="dashboard_add_widget_empty">كل البطاقات موجودة في الصفحة الرئيسية</string>
     <string name="dashboard_add_widget_hint">إضافة</string>
+    <string name="dashboard_reset_widgets">استعادة البطاقات الافتراضية</string>
     <string name="dashboard_resize_widget">تغيير الحجم</string>
     <string name="dashboard_remove_widget">إزالة البطاقة</string>
     <string name="dashboard_total_traffic">الإجمالي %1$s</string>

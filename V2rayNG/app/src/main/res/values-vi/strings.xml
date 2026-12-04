@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">Thêm thẻ</string>
     <string name="dashboard_add_widget_empty">Mọi thẻ đã có trên trang chủ</string>
     <string name="dashboard_add_widget_hint">Thêm</string>
+    <string name="dashboard_reset_widgets">Khôi phục thẻ mặc định</string>
     <string name="dashboard_resize_widget">Đổi kích thước</string>
     <string name="dashboard_remove_widget">Xóa thẻ</string>
     <string name="dashboard_total_traffic">Tổng %1$s</string>

@@ -236,6 +236,7 @@
     <string name="dashboard_add_widget">Adicionar cartão</string>
     <string name="dashboard_add_widget_empty">Todos os cartões já estão na página inicial</string>
     <string name="dashboard_add_widget_hint">Adicionar</string>
+    <string name="dashboard_reset_widgets">Restaurar cartões padrão</string>
     <string name="dashboard_resize_widget">Alterar tamanho</string>
     <string name="dashboard_remove_widget">Remover cartão</string>
     <string name="dashboard_total_traffic">Total %1$s</string>

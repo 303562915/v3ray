@@ -240,6 +240,7 @@
     <string name="dashboard_add_widget">Add widget</string>
     <string name="dashboard_add_widget_empty">Every widget is already on the home page</string>
     <string name="dashboard_add_widget_hint">Add</string>
+    <string name="dashboard_reset_widgets">Restore default cards</string>
     <string name="dashboard_resize_widget">Change size</string>
     <string name="dashboard_remove_widget">Remove widget</string>
     <string name="dashboard_total_traffic">Total %1$s</string>

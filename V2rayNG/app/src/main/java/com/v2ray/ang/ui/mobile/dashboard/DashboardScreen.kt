@@ -233,7 +233,8 @@ fun DashboardScreen(
                     item(key = "add-section") {
                         AddSection(
                             available = DashboardCard.entries.filterNot { it in cards },
-                            onAdd = { cards = cards + it }
+                            onAdd = { cards = cards + it },
+                            onReset = { cards = DashboardCard.DEFAULT_ORDER }
                         )
                     }
                 }
@@ -284,7 +285,11 @@ private fun EditableCard(
 
 /** FlClash's editor ends with the cards that are not on the page yet, one add row each. */
 @Composable
-private fun AddSection(available: List<DashboardCard>, onAdd: (DashboardCard) -> Unit) {
+private fun AddSection(
+    available: List<DashboardCard>,
+    onAdd: (DashboardCard) -> Unit,
+    onReset: () -> Unit,
+) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = stringResource(R.string.dashboard_add_widget),
@@ -330,6 +335,31 @@ private fun AddSection(available: List<DashboardCard>, onAdd: (DashboardCard) ->
                 }
                 Spacer(Modifier.height(DashboardMetrics.CARD_GAP.dp))
             }
+        }
+
+        // A way back to the shipped arrangement, so a card removed by mistake is one tap away.
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CARD_SHAPE)
+                .clickable(onClick = onReset)
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_restore_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.dashboard_reset_widgets),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
