@@ -837,4 +837,8 @@
     <string name="theme_accent_reset">مسح الألوان المضافة</string>
     <string name="liquid_glass_unsupported">هذا الجهاز أقدم من Android 12، لذا يرسم الشريط لونًا شفافًا بدل ضبابية حقيقية.</string>
     <string name="policy_group_auto">Auto select</string>
+    <string name="sub_info_updated">Updated %1$s</string>
+    <string name="sub_info_expire">Expire %1$s</string>
+    <string name="sub_info_expired">Expired %1$s</string>
+    <string name="sub_info_no_expire">No expiry</string>
 </resources>

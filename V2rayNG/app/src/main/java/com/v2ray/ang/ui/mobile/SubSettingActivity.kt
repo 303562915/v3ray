@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -274,6 +275,29 @@ fun SubSettingScreen(
                         val usageRatio = usageInfo
                             ?.takeIf { it.total > 0L }
                             ?.let { (it.used.toFloat() / it.total.toFloat()).coerceIn(0f, 1f) }
+                        // The panel decides all three lines: a missing header leaves the traffic line
+                        // and the expiry date off, while a zero expiry is its way of saying "no end".
+                        val nowSeconds = System.currentTimeMillis() / 1000L
+                        val expireSeconds = usageInfo?.expire ?: 0L
+                        val expired = expireSeconds > 0L && expireSeconds < nowSeconds
+                        val expireText = usageInfo?.let { info ->
+                            when {
+                                info.expire <= 0L -> stringResource(R.string.sub_info_no_expire)
+                                else -> {
+                                    val day = Utils.formatTimestamp(info.expire * 1000L, "yyyy-MM-dd")
+                                    stringResource(
+                                        if (expired) R.string.sub_info_expired else R.string.sub_info_expire,
+                                        day
+                                    )
+                                }
+                            }
+                        }.orEmpty()
+                        val updatedAt = Utils.formatTimestamp(subCache.subscription.lastUpdated)
+                        val updatedText = if (updatedAt.isEmpty()) {
+                            ""
+                        } else {
+                            stringResource(R.string.sub_info_updated, updatedAt)
+                        }
                         ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
                             ReorderableListItem(
                                 scope = this,
@@ -281,11 +305,12 @@ fun SubSettingScreen(
                             ) {
                                 SubscriptionCard(
                                     remarks = subCache.subscription.remarks,
-                                    url = subCache.subscription.url,
                                     enabled = subCache.subscription.enabled,
                                     usageText = usageText,
                                     usageRatio = usageRatio,
-                                    updatedText = Utils.formatTimestamp(subCache.subscription.lastUpdated),
+                                    updatedText = updatedText,
+                                    expireText = expireText,
+                                    expired = expired,
                                     isActive = subCache.guid == selectedGroupId,
                                     onSelect = { onApplyGroup(subCache.guid) },
                                     onEnabledChange = { checked ->
@@ -495,11 +520,12 @@ private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier =
 @Composable
 private fun SubscriptionCard(
     remarks: String,
-    url: String,
     enabled: Boolean,
     usageText: String?,
     usageRatio: Float?,
     updatedText: String,
+    expireText: String,
+    expired: Boolean,
     isActive: Boolean,
     onSelect: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
@@ -538,10 +564,14 @@ private fun SubscriptionCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (url.isNotEmpty()) {
+                // The traffic line sits right under the name, where the reference profile card
+                // prints it, instead of the subscription URL: the URL is long, unreadable at a
+                // glance and already reachable through the card's menu.
+                if (!usageText.isNullOrEmpty()) {
                     Text(
-                        text = url,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = usageText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -584,19 +614,27 @@ private fun SubscriptionCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = usageText.orEmpty(),
+                text = updatedText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            Text(
-                text = updatedText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+            if (expireText.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = expireText,
+                    style = MaterialTheme.typography.bodySmall,
+                    // An expiration the panel has already passed is the one line worth a colour.
+                    color = if (expired) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1
+                )
+            }
         }
     }
 }

@@ -827,4 +827,8 @@
     <string name="theme_accent_reset">清除新增的顏色</string>
     <string name="liquid_glass_unsupported">這台裝置低於 Android 12，底欄只會畫半透明顏色，沒有真正的模糊。</string>
     <string name="policy_group_auto">自動選擇</string>
+    <string name="sub_info_updated">更新 %1$s</string>
+    <string name="sub_info_expire">到期 %1$s</string>
+    <string name="sub_info_expired">已過期 %1$s</string>
+    <string name="sub_info_no_expire">不限時間</string>
 </resources>
