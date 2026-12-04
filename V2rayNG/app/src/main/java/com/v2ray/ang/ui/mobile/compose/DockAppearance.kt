@@ -49,7 +49,9 @@ enum class LiquidGlass(
 ) {
     NONE("none", 0.dp, 0.dp, 1f, 1f, false),
     STANDARD("standard", 15.6f.dp, 30.dp, 0.58f, 0.48f, false),
-    ULTRA("ultra", 18.dp, 46.dp, 0.52f, 0.44f, true);
+    // The ultra step has to be visible as a different pane, not a slightly softer one: much less
+    // tint (the page shows through), a wider lens at the rim and the colour split turned on.
+    ULTRA("ultra", 26.dp, 56.dp, 0.30f, 0.26f, true);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean

@@ -123,7 +123,7 @@ fun MainScreen(
     val dockStyle by ThemeManager.dockStyle.collectAsStateWithLifecycle()
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
     val tabAnimation by ThemeManager.tabAnimation.collectAsStateWithLifecycle()
-    val glassActive = glassBottomBar && dockStyle == DockStyle.FLOATING && isGlassBackdropSupported()
+    val glassActive = glassBottomBar && isGlassBackdropSupported()
     val backdrop = rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
 

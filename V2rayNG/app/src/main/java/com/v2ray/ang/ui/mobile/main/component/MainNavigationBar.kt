@@ -76,7 +76,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.FlSurfaceLevel
@@ -261,17 +260,14 @@ fun MainNavigationBar(
     val surfaceColor = if (docked) colors.surfaceContainer else floating.colorOf(colors)
     val lensColor = floating.raised.colorOf(colors)
     val glassActive =
-        !docked && liquidGlass.isGlass && glassEnabled && backdrop != null &&
+        liquidGlass.isGlass && glassEnabled && backdrop != null &&
             isGlassBackdropSupported()
-    // A thin tint over the blur is what makes the bar read as glass; the per-level alphas are in
-    // [LiquidGlass] so the setting and the painting cannot drift apart.
-    val containerColor = if (docked) {
-        surfaceColor
-    } else {
-        surfaceColor.copy(
-            alpha = if (isDarkTheme) liquidGlass.tintAlphaDark else liquidGlass.tintAlphaLight
-        )
-    }
+    // A tinted, blurred bar reads as glass in either dock style; the docked one just takes its
+    // shape and tint from the page instead of floating above it.
+    val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
+    val containerColor = surfaceColor.copy(
+        alpha = if (isDarkTheme) liquidGlass.tintAlphaDark else liquidGlass.tintAlphaLight
+    )
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
     // The rim reads as light, not as an outline: the reference draws a white hairline at 0.67 dp.
     val hairlineColor = Color.White.copy(alpha = if (isDarkTheme) 0.28f else 0.50f)
@@ -367,7 +363,7 @@ fun MainNavigationBar(
                         .matchParentSize()
                         .drawBackdrop(
                             backdrop = backdrop,
-                            shape = { Capsule() },
+                            shape = { barShape },
                             effects = {
                                 vibrancy()
                                 blur(liquidGlass.blur.toPx())
@@ -388,23 +384,29 @@ fun MainNavigationBar(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(if (docked) surfaceColor else containerColor)
+                        .background(containerColor)
                 )
             }
 
-            if (!docked && liquidGlass.isGlass) {
+            if (liquidGlass.isGlass) {
                 // The rim the reference shader draws on every pane: a sheen along the top edge and
                 // a bright hairline (`kLine`, 0.67 dp) around it. Without them a blurred bar just
                 // looks like a lighter block; they are what makes it read as a pane of glass.
+                // The ultra step gets a stronger sheen, because a clear pane catches more light.
+                val sheen = if (liquidGlass == LiquidGlass.ULTRA) {
+                    GLASS_SHEEN_ALPHA * 1.8f
+                } else {
+                    GLASS_SHEEN_ALPHA
+                }
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = GLASS_SHEEN_ALPHA),
+                                    Color.White.copy(alpha = sheen),
                                     Color.Transparent,
-                                    Color.White.copy(alpha = GLASS_SHEEN_ALPHA / 3f)
+                                    Color.White.copy(alpha = sheen / 3f)
                                 )
                             )
                         )
@@ -415,7 +417,7 @@ fun MainNavigationBar(
                         .border(
                             width = GLASS_HAIRLINE,
                             color = hairlineColor,
-                            shape = NAV_STADIUM
+                            shape = barShape
                         )
                 )
             }
