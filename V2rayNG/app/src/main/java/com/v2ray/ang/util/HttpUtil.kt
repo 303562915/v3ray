@@ -24,6 +24,20 @@ import java.util.concurrent.TimeUnit
 
 object HttpUtil {
 
+    /** The user agent this client sends when a profile sets none. */
+    val DEFAULT_USER_AGENT: String = "v2rayNG/${BuildConfig.VERSION_NAME}"
+
+    /**
+     * A desktop Chrome user agent.
+     *
+     * Some panels decide what to publish by user agent: a browser receives the subscription with
+     * its account headers, a client agent receives the bare profile. The reference app requests
+     * with a browser agent for that reason, so a read that finds no account headers retries here.
+     */
+    const val BROWSER_USER_AGENT: String =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+
     /**
      * Converts the domain part of a URL string to its IDN (Punycode, ASCII Compatible Encoding) format.
      *
@@ -230,15 +244,19 @@ object HttpUtil {
      * refresh that only wants those must not pull the profile again: closing the body keeps a
      * large subscription from costing bandwidth every time the list is opened.
      *
-     * @return the headers of the final response of the redirect chain.
+     * Panels often answer the subscription URL with a 302 to a CDN or an object store, and some of
+     * them put the account headers on that first hop only. Every hop is therefore inspected, not
+     * just the last one.
      */
     @Throws(IOException::class)
-    fun fetchResponseHeaders(request: UrlContentRequest): Headers? {
+    fun fetchResponseHeaders(request: UrlContentRequest): HttpHeaderSnapshot? {
         var currentUrl = request.url
         var redirects = 0
         val maxRedirects = 3
         val originalUrl = requireNotNull(request.url).toHttpUrl()
         val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
+        val hops = mutableListOf<Int>()
+        var accountHeaders: String? = null
 
         while (redirects++ < maxRedirects) {
             if (currentUrl == null) continue
@@ -271,6 +289,10 @@ object HttpUtil {
                 }
             }
             client.newCall(requestBuilder.build()).execute().use { response ->
+                hops += response.code
+                if (accountHeaders == null) {
+                    accountHeaders = response.header(ACCOUNT_INFO_HEADER)
+                }
                 when {
                     response.isRedirect -> {
                         val location = response.header("Location")
@@ -289,7 +311,11 @@ object HttpUtil {
                         continue
                     }
 
-                    response.isSuccessful -> return response.headers
+                    response.isSuccessful -> return HttpHeaderSnapshot(
+                        accountInfo = accountHeaders,
+                        headers = response.headers,
+                        hops = hops.toList()
+                    )
 
                     else -> {
                         throw IOException("Request failed with status code ${response.code}")
@@ -398,3 +424,20 @@ object HttpUtil {
         }
     }
 }
+
+/** Header name subscription panels use for the account numbers (upload/download/total/expire). */
+private const val ACCOUNT_INFO_HEADER = "Subscription-Userinfo"
+
+/**
+ * What one subscription url answered across its redirect chain.
+ *
+ * @param accountInfo first `Subscription-Userinfo` value seen on any hop; some panels attach it
+ * to the redirect that precedes the CDN response rather than to the response carrying the profile.
+ * @param headers headers of the final response, which carry `Profile-Title` and the support links.
+ * @param hops status code of every hop, so a redirect chain can be read back from the log.
+ */
+data class HttpHeaderSnapshot(
+    val accountInfo: String?,
+    val headers: Headers,
+    val hops: List<Int>,
+)

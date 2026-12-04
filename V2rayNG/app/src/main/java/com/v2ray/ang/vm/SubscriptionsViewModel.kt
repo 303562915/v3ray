@@ -14,6 +14,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionInfoParser
+import com.v2ray.ang.util.HttpHeaderSnapshot
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.QRCodeDecoder
@@ -139,7 +140,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
             // Networking happens off the main thread; the cache and the outcome map are written
             // back here so the list is never mutated from two threads.
             val results = withContext(Dispatchers.IO) {
-                targets.map { (guid, subscription) -> guid to readUsageInfo(subscription) }
+                targets.map { (guid, subscription) -> guid to readUsageInfo(guid, subscription) }
             }
             val outcomes = HashMap<String, UsageOutcome>()
             var changed = false
@@ -174,47 +175,81 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
      *
      * The local proxy is tried first and a direct connection second, the same pair the subscription
      * update uses: with the core stopped the proxy port answers nothing, and an update still works
-     * on a network that can reach the panel directly.
+     * on a network that can reach the panel directly. Each route is asked with the profile's own
+     * user agent and then with a browser one, because panels commonly publish the account headers
+     * to a browser and send a bare profile to a client.
      *
      * @return success with the parsed info (null when the panel sent no account headers at all), or
-     * failure when neither route produced a response.
+     * failure when no route produced a response.
      */
-    private fun readUsageInfo(subscription: SubscriptionItem): Result<SubscriptionUsageInfo?> {
+    private fun readUsageInfo(guid: String, subscription: SubscriptionItem): Result<SubscriptionUsageInfo?> {
         val httpPort = SettingsManager.getHttpPort()
         val proxyUsername = SettingsManager.getSocksUsername()
         val proxyPassword = SettingsManager.getSocksPassword()
         var lastError: Throwable? = null
+        var answered: HttpHeaderSnapshot? = null
 
         for (port in intArrayOf(httpPort, DIRECT_CONNECTION)) {
-            val attempt = runCatching {
-                HttpUtil.fetchResponseHeaders(
-                    UrlContentRequest(
-                        url = HttpUtil.toIdnUrl(subscription.url),
-                        userAgent = subscription.userAgent,
-                        requestHeaders = subscription.requestHeaders,
-                        timeout = USAGE_REFRESH_TIMEOUT_MS,
-                        httpPort = port,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
+            for ((label, userAgent) in userAgentAttempts(subscription.userAgent)) {
+                val attempt = runCatching {
+                    HttpUtil.fetchResponseHeaders(
+                        UrlContentRequest(
+                            url = HttpUtil.toIdnUrl(subscription.url),
+                            userAgent = userAgent,
+                            requestHeaders = subscription.requestHeaders,
+                            timeout = USAGE_REFRESH_TIMEOUT_MS,
+                            httpPort = port,
+                            proxyUsername = proxyUsername,
+                            proxyPassword = proxyPassword
+                        )
                     )
+                }
+                val snapshot = attempt.getOrNull()
+                if (snapshot == null) {
+                    lastError = attempt.exceptionOrNull()
+                    continue
+                }
+                // The panel answered: record what it actually sent, so a missing quota can be
+                // traced to its headers instead of guessed at. Names only — values are account data.
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "usage headers $guid: ua=$label proxy=${port != DIRECT_CONNECTION} " +
+                        "hops=${snapshot.hops} accountInfo=${snapshot.accountInfo != null} " +
+                        "names=${snapshot.headers.names().sorted().joinToString(",")}"
                 )
+                if (snapshot.accountInfo != null) return Result.success(parseUsageInfo(snapshot))
+                if (answered == null) answered = snapshot
             }
-            val headers = attempt.getOrNull()
-            if (headers == null) {
-                lastError = attempt.exceptionOrNull()
-                continue
-            }
-            return Result.success(
-                SubscriptionInfoParser.parse(
-                    userInfo = headers["Subscription-Userinfo"],
-                    profileTitle = headers["Profile-Title"],
-                    supportUrl = headers["Support-Url"],
-                    webPageUrl = headers["Profile-Web-Page-Url"]
-                )
+        }
+        val fallback = answered
+        return if (fallback != null) {
+            Result.success(parseUsageInfo(fallback))
+        } else {
+            Result.failure(lastError ?: IOException("no response"))
+        }
+    }
+
+    private fun parseUsageInfo(snapshot: HttpHeaderSnapshot): SubscriptionUsageInfo? =
+        SubscriptionInfoParser.parse(
+            userInfo = snapshot.accountInfo,
+            profileTitle = snapshot.headers["Profile-Title"],
+            supportUrl = snapshot.headers["Support-Url"],
+            webPageUrl = snapshot.headers["Profile-Web-Page-Url"]
+        )
+
+    /** The profile's own user agent first, then the browser one the reference app sends. */
+    private fun userAgentAttempts(configured: String?): List<Pair<String, String>> =
+        if (configured.isNullOrBlank()) {
+            listOf(
+                "client" to HttpUtil.DEFAULT_USER_AGENT,
+                "browser" to HttpUtil.BROWSER_USER_AGENT
+            )
+        } else {
+            listOf(
+                "configured" to configured,
+                "browser" to HttpUtil.BROWSER_USER_AGENT
             )
         }
-        return Result.failure(lastError ?: IOException("no response"))
-    }
 }
 
 /** What the last account-header read produced for one subscription. */
