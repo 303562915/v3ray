@@ -1308,12 +1308,6 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * Everything that is set once and then rarely touched: routing rules, MUX, fragmentation,
- * observatory tuning and the diagnostic knobs. Kept behind one entry so the settings list stays
- * short.
- */
-@Composable
-/**
  * Advanced is an index: every row opens one page instead of stacking all of them here.
  */
 @Composable
