@@ -726,4 +726,7 @@
     <string name="app_policy_runtime_ok">目前模式已支援應用策略</string>
     <string name="app_policy_delete_confirm">刪除這個應用策略？</string>
     <string name="app_policy_outbound_missing">%1$s（出口找不到，將回退主節點）</string>
+    <string name="nodes_list_view">列表檢視</string>
+    <string name="nodes_group_visibility">分組顯示</string>
+    <string name="nodes_group_visibility_title">選擇要顯示的分組</string>
 </resources>

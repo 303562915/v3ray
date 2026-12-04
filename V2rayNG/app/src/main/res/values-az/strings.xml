@@ -730,4 +730,7 @@
     <string name="app_policy_runtime_ok">The current mode already supports app policies</string>
     <string name="app_policy_delete_confirm">Delete this app policy?</string>
     <string name="app_policy_outbound_missing">%1$s (not found; falls back to the main proxy)</string>
+    <string name="nodes_list_view">List view</string>
+    <string name="nodes_group_visibility">Visible groups</string>
+    <string name="nodes_group_visibility_title">Groups to show</string>
 </resources>

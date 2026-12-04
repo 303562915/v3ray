@@ -195,7 +195,7 @@ fun GroupPagerPage(
     )
 }
 
-private class ServerRowActions(
+internal class ServerRowActions(
     val select: (String) -> Unit,
     val edit: (String, ProfileItem) -> Unit,
     val share: (String, ProfileItem) -> Unit,
@@ -204,13 +204,13 @@ private class ServerRowActions(
 )
 
 /** Side margin of a server card, so the list reads as cards rather than full-bleed rows. */
-private val SERVER_CARD_MARGIN = 12.dp
+internal val SERVER_CARD_MARGIN = 12.dp
 
 /** Half of the gap between two server cards; the other half comes from the neighbouring card. */
-private val SERVER_CARD_GAP = 4.dp
+internal val SERVER_CARD_GAP = 4.dp
 
 /** Corner radius of a server card, matching the other rounded surfaces in the app. */
-private val SERVER_CARD_SHAPE = RoundedCornerShape(20.dp)
+internal val SERVER_CARD_SHAPE = RoundedCornerShape(20.dp)
 
 /** Keys of the two list items that are not servers; a GUID can never collide with them. */
 private const val GROUP_HEADER_KEY = "group-header"
@@ -398,7 +398,7 @@ private fun GroupSectionHeader(
  * count as a small pill, then one button that starts or cancels the delay test of the group.
  */
 @Composable
-private fun GroupHeaderCard(
+internal fun GroupHeaderCard(
     title: String,
     nodeCount: Int,
     isTesting: Boolean,
@@ -552,7 +552,7 @@ private fun LocateTargetEffect(
  * text out of the card.
  */
 @Composable
-private fun ServerListItem(
+internal fun ServerListItem(
     row: ServerRowUiModel,
     isSelected: Boolean,
     compact: Boolean,

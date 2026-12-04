@@ -61,7 +61,10 @@ internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(
     MainMoreMenuAction.RestartService,
     MainMoreMenuAction.DeleteAll,
     // Per-app proxy is a phone concern; the TV build keeps the menu unchanged.
-    MainMoreMenuAction.PerAppProxy
+    MainMoreMenuAction.PerAppProxy,
+    // Node page layout and group visibility belong to the phone's node page.
+    MainMoreMenuAction.NodesListView,
+    MainMoreMenuAction.GroupVisibility
 )
 
 internal enum class TvToolbarAction {
@@ -242,6 +245,7 @@ private fun MainMoreMenuAction.dispatch(onAction: (MainAction) -> Unit, onBulkDe
     when (this) {
         MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll -> Unit // Not shown in the TV menu.
         MainMoreMenuAction.PerAppProxy -> Unit // Not shown in the TV menu.
+        MainMoreMenuAction.NodesListView, MainMoreMenuAction.GroupVisibility -> Unit // Not shown in the TV menu.
         MainMoreMenuAction.DeleteDuplicate -> onBulkDelete(TvBulkDeleteTarget.Duplicate)
         MainMoreMenuAction.DeleteInvalid -> onBulkDelete(TvBulkDeleteTarget.Invalid)
         MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)

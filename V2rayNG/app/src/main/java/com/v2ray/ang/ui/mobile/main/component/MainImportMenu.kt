@@ -39,7 +39,9 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     TestAll(R.string.title_ping_all_server),
     TestAllRealPing(R.string.title_real_ping_all_server),
     UpdateSubscriptions(R.string.title_sub_update),
-    PerAppProxy(R.string.per_app_proxy_settings)
+    PerAppProxy(R.string.per_app_proxy_settings),
+    NodesListView(R.string.nodes_list_view),
+    GroupVisibility(R.string.nodes_group_visibility)
 }
 
 internal enum class ServerMenuAction(

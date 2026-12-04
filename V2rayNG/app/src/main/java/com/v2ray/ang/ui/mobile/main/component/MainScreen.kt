@@ -97,6 +97,11 @@ fun MainScreen(
     val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
+    val nodesListView by mainViewModel.nodesListView.collectAsStateWithLifecycle()
+    val hiddenGroupIds by mainViewModel.hiddenGroupIds.collectAsStateWithLifecycle()
+    val visibleGroups = remember(groups, hiddenGroupIds) {
+        groups.filter { group -> group.id !in hiddenGroupIds }
+    }
 
     val context = LocalContext.current
     // Recording the page into a graphics layer is only worth its memory when the glass bars can
@@ -131,6 +136,7 @@ fun MainScreen(
         mutableStateOf<ServerDeleteTarget?>(null)
     }
     var showUpdateSubDialog by remember { mutableStateOf(false) }
+    var showGroupVisibility by remember { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -143,12 +149,12 @@ fun MainScreen(
 
     val pagerState = rememberPagerState(
         initialPage = 0,
-        pageCount = { groups.size.coerceAtLeast(1) }
+        pageCount = { visibleGroups.size.coerceAtLeast(1) }
     )
 
-    LaunchedEffect(groups, uiState.selectedGroupId) {
-        if (groups.isEmpty()) return@LaunchedEffect
-        val selectedIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
+    LaunchedEffect(visibleGroups, uiState.selectedGroupId) {
+        if (visibleGroups.isEmpty()) return@LaunchedEffect
+        val selectedIndex = visibleGroups.indexOfFirst { it.id == uiState.selectedGroupId }
             .takeIf { it >= 0 } ?: 0
         if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
             pagerState.scrollToPage(selectedIndex)
@@ -268,6 +274,15 @@ fun MainScreen(
         )
     }
 
+    if (showGroupVisibility) {
+        GroupVisibilityDialog(
+            groups = groups,
+            hiddenGroupIds = hiddenGroupIds,
+            onToggle = { groupId, hidden -> mainViewModel.setGroupHidden(groupId, hidden) },
+            onDismiss = { showGroupVisibility = false }
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -301,6 +316,8 @@ fun MainScreen(
                             MainMoreMenuAction.PerAppProxy -> context.startActivity(
                                 Intent(context, PerAppProxyActivity::class.java)
                             )
+                            MainMoreMenuAction.NodesListView -> mainViewModel.setNodesListView(!nodesListView)
+                            MainMoreMenuAction.GroupVisibility -> showGroupVisibility = true
                         }
                     }
                 )
@@ -369,40 +386,17 @@ fun MainScreen(
                                 }
                             )
 
-                            if (groups.size > 1) {
-                                GroupTabBar(
+                            if (nodesListView) {
+                                AllGroupsNodeList(
                                     groups = groups,
-                                    selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
-                                    mainViewModel = mainViewModel,
-                                    onTabClick = { targetIndex ->
-                                        scope.launch {
-                                            pagerState.navigateToPageOptimized(
-                                                targetPage = targetIndex,
-                                                animateAdjacentPage = true
-                                            )
-                                        }
-                                    }
-                                )
-                            }
-
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier.fillMaxSize(),
-                                userScrollEnabled = true,
-                                beyondViewportPageCount = 1,
-                                key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-                            ) { page ->
-                                val group = groups.getOrNull(page) ?: return@HorizontalPager
-
-                                GroupPagerPage(
-                                    groupId = group.id,
                                     mainViewModel = mainViewModel,
                                     selectedGuid = selectedGuid,
                                     locateTarget = uiState.locateTarget,
-                                    doubleColumnDisplay = doubleColumnDisplay,
-                                    searchQuery = searchQuery,
+                                    hiddenGroupIds = hiddenGroupIds,
                                     onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                    onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
+                                    onEditServer = { guid, profile ->
+                                        onAction(MainAction.EditServer(guid, profile))
+                                    },
                                     onShareServer = { guid, profile ->
                                         shareTarget = Triple(guid, profile, false)
                                     },
@@ -410,13 +404,66 @@ fun MainScreen(
                                         shareTarget = Triple(guid, profile, true)
                                     },
                                     onRemoveServer = removeServer,
-                                    contentPadding = PaddingValues(
-                                        start = 0.dp,
-                                        top = 0.dp,
-                                        end = 0.dp,
-                                        bottom = navBarHeight + 8.dp
-                                    )
+                                    onLocateHandled = {
+                                        uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                    },
+                                    contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
                                 )
+                            } else {
+                                if (visibleGroups.size > 1) {
+                                    GroupTabBar(
+                                        groups = visibleGroups,
+                                        selectedTabIndex = pagerState.currentPage.coerceIn(
+                                            0,
+                                            visibleGroups.lastIndex
+                                        ),
+                                        mainViewModel = mainViewModel,
+                                        onTabClick = { targetIndex ->
+                                            scope.launch {
+                                                pagerState.navigateToPageOptimized(
+                                                    targetPage = targetIndex,
+                                                    animateAdjacentPage = true
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    userScrollEnabled = true,
+                                    beyondViewportPageCount = 1,
+                                    key = { page ->
+                                        visibleGroups.getOrNull(page)?.id ?: "group-page-$page"
+                                    }
+                                ) { page ->
+                                    val group = visibleGroups.getOrNull(page) ?: return@HorizontalPager
+
+                                    GroupPagerPage(
+                                        groupId = group.id,
+                                        mainViewModel = mainViewModel,
+                                        selectedGuid = selectedGuid,
+                                        locateTarget = uiState.locateTarget,
+                                        doubleColumnDisplay = doubleColumnDisplay,
+                                        searchQuery = searchQuery,
+                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                        onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
+                                        onShareServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, false)
+                                        },
+                                        onMoreServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, true)
+                                        },
+                                        onRemoveServer = removeServer,
+                                        contentPadding = PaddingValues(
+                                            start = 0.dp,
+                                            top = 0.dp,
+                                            end = 0.dp,
+                                            bottom = navBarHeight + 8.dp
+                                        )
+                                    )
+                                }
                             }
                         }
                     }

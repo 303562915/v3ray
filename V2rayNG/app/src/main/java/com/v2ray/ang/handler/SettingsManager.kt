@@ -267,6 +267,37 @@ object SettingsManager {
 
     //endregion
 
+    //region Node page layout
+
+    /**
+     * Whether the node page uses the flat list (every group one after another) instead of the
+     * group-tab pager.
+     */
+    fun isNodesListView(): Boolean {
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_NODES_LIST_VIEW, false)
+    }
+
+    fun setNodesListView(listView: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_NODES_LIST_VIEW, listView)
+    }
+
+    /**
+     * Groups the user removed from the node page. The group and its servers stay stored, they are
+     * only left out of the list, so hiding is reversible without touching subscriptions.
+     */
+    fun hiddenGroupIds(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_HIDDEN_GROUP_IDS)?.toSet() ?: emptySet()
+    }
+
+    fun setGroupHidden(groupId: String, hidden: Boolean) {
+        if (groupId.isBlank()) return
+        val current = hiddenGroupIds().toMutableSet()
+        if (hidden) current.add(groupId) else current.remove(groupId)
+        MmkvManager.encodeSettings(AppConfig.PREF_HIDDEN_GROUP_IDS, current)
+    }
+
+    //endregion
+
     /**
      * Check if routing rulesets bypass LAN.
      * @return True if bypassing LAN, false otherwise.

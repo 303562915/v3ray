@@ -36,6 +36,8 @@ object AppConfig {
     const val PREF_ROUTING_DOMAIN_STRATEGY = "pref_routing_domain_strategy"
     const val PREF_ROUTING_RULESET = "pref_routing_ruleset"
     const val PREF_APP_POLICIES = "pref_app_policies"
+    const val PREF_NODES_LIST_VIEW = "pref_nodes_list_view"
+    const val PREF_HIDDEN_GROUP_IDS = "pref_hidden_group_ids"
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"

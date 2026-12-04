@@ -194,6 +194,14 @@ class MainViewModel(
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    /** Node page layout: the group-tab pager, or a flat list that shows every group in order. */
+    private val _nodesListView = MutableStateFlow(SettingsManager.isNodesListView())
+    val nodesListView: StateFlow<Boolean> = _nodesListView.asStateFlow()
+
+    /** Groups left out of the node page; their profiles and servers are untouched. */
+    private val _hiddenGroupIds = MutableStateFlow(SettingsManager.hiddenGroupIds())
+    val hiddenGroupIds: StateFlow<Set<String>> = _hiddenGroupIds.asStateFlow()
+
     private val _countryPresets = MutableStateFlow<List<CountryPresetUi>>(emptyList())
 
     /** Region shortcuts derived from every stored profile; empty until the first group load. */
@@ -366,6 +374,17 @@ class MainViewModel(
     }
 
     // ---------- Public state accessors ----------
+    fun setNodesListView(listView: Boolean) {
+        if (_nodesListView.value == listView) return
+        SettingsManager.setNodesListView(listView)
+        _nodesListView.value = listView
+    }
+
+    fun setGroupHidden(groupId: String, hidden: Boolean) {
+        SettingsManager.setGroupHidden(groupId, hidden)
+        _hiddenGroupIds.value = SettingsManager.hiddenGroupIds()
+    }
+
     fun serversForGroup(groupId: String): StateFlow<List<ServersCache>> =
         groupServerFlows.computeIfAbsent(groupId) {
             val groupState = mutableServerGroupState(groupId)
