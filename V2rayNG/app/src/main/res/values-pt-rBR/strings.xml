@@ -801,4 +801,5 @@
     <string name="theme_accent_remove">Remover esta cor</string>
     <string name="theme_accent_reset">Limpar as cores adicionadas</string>
     <string name="liquid_glass_unsupported">Este aparelho é anterior ao Android 12, então a barra desenha uma cor translúcida em vez de um desfoque real.</string>
+    <string name="policy_group_auto">Auto select</string>
 </resources>

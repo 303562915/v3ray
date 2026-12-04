@@ -819,4 +819,5 @@
     <string name="theme_accent_remove">Remove this colour</string>
     <string name="theme_accent_reset">Reset the added colours</string>
     <string name="liquid_glass_unsupported">This device is older than Android 12, so the bar paints a translucent colour instead of a real blur.</string>
+    <string name="policy_group_auto">Auto select</string>
 </resources>

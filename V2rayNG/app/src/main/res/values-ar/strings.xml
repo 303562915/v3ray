@@ -826,4 +826,5 @@
     <string name="theme_accent_remove">إزالة هذا اللون</string>
     <string name="theme_accent_reset">مسح الألوان المضافة</string>
     <string name="liquid_glass_unsupported">هذا الجهاز أقدم من Android 12، لذا يرسم الشريط لونًا شفافًا بدل ضبابية حقيقية.</string>
+    <string name="policy_group_auto">Auto select</string>
 </resources>

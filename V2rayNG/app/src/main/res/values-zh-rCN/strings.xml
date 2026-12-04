@@ -816,4 +816,5 @@
     <string name="theme_accent_remove">移除这个颜色</string>
     <string name="theme_accent_reset">清除添加的颜色</string>
     <string name="liquid_glass_unsupported">这台设备低于 Android 12，底栏只会画半透明颜色，没有真正的模糊。</string>
+    <string name="policy_group_auto">自动选择</string>
 </resources>

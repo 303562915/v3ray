@@ -818,4 +818,5 @@
     <string name="theme_accent_remove">এই রঙ সরান</string>
     <string name="theme_accent_reset">যোগ করা রঙ মুছুন</string>
     <string name="liquid_glass_unsupported">এই ডিভাইসটি Android 12-এর চেয়ে পুরনো, তাই বারটি সত্যিকারের ব্লারের বদলে আধা-স্বচ্ছ রং আঁকে।</string>
+    <string name="policy_group_auto">Auto select</string>
 </resources>

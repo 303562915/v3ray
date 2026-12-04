@@ -563,12 +563,55 @@ class MainViewModel(
                 delay(32)
                 initAssets()
                 syncSubscriptions()
+                if (ensureBuiltinPolicyGroups()) {
+                    setupGroupTab(forceRefresh = true)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 LogUtil.e(AppConfig.TAG, "Main background initialization failed", error)
             }
         }
+    }
+
+    /**
+     * Seats the reference client's built-in groups: one auto-select group over every server, plus
+     * one least-ping group per region preset. Seeding is idempotent and only fills what is missing,
+     * so a deleted built-in group comes back on the next launch instead of leaving the node page
+     * without a region switch.
+     */
+    private fun ensureBuiltinPolicyGroups(): Boolean {
+        var seeded = false
+        try {
+            val policyGroups = MmkvManager.decodeAllServerList()
+                .mapNotNull { guid -> MmkvManager.decodeServerConfig(guid) }
+                .filter { it.configType == EConfigType.POLICYGROUP }
+
+            CountryPreset.entries.forEach { preset ->
+                if (policyGroups.none { it.policyGroupFilter == preset.filter }) {
+                    ensureCountryPolicyGroup(preset, getString(preset.labelRes))
+                    seeded = true
+                }
+            }
+
+            val hasAutoSelect = policyGroups.any {
+                it.policyGroupFilter.isNullOrBlank() && it.policyGroupSubscriptionId.isNullOrBlank()
+            }
+            if (!hasAutoSelect) {
+                val profile = ProfileItem.create(EConfigType.POLICYGROUP).apply {
+                    remarks = getString(R.string.policy_group_auto)
+                    policyGroupFilter = null
+                    policyGroupType = defaultPolicyGroupTypeIndex().toString()
+                    policyGroupTestOutbounds = true
+                    subscriptionId = getSelectedSubscriptionId()
+                }
+                MmkvManager.encodeServerConfig("", profile)
+                seeded = true
+            }
+        } catch (error: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to seed built-in policy groups", error)
+        }
+        return seeded
     }
 
     fun refreshUiSettings() {
