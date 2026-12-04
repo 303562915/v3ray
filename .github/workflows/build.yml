@@ -311,8 +311,11 @@ jobs:
 
       # Mirror of the dev build. A failure here is a warning, not a red run: GitHub stays
       # authoritative and the client falls back to it automatically.
+      #
+      # Tag builds stay out of the mirror: the stable channel downloads from the release assets
+      # only, so mirroring them would leave one unread 5-APK set behind per release.
       - name: Mirror to image bed
-        if: env.IMAGEBED_TOKEN != ''
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && env.IMAGEBED_TOKEN != '' }}
         run: |
           set -uo pipefail
           status=0
@@ -367,6 +370,42 @@ jobs:
           if [ "$status" != "0" ]; then
             echo "::warning::image bed mirror incomplete; GitHub remains the authoritative source"
           fi
+
+      # The image bed has no anonymous listing API, so old objects cannot be enumerated: they are
+      # deleted by the name this workflow itself gave them, `v3ray_<versionName>_<abi>.apk`. Every
+      # dev build keeps only its own set and sweeps the previous few run numbers, so the mirror
+      # never accumulates the ~30 MB per APK that a run number change would otherwise leave there.
+      # The delete endpoint is idempotent (`existed:false`), so a run that never mirrored is fine.
+      - name: Prune old image bed builds
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && env.IMAGEBED_TOKEN != '' }}
+        run: |
+          set -uo pipefail
+          base="${VERSION_NAME%.*}"
+          keep="${VERSION_NAME}"
+          abis="arm64-v8a armeabi-v7a x86_64 x86 universal"
+          pruned=0
+          for offset in 1 2 3 4 5 6; do
+            run=$(( GITHUB_RUN_NUMBER - offset ))
+            [ "$run" -le 0 ] && continue
+            for abi in $abis; do
+              id="${IMAGEBED_ROOT}/v3ray_${base}.${run}_${abi}.apk"
+              [ "$id" = "${IMAGEBED_ROOT}/v3ray_${keep}_${abi}.apk" ] && continue
+              response=$(curl -sS --max-time 60 -X POST "${IMAGEBED_BASE}/api/delete" \
+                -F "uid=${IMAGEBED_TOKEN}" -F "id=${id}" || true)
+              case "$response" in
+                *'"existed":true'*)
+                  pruned=$(( pruned + 1 ))
+                  ;;
+                *'"code":0'*)
+                  : # already gone
+                  ;;
+                *)
+                  echo "::warning::image bed prune failed for ${id}: ${response:0:200}"
+                  ;;
+              esac
+            done
+          done
+          echo "pruned ${pruned} old image bed object(s); kept ${keep}"
 
       # Publishes the download page and the manifest that the app reads. Runs for branch builds
       # and manual dispatches; tag builds keep their own release page.
