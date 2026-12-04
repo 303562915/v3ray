@@ -49,6 +49,7 @@ internal fun GroupServersSheet(
     state: ServerGroupUiState,
     selectedGuid: String?,
     isTesting: Boolean,
+    canTest: Boolean,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
     onToggleTest: () -> Unit,
@@ -86,14 +87,27 @@ internal fun GroupServersSheet(
                         maxLines = 1
                     )
                 }
-                IconButton(onClick = onToggleTest) {
+                IconButton(onClick = onToggleTest, enabled = canTest) {
                     Icon(
                         painter = painterResource(R.drawable.ic_stopwatch_24dp),
                         contentDescription = stringResource(R.string.dashboard_test_all),
-                        tint = if (isTesting) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = when {
+                            isTesting -> MaterialTheme.colorScheme.primary
+                            canTest -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        }
                     )
                 }
+            }
+            // The rows are the node page's own flow, so a search left on that page still filters
+            // them. Saying so is cheaper than a second unfiltered copy of every group in memory.
+            if (state.isFiltered) {
+                Text(
+                    text = stringResource(R.string.dashboard_group_sheet_filtered),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                )
             }
             if (state.rows.isEmpty()) {
                 Text(

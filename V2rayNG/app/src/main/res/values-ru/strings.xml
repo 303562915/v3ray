@@ -228,6 +228,7 @@
     <string name="dashboard_groups_all">Все группы</string>
     <string name="dashboard_group_nodes">%1$d узлов</string>
     <string name="dashboard_group_sheet_empty">Пока нет узлов</string>
+    <string name="dashboard_group_sheet_filtered">Отфильтровано по текущему поиску</string>
     <string name="dashboard_group_unit">групп</string>
     <string name="dashboard_profile_refresh">Обновить профиль</string>
     <string name="dashboard_updated_at">Обновлено %1$s назад</string>

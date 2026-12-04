@@ -256,13 +256,18 @@ internal fun DashboardScreen(
 
     val sheetId = sheetGroupId
     if (sheetId != null) {
-        val groupState by serversOfGroup(sheetId).collectAsStateWithLifecycle()
+        // The view model hands out a fresh wrapper per call, so the flow is pinned to the group id;
+        // otherwise every recomposition (each test tick) would restart the collection.
+        val groupFlow = remember(sheetId) { serversOfGroup(sheetId) }
+        val groupState by groupFlow.collectAsStateWithLifecycle()
         LaunchedEffect(sheetId) { onEnsureGroup(sheetId) }
         GroupServersSheet(
             groupName = groups.firstOrNull { it.id == sheetId }?.remarks.orEmpty(),
             state = groupState,
             selectedGuid = selectedGuid,
             isTesting = status is MainStatus.Testing,
+            // Nothing to test while the rows are still loading, and a test with no rows is silent.
+            canTest = groupState.rows.isNotEmpty(),
             onDismiss = { sheetGroupId = null },
             onSelect = { guid ->
                 onAction(MainAction.SelectServer(guid))

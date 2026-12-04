@@ -228,6 +228,7 @@
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 個節點</string>
     <string name="dashboard_group_sheet_empty">暫無節點</string>
+    <string name="dashboard_group_sheet_filtered">已按目前搜尋詞過濾</string>
     <string name="dashboard_group_unit">個</string>
     <string name="dashboard_profile_refresh">重新整理設定</string>
     <string name="dashboard_updated_at">更新於 %1$s 前</string>

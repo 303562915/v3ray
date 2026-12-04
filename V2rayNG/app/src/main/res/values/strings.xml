@@ -228,6 +228,7 @@
     <string name="dashboard_groups_all">All groups</string>
     <string name="dashboard_group_nodes">%1$d nodes</string>
     <string name="dashboard_group_sheet_empty">No nodes yet</string>
+    <string name="dashboard_group_sheet_filtered">Filtered by the current search</string>
     <string name="dashboard_group_unit">groups</string>
     <string name="dashboard_profile_refresh">Refresh profile</string>
     <string name="dashboard_updated_at">Updated %1$s ago</string>

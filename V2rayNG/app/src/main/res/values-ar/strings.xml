@@ -228,6 +228,7 @@
     <string name="dashboard_groups_all">كل المجموعات</string>
     <string name="dashboard_group_nodes">%1$d عقدة</string>
     <string name="dashboard_group_sheet_empty">لا توجد عقد بعد</string>
+    <string name="dashboard_group_sheet_filtered">تمت التصفية حسب البحث الحالي</string>
     <string name="dashboard_group_unit">مجموعات</string>
     <string name="dashboard_profile_refresh">تحديث الملف</string>
     <string name="dashboard_updated_at">تم التحديث قبل %1$s</string>

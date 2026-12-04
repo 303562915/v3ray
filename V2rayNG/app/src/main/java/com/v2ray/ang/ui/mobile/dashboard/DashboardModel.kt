@@ -54,6 +54,10 @@ internal object DashboardLayoutStore {
     /** The previous key; read once so this bump never rewrites a personalised page. */
     private const val PREF_DASHBOARD_LAYOUT_V2 = "pref_dashboard_layout_v2"
 
+    /** The order v2 shipped. An install still on it has not arranged anything, so it may upgrade. */
+    private val LEGACY_DEFAULT_ORDER =
+        listOf(DashboardCard.Status, DashboardCard.Memory, DashboardCard.Quick)
+
     fun load(): List<DashboardCard> {
         val current = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT)
         if (!current.isNullOrBlank()) {
@@ -61,7 +65,11 @@ internal object DashboardLayoutStore {
         }
         val previous = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT_V2)
         if (!previous.isNullOrBlank()) {
-            return withRequired(decode(previous)).also { save(it) }
+            val decoded = withRequired(decode(previous))
+            // Saving happens on every load, so the v2 key always exists — comparing it with the v2
+            // default is what separates "never touched it" from "arranged my own page".
+            val upgraded = if (decoded == LEGACY_DEFAULT_ORDER) DashboardCard.DEFAULT_ORDER else decoded
+            return withRequired(upgraded).also { save(it) }
         }
         return withRequired(migrateLegacy() ?: DashboardCard.DEFAULT_ORDER).also { save(it) }
     }

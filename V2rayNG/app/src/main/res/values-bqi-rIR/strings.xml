@@ -228,6 +228,7 @@
     <string name="dashboard_groups_all">همه گروپ‌ها</string>
     <string name="dashboard_group_nodes">%1$d گره</string>
     <string name="dashboard_group_sheet_empty">هنی گره ناره</string>
+    <string name="dashboard_group_sheet_filtered">بر پایه جستار کنونی فیلتر بیه</string>
     <string name="dashboard_group_unit">گروه</string>
     <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>
     <string name="dashboard_updated_at">%1$s پیش به‌روز شد</string>

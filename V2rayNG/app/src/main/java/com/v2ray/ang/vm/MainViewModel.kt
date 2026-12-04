@@ -536,12 +536,13 @@ class MainViewModel(
 
     /**
      * Loads one group's rows for a reader that is not the node page — the home page's group sheet.
-     * The current group is left untouched, so opening the sheet never moves the selection on its
-     * own; only a tapped node does that.
+     * A group that already has rows (the node page's preload covers most of them) is left alone, so
+     * opening the sheet normally costs one read of an existing flow instead of another decode.
      */
     fun ensureGroupServers(groupId: String) {
         // A blank id is the "all groups" entry, so only an id the group list does not know is refused.
         if (_uiState.value.groups.none { it.id == groupId }) return
+        if (mutableServerGroupState(groupId).value.servers.isNotEmpty()) return
         viewModelScope.launch(ioDispatcher) {
             try {
                 updateGroupUi(groupId, loadGroup(groupId))
