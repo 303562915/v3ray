@@ -187,7 +187,8 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun startV2Ray() {
-        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
+        // 没有当前出口时自动落到策略组（或第一个可用节点），不再要求先手点一行。
+        if (mainViewModel.ensureSelectionForConnect().isNullOrEmpty()) {
             toast(R.string.title_file_chooser)
             return
         }

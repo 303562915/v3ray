@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.BUILTIN_OUTBOUND_TAGS
 import com.v2ray.ang.AppConfig.TAG_PROXY
 import com.v2ray.ang.R
@@ -95,7 +96,11 @@ class ServerGroupActivity : BaseComponentActivity() {
 
         initialRemarks = config?.remarks ?: ""
         initialFilter = config?.policyGroupFilter ?: ""
-        initialType = config?.policyGroupType?.toIntOrNull() ?: 0
+        initialType = config?.policyGroupType?.toIntOrNull()
+            ?: MmkvManager.decodeSettingsString(AppConfig.PREF_POLICY_GROUP_DEFAULT_TYPE)
+                ?.toIntOrNull()
+                ?.takeIf { it in BalancerStrategyType.entries.indices }
+            ?: BalancerStrategyType.LEAST_PING.policyGroupTypeIndex
         initialTestOutbounds = config == null || config.policyGroupTestOutbounds != false ||
                 !BalancerStrategyType.from(config.policyGroupType).supportsObservatory
         initialFallbackTag = config?.policyGroupFallbackTag.orEmpty()

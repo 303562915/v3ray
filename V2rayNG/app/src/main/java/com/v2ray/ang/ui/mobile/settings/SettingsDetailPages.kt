@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.R
+import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
@@ -506,6 +507,27 @@ fun FragmentSettingsPage() {
         keyboardNumber = true,
         onValueChanged = { fragmentMaxSplit = it }
     )
+}
+
+/**
+ * 策略组检测：新建策略组默认用哪种负载策略，以及内核多久探测一轮、按多久超时判定。
+ */
+@Composable
+fun PolicyGroupDetectionPage(viewModel: SettingsViewModel) {
+    var policyGroupDefaultType by rememberMmkvString(
+        AppConfig.PREF_POLICY_GROUP_DEFAULT_TYPE,
+        BalancerStrategyType.LEAST_PING.policyGroupTypeIndex.toString()
+    )
+    val policyGroupTypeEntries = stringArrayResource(R.array.policy_group_type).toList()
+    SettingsListItem(
+        title = stringResource(R.string.title_policy_group_type),
+        entries = policyGroupTypeEntries,
+        values = policyGroupTypeEntries.indices.map(Int::toString),
+        selectedValue = policyGroupDefaultType,
+        onSelected = { policyGroupDefaultType = it },
+        divider = true,
+    )
+    ObservatorySettingsPage(viewModel = viewModel)
 }
 
 @Composable
@@ -1340,7 +1362,11 @@ fun AdvancedSettingsPage(
         onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
     )
 
-    // MUX、分片、观测器和高级内核：调一次就不碰的东西收在一次展开里，上面只留真正会改的那几项。
+    // 策略组的「多久探测一轮、怎么选节点」直接摆在页面上：自动切换全靠它，埋进折叠区等于没有。
+    PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
+    PolicyGroupDetectionPage(viewModel = viewModel)
+
+    // MUX、分片和高级内核：调一次就不碰的东西收在一次展开里，上面只留真正会改的那几项。
     SettingsMenuItem(
         icon = painterResource(R.drawable.ic_expand_more_24dp),
         title = stringResource(R.string.title_rare_settings),
@@ -1357,9 +1383,6 @@ fun AdvancedSettingsPage(
 
             PreferenceGroupHeader(title = stringResource(R.string.title_fragment_settings))
             FragmentSettingsPage()
-
-            PreferenceGroupHeader(title = stringResource(R.string.title_observatory_settings))
-            ObservatorySettingsPage(viewModel = viewModel)
 
             PreferenceGroupHeader(title = stringResource(R.string.title_advanced))
             AdvancedCoreSettingsPage(

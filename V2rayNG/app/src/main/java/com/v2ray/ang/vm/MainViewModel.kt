@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
@@ -77,6 +78,43 @@ internal fun locateProfileGroupId(subscriptionId: String, groups: List<GroupMapI
     // A blank ID in an imported profile means Default; a blank UI group ID means All.
     val groupId = subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
     return groupId.takeIf { id -> groups.any { it.id == id } }
+}
+
+/**
+ * 按下开关时当前出口必须有一个；选不到就要把策略组提到前面来。
+ *
+ * 策略组本身就是「自动选节点」的入口，优先把它作为当前出口；一个成员的过滤器都命中不了时
+ * 才退回第一个可用单节点。返回 null 表示确实没有可连的东西。
+ */
+internal fun pickDefaultSelectionGuid(profiles: List<Pair<String, ProfileItem>>): String? {
+    val usableNodes = profiles.map { it.second }.filter(::isUsableNode)
+    // 策略组优先：手挑一个普通节点会绕过策略组，自动切换就白做了。
+    profiles.firstOrNull { (_, profile) ->
+        profile.configType == EConfigType.POLICYGROUP && policyGroupHasMember(profile, usableNodes)
+    }?.let { return it.first }
+    return profiles.firstOrNull { (_, profile) -> isUsableNode(profile) }?.first
+}
+
+/** 能生成出站的最小条件，与 CoreConfigContextBuilder 过滤策略组成员时保持一致。 */
+private fun isUsableNode(profile: ProfileItem): Boolean =
+    !profile.configType.isComplexType() &&
+        profile.server.isNotNullEmpty() &&
+        (Utils.isPureIpAddress(profile.server!!) || Utils.isValidUrl(profile.server!!))
+
+/** 策略组的正则过滤器能否命中至少一个成员，用的是内核生成配置时的同一套匹配。 */
+private fun policyGroupHasMember(group: ProfileItem, nodes: List<ProfileItem>): Boolean {
+    if (nodes.isEmpty()) return false
+    val filter = group.policyGroupFilter
+    if (filter.isNullOrBlank()) return true
+    val regex = try {
+        Regex(filter)
+    } catch (_: PatternSyntaxException) {
+        null
+    }
+    return nodes.any { node ->
+        if (regex != null) regex.containsMatchIn(node.remarks)
+        else node.remarks.contains(filter)
+    }
 }
 
 private fun applyTestDelayResults(
@@ -774,11 +812,15 @@ class MainViewModel(
             }
             updateSelectedGuid(guid)
             setupGroupTab(forceRefresh = true)
+            // 已连接时点一下地区 chip 就要立刻切过去，不必再去节点列表手点一行。
+            if (uiState.value.isRunning) {
+                LauncherManager.restartService(app)
+            }
         }
     }
 
     /**
-     * Returns the GUID of the least-ping policy group filtering [preset], creating it in the
+     * Returns the GUID of the policy group filtering [preset], creating it in the
      * selected group when it does not exist yet.
      */
     private fun ensureCountryPolicyGroup(preset: CountryPreset, remarks: String): String? {
@@ -791,12 +833,42 @@ class MainViewModel(
         val profile = ProfileItem.create(EConfigType.POLICYGROUP).apply {
             this.remarks = remarks
             policyGroupFilter = preset.filter
-            policyGroupType = BalancerStrategyType.LEAST_PING.policyGroupTypeIndex.toString()
+            policyGroupType = defaultPolicyGroupTypeIndex().toString()
             policyGroupTestOutbounds = true
             subscriptionId = getSelectedSubscriptionId()
         }
         return MmkvManager.encodeServerConfig("", profile)
     }
+
+    /** 新建策略组的默认负载策略：读设置页的偏好，越界或未设置则退回 leastPing。 */
+    private fun defaultPolicyGroupTypeIndex(): Int =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_POLICY_GROUP_DEFAULT_TYPE)
+            ?.toIntOrNull()
+            ?.takeIf { it in BalancerStrategyType.entries.indices }
+            ?: BalancerStrategyType.LEAST_PING.policyGroupTypeIndex
+
+    /**
+     * 保证按下开关时一定有一个可用的当前出口。
+     *
+     * 策略组本身就是「自动选节点」的入口，优先把它作为当前出口；一个策略组都不可用时才退回
+     * 第一个可用节点。返回 null 表示确实没有可连的东西。已选中且配置可解析时不做任何改动。
+     */
+    fun ensureSelectionForConnect(): String? {
+        val current = getSelectServer()
+        if (!current.isNullOrBlank() && MmkvManager.decodeServerConfig(current) != null) {
+            return current
+        }
+        val guid = pickDefaultSelection() ?: return null
+        updateSelectedGuid(guid)
+        return guid
+    }
+
+    private fun pickDefaultSelection(): String? =
+        pickDefaultSelectionGuid(
+            MmkvManager.decodeAllServerList().mapNotNull { guid ->
+                MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+            }
+        )
 
     // ---------- Business actions (coroutine-based) ----------
     private fun importClipboardAsync() {

@@ -21,6 +21,8 @@ object SettingsChangeManager {
         AppConfig.PREF_UI_MODE_NIGHT,
         AppConfig.PREF_DYNAMIC_COLOR,
         AppConfig.PREF_IS_BOOTED,
+        // 只决定新建策略组时预填哪种负载策略，不改变已生成的运行时配置。
+        AppConfig.PREF_POLICY_GROUP_DEFAULT_TYPE,
     )
 
     /**
