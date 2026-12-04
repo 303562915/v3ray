@@ -83,7 +83,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
             toastError(R.string.toast_invalid_url)
             return
         }
-        if (_downloadState.value.isDownloading) return
+        if (_downloadState.value.isBusy) return
 
         viewModelScope.launch {
             _downloadState.value = UpdateDownloadState(isDownloading = true, source = result.source)
@@ -125,13 +125,22 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                 source = result.source,
                 stage = UpdateInstallStage.PREPARING,
             )
-            val installResult = AppUpdateManager.install(app, apkFile) { stage, percent ->
-                _downloadState.value = _downloadState.value.copy(stage = stage, stagePercent = percent)
+            val installResult = try {
+                AppUpdateManager.install(app, apkFile) { stage, percent ->
+                    _downloadState.value =
+                        _downloadState.value.copy(stage = stage, stagePercent = percent)
+                    // The system installer is a screen of its own: once it opens, this
+                    // dialog has nothing left to say and steps aside instead of sitting
+                    // under it.
+                    if (stage == UpdateInstallStage.SYSTEM) _showUpdateDialog.value = false
+                }
+            } finally {
+                // Whatever happened, the dialog must not be left locked on a finished stage.
+                _downloadState.value = _downloadState.value.copy(
+                    stage = null,
+                    stagePercent = UpdateInstallStage.PROGRESS_UNKNOWN,
+                )
             }
-            _downloadState.value = _downloadState.value.copy(
-                stage = null,
-                stagePercent = UpdateInstallStage.PROGRESS_UNKNOWN,
-            )
             _showUpdateDialog.value = false
             if (installResult.detail.isNotBlank()) {
                 LogUtil.w(AppConfig.TAG, "更新安装：${installResult.outcome}\n${installResult.detail}")

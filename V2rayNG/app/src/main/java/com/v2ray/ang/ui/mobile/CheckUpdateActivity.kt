@@ -111,10 +111,16 @@ fun CheckUpdateScreen(
                         } else {
                             downloadState.stagePercent
                         }
-                        LinearProgressIndicator(
-                            progress = { if (known >= 0) known / 100f else 0f },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (known >= 0) {
+                            LinearProgressIndicator(
+                                progress = { known / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            // A stage that cannot count its steps gets an indeterminate bar:
+                            // a bar frozen at 0% through the longest step reads as "stuck".
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         Text(
                             text = if (downloadState.isDownloading) {
                                 stringResource(R.string.update_downloading, downloadState.progressPercent)
@@ -191,7 +197,12 @@ private fun installStageText(stage: UpdateInstallStage?, percent: Int): String =
     UpdateInstallStage.PUSHING ->
         stringResource(R.string.install_stage_pushing, percent.coerceIn(0, 100))
 
-    UpdateInstallStage.INSTALLING -> stringResource(R.string.install_stage_installing)
+    UpdateInstallStage.INSTALLING,
+    UpdateInstallStage.SYSTEM -> stringResource(R.string.install_stage_installing)
+
     UpdateInstallStage.ROOT -> stringResource(R.string.install_stage_root)
+
+    // Preparing and staging are the same wait from the user's side: bytes are being put in
+    // place for the installer.
     else -> stringResource(R.string.install_stage_staging)
 }

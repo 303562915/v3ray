@@ -483,6 +483,9 @@ object ShizukuInstaller {
         run(context, "rm -f '$TMP_BASE.b64' '$TMP_BASE.apk'")
         val buffer = ByteArray(CHUNK_BYTES)
         var sent = 0L
+        // Cached and floored: a length that cannot be read must not turn the progress line
+        // into a division by zero, which `attempt` would report as a channel error.
+        val total = file.length().coerceAtLeast(1L)
         file.inputStream().use { input ->
             while (true) {
                 var filled = 0
@@ -493,11 +496,11 @@ object ShizukuInstaller {
                 }
                 if (filled == 0) break
                 val chunk = Base64.encodeToString(buffer, 0, filled, Base64.NO_WRAP)
+                sent += filled
                 onStage(
                     UpdateInstallStage.PUSHING,
-                    ((sent * 100L) / file.length()).toInt().coerceIn(0, 100)
+                    ((sent * 100L) / total).toInt().coerceIn(0, 100)
                 )
-                sent += filled
                 val pushed = run(context, "printf %s '$chunk' >> '$TMP_BASE.b64'")
                 if (pushed.exitCode != 0) {
                     run(context, "rm -f '$TMP_BASE.b64'")
