@@ -35,9 +35,12 @@ object NodeFilter {
      * `下次重置`, because airports also name working servers "HK 大流量" / "Traffic 美国" / "Reset 01".
      */
     private val DEFAULT_RULES: List<NodeFilterRule> = listOf(
-        NodeFilterRule("流量与用量", """(?i)剩余|剩餘|已用|套餐|流量\s*[:：]|traffic\s*[:：]|remaining"""),
+        NodeFilterRule(
+            "流量与用量",
+            """(?i)剩余|剩餘|已用|可用流量|套餐|流量\s*(?:[:：]|[\d.]+)|traffic\s*(?:[:：]|[\d.]+)|remaining"""
+        ),
         NodeFilterRule("到期时间", """(?i)到期|过期|過期|有效期|expir"""),
-        NodeFilterRule("重置", """(?i)距离下次重置|下次重置|(重置|reset)\s*[:：]"""),
+        NodeFilterRule("重置", """(?i)距离下次重置|下次重置|重置时间|(重置|reset)\s*[:：]"""),
         NodeFilterRule("官网与公告", """(?i)官网|官網|网址|網址|域名|公告|website"""),
         NodeFilterRule("订阅提醒", """(?i)群组|群組|频道|頻道|订阅|客服|telegram\s*[:：]|(?<![a-z])tg(?![a-z])\s*[:：]"""),
         NodeFilterRule(

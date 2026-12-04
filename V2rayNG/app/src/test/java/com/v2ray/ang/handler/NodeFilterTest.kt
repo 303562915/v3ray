@@ -195,6 +195,11 @@ class NodeFilterTest {
         "邀请好友得 10 GB",
         "客户端下载地址",
         "续费后请重新获取订阅",
+        // Traffic copy without a colon is still a notice; the digits give it away.
+        "流量 10 GB / 100 GB",
+        "可用流量 50 GB",
+        "Traffic 10GB",
+        "重置时间 2026-01-01",
     )
 
     private val servers = listOf(
@@ -218,6 +223,10 @@ class NodeFilterTest {
         "TG 专线 日本",
         "德国 法兰克福 01",
         "澳大利亚 悉尼 IEPL",
+        // `可用流量` is a phrase, not the bare word: a node called "可用节点" survives.
+        "可用节点 01",
+        "大流量专线",
+        "流量包 01",
     )
 
     companion object {

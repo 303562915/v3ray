@@ -279,7 +279,7 @@ object AngConfigManager {
             }
             val skippedCount = parsedConfigs.size - allConfigs.size
             if (skippedCount > 0) {
-                LogUtil.i(AppConfig.TAG, "Skipped $skippedCount node-filter entries")
+                LogUtil.i(AppConfig.TAG, "Skipped $skippedCount node-filter entries for $subid")
             }
 
             if (allConfigs.isNotEmpty()) {

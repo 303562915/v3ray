@@ -1045,8 +1045,9 @@ object MmkvManager {
         val stored = decodeSettingsString(PREF_NODE_FILTER_RULES, "")?.takeIf { it.isNotBlank() }
         if (stored != null) {
             // A broken or hand-edited JSON falls back to the shipped rules; it never widens what gets deleted.
-            val rules = JsonUtil.fromJsonSafe(stored, Array<StoredNodeFilterRule>::class.java)
-                ?.mapNotNull { it.toRule() }
+            // The element type is nullable: a stored `[null]` must be dropped, not turned into a crash.
+            val rules = JsonUtil.fromJsonSafe(stored, Array<StoredNodeFilterRule?>::class.java)
+                ?.mapNotNull { it?.toRule() }
             return rules ?: NodeFilter.defaultRules()
         }
 
