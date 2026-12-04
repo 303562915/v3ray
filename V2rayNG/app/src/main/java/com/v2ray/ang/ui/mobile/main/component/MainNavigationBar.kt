@@ -227,6 +227,13 @@ fun MainNavigationBar(
     modifier: Modifier = Modifier,
     /** A second tap on the destination that is already current: pages scroll back to the top. */
     onTabReselected: (MainTab) -> Unit = {},
+    /**
+     * Whether a press can land on the dock. The host slides it out of the window on scroll, which
+     * alone is enough on paper — nothing outside the window is hit tested — but the slide takes a
+     * couple of hundred milliseconds, and a tap meant for the page must not be eaten while the dock
+     * is on its way out or back. False takes the dock out of both touch and accessibility.
+     */
+    interactive: Boolean = true,
 ) {
     val isDarkTheme = LocalDarkTheme.current
     val colors = MaterialTheme.colorScheme
@@ -354,7 +361,17 @@ fun MainNavigationBar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(layout, tabs.size) {
+                        .pointerInput(layout, tabs.size, interactive) {
+                            if (!interactive) {
+                                // A press cut short by the dock leaving leaves its swell and lift
+                                // behind; clear them so the dock comes back at rest.
+                                pressedIndex = null
+                                swell.snapTo(0f)
+                                lift.snapTo(0f)
+                                // A dock that is sliding away answers nothing: the press belongs to
+                                // the page underneath it.
+                                return@pointerInput
+                            }
                             val inner = NAV_PADDING.value * density.density
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -402,8 +419,10 @@ fun MainNavigationBar(
                                         if (moved != index) {
                                             index = moved
                                             pressedIndex = moved
+                                            // The reference dock ticks like a segmented control on
+                                            // every slot the finger crosses.
                                             haptics.performHapticFeedback(
-                                                HapticFeedbackType.TextHandleMove
+                                                HapticFeedbackType.SegmentTick
                                             )
                                         }
                                         change.consume()
@@ -450,6 +469,7 @@ fun MainNavigationBar(
                         lens = lens,
                         lift = lift,
                         lensColor = lensColor,
+                        interactive = interactive,
                         onSelect = { index ->
                             // The accessibility tap has no double tap behind it: landing on the
                             // current destination scrolls the page back to its top.
@@ -477,6 +497,7 @@ private fun DockContents(
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
     lensColor: Color,
+    interactive: Boolean,
     onSelect: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -542,6 +563,7 @@ private fun DockContents(
                     textStyle = labelTextStyle,
                     selected = index == selectedIndex,
                     tinted = index == tintedIndex,
+                    interactive = interactive,
                     onClick = { onSelect(index) },
                     modifier = Modifier
                         .weight(1f)
@@ -559,6 +581,7 @@ private fun BarEntry(
     textStyle: TextStyle,
     selected: Boolean,
     tinted: Boolean,
+    interactive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -572,9 +595,13 @@ private fun BarEntry(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.Tab
             this.selected = selected
-            onClick(label = label) {
-                onClick()
-                true
+            // A dock on its way out of the window answers no accessibility action either: the tap
+            // that put it away belongs to the page, not to a destination nobody can see.
+            if (interactive) {
+                onClick(label = label) {
+                    onClick()
+                    true
+                }
             }
         },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -589,6 +616,9 @@ private fun BarEntry(
         Spacer(modifier = Modifier.height(NAV_LABEL_GAP))
         Text(
             text = label,
+            // The same inset the scale in [DockContents] subtracts from the slot: a shrunk label is
+            // never measured against more room than it is drawn in.
+            modifier = Modifier.padding(horizontal = NAV_LABEL_INSET),
             color = color,
             style = textStyle,
             maxLines = 1,

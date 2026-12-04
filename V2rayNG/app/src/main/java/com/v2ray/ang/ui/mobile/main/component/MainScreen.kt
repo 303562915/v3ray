@@ -72,11 +72,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -180,14 +176,12 @@ fun MainScreen(
     // Height of the floating navigation bar, so the lists and the test button can scroll clear.
     var navBarHeightPx by remember { mutableIntStateOf(0) }
 
-    // The floating bars retreat while the user scrolls down and come back on the first upward
-    // scroll, so long node and settings lists get the full screen height.
-    var barsHidden by remember { mutableStateOf(false) }
+    // The floating bars retreat while the user reads further into a page and come back on the first
+    // scroll towards its start, so long node and settings lists get the full screen height. When
+    // that happens is the shared dock visibility's call; how the bars leave stays this screen's.
+    val (dock, dockConnection) = rememberDockVisibility()
+    val barsHidden = !dock.visible
     val density = LocalDensity.current
-    val hideThresholdPx = with(density) { BARS_HIDE_SCROLL_THRESHOLD.toPx() }
-    val scrollConnection = remember(hideThresholdPx) {
-        BarsHideOnScrollConnection(hideThresholdPx) { hidden -> barsHidden = hidden }
-    }
     // A retreating bar slides out by its own measured height, so no strip of glass is left hanging
     // at the edge. The constant is only the fallback for the frames before the bar reports a size.
     val navBarHeightDp = with(density) { navBarHeightPx.toDp() }
@@ -220,7 +214,7 @@ fun MainScreen(
     // A hidden bar must not stay away once the page changes: the top bar's settings shortcut is the
     // one way to switch tabs while the bars are off screen, and the new tab has to show its bar.
     LaunchedEffect(currentTab) {
-        barsHidden = false
+        dock.show()
         tabDetailOpen = false
     }
 
@@ -347,7 +341,7 @@ fun MainScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                .nestedScroll(scrollConnection)
+                .dockScroll(dockConnection)
         ) {
             // Every tab is captured when glass is on, so the bars refract whatever is behind them.
             Box(
@@ -512,6 +506,10 @@ fun MainScreen(
                 onTabSelected = { tab -> selectedTab = tab.ordinal },
                 backdrop = backdrop,
                 glassEnabled = glassActive,
+                // Sliding the bar out with a graphics layer keeps it in the hit test path, unlike
+                // AnimatedVisibility: a tap on the glass that is on its way down would still land
+                // on a destination. The bar takes itself out of touch and accessibility instead.
+                interactive = !barsHidden && !tabDetailOpen,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
@@ -567,55 +565,3 @@ fun MainScreen(
 
 /** Distance the floating bars slide down when they retreat. */
 private val BARS_HIDE_SHIFT = 140.dp
-
-/** Threshold the workspace's unicanta dock uses: 12 dp, so a small wobble never hides the bars. */
-private val BARS_HIDE_SCROLL_THRESHOLD = 12.dp
-
-/**
- * Hides the floating bars while the page scrolls further down and brings them back on the first
- * upward scroll — or the moment the page runs out of content to reveal, which is the common case on
- * a short screen: a settings list only travels a few dozen pixels before it ends.
- *
- * The accumulated distance resets whenever the scroll direction flips, so a small jitter never
- * toggles the bars.
- */
-private class BarsHideOnScrollConnection(
-    private val thresholdPx: Float,
-    private val onHiddenChange: (Boolean) -> Unit
-) : NestedScrollConnection {
-    private var accumulated = 0f
-    private var lastDirection = 0
-
-    override fun onPostScroll(
-        consumed: Offset,
-        available: Offset,
-        source: NestedScrollSource
-    ): Offset {
-        // A page that refuses the drag has nothing left to reveal: either it is already at its top,
-        // or — the case that used to strand the bars off screen — its content is short enough that
-        // it hit its end. Both mean the destinations should be reachable again.
-        if (available.y != 0f) {
-            accumulated = 0f
-            lastDirection = 0
-            onHiddenChange(false)
-        }
-        val dy = consumed.y
-        if (dy == 0f) return Offset.Zero
-        val direction = if (dy > 0f) 1 else -1
-        if (direction != lastDirection) {
-            accumulated = 0f
-            lastDirection = direction
-        }
-        accumulated += dy
-        // Forward travel (the page moving up, further into its list) is what hides the bars: the
-        // content is what the user is reading. Dragging back the other way brings them home.
-        if (direction > 0 && accumulated >= thresholdPx) {
-            onHiddenChange(true)
-            accumulated = 0f
-        } else if (direction < 0 && accumulated <= -thresholdPx) {
-            onHiddenChange(false)
-            accumulated = 0f
-        }
-        return Offset.Zero
-    }
-}
