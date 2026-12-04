@@ -2,7 +2,6 @@ package com.v2ray.ang.ui.mobile.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,11 +67,12 @@ internal data class DashboardCallbacks(
     val interactive: Boolean = true,
 )
 
-internal val CARD_SHAPE = RoundedCornerShape(28.dp)
-internal val CARD_PADDING_H = 18.dp
-internal val CARD_PADDING_V = 16.dp
+internal val CARD_SHAPE = RoundedCornerShape(DashboardMetrics.CARD_RADIUS.dp)
 
-/** Card shell: FlClash's rounded surface with a hairline edge, watermark icon in the corner. */
+/**
+ * Card shell, matching FlClash's mobile card: 34 dp corners, 20 × 18 padding, no border, content
+ * decides the height.
+ */
 @Composable
 internal fun DashboardCardShell(
     watermarkRes: Int? = null,
@@ -81,14 +81,9 @@ internal fun DashboardCardShell(
 ) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .clip(CARD_SHAPE)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(
-                width = 0.7.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                shape = CARD_SHAPE
-            )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         if (watermarkRes != null) {
@@ -104,8 +99,11 @@ internal fun DashboardCardShell(
         }
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = CARD_PADDING_H, vertical = CARD_PADDING_V),
+                .fillMaxWidth()
+                .padding(
+                    horizontal = DashboardMetrics.CARD_PADDING_H.dp,
+                    vertical = DashboardMetrics.CARD_PADDING_V.dp
+                ),
             content = content
         )
     }
@@ -122,9 +120,9 @@ private fun CardHeader(
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
@@ -149,12 +147,11 @@ private fun BigValue(text: String) {
 }
 
 @Composable
-private fun SmallValue(text: String, muted: Boolean = true) {
+private fun SmallValue(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
-        else MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -192,11 +189,11 @@ private fun SpeedSparkline(samples: List<Long>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean, sizeDp: Int = 64) {
+private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean) {
     val isDarkTheme = LocalDarkTheme.current
     Box(
         modifier = Modifier
-            .size(sizeDp.dp)
+            .size(72.dp)
             .clip(CircleShape)
             .background(
                 if (isRunning) colorFabActive
@@ -214,7 +211,7 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
                 if (isRunning) R.string.acc_stop else R.string.acc_start
             ),
             tint = Color.White,
-            modifier = Modifier.size((sizeDp * 0.42f).dp)
+            modifier = Modifier.size(30.dp)
         )
     }
 }
@@ -255,7 +252,7 @@ private fun QuickChip(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -278,7 +275,7 @@ private fun QuickChip(
     }
 }
 
-/** Draws one card at the height the model gave it. */
+/** Draws one card; every card sizes itself from its content like FlClash's mobile cards. */
 @Composable
 internal fun DashboardCardBody(
     card: DashboardCard,
@@ -311,7 +308,7 @@ private fun StartCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
             ),
             trailing = { DelayChip(delay = view.delayMillis, testing = view.testing) }
         )
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(14.dp))
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -326,7 +323,7 @@ private fun StartCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
                 text = if (view.isRunning) {
                     formatUptime(view.tick.uptimeMillis)
                 } else {
-                    stringResource(R.string.dashboard_no_profile)
+                    view.profileName.ifEmpty { stringResource(R.string.dashboard_no_profile) }
                 },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -334,7 +331,6 @@ private fun StartCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -349,7 +345,7 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
             title = stringResource(R.string.dashboard_current_node),
             trailing = { DelayChip(delay = view.delayMillis, testing = view.testing) }
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = view.profileName.ifEmpty { stringResource(R.string.dashboard_no_profile) },
             style = MaterialTheme.typography.titleMedium,
@@ -372,7 +368,7 @@ private fun SpeedCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
             iconRes = R.drawable.ic_promotion_24dp,
             title = stringResource(R.string.dashboard_speed_title)
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Column(modifier = Modifier.weight(1f)) {
                 BigValue(formatRate(view.tick.downBps))
@@ -380,12 +376,12 @@ private fun SpeedCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
                 SmallValue("↑ ${formatRate(view.tick.upBps)}")
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
         SpeedSparkline(
             samples = view.tick.speedHistory,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(48.dp)
         )
     }
 }
@@ -402,7 +398,7 @@ private fun TrafficCard(view: DashboardViewState) {
                 SmallValue(stringResource(R.string.dashboard_total_traffic, formatBytes(total)))
             }
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 SmallValue(stringResource(R.string.dashboard_download))
@@ -413,7 +409,7 @@ private fun TrafficCard(view: DashboardViewState) {
                 BigValue(formatBytes(view.tick.totalUp))
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -448,7 +444,7 @@ private fun ExitCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
             title = stringResource(R.string.dashboard_exit_title),
             trailing = { DelayChip(delay = view.delayMillis, testing = view.testing) }
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = view.country?.takeIf { it.isNotBlank() }
                 ?: stringResource(R.string.dashboard_no_country),
@@ -458,9 +454,7 @@ private fun ExitCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(2.dp))
-        SmallValue(
-            view.ipAddress?.takeIf { it.isNotBlank() } ?: if (view.testing) "…" else "—"
-        )
+        SmallValue(view.ipAddress?.takeIf { it.isNotBlank() } ?: if (view.testing) "…" else "—")
     }
 }
 
@@ -474,7 +468,7 @@ private fun IntranetCard(view: DashboardViewState) {
                 view.tick.intranetTransport?.let { transport -> SmallValue(transport) }
             }
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = view.tick.intranetIp ?: "—",
             style = MaterialTheme.typography.titleSmall,
@@ -494,7 +488,7 @@ private fun MemoryCard(view: DashboardViewState) {
             title = stringResource(R.string.dashboard_memory_title),
             trailing = { SmallValue(formatBytes(memory.processBytes)) }
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         SmallValue(
             stringResource(
                 R.string.dashboard_memory_usage,
@@ -502,7 +496,7 @@ private fun MemoryCard(view: DashboardViewState) {
                 formatBytes(memory.systemTotalBytes)
             )
         )
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -527,7 +521,7 @@ private fun QuickCard(callbacks: DashboardCallbacks) {
             iconRes = R.drawable.ic_flash_on_24dp,
             title = stringResource(R.string.dashboard_shortcuts)
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         val actions = listOf(
             Triple(R.drawable.ic_stopwatch_24dp, R.string.dashboard_test_current, callbacks.onTestCurrent),
             Triple(R.drawable.ic_refresh_24dp, R.string.dashboard_test_all, callbacks.onTestAll),

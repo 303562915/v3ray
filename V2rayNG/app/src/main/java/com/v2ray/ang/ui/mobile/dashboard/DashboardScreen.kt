@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,21 +16,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,11 +54,14 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * Home dashboard, arranged the way FlClash arranges its dashboard: one column of fixed-height
- * cards in a user-chosen order. Edit mode lets the user drag a card, remove it (the connection card
- * stays) and add cards back from a sheet; the order is stored and the first card opens every time.
+ * Home dashboard, arranged the way FlClash arranges its dashboard: one centred column (max 560 dp)
+ * of cards that size themselves from their content, 8 dp apart, in a user-chosen order.
  *
- * All the data comes from one 1 s tick ([rememberDashboardTick]) owned by this page.
+ * Edit mode follows FlClash's editor: long-press to drag a card, remove it with the corner badge
+ * (the start card stays), and add cards back from the list that appears at the bottom.
+ *
+ * All data comes from one 1 s tick ([rememberDashboardTick]) owned by this page; nothing here polls
+ * while the screen is not resumed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +77,6 @@ fun DashboardScreen(
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
     var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
-    var showAddSheet by remember { mutableStateOf(false) }
     val tick = rememberDashboardTick(isRunning)
 
     val profile = remember(selectedGuid) {
@@ -109,7 +110,7 @@ fun DashboardScreen(
         interactive = !editing,
     )
 
-    // A drag emits a new list on every frame; only the settled order reaches the settings store.
+    // A drag emits a new order on every frame; only the settled order reaches the settings store.
     LaunchedEffect(cards) {
         delay(LAYOUT_SAVE_DEBOUNCE_MS)
         DashboardLayoutStore.save(cards)
@@ -127,20 +128,8 @@ fun DashboardScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        stringResource(R.string.menu_home)
-                    )
-                },
+                title = { Text(stringResource(R.string.menu_home)) },
                 actions = {
-                    if (editing) {
-                        IconButton(onClick = { showAddSheet = true }) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_add_24dp),
-                                contentDescription = stringResource(R.string.dashboard_add_widget)
-                            )
-                        }
-                    }
                     TextButton(onClick = { editing = !editing }) {
                         Text(
                             stringResource(if (editing) R.string.acc_save else R.string.action_edit)
@@ -154,55 +143,60 @@ fun DashboardScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            state = listState,
+        BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(
-                start = DashboardMetrics.PAGE_PADDING_DP.dp,
-                end = DashboardMetrics.PAGE_PADDING_DP.dp,
-                top = 4.dp,
-                bottom = 16.dp + contentPaddingBottom
-            ),
-            verticalArrangement = Arrangement.spacedBy(DashboardMetrics.SPACING_DP.dp)
+                .padding(innerPadding)
         ) {
-            items(cards, key = { it.key }) { card ->
-                ReorderableItem(state = reorderState, key = card.key) { isDragging ->
-                    DashboardCardSlot(
-                        card = card,
-                        dragging = isDragging,
-                        editing = editing,
-                        view = view,
-                        callbacks = callbacks,
-                        onRemove = { cards = cards.filterNot { it == card } },
-                        dragHandle = reorderableDragHandle(),
-                    )
+            // FlClash centres the mobile column and caps it at 560 dp, so tablets get the same
+            // readable line length as a phone instead of a stretched card.
+            val side = maxOf(
+                DashboardMetrics.MIN_SIDE_PADDING,
+                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2
+            ).dp
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = DashboardMetrics.MAX_COLUMN_WIDTH.dp + side * 2)
+                    .align(Alignment.TopCenter),
+                contentPadding = PaddingValues(
+                    start = side,
+                    end = side,
+                    top = 4.dp,
+                    bottom = 16.dp + contentPaddingBottom
+                ),
+                verticalArrangement = Arrangement.spacedBy(DashboardMetrics.CARD_GAP.dp)
+            ) {
+                items(cards, key = { it.key }) { card ->
+                    ReorderableItem(state = reorderState, key = card.key) { isDragging ->
+                        EditableCard(
+                            card = card,
+                            dragging = isDragging,
+                            editing = editing,
+                            view = view,
+                            callbacks = callbacks,
+                            onRemove = { cards = cards.filterNot { it == card } },
+                            dragHandle = reorderableDragHandle(),
+                        )
+                    }
+                }
+                if (editing) {
+                    item(key = "add-section") {
+                        AddSection(
+                            available = DashboardCard.entries.filterNot { it in cards },
+                            onAdd = { cards = cards + it }
+                        )
+                    }
                 }
             }
         }
     }
-
-    if (showAddSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
-            onDismissRequest = { showAddSheet = false },
-            sheetState = sheetState
-        ) {
-            AddCardSheet(
-                placed = cards.toSet(),
-                onAdd = { card ->
-                    cards = cards + card
-                    showAddSheet = false
-                }
-            )
-        }
-    }
 }
 
-/** One card plus its edit-mode chrome: remove badge and the drag handle. */
+/** One card plus its edit-mode chrome: the drag handle and the corner remove badge. */
 @Composable
-private fun DashboardCardSlot(
+private fun EditableCard(
     card: DashboardCard,
     dragging: Boolean,
     editing: Boolean,
@@ -214,13 +208,11 @@ private fun DashboardCardSlot(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(card.heightDp.dp)
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
     ) {
         DashboardCardBody(card = card, view = view, callbacks = callbacks)
-        if (editing && card.deletable) {
-            // FlClash puts the remove badge on the card's top-start corner and blocks the rest.
+        if (editing && card.removable) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -242,36 +234,31 @@ private fun DashboardCardSlot(
     }
 }
 
+/** FlClash's editor ends with the cards that are not on the page yet, one add row each. */
 @Composable
-private fun AddCardSheet(
-    placed: Set<DashboardCard>,
-    onAdd: (DashboardCard) -> Unit,
-) {
-    val available = DashboardCard.entries.filterNot { it in placed }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
-    ) {
+private fun AddSection(available: List<DashboardCard>, onAdd: (DashboardCard) -> Unit) {
+    Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = stringResource(R.string.dashboard_add_widget),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 10.dp)
         )
-        Spacer(Modifier.height(8.dp))
         if (available.isEmpty()) {
             Text(
                 text = stringResource(R.string.dashboard_add_widget_empty),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
             )
         } else {
             available.forEach { card ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(CARD_SHAPE)
                         .clickable { onAdd(card) }
-                        .padding(vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -293,6 +280,7 @@ private fun AddCardSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.height(DashboardMetrics.CARD_GAP.dp))
             }
         }
     }
