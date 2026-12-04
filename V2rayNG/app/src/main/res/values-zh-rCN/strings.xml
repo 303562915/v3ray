@@ -559,6 +559,7 @@
         <item>跟随系统</item>
         <item>浅色</item>
         <item>深色</item>
+        <item>自动</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">绕过大陆 (Whitelist)</string>
@@ -737,4 +738,20 @@
     <string name="shizuku_state_missing">没装 Shizuku · 更新走系统安装器</string>
     <string name="shizuku_state_disabled">已关闭 · 更新走系统安装器</string>
     <string name="title_rare_settings">不常用设置</string>
+    <string name="settings_sub_notice_filter">订阅通知过滤</string>
+    <string name="settings_sub_notice_filter_summary">更新订阅时自动丢弃其实是通知的条目：剩余流量、到期时间、官网地址</string>
+    <string name="settings_sub_notice_filter_words">通知关键字</string>
+    <string name="settings_sub_notice_filter_words_none">未添加</string>
+    <string name="settings_sub_notice_filter_words_hint">额外关键字，用逗号或空格分隔</string>
+    <string name="settings_sub_notice_filter_words_tip">只按字面匹配，不会当成正则；填「必看」就会丢掉名字里带「必看」的条目</string>
+    <string name="settings_sub_notice_filter_words_reset">恢复默认</string>
+    <string name="nodes_page_settings">代理页设置</string>
+    <string name="nodes_view_tab">分组视图</string>
+    <string name="nodes_card_density">卡片密度</string>
+    <string name="nodes_density_loose">宽松</string>
+    <string name="nodes_density_standard">标准</string>
+    <string name="nodes_density_tight">紧凑</string>
+    <string name="nodes_sticky_header">分组头吸顶</string>
+    <string name="nodes_show_hidden">显示已隐藏节点</string>
+    <string name="nodes_hide_server">隐藏此节点</string>
 </resources>

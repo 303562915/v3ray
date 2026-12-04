@@ -561,6 +561,7 @@
         <item>সিস্টেম অনুসরণ করুন</item>
         <item>লাইট</item>
         <item>ডার্ক</item>
+        <item>স্বয়ংক্রিয়</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">চায়না হোয়াইটলিস্ট</string>
@@ -739,4 +740,20 @@
     <string name="shizuku_state_missing">Shizuku ইনস্টল নেই · সিস্টেম ইনস্টলার</string>
     <string name="shizuku_state_disabled">বন্ধ · সিস্টেম ইনস্টলার</string>
     <string name="title_rare_settings">কম ব্যবহৃত সেটিংস</string>
+    <string name="settings_sub_notice_filter">Subscription notice filter</string>
+    <string name="settings_sub_notice_filter_summary">Drops entries that are really account notices — remaining traffic, expiry date, website — when a subscription updates</string>
+    <string name="settings_sub_notice_filter_words">Notice keywords</string>
+    <string name="settings_sub_notice_filter_words_none">None added</string>
+    <string name="settings_sub_notice_filter_words_hint">Extra keywords, separated by commas or spaces</string>
+    <string name="settings_sub_notice_filter_words_tip">Matched literally, never as a regular expression: adding "must-read" also drops every entry whose name contains it</string>
+    <string name="settings_sub_notice_filter_words_reset">Reset</string>
+    <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_view_tab">Group tabs</string>
+    <string name="nodes_card_density">Card density</string>
+    <string name="nodes_density_loose">Loose</string>
+    <string name="nodes_density_standard">Standard</string>
+    <string name="nodes_density_tight">Compact</string>
+    <string name="nodes_sticky_header">Sticky group header</string>
+    <string name="nodes_show_hidden">Show hidden servers</string>
+    <string name="nodes_hide_server">Hide this server</string>
 </resources>

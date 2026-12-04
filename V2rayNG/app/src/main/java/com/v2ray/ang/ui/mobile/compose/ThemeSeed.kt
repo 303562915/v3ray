@@ -1,44 +1,99 @@
 package com.v2ray.ang.ui.mobile.compose
 
-import android.graphics.Color as AndroidColor
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import kotlin.math.abs
 
 /**
- * Accent seeds, in the order the theme page draws its swatches: the twelve the reference app
- * ships, same hues, same order.
+ * The accent palette the theme page draws, one swatch per index of the stored
+ * `PREF_THEME_SEED_COLOR`.
  *
- * Index 0 is FlClash's own `#007AFF` — the seed the built-in [FlPalette] was generated from — so a
- * fresh install draws exactly the stock scheme until someone picks another swatch.
+ * Index 0 is the built-in FlClash palette (`#007AFF`) and means "no accent chosen". Indices 1–7
+ * are the hues this app has always offered, kept byte for byte so an existing choice does not jump
+ * when the setting is upgraded; 8–11 finish the iOS set the reference project (unicanta) offers.
+ * Nothing here is recomputed at runtime.
  */
 val themeSeedSwatches: List<Long> = listOf(
-    0xFF007AFF, // blue — the built-in palette
-    0xFFF44336, // red
-    0xFFFF9800, // orange
-    0xFFFFC107, // amber
-    0xFFCDDC39, // lime
-    0xFF4CAF50, // green
+    0xFF007AFF, // built-in FlClash accent
+    0xFFCB30E0, // purple
+    0xFFFF2D55, // pink
+    0xFFFF383C, // red
+    0xFFFF8D28, // orange
+    0xFFFFCC00, // yellow
+    0xFF34C759, // green
+    0xFF8E8E93, // gray
     0xFF009688, // teal
-    0xFF00BCD4, // cyan
     0xFF3F51B5, // indigo
-    0xFF9C27B0, // purple
+    0xFF00BCD4, // cyan
     0xFF673AB7, // deep purple
-    0xFFE91E63, // pink
 )
 
 /** Default seed index; 0 means "use the built-in palette". */
 const val THEME_SEED_DEFAULT = 0
 
 /**
- * The seed behind each swatch index.
+ * The hour at which the `auto` night mode turns dark, and the one at which it turns light again.
  *
- * Index 0 keeps the built-in palette and never reaches [themedColorScheme]; the entry is here only
- * so this list lines up with [themeSeedSwatches] and a stored index always means the same colour.
+ * A clock rule rather than the system's sunset switch: many ROMs ship no sunset switch, and the
+ * ones that do follow the sun's position, which is not the same as "evening" for everybody.
  */
-val themeSeedPalette: List<Long> = themeSeedSwatches
+const val NIGHT_START_HOUR = 19
+const val NIGHT_END_HOUR = 7
+
+/** Whether an `auto` theme should be dark at [hour] (0–23). */
+fun isNightAt(hour: Int): Boolean = hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR
+
+/**
+ * [base] with its accent roles re-derived from [seed], the way the reference project does it: only
+ * the accent roles move, so the paper the app is printed on stays FlClash's whatever accent is
+ * chosen.
+ *
+ * The tones follow that project's relationship to its seed rather than Material's strict HCT
+ * ladder: a light-mode primary lands in the 34–52% lightness band (bright enough to read as the
+ * accent, dark enough for white ink on it), its container is the same hue washed out to near paper,
+ * and the dark side mirrors it with a raised primary and a sunken container.
+ */
+fun accentColorScheme(seed: Color, dark: Boolean): ColorScheme {
+    val base = if (dark) FlPalette.dark else FlPalette.light
+    val hsl = seed.toHsl()
+    // A near-grey seed has no hue to spread; floor the saturation so fills stay visible.
+    val hue = hsl.hue
+    val sat = hsl.saturation.coerceAtLeast(0.45f)
+    return if (!dark) {
+        val primary = hsl(hue, sat, hsl.lightness.coerceIn(0.34f, 0.52f))
+        base.copy(
+            primary = primary,
+            onPrimary = inkOn(primary),
+            primaryContainer = hsl(hue, sat * 0.55f, 0.88f),
+            onPrimaryContainer = hsl(hue, sat, 0.22f),
+            inversePrimary = hsl(hue, sat, 0.72f),
+            secondary = hsl(hue, sat * 0.42f, 0.36f),
+            onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = hsl(hue, sat * 0.55f, 0.82f),
+            onSecondaryContainer = hsl(hue, sat * 0.80f, 0.20f),
+            surfaceTint = primary
+        )
+    } else {
+        val primary = hsl(hue, sat, hsl.lightness.coerceIn(0.60f, 0.78f))
+        base.copy(
+            primary = primary,
+            onPrimary = inkOn(primary),
+            primaryContainer = hsl(hue, sat * 0.75f, 0.30f),
+            onPrimaryContainer = hsl(hue, sat * 0.60f, 0.90f),
+            inversePrimary = hsl(hue, sat, 0.44f),
+            secondary = hsl(hue, sat * 0.48f, 0.74f),
+            onSecondary = hsl(hue, sat, 0.16f),
+            secondaryContainer = hsl(hue, sat * 0.55f, 0.28f),
+            onSecondaryContainer = hsl(hue, sat * 0.50f, 0.84f),
+            surfaceTint = primary
+        )
+    }
+}
+
+/** Which ink reads on [fill]: near-black on the bright accents (amber, lime), white elsewhere. */
+private fun inkOn(fill: Color): Color =
+    if (fill.perceivedLuminance() > 0.45f) Color(0xFF16181D) else Color(0xFFFFFFFF)
 
 /** Perceived brightness of a colour, 0–1: which ink a fill can carry. */
 fun Color.perceivedLuminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
@@ -47,109 +102,38 @@ fun Color.perceivedLuminance(): Float = 0.299f * red + 0.587f * green + 0.114f *
 fun Color.hexLabel(): String =
     "#" + (toArgb() and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()
 
-private fun tone(hue: Float, saturation: Float, value: Float): Color {
-    val hsv = floatArrayOf(
-        ((hue % 360f) + 360f) % 360f,
-        saturation.coerceIn(0f, 1f),
-        value.coerceIn(0f, 1f),
-    )
-    return Color(AndroidColor.HSVToColor(hsv))
+/** A colour as hue (0–360°), saturation and lightness (both 0–1). */
+private data class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
+
+private fun Color.toHsl(): Hsl {
+    val max = maxOf(red, green, blue)
+    val min = minOf(red, green, blue)
+    val lightness = (max + min) / 2f
+    val delta = max - min
+    if (delta <= 0f) return Hsl(0f, 0f, lightness)
+    val saturation = if (lightness > 0.5f) delta / (2f - max - min) else delta / (max + min)
+    val hue = when (max) {
+        red -> (green - blue) / delta + if (green < blue) 6f else 0f
+        green -> (blue - red) / delta + 2f
+        else -> (red - green) / delta + 4f
+    } * 60f
+    return Hsl(hue, saturation, lightness)
 }
 
-private fun hueOf(color: Color): Float {
-    val hsv = FloatArray(3)
-    AndroidColor.colorToHSV(color.toArgb(), hsv)
-    return hsv[0]
-}
-
-/**
- * Build a Material 3 scheme from one accent colour.
- *
- * The tonal mapping is a compact approximation of HCT: containers stay low-saturation, text on
- * containers keeps enough contrast, and neutral surfaces stay neutral so lists stay readable.
- */
-fun themedColorScheme(
-    seed: Color,
-    dark: Boolean,
-    pureBlack: Boolean,
-): ColorScheme {
-    val hue = hueOf(seed)
-    val tertiaryHue = hue + 60f
-
-    return if (dark) {
-        val surface = if (pureBlack) Color(0xFF000000) else Color(0xFF1C1B1F)
-        darkColorScheme(
-            primary = tone(hue, 0.72f, 0.82f),
-            onPrimary = tone(hue, 0.62f, 0.16f),
-            primaryContainer = tone(hue, 0.62f, 0.34f),
-            onPrimaryContainer = tone(hue, 0.50f, 0.93f),
-            secondary = tone(hue, 0.42f, 0.74f),
-            onSecondary = tone(hue, 0.38f, 0.18f),
-            secondaryContainer = tone(hue, 0.38f, 0.30f),
-            onSecondaryContainer = tone(hue, 0.32f, 0.91f),
-            tertiary = tone(tertiaryHue, 0.44f, 0.74f),
-            onTertiary = tone(tertiaryHue, 0.40f, 0.16f),
-            tertiaryContainer = tone(tertiaryHue, 0.36f, 0.30f),
-            onTertiaryContainer = tone(tertiaryHue, 0.30f, 0.90f),
-            error = Color(0xFFFFB4AB),
-            onError = Color(0xFF690005),
-            errorContainer = Color(0xFF93000A),
-            onErrorContainer = Color(0xFFFFDAD6),
-            background = surface,
-            onBackground = Color(0xFFE6E1E5),
-            surface = surface,
-            onSurface = Color(0xFFE6E1E5),
-            surfaceVariant = Color(0xFF49454F),
-            onSurfaceVariant = Color(0xFFCAC4D0),
-            outline = Color(0xFF938F99),
-            outlineVariant = Color(0xFF49454F),
-            inverseSurface = Color(0xFFE6E1E5),
-            inverseOnSurface = Color(0xFF1C1B1F),
-            inversePrimary = tone(hue, 0.62f, 0.42f),
-            scrim = Color(0xFF000000),
-            surfaceTint = tone(hue, 0.72f, 0.82f),
-            surfaceContainerLowest = if (pureBlack) Color(0xFF000000) else Color(0xFF0F0F12),
-            surfaceContainerLow = if (pureBlack) Color(0xFF0A0A0C) else Color(0xFF1A191D),
-            surfaceContainer = if (pureBlack) Color(0xFF101013) else Color(0xFF1E1D21),
-            surfaceContainerHigh = if (pureBlack) Color(0xFF16161A) else Color(0xFF282729),
-            surfaceContainerHighest = if (pureBlack) Color(0xFF1E1E22) else Color(0xFF333234),
-        )
-    } else {
-        lightColorScheme(
-            primary = tone(hue, 0.78f, 0.58f),
-            onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = tone(hue, 0.30f, 0.92f),
-            onPrimaryContainer = tone(hue, 0.55f, 0.18f),
-            secondary = tone(hue, 0.40f, 0.48f),
-            onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = tone(hue, 0.26f, 0.92f),
-            onSecondaryContainer = tone(hue, 0.45f, 0.20f),
-            tertiary = tone(tertiaryHue, 0.40f, 0.46f),
-            onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = tone(tertiaryHue, 0.24f, 0.92f),
-            onTertiaryContainer = tone(tertiaryHue, 0.44f, 0.18f),
-            error = Color(0xFFBA1A1A),
-            onError = Color(0xFFFFFFFF),
-            errorContainer = Color(0xFFFFDAD6),
-            onErrorContainer = Color(0xFF410002),
-            background = Color(0xFFFFFFFF),
-            onBackground = Color(0xFF1C1B1F),
-            surface = Color(0xFFFFFFFF),
-            onSurface = Color(0xFF1C1B1F),
-            surfaceVariant = Color(0xFFE7E0EC),
-            onSurfaceVariant = Color(0xFF49454F),
-            outline = Color(0xFF79747E),
-            outlineVariant = Color(0xFFCAC4D0),
-            inverseSurface = Color(0xFF313033),
-            inverseOnSurface = Color(0xFFF4EFF4),
-            inversePrimary = tone(hue, 0.55f, 0.78f),
-            scrim = Color(0xFF000000),
-            surfaceTint = tone(hue, 0.78f, 0.58f),
-            surfaceContainerLowest = Color(0xFFFFFFFF),
-            surfaceContainerLow = Color(0xFFF7F7F9),
-            surfaceContainer = Color(0xFFF1F1F3),
-            surfaceContainerHigh = Color(0xFFEBEBEE),
-            surfaceContainerHighest = Color(0xFFE5E5E9),
-        )
+private fun hsl(hue: Float, saturation: Float, lightness: Float): Color {
+    val h = ((hue % 360f) + 360f) % 360f
+    val s = saturation.coerceIn(0f, 1f)
+    val l = lightness.coerceIn(0f, 1f)
+    val chroma = (1f - abs(2f * l - 1f)) * s
+    val second = chroma * (1f - abs((h / 60f) % 2f - 1f))
+    val (r, g, b) = when {
+        h < 60f -> Triple(chroma, second, 0f)
+        h < 120f -> Triple(second, chroma, 0f)
+        h < 180f -> Triple(0f, chroma, second)
+        h < 240f -> Triple(0f, second, chroma)
+        h < 300f -> Triple(second, 0f, chroma)
+        else -> Triple(chroma, 0f, second)
     }
+    val m = l - chroma / 2f
+    return Color(r + m, g + m, b + m)
 }

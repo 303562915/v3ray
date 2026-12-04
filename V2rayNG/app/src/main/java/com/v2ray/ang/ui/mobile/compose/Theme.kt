@@ -108,8 +108,11 @@ object ThemeManager {
 fun resolveDarkTheme(): Boolean {
     val mode by ThemeManager.themeMode.collectAsState()
     return when (mode) {
+        // 1 = light, 2 = dark, 3 = follow the clock (see [isNightAt]): the fourth choice the theme
+        // page offers, for people whose ROM has no working sunset switch.
         "1" -> false
         "2" -> true
+        "3" -> isNightAt(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
         else -> isSystemInDarkTheme()
     }
 }
@@ -130,8 +133,8 @@ fun AppTheme(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-        seedIndex in themeSeedPalette.indices && seedIndex != THEME_SEED_DEFAULT ->
-            themedColorScheme(Color(themeSeedPalette[seedIndex]), darkTheme, pureBlack)
+        seedIndex in themeSeedSwatches.indices && seedIndex != THEME_SEED_DEFAULT ->
+            accentColorScheme(Color(themeSeedSwatches[seedIndex]), darkTheme)
 
         darkTheme -> FlPalette.dark
         else -> FlPalette.light

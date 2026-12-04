@@ -548,6 +548,7 @@
         <item>Seguir o sistema</item>
         <item>Claro</item>
         <item>Escuro</item>
+        <item>Automático</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">Lista de permissões da China</string>
@@ -722,4 +723,20 @@
     <string name="shizuku_state_missing">Shizuku não instalado · instalador do sistema</string>
     <string name="shizuku_state_disabled">Desativado · instalador do sistema</string>
     <string name="title_rare_settings">Ajustes raros</string>
+    <string name="settings_sub_notice_filter">Filtro de avisos da assinatura</string>
+    <string name="settings_sub_notice_filter_summary">Descarta entradas que são avisos da conta — tráfego restante, validade, site — quando a assinatura é atualizada</string>
+    <string name="settings_sub_notice_filter_words">Palavras-chave de avisos</string>
+    <string name="settings_sub_notice_filter_words_none">Nenhuma adicionada</string>
+    <string name="settings_sub_notice_filter_words_hint">Palavras-chave extras, separadas por vírgulas ou espaços</string>
+    <string name="settings_sub_notice_filter_words_tip">Correspondência literal, nunca expressão regular: "importante" também remove toda entrada que contenha essa palavra</string>
+    <string name="settings_sub_notice_filter_words_reset">Restaurar padrão</string>
+    <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_view_tab">Group tabs</string>
+    <string name="nodes_card_density">Card density</string>
+    <string name="nodes_density_loose">Loose</string>
+    <string name="nodes_density_standard">Standard</string>
+    <string name="nodes_density_tight">Compact</string>
+    <string name="nodes_sticky_header">Sticky group header</string>
+    <string name="nodes_show_hidden">Show hidden servers</string>
+    <string name="nodes_hide_server">Hide this server</string>
 </resources>
