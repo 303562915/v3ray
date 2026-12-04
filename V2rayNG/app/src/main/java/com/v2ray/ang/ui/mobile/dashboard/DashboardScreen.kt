@@ -151,8 +151,8 @@ fun DashboardScreen(
             // FlClash centres the mobile column and caps it at 560 dp, so tablets get the same
             // readable line length as a phone instead of a stretched card.
             val side = maxOf(
-                DashboardMetrics.MIN_SIDE_PADDING,
-                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2
+                DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
+                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2f
             ).dp
             LazyColumn(
                 state = listState,
