@@ -1,17 +1,21 @@
 package com.v2ray.ang.ui.mobile.compose
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,60 +29,133 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 
+// Geometry of the settings lists, taken from the workspace's unicanta project
+// (`ui/component/SettingsItem.kt`): narrow rows that sit inside a rounded card, small leading
+// glyphs and smaller trailing controls, so a page fits in far fewer scrolls than a stock
+// Material list.
+
+/** Side inset of a group card from the screen edge. */
+private val GroupInset = 13.dp
+
+/** Corner radius of a group card. */
+private val GroupCorner = 12.dp
+
+/** Horizontal padding inside a row. */
+private val RowPaddingH = 14.dp
+
+/** Vertical padding inside a row. */
+private val RowPaddingV = 9.dp
+
+/** Shortest a row gets, so a tap target still feels like one. */
+private val RowMinHeight = 44.dp
+
+/** Leading glyph size. */
+private val LeadingIcon = 19.dp
+
+/** Gap between the leading glyph and the text. */
+private val LeadingGap = 11.dp
+
+/** Gap between the text and the trailing control. */
+private val TrailingGap = 8.dp
+
+/** Size of a trailing chevron. */
+private val TrailingIcon = 18.dp
+
+/** A switch is drawn at this fraction of its Material size. */
+private const val SWITCH_SCALE = 0.78f
+
+/** Opacity of disabled rows. */
+private const val DISABLED_ALPHA = 0.4f
+
+/** Thickness of the hairline between two rows. */
+private val DividerThickness = 0.6.dp
+
+/** The hairline is the outline tinted down, so it stays a hairline in both themes. */
+private const val DIVIDER_ALPHA = 0.45f
+
+/**
+ * The label over a group of rows: small, quiet, and aligned with the row text below it.
+ *
+ * [topPadding] is the gap above the label. A group stacked under other content needs it; the
+ * first group on a page can pass 0.
+ */
 @Composable
-fun PreferenceGroupHeader(title: String, modifier: Modifier = Modifier) {
+fun PreferenceGroupHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    topPadding: Dp = 12.dp
+) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.secondary,
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+            .padding(
+                start = GroupInset + RowPaddingH,
+                end = GroupInset + RowPaddingH,
+                top = topPadding,
+                bottom = 5.dp
+            )
     )
 }
 
 /**
  * A settings group: its label, then the rows inside one rounded card.
  *
- * This is the shape both reference apps stack their settings in, and the one the settings home
- * list already drew; it lives here so a detail page can group its rows the same way instead of
- * leaving them loose on the page.
+ * Rows draw their own hairline with their `divider` flag, so a card never needs a divider under
+ * its last row. Callers that still spell the hairline out with [SettingsGroupDivider] keep
+ * working unchanged.
  */
 @Composable
 fun SettingsGroupCard(
     title: String? = null,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (title != null) {
-        PreferenceGroupHeader(title = title)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (title != null) {
+            PreferenceGroupHeader(title = title)
+        }
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GroupInset),
+            shape = RoundedCornerShape(GroupCorner),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            content = content
+        )
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer),
-        content = content
-    )
 }
 
-/** Hairline between two rows of the same card, inset past the row's icon. */
+/**
+ * Hairline between two rows of the same card, inset by the row's own side padding.
+ *
+ * Rows can draw this themselves through their `divider` flag; this stays public because pages
+ * also place a hairline under content that is not a row (a theme preview, a swatch strip).
+ */
 @Composable
 fun SettingsGroupDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 52.dp),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        modifier = Modifier.padding(horizontal = RowPaddingH),
+        thickness = DividerThickness,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
     )
 }
 
@@ -93,26 +170,34 @@ fun CollapsiblePreferenceGroupHeader(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onExpandedChange(!expanded) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = GroupInset + RowPaddingH, end = GroupInset + RowPaddingH, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         Icon(
             painter = painterResource(R.drawable.ic_expand_more_24dp),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .size(24.dp)
+                .size(TrailingIcon)
                 .rotate(if (expanded) 180f else 0f)
         )
     }
 }
 
+/**
+ * One settings row: optional leading [icon], [title] and [description], and an optional
+ * [trailing] control. Clickable when [onClick] is given; a disabled row is drawn faded.
+ *
+ * [divider] draws the hairline under the row — leave it off for a group's last row, and off
+ * everywhere the caller still spells the hairline out itself.
+ */
 @Composable
 private fun SettingsItemRow(
     icon: Painter?,
@@ -121,45 +206,90 @@ private fun SettingsItemRow(
     enabled: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    divider: Boolean = false,
     trailing: @Composable (() -> Unit)? = null
 ) {
-    val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface
-    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    val descriptionColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
-    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            Icon(
-                painter = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = titleColor
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = titleColor
-            )
-            if (!description.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = descriptionColor
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else DISABLED_ALPHA)
+                .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+                .heightIn(min = RowMinHeight)
+                .padding(horizontal = RowPaddingH, vertical = RowPaddingV),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                Icon(
+                    painter = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(LeadingIcon),
+                    tint = MaterialTheme.colorScheme.primary
                 )
+                Spacer(modifier = Modifier.width(LeadingGap))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!description.isNullOrEmpty()) {
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (trailing != null) {
+                Spacer(modifier = Modifier.width(TrailingGap))
+                Box(contentAlignment = Alignment.CenterEnd) { trailing() }
             }
         }
-        trailing?.invoke()
+        if (divider) SettingsRowDivider()
+    }
+}
+
+/** The hairline a row draws under itself, inset by the row's own side padding. */
+@Composable
+private fun SettingsRowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = RowPaddingH),
+        thickness = DividerThickness,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+    )
+}
+
+/**
+ * The switch every settings row draws: one size, one set of colours.
+ *
+ * It is decorative — the row around it is the one toggle — so it never takes a tap of its own.
+ */
+@Composable
+private fun SettingsSwitch(checked: Boolean, enabled: Boolean) {
+    // The switch keeps its own 52x32 dp layout; scaling its drawing lets the row stay narrow
+    // without touching the touch target, which belongs to the row anyway.
+    Box(
+        modifier = Modifier.size(width = 41.dp, height = 26.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            modifier = Modifier
+                .wrapContentSize(unbounded = true)
+                .scale(SWITCH_SCALE),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                checkedTrackColor = MaterialTheme.colorScheme.secondary
+            )
+        )
     }
 }
 
@@ -172,7 +302,8 @@ fun SettingsEditItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isPassword: Boolean = false,
-    keyboardNumber: Boolean = false
+    keyboardNumber: Boolean = false,
+    divider: Boolean = false
 ) {
     var showDialog by remember { mutableStateOf(false) }
     val description = if (isPassword) {
@@ -189,7 +320,8 @@ fun SettingsEditItem(
         onClick = if (enabled) {
             { showDialog = true }
         } else null,
-        modifier = modifier
+        modifier = modifier,
+        divider = divider
     )
 
     if (showDialog) {
@@ -221,7 +353,8 @@ fun SettingsListItem(
     selectedValue: String,
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    divider: Boolean = false
 ) {
     var showDialog by remember { mutableStateOf(false) }
     val options = entries.zip(values)
@@ -236,7 +369,8 @@ fun SettingsListItem(
         onClick = if (enabled) {
             { showDialog = true }
         } else null,
-        modifier = modifier
+        modifier = modifier,
+        divider = divider
     )
 
     if (showDialog) {
@@ -263,7 +397,8 @@ fun SettingsMenuItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     /** Shows a right chevron, marking the row as an entry to another screen. */
-    showChevron: Boolean = false
+    showChevron: Boolean = false,
+    divider: Boolean = false
 ) {
     SettingsItemRow(
         icon = icon,
@@ -272,6 +407,7 @@ fun SettingsMenuItem(
         enabled = true,
         onClick = onClick,
         modifier = modifier,
+        divider = divider,
         trailing = if (showChevron) {
             {
                 Icon(
@@ -279,7 +415,7 @@ fun SettingsMenuItem(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(TrailingIcon)
                         .rotate(-90f)
                 )
             }
@@ -289,6 +425,10 @@ fun SettingsMenuItem(
     )
 }
 
+/**
+ * A settings row with a switch. The whole row is the toggle, the way a touch target and a
+ * screen reader both expect; the switch itself is only the picture of the state.
+ */
 @Composable
 fun SettingsSwitchItem(
     icon: Painter? = null,
@@ -297,28 +437,26 @@ fun SettingsSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    divider: Boolean = false
 ) {
     SettingsItemRow(
         icon = icon,
         title = title,
         description = summary,
         enabled = enabled,
-        onClick = if (enabled) {
-            { onCheckedChange(!checked) }
-        } else null,
-        modifier = modifier.then(LocalEditorFocus.current?.target() ?: Modifier),
-        trailing = {
-            Switch(
-                checked = checked,
-                onCheckedChange = if (enabled) onCheckedChange else null,
-                modifier = Modifier.scale(0.8f).then(LocalEditorFocus.current?.target() ?: Modifier),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                    checkedTrackColor = MaterialTheme.colorScheme.secondary
-                ),
-                enabled = enabled
-            )
-        }
+        onClick = null,
+        // A remote's d-pad focuses the row, and the editor focus keeps that focus across a
+        // rebuild; both ride on the row because the row is the one toggle.
+        modifier = modifier
+            .then(LocalEditorFocus.current?.target() ?: Modifier)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            ),
+        divider = divider,
+        trailing = { SettingsSwitch(checked = checked, enabled = enabled) }
     )
 }
