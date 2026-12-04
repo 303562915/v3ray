@@ -581,7 +581,8 @@ private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit
 
 /**
  * Residential / datacenter / mobile / proxy — the exit type label the reference client shows.
- * It is a coloured dot plus text, not a filled chip: the page already has enough boxes.
+ * A tinted capsule with a coloured dot, not a filled chip: it has to be noticed next to the exit
+ * address without competing with it.
  */
 @Composable
 private fun QualityChip(quality: IpQuality) {
@@ -597,7 +598,13 @@ private fun QualityChip(quality: IpQuality) {
         IpQuality.Proxy -> colorPingRed
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .clip(CHIP_SHAPE)
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
             Modifier
                 .size(6.dp)
