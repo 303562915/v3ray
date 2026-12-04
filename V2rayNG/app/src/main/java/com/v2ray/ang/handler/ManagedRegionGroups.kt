@@ -12,7 +12,7 @@ import com.v2ray.ang.util.LogUtil
  * @param create regions to generate a least-ping policy group for.
  * @param remove GUIDs of policy groups whose region is no longer enabled.
  */
-internal data class RegionGroupPlan(
+data class RegionGroupPlan(
     val create: List<CountryPreset>,
     val remove: List<String>,
 ) {
@@ -86,7 +86,7 @@ object ManagedRegionGroups {
             policyGroupFilter = preset.filter
             policyGroupType = typeIndex.toString()
             policyGroupTestOutbounds = true
-            this.subscriptionId = subscriptionId
+            this.subscriptionId = subscriptionId.orEmpty()
         }
         return try {
             MmkvManager.encodeServerConfig("", profile)
