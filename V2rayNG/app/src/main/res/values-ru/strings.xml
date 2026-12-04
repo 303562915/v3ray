@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">Выход</string>
     <string name="dashboard_refresh">Обновить</string>
     <string name="dashboard_no_country">Регион неизвестен</string>
+    <string name="dashboard_ip_residential">Домашний</string>
+    <string name="dashboard_ip_datacenter">Дата-центр</string>
+    <string name="dashboard_ip_mobile">Мобильный</string>
+    <string name="dashboard_ip_proxy">Прокси</string>
+    <string name="dashboard_ip_unknown">Неизвестно</string>
     <string name="dashboard_speed_title">Скорость сети</string>
     <string name="dashboard_hidden_cards">Скрытые карточки</string>
     <string name="dashboard_hide_card">Скрыть эту карточку</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">Группы правил</string>
     <string name="dashboard_groups_empty_title">Пока нет групп прокси</string>
     <string name="dashboard_groups_empty_hint">Запустите службу, и группы появятся здесь</string>
+    <string name="dashboard_groups_all">Все группы</string>
+    <string name="dashboard_group_nodes">%1$d узлов</string>
     <string name="dashboard_group_unit">групп</string>
     <string name="dashboard_profile_refresh">Обновить профиль</string>
     <string name="dashboard_updated_at">Обновлено %1$s назад</string>

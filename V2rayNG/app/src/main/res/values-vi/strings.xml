@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">Lối ra</string>
     <string name="dashboard_refresh">Làm mới</string>
     <string name="dashboard_no_country">Khu vực không rõ</string>
+    <string name="dashboard_ip_residential">Nhà riêng</string>
+    <string name="dashboard_ip_datacenter">Trung tâm dữ liệu</string>
+    <string name="dashboard_ip_mobile">Di động</string>
+    <string name="dashboard_ip_proxy">Đầu ra proxy</string>
+    <string name="dashboard_ip_unknown">Không rõ</string>
     <string name="dashboard_speed_title">Tốc độ mạng</string>
     <string name="dashboard_hidden_cards">Thẻ đã ẩn</string>
     <string name="dashboard_hide_card">Ẩn thẻ này</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">Nhóm chính sách</string>
     <string name="dashboard_groups_empty_title">Chưa có nhóm proxy</string>
     <string name="dashboard_groups_empty_hint">Khởi động dịch vụ để các nhóm xuất hiện ở đây</string>
+    <string name="dashboard_groups_all">Tất cả nhóm</string>
+    <string name="dashboard_group_nodes">%1$d nút</string>
     <string name="dashboard_group_unit">nhóm</string>
     <string name="dashboard_profile_refresh">Làm mới hồ sơ</string>
     <string name="dashboard_updated_at">Cập nhật %1$s trước</string>

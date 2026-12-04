@@ -6,11 +6,13 @@ import com.v2ray.ang.handler.MmkvManager
 /**
  * Home dashboard cards, following FlClash's dashboard: an ordered list of cards that size
  * themselves from their content, not a grid of resizable tiles.
+ *
+ * The subscription card FlClash ships is deliberately absent: a subscription is what the policy
+ * groups are built from, so the home page shows the groups and leaves configuration to its own tab.
  */
 internal enum class DashboardCard(val key: String, val titleRes: Int) {
     Status("status", R.string.dashboard_state_title),
     Speed("speed", R.string.dashboard_speed_title),
-    Profile("profile", R.string.dashboard_profile_title),
     Groups("groups", R.string.dashboard_groups_title),
     Memory("memory", R.string.dashboard_memory_title),
     Intranet("intranet", R.string.dashboard_intranet_title),
@@ -23,9 +25,7 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
         fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
 
         /** Order a fresh install opens with. */
-        val DEFAULT_ORDER: List<DashboardCard> = listOf(
-            Status, Speed, Profile, Groups, Memory, Intranet
-        )
+        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Speed, Groups)
     }
 }
 
@@ -79,7 +79,6 @@ internal object DashboardLayoutStore {
             "start" to DashboardCard.Status,
             "exit" to DashboardCard.Status,
             "speed" to DashboardCard.Speed,
-            "profile" to DashboardCard.Profile,
             "groups" to DashboardCard.Groups,
             "memory" to DashboardCard.Memory,
             "intranet" to DashboardCard.Intranet,

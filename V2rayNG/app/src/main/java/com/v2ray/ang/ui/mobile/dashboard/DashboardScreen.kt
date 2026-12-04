@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,11 +46,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -74,22 +78,39 @@ fun DashboardScreen(
     selectedGroupId: String,
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
+    traffic: TrafficSample,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
     var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
-    val tick = rememberDashboardTick(isRunning)
+    val tick = rememberDashboardTick(isRunning, traffic)
 
     val profile = remember(selectedGuid) {
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
     }
-    val subscription = remember(selectedGroupId) {
-        MmkvManager.decodeSubscription(selectedGroupId)
-    }
-    val usage = remember(subscription) { subscription?.usageInfo }
     val test = (status as? MainStatus.ConnectionTest)?.result
+
+    // Group sizes are read once per group list change, not on the one-second beat.
+    val groupRows by produceState(
+        initialValue = groups.map { DashboardGroup(it.id, it.remarks, 0, it.id == selectedGroupId) },
+        groups,
+        selectedGroupId
+    ) {
+        value = withContext(Dispatchers.IO) {
+            groups.map { group ->
+                DashboardGroup(
+                    id = group.id,
+                    name = group.remarks,
+                    // A blank id is the "all groups" pseudo entry, and its size is the whole list.
+                    nodeCount = if (group.id.isBlank()) MmkvManager.decodeAllServerList().size
+                    else MmkvManager.decodeServerList(group.id).size,
+                    selected = group.id == selectedGroupId,
+                )
+            }
+        }
+    }
 
     val view = DashboardViewState(
         isRunning = isRunning,
@@ -98,29 +119,23 @@ fun DashboardScreen(
         testing = status is MainStatus.Testing,
         country = test?.country,
         ipAddress = test?.ipAddress,
+        ipQuality = test?.ipQuality,
+        ipOrganization = test?.ipOrganization,
         profileName = profile?.remarks.orEmpty(),
         profileServer = profile?.server.orEmpty(),
         tick = tick,
-        subscriptionName = subscription?.remarks.orEmpty(),
-        subscriptionUpdatedAt = subscription?.lastUpdated ?: 0L,
-        usageUsed = usage?.used ?: 0L,
-        usageTotal = usage?.total ?: 0L,
-        usageExpireSeconds = usage?.expire ?: 0L,
-        groupNames = groups.map { it.remarks },
+        groups = groupRows,
     )
     val callbacks = DashboardCallbacks(
         onToggle = { onAction(MainAction.ToggleService) },
         onTestCurrent = { onAction(MainAction.TestCurrentServer) },
         onTestAll = { onAction(MainAction.TestAllServers) },
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
-        // FlClash's profile card syncs the current profile only; the shortcut card keeps "all".
-        onUpdateCurrentSubscription = {
-            onAction(
-                if (selectedGroupId.isNotBlank()) MainAction.UpdateGroupSubscription(selectedGroupId)
-                else MainAction.UpdateSubscriptions
-            )
-        },
         onOpenNodes = onOpenNodes,
+        onSelectGroup = { groupId ->
+            onAction(MainAction.SelectGroup(groupId))
+            onOpenNodes()
+        },
         onOpenPerApp = {
             context.startActivity(
                 android.content.Intent(

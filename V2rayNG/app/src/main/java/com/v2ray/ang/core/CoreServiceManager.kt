@@ -123,6 +123,7 @@ object CoreServiceManager {
         currentVpnInterface = vpnInterface
         launchCore(service, vpnInterface)
         startNetworkMonitor(service)
+        TrafficMonitor.start(service)
     }
 
     @Throws(Exception::class)
@@ -191,6 +192,9 @@ object CoreServiceManager {
      */
     fun stopCoreLoop(): Boolean {
         connectionTestScope.coroutineContext.cancelChildren()
+        // Stopped before the early return below: a service that is already gone still must not leave
+        // the traffic reader sampling a core that is not there.
+        TrafficMonitor.stop()
         val service = getService() ?: return false
 
         networkMonitor?.unregister()
@@ -215,6 +219,7 @@ object CoreServiceManager {
         }
 
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
+        TrafficMonitor.stop()
         NotificationManager.cancelNotification()
 
         try {
@@ -369,6 +374,8 @@ object CoreServiceManager {
                         errorMessage = errorStr,
                         country = endpoint.country,
                         ipAddress = endpoint.ipAddress,
+                        ipQuality = endpoint.quality,
+                        ipOrganization = endpoint.organization,
                     )
                     withContext(Dispatchers.Main.immediate) {
                         if (isRunning()) {
@@ -538,11 +545,15 @@ object CoreServiceManager {
                 Intent.ACTION_SCREEN_OFF -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Screen off")
                     NotificationManager.stopSpeedNotification()
+                    // Nothing on screen reads the sample while the panel is dark, so the reader stops
+                    // with the notification loop instead of sampling the core all night.
+                    TrafficMonitor.stop()
                 }
 
                 Intent.ACTION_SCREEN_ON -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Screen on")
                     NotificationManager.startSpeedNotification()
+                    getService()?.let { TrafficMonitor.start(it) }
                 }
             }
         }

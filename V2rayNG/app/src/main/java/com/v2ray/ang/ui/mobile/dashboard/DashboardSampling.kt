@@ -16,8 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.v2ray.ang.AppConfig
-import com.v2ray.ang.core.CoreServiceManager
+import com.v2ray.ang.dto.TrafficSample
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -25,7 +24,7 @@ import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
-/** Samples kept for the speed sparkline, matching Bettbox's 30-point buffer. */
+/** Samples kept for the speed sparklines, matching Bettbox's 30-point buffer. */
 internal const val SPEED_HISTORY_SIZE = 30
 
 private const val TICK_INTERVAL_MS = 1_000L
@@ -60,21 +59,24 @@ internal data class DashboardTick(
 )
 
 /**
- * One 1 s sampler for the whole page — Bettbox runs a single dashboard ticker, and it only runs
- * while the screen is actually resumed, so no widget owns a timer and nothing polls in the
- * background.
+ * The page's beat.
  *
- * Traffic is gated on the service being up; memory and the local address are not, because they have
- * nothing to do with the tunnel and would otherwise sit at zero before the first connect.
+ * Speeds come from [traffic], the one-second sample the `:daemon` process broadcasts: the core
+ * counter can only be read there, and reading it twice would reset it. Everything else here is
+ * read locally and only while the screen is actually resumed, so nothing polls in the background.
  */
 @Composable
-internal fun rememberDashboardTick(isRunning: Boolean): DashboardTick {
+internal fun rememberDashboardTick(isRunning: Boolean, traffic: TrafficSample): DashboardTick {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var tick by remember { mutableStateOf(DashboardTick()) }
+    val downHistory = remember { ArrayDeque<Long>(SPEED_HISTORY_SIZE) }
+    val upHistory = remember { ArrayDeque<Long>(SPEED_HISTORY_SIZE) }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) {
+            downHistory.clear()
+            upHistory.clear()
             tick = tick.copy(
                 downBps = 0L,
                 upBps = 0L,
@@ -88,66 +90,30 @@ internal fun rememberDashboardTick(isRunning: Boolean): DashboardTick {
         }
 
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val history = ArrayDeque<Long>(SPEED_HISTORY_SIZE)
-            val upHistory = ArrayDeque<Long>(SPEED_HISTORY_SIZE)
-            var totalDown = 0L
-            var totalUp = 0L
-            var lastAt = SystemClock.elapsedRealtime()
-            val startedAt = lastAt
-            var first = true
-
+            val startedAt = SystemClock.elapsedRealtime()
             while (isActive) {
-                val now = SystemClock.elapsedRealtime()
-                val elapsedMs = now - lastAt
-                lastAt = now
-
-                // The core can go away mid-loop; a failed read must not take the page down with it.
-                val sample = runCatching {
-                    withContext(Dispatchers.IO) {
-                        var down = 0L
-                        var up = 0L
-                        CoreServiceManager.queryAllOutboundTrafficStats()
-                            .filterNot { it.tag == AppConfig.TAG_DIRECT || it.tag == AppConfig.TAG_BLOCKED }
-                            .forEach { stat ->
-                                when (stat.direction) {
-                                    AppConfig.DOWNLINK -> down += stat.value
-                                    AppConfig.UPLINK -> up += stat.value
-                                }
-                            }
-                        down to up
-                    }
-                }.getOrDefault(0L to 0L)
-
-                totalDown += sample.first
-                totalUp += sample.second
-
-                // The first pass has no interval to divide by, so it only primes the counters.
-                if (first) {
-                    first = false
-                    delay(TICK_INTERVAL_MS)
-                    continue
-                }
-
-                val seconds = (elapsedMs / 1000.0).coerceAtLeast(0.5)
-                val downBps = (sample.first / seconds).toLong()
-                val upBps = (sample.second / seconds).toLong()
-                if (history.size >= SPEED_HISTORY_SIZE) history.removeFirst()
-                history.addLast(downBps)
-                if (upHistory.size >= SPEED_HISTORY_SIZE) upHistory.removeFirst()
-                upHistory.addLast(upBps)
-
-                tick = tick.copy(
-                    downBps = downBps,
-                    upBps = upBps,
-                    totalDown = totalDown,
-                    totalUp = totalUp,
-                    speedHistory = history.toList(),
-                    upHistory = upHistory.toList(),
-                    uptimeMillis = now - startedAt,
-                )
+                tick = tick.copy(uptimeMillis = SystemClock.elapsedRealtime() - startedAt)
                 delay(TICK_INTERVAL_MS)
             }
         }
+    }
+
+    LaunchedEffect(traffic, isRunning) {
+        if (!isRunning) return@LaunchedEffect
+
+        if (downHistory.size >= SPEED_HISTORY_SIZE) downHistory.removeFirst()
+        downHistory.addLast(traffic.proxyDownBps)
+        if (upHistory.size >= SPEED_HISTORY_SIZE) upHistory.removeFirst()
+        upHistory.addLast(traffic.proxyUpBps)
+
+        tick = tick.copy(
+            downBps = traffic.proxyDownBps,
+            upBps = traffic.proxyUpBps,
+            totalDown = traffic.totalDown,
+            totalUp = traffic.totalUp,
+            speedHistory = downHistory.toList(),
+            upHistory = upHistory.toList(),
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -193,7 +159,8 @@ private fun readMemory(context: Context): MemoryUsage {
 private fun readLocalNetwork(context: Context): Pair<String?, String?> {
     val transport = runCatching {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val network = manager?.activeNetwork ?: return@runCatching null
+            ?: return@runCatching null
+        val network = manager.activeNetwork ?: return@runCatching null
         val capabilities = manager.getNetworkCapabilities(network) ?: return@runCatching null
         when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WIFI"

@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">出口</string>
     <string name="dashboard_refresh">刷新</string>
     <string name="dashboard_no_country">未知地区</string>
+    <string name="dashboard_ip_residential">住宅</string>
+    <string name="dashboard_ip_datacenter">机房</string>
+    <string name="dashboard_ip_mobile">移动网络</string>
+    <string name="dashboard_ip_proxy">代理出口</string>
+    <string name="dashboard_ip_unknown">未知</string>
     <string name="dashboard_speed_title">网络速度</string>
     <string name="dashboard_hidden_cards">已隐藏的卡片</string>
     <string name="dashboard_hide_card">隐藏此卡片</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">策略组</string>
     <string name="dashboard_groups_empty_title">还没有代理组</string>
     <string name="dashboard_groups_empty_hint">启动服务后，代理组会显示在这里</string>
+    <string name="dashboard_groups_all">全部</string>
+    <string name="dashboard_group_nodes">%1$d 个节点</string>
     <string name="dashboard_group_unit">个</string>
     <string name="dashboard_profile_refresh">刷新配置</string>
     <string name="dashboard_updated_at">更新于 %1$s 前</string>

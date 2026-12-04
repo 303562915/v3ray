@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">الخروج</string>
     <string name="dashboard_refresh">تحديث</string>
     <string name="dashboard_no_country">منطقة غير معروفة</string>
+    <string name="dashboard_ip_residential">منزلي</string>
+    <string name="dashboard_ip_datacenter">مركز بيانات</string>
+    <string name="dashboard_ip_mobile">جوّال</string>
+    <string name="dashboard_ip_proxy">مخرج وكيل</string>
+    <string name="dashboard_ip_unknown">غير معروف</string>
     <string name="dashboard_speed_title">سرعة الشبكة</string>
     <string name="dashboard_hidden_cards">البطاقات المخفية</string>
     <string name="dashboard_hide_card">إخفاء هذه البطاقة</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">المجموعات</string>
     <string name="dashboard_groups_empty_title">لا توجد مجموعات وكيل بعد</string>
     <string name="dashboard_groups_empty_hint">شغّل الخدمة لتظهر المجموعات هنا</string>
+    <string name="dashboard_groups_all">كل المجموعات</string>
+    <string name="dashboard_group_nodes">%1$d عقدة</string>
     <string name="dashboard_group_unit">مجموعات</string>
     <string name="dashboard_profile_refresh">تحديث الملف</string>
     <string name="dashboard_updated_at">تم التحديث قبل %1$s</string>

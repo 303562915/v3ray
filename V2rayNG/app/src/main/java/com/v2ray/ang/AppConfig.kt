@@ -268,6 +268,12 @@ object AppConfig {
     //    const val IP_API_URL = "https://speed.cloudflare.com/meta"
     const val IP_API_URL = "https://api.ip.sb/geoip"
 
+    /**
+     * Tells a residential exit from a datacenter one. The address is appended, so this must end with
+     * the query parameter name.
+     */
+    const val IP_QUALITY_API_URL = "https://api.ipapi.is/?q="
+
     /** DNS server addresses. */
     const val DNS_PROXY = "https://cloudflare-dns.com/dns-query"
     const val DNS_DIRECT = "223.5.5.5"
@@ -327,6 +333,12 @@ object AppConfig {
 
     const val MSG_SUB_UPDATE_START = 8
     const val MSG_SUB_UPDATE_CANCEL = 81
+
+    /**
+     * One-second traffic sample pushed from the `:daemon` process. The core counter can only be read
+     * there, and it resets on every read, so the daemon samples once and the UI listens.
+     */
+    const val MSG_TRAFFIC_STATS = 9
 
     /** Notification channel IDs and names. */
     // Use a new ID because Android does not let an app raise an existing channel's importance.

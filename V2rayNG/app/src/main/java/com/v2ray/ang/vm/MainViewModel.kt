@@ -21,6 +21,7 @@ import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
@@ -186,6 +187,13 @@ class MainViewModel(
 
                 AppConfig.MSG_MEASURE_CONFIG_CANCEL -> MainServiceEvent.MeasureConfigCancelled(requestId)
 
+                // The daemon owns the only traffic reader; this keeps the newest sample for the
+                // dashboard and must not go through the UI state, which would recompose the page.
+                AppConfig.MSG_TRAFFIC_STATS -> {
+                    safeIntent.serializable<TrafficSample>("content")?.let { _traffic.value = it }
+                    null
+                }
+
                 else -> null
             }
             event?.let { mainServiceEventChannel.trySend(it) }
@@ -221,6 +229,10 @@ class MainViewModel(
     }
 
     // ---------- UI state ----------
+    /** Latest one-second traffic sample broadcast by the daemon; the dashboard is its only reader. */
+    private val _traffic = MutableStateFlow(TrafficSample())
+    val traffic: StateFlow<TrafficSample> = _traffic.asStateFlow()
+
     private val _uiState = MutableStateFlow(
         MainUiState(
             selectedGroupId = getSelectedSubscriptionId(),

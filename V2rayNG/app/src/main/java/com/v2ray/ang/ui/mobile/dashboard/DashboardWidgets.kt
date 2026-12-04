@@ -1,9 +1,19 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,15 +33,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
@@ -46,6 +63,14 @@ import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import java.util.Locale
+
+/** One policy group as the home page shows it: what it is called, how big it is, is it selected. */
+internal data class DashboardGroup(
+    val id: String,
+    val name: String,
+    val nodeCount: Int,
+    val selected: Boolean,
+)
 
 /** Everything a card needs to draw itself, sampled once per tick. */
 internal data class DashboardViewState(
@@ -55,15 +80,12 @@ internal data class DashboardViewState(
     val testing: Boolean,
     val country: String?,
     val ipAddress: String?,
+    val ipQuality: IpQuality?,
+    val ipOrganization: String?,
     val profileName: String,
     val profileServer: String,
     val tick: DashboardTick,
-    val subscriptionName: String = "",
-    val subscriptionUpdatedAt: Long = 0L,
-    val usageUsed: Long = 0L,
-    val usageTotal: Long = 0L,
-    val usageExpireSeconds: Long = 0L,
-    val groupNames: List<String> = emptyList(),
+    val groups: List<DashboardGroup> = emptyList(),
 )
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
@@ -72,10 +94,10 @@ internal data class DashboardCallbacks(
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
-    /** Refreshes only the subscription behind the selected node, as FlClash's profile sync does. */
-    val onUpdateCurrentSubscription: () -> Unit,
     /** Leaves for the nodes tab; the group card is the shortcut into it. */
     val onOpenNodes: () -> Unit,
+    /** Picks a policy group as the current exit and shows its nodes. */
+    val onSelectGroup: (String) -> Unit,
     val onOpenPerApp: () -> Unit,
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
@@ -95,30 +117,47 @@ private const val SPEED_TILE_ASPECT = 1.45f
 /** Sparkline scale floor, so an idle tunnel draws a flat line instead of amplifying noise. */
 private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
 
-/** FlClash stacks four 40 dp group badges with 8 dp of overlap before collapsing into "+N". */
-private const val GROUP_BADGE_SIZE = 40
-private const val GROUP_BADGE_OVERLAP = 8
-private const val GROUP_BADGE_RADIUS = 14
-private const val GROUP_BADGE_MAX = 4
-
-/** Quota and expiry limits at which FlClash turns the profile card's accent to the warning tone. */
-private const val QUOTA_WARNING_FRACTION = 0.9f
-private const val EXPIRING_SOON_DAYS = 7L
+/** How many policy groups the home card lists before its "all groups" entry takes over. */
+private const val GROUP_ROWS = 4
 
 /**
  * Card shell, matching FlClash's mobile card: 34 dp corners, 20 × 18 padding, content decides the
- * height.
+ * height. The fill is a soft top-to-bottom gradient instead of one flat swatch, and [glow] adds the
+ * accent bloom the reference client shows behind a running tunnel.
  */
 @Composable
 internal fun DashboardCardShell(
     onClick: (() -> Unit)? = null,
+    glow: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val top = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+    val bottom = MaterialTheme.colorScheme.surfaceContainerLow
+    val accent = MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(CARD_SHAPE)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .border(
+                width = 0.7.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                shape = CARD_SHAPE
+            )
+            .drawBehind {
+                if (!glow) return@drawBehind
+                val center = Offset(size.width * 0.92f, size.height * 0.08f)
+                val radius = size.width * 0.62f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                        center = center,
+                        radius = radius
+                    ),
+                    radius = radius,
+                    center = center
+                )
+            }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(
                 horizontal = DashboardMetrics.CARD_PADDING_H.dp,
@@ -173,7 +212,7 @@ private fun InfoBlock(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
-/** Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text. */
+/** Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text, breathing while live. */
 @Composable
 private fun Chip(
     text: String,
@@ -188,12 +227,7 @@ private fun Chip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
+            BreathingDot(color = color)
             Spacer(Modifier.width(6.dp))
         }
         Text(
@@ -203,6 +237,30 @@ private fun Chip(
             maxLines = 1
         )
     }
+}
+
+/**
+ * The status dot. Its alpha is read inside [graphicsLayer], so the breath repaints the dot without
+ * recomposing the card around it, and it is only created where a dot is actually shown.
+ */
+@Composable
+private fun BreathingDot(color: Color) {
+    val pulse = rememberInfiniteTransition(label = "statusDot").animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "statusDotAlpha"
+    )
+    Box(
+        Modifier
+            .size(6.dp)
+            .graphicsLayer { alpha = pulse.value }
+            .clip(CircleShape)
+            .background(color)
+    )
 }
 
 /** Big number with a small unit, the way FlClash prints "355.9 MB". */
@@ -264,21 +322,53 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
     }
 }
 
-/** FlClash's 88 dp start/stop knob; it dims instead of disappearing while editing. */
+/** FlClash's 88 dp start/stop knob: it presses in, and breathes a halo while the tunnel is up. */
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean) {
     val isDarkTheme = LocalDarkTheme.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+        label = "knobScale"
+    )
+    val halo = rememberInfiniteTransition(label = "knobHalo").animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "knobHaloAlpha"
+    )
     Box(
         modifier = Modifier
             .size(88.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .alpha(if (enabled) 1f else 0.55f)
+            .drawBehind {
+                if (!isRunning) return@drawBehind
+                drawCircle(
+                    color = colorFabActive.copy(alpha = halo.value),
+                    radius = size.minDimension * 0.64f
+                )
+            }
             .clip(CircleShape)
             .background(
                 if (isRunning) colorFabActive
                 else if (isDarkTheme) colorFabInactiveDark
                 else colorFabInactiveLight
             )
-            .clickable(enabled = enabled, onClick = onToggle),
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onToggle
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -337,7 +427,6 @@ private fun DelayLabel(delay: Long?, testing: Boolean) {
  */
 @Composable
 private fun SpeedSparkline(samples: List<Long>, color: Color, modifier: Modifier = Modifier) {
-    val fill = color.copy(alpha = 0.14f)
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val points = if (samples.isEmpty()) listOf(0L, 0L) else samples
@@ -359,7 +448,14 @@ private fun SpeedSparkline(samples: List<Long>, color: Color, modifier: Modifier
         }
         area.lineTo(size.width, size.height)
         area.close()
-        drawPath(area, color = fill)
+        drawPath(
+            path = area,
+            brush = Brush.verticalGradient(
+                colors = listOf(color.copy(alpha = 0.3f), Color.Transparent),
+                startY = 0f,
+                endY = size.height
+            )
+        )
         drawPath(path, color = color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
@@ -374,7 +470,6 @@ internal fun DashboardCardBody(
     when (card) {
         DashboardCard.Status -> StatusCard(view, callbacks)
         DashboardCard.Speed -> SpeedCard(view)
-        DashboardCard.Profile -> ProfileCard(view, callbacks)
         DashboardCard.Groups -> GroupsCard(view, callbacks)
         DashboardCard.Memory -> MemoryCard(view)
         DashboardCard.Intranet -> IntranetCard(view)
@@ -384,7 +479,7 @@ internal fun DashboardCardBody(
 
 @Composable
 private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardCardShell {
+    DashboardCardShell(glow = view.isRunning) {
         CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_state_title),
@@ -409,7 +504,25 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(4.dp))
-                DelayLabel(view.delayMillis, view.testing)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DelayLabel(view.delayMillis, view.testing)
+                    if (view.ipQuality != null) {
+                        QualityChip(view.ipQuality)
+                    }
+                }
+                view.ipOrganization?.takeIf { it.isNotBlank() }?.let { organization ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = organization,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             ConnectKnob(
@@ -465,6 +578,24 @@ private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit
             )
         }
     }
+}
+
+/** Residential / datacenter / mobile / proxy — the exit type label the reference client shows. */
+@Composable
+private fun QualityChip(quality: IpQuality) {
+    val labelRes = when (quality) {
+        IpQuality.Residential -> R.string.dashboard_ip_residential
+        IpQuality.Datacenter -> R.string.dashboard_ip_datacenter
+        IpQuality.Mobile -> R.string.dashboard_ip_mobile
+        IpQuality.Proxy -> R.string.dashboard_ip_proxy
+        IpQuality.Unknown -> R.string.dashboard_ip_unknown
+    }
+    val color = when (quality) {
+        IpQuality.Residential -> colorPing
+        IpQuality.Proxy -> colorPingRed
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Chip(text = stringResource(labelRes), color = color)
 }
 
 /** Small label-over-value pair; FlClash puts run time and the exit details side by side. */
@@ -535,6 +666,13 @@ private fun SpeedTile(
 ) {
     BoxWithConstraints(modifier = modifier) {
         val tileHeight = (maxWidth / SPEED_TILE_ASPECT).coerceAtLeast(96.dp)
+        // The daemon hands over a fresh sample every second; easing between them keeps the figure
+        // from snapping and reads as live rather than as a table refresh.
+        val animatedRate by animateFloatAsState(
+            targetValue = rate.toFloat(),
+            animationSpec = tween(durationMillis = 600, easing = LinearOutSlowInEasing),
+            label = "speedRate"
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -572,7 +710,7 @@ private fun SpeedTile(
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = formatRateValue(rate),
+                        text = formatRateValue(animatedRate.toLong()),
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontFeatureSettings = TABULAR_FIGURES
                         ),
@@ -599,157 +737,60 @@ private fun SpeedTile(
     }
 }
 
-@Composable
-private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
-    val hasQuota = view.usageTotal > 0L
-    val usedFraction = if (hasQuota) {
-        (view.usageUsed.toFloat() / view.usageTotal).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val remaining = remainingDays(view.usageExpireSeconds)
-    // FlClash turns the quota bar and the expiry line to the warning tone near either limit.
-    val warning = (hasQuota && usedFraction >= QUOTA_WARNING_FRACTION) ||
-        (view.usageExpireSeconds > 0L && remaining <= EXPIRING_SOON_DAYS)
-    val accentColor = if (warning) MaterialTheme.colorScheme.error else colorFabActive
-    DashboardCardShell {
-        CardHeader(
-            iconRes = R.drawable.ic_description_24dp,
-            title = stringResource(R.string.dashboard_profile_title),
-            trailing = {
-                if (callbacks.interactive) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_refresh_24dp),
-                        contentDescription = stringResource(R.string.dashboard_profile_refresh),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable(onClick = callbacks.onUpdateCurrentSubscription)
-                    )
-                }
-            }
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = view.subscriptionName.ifEmpty { view.profileName.ifEmpty {
-                stringResource(R.string.dashboard_no_profile)
-            } },
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (view.subscriptionUpdatedAt > 0L) {
-                    stringResource(
-                        R.string.dashboard_updated_at,
-                        formatRelativeTime(view.subscriptionUpdatedAt)
-                    )
-                } else {
-                    view.profileServer
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-            if (view.usageExpireSeconds > 0L) {
-                Text(
-                    text = stringResource(R.string.dashboard_remaining_days, remaining),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = accentColor,
-                    maxLines = 1
-                )
-            }
-        }
-        if (hasQuota) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "${(usedFraction * 100).toInt()}%",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = TABULAR_FIGURES
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.dashboard_used_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 3.dp)
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${formatBytes(view.usageUsed)} / ${formatBytes(view.usageTotal)}",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFeatureSettings = TABULAR_FIGURES
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            UsageBar(
-                primaryFraction = usedFraction,
-                secondaryFraction = 0f,
-                primaryColor = if (warning) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
+/**
+ * Policy groups, the way the reference client's proxy sheet reads: one row per group, the selected
+ * one marked, and a tap switches the exit and shows that group's nodes.
+ *
+ * The subscription card is gone on purpose — a subscription is what groups are made of, so the
+ * home page talks about groups only.
+ */
 @Composable
 private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
-    val hasGroups = view.groupNames.isNotEmpty()
-    val canOpen = hasGroups && callbacks.interactive
-    DashboardCardShell(onClick = if (canOpen) callbacks.onOpenNodes else null) {
+    val hasGroups = view.groups.isNotEmpty()
+    DashboardCardShell {
         CardHeader(
             iconRes = R.drawable.ic_folder_shared_24dp,
             title = stringResource(R.string.dashboard_groups_title),
             trailing = {
                 if (hasGroups) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_expand_more_24dp),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
                         modifier = Modifier
-                            .size(20.dp)
-                            .rotate(-90f)
-                    )
+                            .clip(CHIP_SHAPE)
+                            .clickable(
+                                enabled = callbacks.interactive,
+                                onClick = callbacks.onOpenNodes
+                            )
+                            .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dashboard_groups_all),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_expand_more_24dp),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .rotate(-90f)
+                        )
+                    }
                 }
             }
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         if (hasGroups) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = view.groupNames.size.toString(),
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFeatureSettings = TABULAR_FIGURES
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.dashboard_group_unit),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-                    )
-                }
-                GroupBadgeStack(view.groupNames)
+            view.groups.take(GROUP_ROWS).forEach { group ->
+                GroupRow(
+                    group = group,
+                    enabled = callbacks.interactive,
+                    onClick = { callbacks.onSelectGroup(group.id) }
+                )
             }
         } else {
-            // FlClash separates "the core is not running" from "there really are no groups".
             Text(
                 text = stringResource(R.string.dashboard_groups_empty_title),
                 style = MaterialTheme.typography.titleSmall,
@@ -765,44 +806,59 @@ private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     }
 }
 
-/** Overlapping group badges; the first glyph of each group name stands in for a group icon. */
 @Composable
-private fun GroupBadgeStack(names: List<String>) {
-    val shown = names.take(GROUP_BADGE_MAX)
-    val rest = names.size - shown.size
+private fun GroupRow(group: DashboardGroup, enabled: Boolean, onClick: () -> Unit) {
+    val selected = group.selected
     Row(
-        horizontalArrangement = Arrangement.spacedBy((-GROUP_BADGE_OVERLAP).dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        shown.forEach { name ->
-            BadgeTile(text = name.trim().firstOrNull()?.toString().orEmpty())
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = group.name.trim().firstOrNull()?.toString().orEmpty(),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
         }
-        if (rest > 0) {
-            BadgeTile(text = "+$rest")
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = group.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
         }
-    }
-}
-
-@Composable
-private fun BadgeTile(text: String) {
-    Box(
-        modifier = Modifier
-            .size(GROUP_BADGE_SIZE.dp)
-            .clip(RoundedCornerShape(GROUP_BADGE_RADIUS.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(
-                width = 2.dp,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(GROUP_BADGE_RADIUS.dp)
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
+        if (selected) {
+            Icon(
+                painter = painterResource(R.drawable.ic_action_done),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -972,23 +1028,6 @@ internal fun formatUptime(millis: Long): String {
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
     return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
-}
-
-/** Coarse "5 分钟 / 2 小时 / 3 天" text for the subscription's last update. */
-internal fun formatRelativeTime(timestampMillis: Long): String {
-    if (timestampMillis <= 0L) return ""
-    val minutes = ((System.currentTimeMillis() - timestampMillis) / 60_000L).coerceAtLeast(0L)
-    return when {
-        minutes < 60L -> "${minutes}m"
-        minutes < 60L * 24L -> "${minutes / 60L}h"
-        else -> "${minutes / (60L * 24L)}d"
-    }
-}
-
-internal fun remainingDays(expireEpochSeconds: Long): Long {
-    if (expireEpochSeconds <= 0L) return 0L
-    val millisLeft = expireEpochSeconds * 1000L - System.currentTimeMillis()
-    return (millisLeft / 86_400_000L).coerceAtLeast(0L)
 }
 
 //endregion

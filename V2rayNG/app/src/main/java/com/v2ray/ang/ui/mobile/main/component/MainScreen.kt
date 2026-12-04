@@ -102,6 +102,8 @@ fun MainScreen(
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
+    // The daemon samples the core counters and broadcasts them; the page only listens.
+    val traffic by mainViewModel.traffic.collectAsStateWithLifecycle()
     val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
@@ -480,6 +482,7 @@ fun MainScreen(
                                 selectedGroupId = uiState.selectedGroupId,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
+                                traffic = traffic,
                                 contentPaddingBottom = navBarHeight
                             )
                         }

@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">আউটবাউন্ড</string>
     <string name="dashboard_refresh">রিফ্রেশ</string>
     <string name="dashboard_no_country">অজানা অঞ্চল</string>
+    <string name="dashboard_ip_residential">আবাসিক</string>
+    <string name="dashboard_ip_datacenter">ডেটা সেন্টার</string>
+    <string name="dashboard_ip_mobile">মোবাইল</string>
+    <string name="dashboard_ip_proxy">প্রক্সি এক্সিট</string>
+    <string name="dashboard_ip_unknown">অজানা</string>
     <string name="dashboard_speed_title">নেটওয়ার্ক গতি</string>
     <string name="dashboard_hidden_cards">লুকানো কার্ড</string>
     <string name="dashboard_hide_card">এই কার্ডটি লুকান</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">পলিসি গ্রুপ</string>
     <string name="dashboard_groups_empty_title">এখনও কোনো প্রক্সি গ্রুপ নেই</string>
     <string name="dashboard_groups_empty_hint">পরিষেবা চালু করলে গ্রুপগুলো এখানে দেখা যাবে</string>
+    <string name="dashboard_groups_all">সব গ্রুপ</string>
+    <string name="dashboard_group_nodes">%1$d নোড</string>
     <string name="dashboard_group_unit">গ্রুপ</string>
     <string name="dashboard_profile_refresh">প্রোফাইল রিফ্রেশ</string>
     <string name="dashboard_updated_at">%1$s আগে হালনাগাদ</string>

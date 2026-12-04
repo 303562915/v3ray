@@ -2,7 +2,9 @@ package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.IPAPIInfo
+import com.v2ray.ang.dto.IPQualityInfo
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -13,9 +15,14 @@ import java.net.UnknownHostException
 
 object SpeedtestManager {
 
+    /** A short timeout on purpose: this lookup runs on top of the delay test and must not stall it. */
+    private const val IP_QUALITY_TIMEOUT_MS = 3_000
+
     data class RemoteEndpointInfo(
         val country: String?,
         val ipAddress: String?,
+        val quality: IpQuality? = null,
+        val organization: String? = null,
     )
 
     /**
@@ -86,9 +93,50 @@ object SpeedtestManager {
             ipInfo.location?.country_code
         ).firstOrNull { !it.isNullOrBlank() }
 
+        val quality = ip?.let { queryIpQuality(it) }
+
         return RemoteEndpointInfo(
             country = country,
             ipAddress = ip,
+            quality = quality?.first,
+            organization = quality?.second,
         )
+    }
+
+    /**
+     * Asks the quality endpoint what kind of address the exit is, so the home page can label it
+     * residential or datacenter like the reference client does.
+     *
+     * Any failure returns null and simply leaves the label off — this is decoration on top of the
+     * delay test, never a reason to fail it.
+     */
+    private fun queryIpQuality(ip: String): Pair<IpQuality, String?>? {
+        val httpPort = SettingsManager.getHttpPort()
+        if (httpPort == 0) return null
+
+        return runCatching {
+            val content = HttpUtil.getUrlContent(
+                UrlContentRequest(
+                    url = AppConfig.IP_QUALITY_API_URL + ip,
+                    timeout = IP_QUALITY_TIMEOUT_MS,
+                    httpPort = httpPort,
+                    proxyUsername = SettingsManager.getSocksUsername(),
+                    proxyPassword = SettingsManager.getSocksPassword(),
+                )
+            ) ?: return@runCatching null
+            val info = JsonUtil.fromJsonSafe(content, IPQualityInfo::class.java)
+                ?: return@runCatching null
+
+            val hosting = info.is_datacenter == true ||
+                info.asn?.type?.equals("hosting", ignoreCase = true) == true ||
+                info.company?.type?.equals("hosting", ignoreCase = true) == true
+            val quality = when {
+                hosting -> IpQuality.Datacenter
+                info.is_mobile == true -> IpQuality.Mobile
+                info.is_proxy == true || info.is_vpn == true -> IpQuality.Proxy
+                else -> IpQuality.Residential
+            }
+            quality to (info.company?.name?.takeIf { it.isNotBlank() } ?: info.asn?.org)
+        }.getOrNull()
     }
 }

@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">Çıxış</string>
     <string name="dashboard_refresh">Yenilə</string>
     <string name="dashboard_no_country">Region bilinmir</string>
+    <string name="dashboard_ip_residential">Ev</string>
+    <string name="dashboard_ip_datacenter">Data mərkəzi</string>
+    <string name="dashboard_ip_mobile">Mobil</string>
+    <string name="dashboard_ip_proxy">Proksi çıxışı</string>
+    <string name="dashboard_ip_unknown">Naməlum</string>
     <string name="dashboard_speed_title">Şəbəkə sürəti</string>
     <string name="dashboard_hidden_cards">Gizli kartlar</string>
     <string name="dashboard_hide_card">Bu kartı gizlət</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">Qruplar</string>
     <string name="dashboard_groups_empty_title">Hələ proksi qrupu yoxdur</string>
     <string name="dashboard_groups_empty_hint">Xidməti başladın, qruplar burada görünəcək</string>
+    <string name="dashboard_groups_all">Bütün qruplar</string>
+    <string name="dashboard_group_nodes">%1$d düyün</string>
     <string name="dashboard_group_unit">qrup</string>
     <string name="dashboard_profile_refresh">Profili yenilə</string>
     <string name="dashboard_updated_at">%1$s əvvəl yeniləndi</string>

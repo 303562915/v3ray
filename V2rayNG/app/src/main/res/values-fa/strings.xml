@@ -202,6 +202,11 @@
     <string name="dashboard_outbound">خروجی</string>
     <string name="dashboard_refresh">بازخوانی</string>
     <string name="dashboard_no_country">منطقه نامشخص</string>
+    <string name="dashboard_ip_residential">خانگی</string>
+    <string name="dashboard_ip_datacenter">مرکز داده</string>
+    <string name="dashboard_ip_mobile">همراه</string>
+    <string name="dashboard_ip_proxy">خروجی پروکسی</string>
+    <string name="dashboard_ip_unknown">نامشخص</string>
     <string name="dashboard_speed_title">سرعت شبکه</string>
     <string name="dashboard_hidden_cards">کارت‌های پنهان</string>
     <string name="dashboard_hide_card">این کارت را پنهان کن</string>
@@ -217,6 +222,8 @@
     <string name="dashboard_groups_title">گروه‌های سیاست</string>
     <string name="dashboard_groups_empty_title">هنوز گروه پراکسی وجود ندارد</string>
     <string name="dashboard_groups_empty_hint">سرویس را اجرا کنید تا گروه‌ها اینجا نمایش داده شوند</string>
+    <string name="dashboard_groups_all">همه گروه‌ها</string>
+    <string name="dashboard_group_nodes">%1$d گره</string>
     <string name="dashboard_group_unit">گروه</string>
     <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>
     <string name="dashboard_updated_at">%1$s پیش به‌روز شد</string>
