@@ -95,12 +95,35 @@ object SpeedtestManager {
 
         val quality = ip?.let { queryIpQuality(it) }
 
+        // Two independent sources: the geo endpoint knows the operator, the quality endpoint knows
+        // the address class. Either one is enough to label the exit.
+        val organization = quality?.second
+            ?: ipInfo.organization?.takeIf { it.isNotBlank() }
+            ?: ipInfo.isp?.takeIf { it.isNotBlank() }
+
         return RemoteEndpointInfo(
             country = country,
             ipAddress = ip,
-            quality = quality?.first,
-            organization = quality?.second,
+            quality = quality?.first ?: organization?.let(::classifyByOperator),
+            organization = organization,
         )
+    }
+
+    /**
+     * Last-resort classification from the operator name, used when the quality endpoint does not
+     * answer. A hosting brand in the name means datacenter; anything else is treated as a line from
+     * an ordinary carrier, which is what the label is for.
+     */
+    private fun classifyByOperator(organization: String): IpQuality {
+        val name = organization.uppercase()
+        val datacenter = listOf(
+            "AMAZON", "AWS", "GOOGLE", "GCP", "MICROSOFT", "AZURE", "CLOUDFLARE", "DIGITALOCEAN",
+            "HETZNER", "OVH", "VULTR", "LINODE", "AKAMAI", "ORACLE", "ALIBABA", "ALICLOUD",
+            "TENCENT", "CONTABO", "SCALEWAY", "LEASEWEB", "M247", "CHOOPA", "DATACENTER",
+            "DATA CENTER", "HOSTING", "SERVER", "CLOUD", "VPS"
+        )
+        return if (datacenter.any { name.contains(it) }) IpQuality.Datacenter
+        else IpQuality.Residential
     }
 
     /**

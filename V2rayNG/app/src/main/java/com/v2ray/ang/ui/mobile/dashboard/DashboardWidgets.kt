@@ -1,7 +1,6 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -580,7 +579,10 @@ private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit
     }
 }
 
-/** Residential / datacenter / mobile / proxy — the exit type label the reference client shows. */
+/**
+ * Residential / datacenter / mobile / proxy — the exit type label the reference client shows.
+ * It is a coloured dot plus text, not a filled chip: the page already has enough boxes.
+ */
 @Composable
 private fun QualityChip(quality: IpQuality) {
     val labelRes = when (quality) {
@@ -595,7 +597,21 @@ private fun QualityChip(quality: IpQuality) {
         IpQuality.Proxy -> colorPingRed
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Chip(text = stringResource(labelRes), color = color)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            maxLines = 1
+        )
+    }
 }
 
 /** Small label-over-value pair; FlClash puts run time and the exit details side by side. */
@@ -666,13 +682,6 @@ private fun SpeedTile(
 ) {
     BoxWithConstraints(modifier = modifier) {
         val tileHeight = (maxWidth / SPEED_TILE_ASPECT).coerceAtLeast(96.dp)
-        // The daemon hands over a fresh sample every second; easing between them keeps the figure
-        // from snapping and reads as live rather than as a table refresh.
-        val animatedRate by animateFloatAsState(
-            targetValue = rate.toFloat(),
-            animationSpec = tween(durationMillis = 600, easing = LinearOutSlowInEasing),
-            label = "speedRate"
-        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -710,7 +719,7 @@ private fun SpeedTile(
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = formatRateValue(animatedRate.toLong()),
+                        text = formatRateValue(rate),
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontFeatureSettings = TABULAR_FIGURES
                         ),
