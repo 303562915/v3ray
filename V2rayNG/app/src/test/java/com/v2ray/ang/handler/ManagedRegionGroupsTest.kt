@@ -1,9 +1,9 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.enums.CountryPreset
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * The managed mode must be able to grow and shrink its region groups without ever touching a group
