@@ -32,6 +32,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
@@ -53,6 +55,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
@@ -110,9 +113,12 @@ fun DashboardScreen(
         },
     )
 
-    val persist: (List<DashboardTile>) -> Unit = { updated ->
-        tiles = updated
-        DashboardLayoutStore.save(updated)
+    val persist: (List<DashboardTile>) -> Unit = { updated -> tiles = updated }
+
+    // A drag emits a new list on every frame; only the settled layout reaches the settings store.
+    LaunchedEffect(tiles) {
+        delay(LAYOUT_SAVE_DEBOUNCE_MS)
+        DashboardLayoutStore.save(tiles)
     }
 
     val gridState = rememberLazyGridState()
@@ -261,13 +267,18 @@ private fun DashboardTileHolder(
             .height(height.dp)
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
-            .clickable(enabled = editing, onClick = onResize)
+            .clickable(
+                enabled = editing,
+                onClickLabel = stringResource(R.string.dashboard_resize_widget),
+                role = Role.Button,
+                onClick = onResize
+            )
     ) {
         DashboardTileBody(
             widget = tile.widget,
             size = tile.size,
             view = view,
-            callbacks = callbacks,
+            callbacks = if (editing) callbacks.copy(interactive = false) else callbacks,
         )
         if (editing) {
             // Bettbox puts the remove badge top-start and a non-interactive resize hint top-end.
@@ -290,7 +301,7 @@ private fun DashboardTileHolder(
             }
             Icon(
                 painter = painterResource(R.drawable.ic_expand_more_24dp),
-                contentDescription = stringResource(R.string.dashboard_resize_widget),
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -356,3 +367,6 @@ private fun AddWidgetSheet(
         }
     }
 }
+
+/** Quiet period before a rearranged layout is written to the settings store. */
+private const val LAYOUT_SAVE_DEBOUNCE_MS = 400L

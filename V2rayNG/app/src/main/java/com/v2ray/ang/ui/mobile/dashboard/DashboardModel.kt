@@ -71,21 +71,34 @@ internal object DashboardLayoutStore {
     /** Where the layout lives; owned by this feature so it never fights other settings keys. */
     private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout"
 
+    /**
+     * Stored layouts carry a schema tag. Without it there is no way to tell "the user removed every
+     * tile" from "an older build placed fewer widgets", which is what made removals come back.
+     */
+    private const val SCHEMA_PREFIX = "v2|"
+
     fun load(): List<DashboardTile> {
         val raw = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT)
-        if (!raw.isNullOrBlank()) return decode(raw).ifEmpty { defaults() }
-        return migrateLegacy().ifEmpty { defaults() }
+        if (raw.isNullOrBlank()) {
+            return migrateLegacy().ifEmpty { defaults() }.also { save(it) }
+        }
+        if (raw.startsWith(SCHEMA_PREFIX)) {
+            // A known schema is authoritative: an empty list stays empty.
+            return decode(raw.removePrefix(SCHEMA_PREFIX))
+        }
+        // A pre-schema layout may predate widgets this build added; append them once, then re-save.
+        return withMissing(decode(raw)).also { save(it) }
     }
 
     fun save(tiles: List<DashboardTile>) {
-        MmkvManager.encodeSettings(PREF_DASHBOARD_LAYOUT, encode(tiles))
+        MmkvManager.encodeSettings(PREF_DASHBOARD_LAYOUT, SCHEMA_PREFIX + encode(tiles))
     }
 
     private fun defaults(): List<DashboardTile> =
         DashboardWidget.DEFAULT_ORDER.map { DashboardTile(it, it.nativeSize) }
 
-    private fun decode(raw: String): List<DashboardTile> {
-        val tiles = raw.split(',')
+    private fun decode(raw: String): List<DashboardTile> =
+        raw.split(',')
             .mapNotNull { entry ->
                 val parts = entry.split(':')
                 val widget = DashboardWidget.fromKey(parts.getOrNull(0)?.trim().orEmpty())
@@ -96,7 +109,9 @@ internal object DashboardLayoutStore {
                 DashboardTile(widget, size)
             }
             .distinctBy { it.widget }
-        // Widgets added by a newer build are appended instead of being lost.
+
+    /** Adds widgets the stored layout has never heard of, keeping the stored order. */
+    private fun withMissing(tiles: List<DashboardTile>): List<DashboardTile> {
         val missing = DashboardWidget.entries.filter { widget -> tiles.none { it.widget == widget } }
         return tiles + missing.map { DashboardTile(it, it.nativeSize) }
     }
@@ -126,9 +141,12 @@ internal object DashboardLayoutStore {
             ?.mapNotNull { legacyToWidget[it.trim()] }
             .orEmpty()
         val base = if (order.isEmpty()) DashboardWidget.DEFAULT_ORDER else order
-        return base
-            .filter { visible == null || it in visible }
-            .map { DashboardTile(it, it.nativeSize) }
+        // The legacy list only knows five widgets; the rest of this build's widgets are appended so
+        // an upgrading user keeps everything the old page showed plus what is new.
+        return withMissing(
+            base.filter { visible == null || it in visible }
+                .map { DashboardTile(it, it.nativeSize) }
+        )
     }
 }
 
@@ -138,6 +156,9 @@ internal object DashboardMetrics {
     const val PAGE_PADDING_DP = 16
     const val BASE_UNIT_DP = 84f
     const val MAX_UNIT_DP = 100f
+
+    /** Absolute floor, kept only so a broken viewport measurement cannot collapse the grid. */
+    const val MIN_UNIT_DP = 56f
     const val COLUMNS = 2
 
     /**
@@ -147,8 +168,10 @@ internal object DashboardMetrics {
     fun unitHeightDp(contentWidthDp: Float, availableHeightDp: Float): Float {
         val widthBased = BASE_UNIT_DP +
             (MAX_UNIT_DP - BASE_UNIT_DP) * ((contentWidthDp - 560f) / 560f).coerceIn(0f, 1f)
-        val fit = ((availableHeightDp - 32f - 4 * SPACING_DP) / 5f).coerceAtLeast(BASE_UNIT_DP)
-        return minOf(widthBased, fit)
+        // Fitting five rows wins over the comfortable range: on short screens the unit has to give
+        // way, otherwise the page scrolls by design.
+        val fit = (availableHeightDp - 32f - 4 * SPACING_DP) / 5f
+        return minOf(widthBased, fit).coerceAtLeast(MIN_UNIT_DP)
     }
 
     fun tileHeightDp(size: TileSize, unitHeightDp: Float): Float =

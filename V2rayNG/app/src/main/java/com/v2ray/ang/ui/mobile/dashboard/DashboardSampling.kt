@@ -13,21 +13,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreServiceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import java.net.Inet4Address
 import java.net.NetworkInterface
-import kotlin.math.max
 
 /** Samples kept for the speed sparkline, matching Bettbox's 30-point buffer. */
 internal const val SPEED_HISTORY_SIZE = 30
 
 private const val TICK_INTERVAL_MS = 1_000L
-private const val MEMORY_EVERY_TICKS = 2
-private const val INTRANET_EVERY_TICKS = 5
+private const val SLOW_INTERVAL_MS = 2_000L
+private const val MEMORY_EVERY_SLOW_TICKS = 1
+private const val INTRANET_EVERY_SLOW_TICKS = 3
 
 internal data class MemoryUsage(
     val processBytes: Long = 0L,
@@ -45,7 +49,7 @@ internal data class DashboardTick(
     val upBps: Long = 0L,
     val totalDown: Long = 0L,
     val totalUp: Long = 0L,
-    /** Downstream bits per second, oldest first; drives the sparkline. */
+    /** Downstream bytes per second, oldest first; drives the sparkline. */
     val speedHistory: List<Long> = emptyList(),
     val uptimeMillis: Long = 0L,
     val memory: MemoryUsage = MemoryUsage(),
@@ -54,74 +58,105 @@ internal data class DashboardTick(
 )
 
 /**
- * One 1 s sampler for the whole page — Bettbox runs a single dashboard ticker and stops it as soon
- * as the page leaves the screen, so no widget owns a timer of its own. Memory and the local address
- * ride on slower counters of the same loop.
+ * One 1 s sampler for the whole page — Bettbox runs a single dashboard ticker, and it only runs
+ * while the screen is actually resumed, so no widget owns a timer and nothing polls in the
+ * background.
+ *
+ * Traffic is gated on the service being up; memory and the local address are not, because they have
+ * nothing to do with the tunnel and would otherwise sit at zero before the first connect.
  */
 @Composable
 internal fun rememberDashboardTick(isRunning: Boolean): DashboardTick {
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var tick by remember { mutableStateOf(DashboardTick()) }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) {
-            tick = DashboardTick()
+            tick = tick.copy(
+                downBps = 0L,
+                upBps = 0L,
+                totalDown = 0L,
+                totalUp = 0L,
+                speedHistory = emptyList(),
+                uptimeMillis = 0L,
+            )
             return@LaunchedEffect
         }
 
-        val history = ArrayDeque<Long>(SPEED_HISTORY_SIZE)
-        var totalDown = 0L
-        var totalUp = 0L
-        var lastAt = SystemClock.elapsedRealtime()
-        val startedAt = lastAt
-        var counted = 0
-        var memory = MemoryUsage()
-        var intranetIp: String? = null
-        var intranetTransport: String? = null
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val history = ArrayDeque<Long>(SPEED_HISTORY_SIZE)
+            var totalDown = 0L
+            var totalUp = 0L
+            var lastAt = SystemClock.elapsedRealtime()
+            val startedAt = lastAt
+            var first = true
 
-        while (isActive) {
-            val now = SystemClock.elapsedRealtime()
-            val seconds = max(1L, now - lastAt) / 1000.0
-            lastAt = now
+            while (isActive) {
+                val now = SystemClock.elapsedRealtime()
+                val elapsedMs = now - lastAt
+                lastAt = now
 
-            val sample = withContext(Dispatchers.IO) {
-                var down = 0L
-                var up = 0L
-                CoreServiceManager.queryAllOutboundTrafficStats().forEach { stat ->
-                    when (stat.direction) {
-                        AppConfig.DOWNLINK -> down += stat.value
-                        AppConfig.UPLINK -> up += stat.value
+                // The core can go away mid-loop; a failed read must not take the page down with it.
+                val sample = runCatching {
+                    withContext(Dispatchers.IO) {
+                        var down = 0L
+                        var up = 0L
+                        CoreServiceManager.queryAllOutboundTrafficStats()
+                            .filterNot { it.tag == AppConfig.TAG_DIRECT || it.tag == AppConfig.TAG_BLOCKED }
+                            .forEach { stat ->
+                                when (stat.direction) {
+                                    AppConfig.DOWNLINK -> down += stat.value
+                                    AppConfig.UPLINK -> up += stat.value
+                                }
+                            }
+                        down to up
                     }
+                }.getOrDefault(0L to 0L)
+
+                totalDown += sample.first
+                totalUp += sample.second
+
+                // The first pass has no interval to divide by, so it only primes the counters.
+                if (first) {
+                    first = false
+                    delay(TICK_INTERVAL_MS)
+                    continue
                 }
-                down to up
+
+                val seconds = (elapsedMs / 1000.0).coerceAtLeast(0.5)
+                val downBps = (sample.first / seconds).toLong()
+                if (history.size >= SPEED_HISTORY_SIZE) history.removeFirst()
+                history.addLast(downBps)
+
+                tick = tick.copy(
+                    downBps = downBps,
+                    upBps = (sample.second / seconds).toLong(),
+                    totalDown = totalDown,
+                    totalUp = totalUp,
+                    speedHistory = history.toList(),
+                    uptimeMillis = now - startedAt,
+                )
+                delay(TICK_INTERVAL_MS)
             }
-            totalDown += sample.first
-            totalUp += sample.second
-            val downBps = (sample.first / seconds).toLong()
+        }
+    }
 
-            if (counted % MEMORY_EVERY_TICKS == 0) memory = readMemory(context)
-            if (counted % INTRANET_EVERY_TICKS == 0) {
-                val local = readLocalNetwork(context)
-                intranetIp = local.first
-                intranetTransport = local.second
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var slowTick = 0
+            while (isActive) {
+                if (slowTick % MEMORY_EVERY_SLOW_TICKS == 0) {
+                    val memory = withContext(Dispatchers.IO) { readMemory(context) }
+                    tick = tick.copy(memory = memory)
+                }
+                if (slowTick % INTRANET_EVERY_SLOW_TICKS == 0) {
+                    val local = withContext(Dispatchers.IO) { readLocalNetwork(context) }
+                    tick = tick.copy(intranetIp = local.first, intranetTransport = local.second)
+                }
+                slowTick++
+                delay(SLOW_INTERVAL_MS)
             }
-            counted++
-
-            if (history.size >= SPEED_HISTORY_SIZE) history.removeFirst()
-            history.addLast(downBps)
-
-            tick = DashboardTick(
-                downBps = downBps,
-                upBps = (sample.second / seconds).toLong(),
-                totalDown = totalDown,
-                totalUp = totalUp,
-                speedHistory = history.toList(),
-                uptimeMillis = now - startedAt,
-                memory = memory,
-                intranetIp = intranetIp,
-                intranetTransport = intranetTransport,
-            )
-            delay(TICK_INTERVAL_MS)
         }
     }
 
@@ -161,13 +196,13 @@ private fun readLocalNetwork(context: Context): Pair<String?, String?> {
         }
     }.getOrNull()
 
-    // The tun interface is the VPN itself, so look for the first addressed non-virtual interface.
+    // The tun interface carries the tunnel, so look for the first addressed physical interface.
     val address = runCatching {
         NetworkInterface.getNetworkInterfaces()
             ?.asSequence()
             ?.filter { it.isUp && !it.isLoopback && !it.isVirtual }
             ?.flatMap { iface -> iface.inetAddresses.asSequence() }
-            ?.firstOrNull { !it.isLoopbackAddress && it is java.net.Inet4Address }
+            ?.firstOrNull { !it.isLoopbackAddress && it is Inet4Address }
             ?.hostAddress
     }.getOrNull()
 

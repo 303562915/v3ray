@@ -64,6 +64,8 @@ internal data class DashboardCallbacks(
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
     val onOpenPerApp: () -> Unit,
+    /** False in edit mode: a tap there means "resize", so tiles must not run their action. */
+    val interactive: Boolean = true,
 )
 
 internal val TILE_SHAPE = RoundedCornerShape(24.dp)
@@ -188,6 +190,7 @@ private fun ConnectKnob(
     isRunning: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val isDarkTheme = LocalDarkTheme.current
     Box(
@@ -199,7 +202,7 @@ private fun ConnectKnob(
                 else if (isDarkTheme) colorFabInactiveDark
                 else colorFabInactiveLight
             )
-            .clickable(onClick = onToggle),
+            .clickable(enabled = enabled, onClick = onToggle),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -264,14 +267,19 @@ internal fun DashboardTileBody(
 @Composable
 private fun StartTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
     val uptime = formatUptime(view.tick.uptimeMillis)
-    DashboardTileCard(watermarkRes = R.drawable.ic_home_24dp, onClick = callbacks.onToggle) {
+    DashboardTileCard(watermarkRes = R.drawable.ic_home_24dp, onClick = if (callbacks.interactive) callbacks.onToggle else null) {
         if (size.rows == 2) {
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                ConnectKnob(sizeDp = 56, isRunning = view.isRunning, onToggle = callbacks.onToggle)
+                ConnectKnob(
+                    sizeDp = 56,
+                    isRunning = view.isRunning,
+                    onToggle = callbacks.onToggle,
+                    enabled = callbacks.interactive
+                )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = if (view.isRunning) uptime else stringResource(R.string.dashboard_status_stopped),
@@ -286,7 +294,8 @@ private fun StartTile(size: TileSize, view: DashboardViewState, callbacks: Dashb
                 ConnectKnob(
                     sizeDp = if (size.cross == 1) 40 else 48,
                     isRunning = view.isRunning,
-                    onToggle = callbacks.onToggle
+                    onToggle = callbacks.onToggle,
+                    enabled = callbacks.interactive
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -314,7 +323,7 @@ private fun StartTile(size: TileSize, view: DashboardViewState, callbacks: Dashb
 
 @Composable
 private fun ProfileTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardTileCard(watermarkRes = R.drawable.ic_qu_switch_24dp, onClick = callbacks.onTestCurrent) {
+    DashboardTileCard(watermarkRes = R.drawable.ic_qu_switch_24dp, onClick = if (callbacks.interactive) callbacks.onTestCurrent else null) {
         TileHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_current_node),
@@ -357,7 +366,7 @@ private fun ProfileTile(size: TileSize, view: DashboardViewState, callbacks: Das
 @Composable
 private fun SpeedTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
     val tick = view.tick
-    DashboardTileCard(watermarkRes = R.drawable.ic_promotion_24dp, onClick = callbacks.onTestCurrent) {
+    DashboardTileCard(watermarkRes = R.drawable.ic_promotion_24dp, onClick = if (callbacks.interactive) callbacks.onTestCurrent else null) {
         if (size.cross == 2) {
             TileHeader(
                 iconRes = R.drawable.ic_promotion_24dp,
@@ -462,7 +471,7 @@ private fun TrafficTile(size: TileSize, view: DashboardViewState) {
 
 @Composable
 private fun ExitTile(size: TileSize, view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardTileCard(watermarkRes = R.drawable.ic_explore_24dp, onClick = callbacks.onTestCurrent) {
+    DashboardTileCard(watermarkRes = R.drawable.ic_explore_24dp, onClick = if (callbacks.interactive) callbacks.onTestCurrent else null) {
         TileHeader(
             iconRes = R.drawable.ic_explore_24dp,
             title = stringResource(R.string.dashboard_exit_title),
@@ -598,7 +607,8 @@ private fun QuickTile(size: TileSize, callbacks: DashboardCallbacks) {
                             iconRes = iconRes,
                             labelRes = labelRes,
                             onClick = action,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            enabled = callbacks.interactive
                         )
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -617,12 +627,13 @@ private fun QuickChip(
     labelRes: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
