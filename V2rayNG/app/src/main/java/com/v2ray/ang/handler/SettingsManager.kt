@@ -59,6 +59,15 @@ object SettingsManager {
     /** Storage key for "the region switches above are the user's choice, not the seeded default". */
     private const val PREF_MANAGED_REGIONS_SET = "pref_managed_regions_set"
 
+    /** Service ids of the managed mode; see [com.v2ray.ang.handler.ManagedServiceCatalog]. */
+    private const val PREF_MANAGED_SERVICES = "pref_managed_services"
+
+    /** Outbound the generated service rules point at; empty means the selected proxy. */
+    private const val PREF_MANAGED_SERVICE_TARGET = "pref_managed_service_target"
+
+    /** Whether the managed mode refuses QUIC (UDP 443) instead of carrying it. */
+    private const val PREF_MANAGED_QUIC_BLOCK = "pref_managed_quic_block"
+
     fun initApp(context: Context) {
         ensureDefaultSettings()
         //ensureDefaultSubscription()
@@ -396,6 +405,32 @@ object SettingsManager {
 
     fun markManagedRegionState() {
         MmkvManager.encodeSettings(PREF_MANAGED_REGIONS_SET, true)
+    }
+
+    /** Services whose traffic the managed mode routes on its own. */
+    fun managedServices(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(PREF_MANAGED_SERVICES)?.toSet() ?: emptySet()
+    }
+
+    fun setManagedServices(ids: Set<String>) {
+        MmkvManager.encodeSettings(PREF_MANAGED_SERVICES, ids.toMutableSet())
+    }
+
+    /** The outbound the managed service rules point at; empty means the selected proxy. */
+    fun managedServiceTarget(): String {
+        return MmkvManager.decodeSettingsString(PREF_MANAGED_SERVICE_TARGET).orEmpty()
+    }
+
+    fun setManagedServiceTarget(tag: String) {
+        MmkvManager.encodeSettings(PREF_MANAGED_SERVICE_TARGET, tag)
+    }
+
+    fun isManagedQuicBlockEnabled(): Boolean {
+        return MmkvManager.decodeSettingsBool(PREF_MANAGED_QUIC_BLOCK, false)
+    }
+
+    fun setManagedQuicBlockEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(PREF_MANAGED_QUIC_BLOCK, enabled)
     }
 
     /**

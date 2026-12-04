@@ -837,4 +837,13 @@
     <string name="sub_info_failed">用量取得失敗</string>
     <string name="sub_info_refresh">重新取得用量</string>
     <string name="managed_regions_title">地區分組</string>
+    <string name="managed_mode_title">內建託管模式</string>
+    <string name="managed_mode_hint">這裡的開關會寫入路由規則與策略組；不開啟就不會產生任何東西。</string>
+    <string name="managed_mode_services">服務分流</string>
+    <string name="managed_regions_hint">沒有符合節點的地區不會產生策略組，未符合任何地區的節點歸入「其他節點」。</string>
+    <string name="managed_mode_other">其他設定</string>
+    <string name="managed_mode_quic_block">停用核心 QUIC 流量</string>
+    <string name="managed_mode_service_target">服務分流出口</string>
+    <string name="managed_mode_target_follow">跟隨目前選擇</string>
+    <string name="managed_mode_target_summary">出口：%1$s</string>
 </resources>

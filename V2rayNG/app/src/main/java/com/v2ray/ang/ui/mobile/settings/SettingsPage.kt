@@ -72,6 +72,7 @@ enum class SettingsPage(
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
     Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
     Advanced(R.string.title_advanced_settings, R.drawable.ic_edit_24dp),
+    Managed(R.string.managed_mode_title, R.drawable.ic_flash_on_24dp),
     Kernel(R.string.title_kernel_control, R.drawable.ic_qu_switch_24dp),
     Route(R.string.title_route_rules, R.drawable.ic_routing_24dp),
     PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
@@ -198,6 +199,9 @@ private fun SettingsSectionScreen(
                 SettingsPage.Core -> CoreSettingsPage()
                 SettingsPage.Appearance -> AppearanceSettingsPage()
                 SettingsPage.Advanced -> AdvancedSettingsPage(onPageSelected = onPageSelected)
+                SettingsPage.Managed -> ManagedModeSettingsPage(
+                    viewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                )
                 SettingsPage.Kernel -> KernelSettingsPage(viewModel = viewModel)
                 SettingsPage.Route -> RouteSettingsPage()
                 SettingsPage.PolicyGroup -> PolicyGroupDetectionPage(viewModel = viewModel)
@@ -283,6 +287,13 @@ private fun SettingsHomeScreen(
             }
 
             SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_flash_on_24dp),
+                    title = stringResource(R.string.managed_mode_title),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Managed) },
+                    divider = true,
+                )
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_logcat_24dp),
                     title = stringResource(R.string.title_logcat),

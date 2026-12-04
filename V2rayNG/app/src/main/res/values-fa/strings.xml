@@ -839,4 +839,13 @@
     <string name="sub_info_failed">Usage fetch failed</string>
     <string name="sub_info_refresh">Refresh usage</string>
     <string name="managed_regions_title">گروه‌های منطقه</string>
+    <string name="managed_mode_title">Managed mode</string>
+    <string name="managed_mode_hint">Switches here write routing rules and policy groups. Nothing is generated until you turn something on.</string>
+    <string name="managed_mode_services">Services</string>
+    <string name="managed_regions_hint">A region without matching nodes gets no policy group; nodes that match no region stay in Other nodes.</string>
+    <string name="managed_mode_other">Other settings</string>
+    <string name="managed_mode_quic_block">Block QUIC in the core</string>
+    <string name="managed_mode_service_target">Service outbound</string>
+    <string name="managed_mode_target_follow">Follow the current selection</string>
+    <string name="managed_mode_target_summary">Outbound: %1$s</string>
 </resources>
