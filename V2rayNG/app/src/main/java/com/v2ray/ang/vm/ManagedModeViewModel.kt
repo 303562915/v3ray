@@ -1,6 +1,7 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.handler.ManagedRegionGroups
