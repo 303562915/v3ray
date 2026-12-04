@@ -218,23 +218,21 @@ object ThemeManager {
         }
     }
 
-    companion object {
-        /** How many accents a page may add; beyond this the swatch strip stops fitting a phone. */
-        const val MAX_CUSTOM_ACCENTS = 8
+    /** How many accents a page may add; beyond this the swatch strip stops fitting a phone. */
+    const val MAX_CUSTOM_ACCENTS = 8
 
-        private fun decodeCustomAccents(raw: String?): List<Long> =
-            raw.orEmpty().split(',').mapNotNull { token ->
-                val hex = token.trim()
-                if (hex.isEmpty()) {
-                    null
-                } else {
-                    hex.toLongOrNull(16)?.takeIf { it in 0L..0xFFFFFFFFL }
-                }
+    private fun decodeCustomAccents(raw: String?): List<Long> =
+        raw.orEmpty().split(',').mapNotNull { token ->
+            val hex = token.trim()
+            if (hex.isEmpty()) {
+                null
+            } else {
+                hex.toLongOrNull(16)?.takeIf { it in 0L..0xFFFFFFFFL }
             }
+        }
 
-        private fun encodeCustomAccents(values: List<Long>): String =
-            values.joinToString(",") { it.toString(16) }
-    }
+    private fun encodeCustomAccents(values: List<Long>): String =
+        values.joinToString(",") { it.toString(16) }
 
     fun refresh() {
         _themeMode.value =

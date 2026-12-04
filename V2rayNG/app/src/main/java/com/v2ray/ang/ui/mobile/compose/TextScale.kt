@@ -3,7 +3,6 @@ package com.v2ray.ang.ui.mobile.compose
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.isSp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 

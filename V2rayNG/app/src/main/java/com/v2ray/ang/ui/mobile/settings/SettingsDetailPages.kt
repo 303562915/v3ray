@@ -877,25 +877,23 @@ fun AppearanceSettingsPage() {
         PreviewChoiceGroup(
             title = stringResource(R.string.title_pref_liquid_glass),
             value = liquidGlass,
-            choices = LiquidGlass.entries.map { level ->
+            choices = listOf(
                 PreviewChoice(
-                    value = level,
-                    label = stringResource(
-                        when (level) {
-                            LiquidGlass.NONE -> R.string.liquid_glass_none
-                            LiquidGlass.STANDARD -> R.string.liquid_glass_standard
-                            LiquidGlass.ULTRA -> R.string.liquid_glass_ultra
-                        }
-                    ),
-                    thumb = {
-                        MiniScreenThumb(
-                            dark = dark,
-                            floatingBar = true,
-                            liquidGlass = level.isGlass
-                        )
-                    }
+                    value = LiquidGlass.NONE,
+                    label = stringResource(R.string.liquid_glass_none),
+                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = false) }
+                ),
+                PreviewChoice(
+                    value = LiquidGlass.STANDARD,
+                    label = stringResource(R.string.liquid_glass_standard),
+                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true) }
+                ),
+                PreviewChoice(
+                    value = LiquidGlass.ULTRA,
+                    label = stringResource(R.string.liquid_glass_ultra),
+                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true) }
                 )
-            },
+            ),
             onSelect = { ThemeManager.setLiquidGlass(it) }
         )
         ThemeHint(stringResource(R.string.summary_pref_liquid_glass))
@@ -1209,6 +1207,7 @@ private fun AccentSwatch(
 @Composable
 private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val addLabel = stringResource(R.string.theme_accent_add)
     Box(
         modifier = modifier.padding(vertical = 5.dp),
         contentAlignment = Alignment.Center
@@ -1223,7 +1222,7 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
                 )
                 .clip(CircleShape)
                 .background(scheme.surfaceContainerHigh)
-                .semantics { contentDescription = stringResource(R.string.theme_accent_add) }
+                .semantics { contentDescription = addLabel }
                 .clickable(role = Role.Button, onClick = onAdd),
             contentAlignment = Alignment.Center
         ) {
