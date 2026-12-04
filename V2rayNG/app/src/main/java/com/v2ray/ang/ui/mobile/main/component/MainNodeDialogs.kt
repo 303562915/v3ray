@@ -36,21 +36,19 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 
 /**
- * Every switch that shapes the node page, in one panel: which of the two layouts the page opens
- * with, how tall a server card is, whether the group header is pinned, whether the servers the user
- * hid come back, and the way into the group visibility list.
+ * Every switch that shapes the node page, in one panel: how tall a server card is, whether the
+ * group card is pinned, whether the servers the user hid come back, and the way into the group
+ * visibility list.
  *
- * The layout used to be a menu toggle, which made the page's most consequential choice a one-way
- * action with no way to see the current state; here both layouts are listed with the active one
- * checked.
+ * The layout itself is no longer a choice: the page always stacks the group cards and shows their
+ * proxies as a two-column grid, so the two entries that used to switch between a tab bar and that
+ * list are gone.
  */
 @Composable
 internal fun NodePageSettingsDialog(
-    listView: Boolean,
     cardDensity: String,
     stickyHeader: Boolean,
     showHiddenServers: Boolean,
-    onListViewChange: (Boolean) -> Unit,
     onCardDensityChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
     onShowHiddenServersChange: (Boolean) -> Unit,
@@ -68,16 +66,6 @@ internal fun NodePageSettingsDialog(
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                OptionRow(
-                    labelRes = R.string.nodes_list_view,
-                    selected = listView,
-                    onSelect = { onListViewChange(true) }
-                )
-                OptionRow(
-                    labelRes = R.string.nodes_view_tab,
-                    selected = !listView,
-                    onSelect = { onListViewChange(false) }
-                )
                 SectionLabel(R.string.nodes_card_density)
                 OptionRow(
                     labelRes = R.string.nodes_density_loose,

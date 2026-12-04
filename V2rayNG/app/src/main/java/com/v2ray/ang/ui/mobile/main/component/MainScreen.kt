@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -35,11 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -82,11 +77,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
-
-/** Room between the test pill and the dock, so the glass bar never covers it. */
-private val NODE_TEST_FAB_BOTTOM_INSET = 76.dp
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -104,18 +94,13 @@ fun MainScreen(
     val selectedGuid = uiState.selectedGuid
     // The daemon samples the core counters and broadcasts them; the page only listens.
     val traffic by mainViewModel.traffic.collectAsStateWithLifecycle()
-    val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
-    val nodesListView by mainViewModel.nodesListView.collectAsStateWithLifecycle()
     val hiddenGroupIds by mainViewModel.hiddenGroupIds.collectAsStateWithLifecycle()
     val nodesCardDensity by mainViewModel.nodesCardDensity.collectAsStateWithLifecycle()
     val nodesStickyHeader by mainViewModel.nodesStickyHeader.collectAsStateWithLifecycle()
     val hiddenServerGuids by mainViewModel.hiddenServerGuids.collectAsStateWithLifecycle()
     val showHiddenServers by mainViewModel.showHiddenServers.collectAsStateWithLifecycle()
-    val visibleGroups = remember(groups, hiddenGroupIds) {
-        groups.filter { group -> group.id !in hiddenGroupIds }
-    }
 
     val context = LocalContext.current
     // Recording the page into a graphics layer is only worth its memory when the glass bars can
@@ -127,7 +112,6 @@ fun MainScreen(
     val tabAnimation by ThemeManager.tabAnimation.collectAsStateWithLifecycle()
     val glassActive = glassBottomBar && isGlassBackdropSupported()
     val backdrop = rememberLayerBackdrop()
-    val scope = rememberCoroutineScope()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Home.ordinal) }
     val currentTab = MainTab.entries.getOrElse(selectedTab) { MainTab.Home }
@@ -165,20 +149,6 @@ fun MainScreen(
         }
     }
 
-    val pagerState = rememberPagerState(
-        initialPage = 0,
-        pageCount = { visibleGroups.size.coerceAtLeast(1) }
-    )
-
-    LaunchedEffect(visibleGroups, uiState.selectedGroupId) {
-        if (visibleGroups.isEmpty()) return@LaunchedEffect
-        val selectedIndex = visibleGroups.indexOfFirst { it.id == uiState.selectedGroupId }
-            .takeIf { it >= 0 } ?: 0
-        if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
-            pagerState.scrollToPage(selectedIndex)
-        }
-    }
-
     // Release the UI only for the connection this window started. Binding it to "is running" made
     // every later launch quit immediately while the core stayed up, which left no way back into the
     // settings. Off by default: the user opts in under advanced settings.
@@ -206,7 +176,6 @@ fun MainScreen(
         }
     }
 
-    val latestGroups by rememberUpdatedState(groups)
     // Height of the floating navigation bar, so the lists and the test button can scroll clear.
     var navBarHeightPx by remember { mutableIntStateOf(0) }
 
@@ -252,17 +221,6 @@ fun MainScreen(
     LaunchedEffect(currentTab) {
         dock.show()
         tabDetailOpen = false
-    }
-
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { page ->
-                val currentGroups = latestGroups
-                if (page in currentGroups.indices) {
-                    onAction(MainAction.SelectGroup(currentGroups[page].id))
-                }
-            }
     }
 
     MainDialogs(
@@ -316,11 +274,9 @@ fun MainScreen(
 
     if (showNodePageSettings) {
         NodePageSettingsDialog(
-            listView = nodesListView,
             cardDensity = nodesCardDensity,
             stickyHeader = nodesStickyHeader,
             showHiddenServers = showHiddenServers,
-            onListViewChange = { listView -> mainViewModel.setNodesListView(listView) },
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
             onShowHiddenServersChange = { enabled -> mainViewModel.setShowHiddenServers(enabled) },
@@ -394,35 +350,6 @@ fun MainScreen(
                                 )
                             }
                         }
-                    }
-                )
-            }
-        },
-        floatingActionButton = {
-            // The reference client puts the bulk delay test on a floating pill; it only makes sense
-            // on the flat list, where every group is on screen at once.
-            if (currentTab == MainTab.Nodes && nodesListView) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        onAction(if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers)
-                    },
-                    modifier = Modifier.padding(bottom = NODE_TEST_FAB_BOTTOM_INSET),
-                    icon = {
-                        Icon(
-                            painterResource(
-                                if (uiState.isTesting) R.drawable.ic_stop_24dp
-                                else R.drawable.ic_stopwatch_24dp
-                            ),
-                            contentDescription = null
-                        )
-                    },
-                    text = {
-                        Text(
-                            stringResource(
-                                if (uiState.isTesting) R.string.connection_test_testing
-                                else R.string.dashboard_test_all
-                            )
-                        )
                     }
                 )
             }
@@ -506,92 +433,36 @@ fun MainScreen(
                                         }
                                     )
 
-                                    if (nodesListView) {
-                                        AllGroupsNodeList(
-                                            groups = groups,
-                                            mainViewModel = mainViewModel,
-                                            selectedGuid = selectedGuid,
-                                            locateTarget = uiState.locateTarget,
-                                            hiddenGroupIds = hiddenGroupIds,
-                                            cardDensity = nodesCardDensity,
-                                            stickyHeader = nodesStickyHeader,
-                                            hiddenServerGuids = hiddenServerGuids,
-                                            showHiddenServers = showHiddenServers,
-                                            onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                            onEditServer = { guid, profile ->
-                                                onAction(MainAction.EditServer(guid, profile))
-                                            },
-                                            onShareServer = { guid, profile ->
-                                                shareTarget = Triple(guid, profile, false)
-                                            },
-                                            onMoreServer = { guid, profile ->
-                                                shareTarget = Triple(guid, profile, true)
-                                            },
-                                            onRemoveServer = removeServer,
-                                            onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
-                                            onLocateHandled = {
-                                                uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
-                                            },
-                                            contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                        )
-                                    } else {
-                                        if (visibleGroups.size > 1) {
-                                            GroupTabBar(
-                                                groups = visibleGroups,
-                                                selectedTabIndex = pagerState.currentPage.coerceIn(
-                                                    0,
-                                                    visibleGroups.lastIndex
-                                                ),
-                                                mainViewModel = mainViewModel,
-                                                onTabClick = { targetIndex ->
-                                                    scope.launch {
-                                                        pagerState.navigateToPageOptimized(
-                                                            targetPage = targetIndex,
-                                                            animateAdjacentPage = true
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-
-                                        HorizontalPager(
-                                            state = pagerState,
-                                            modifier = Modifier.fillMaxSize(),
-                                            userScrollEnabled = true,
-                                            beyondViewportPageCount = 1,
-                                            key = { page ->
-                                                visibleGroups.getOrNull(page)?.id ?: "group-page-$page"
-                                            }
-                                        ) { page ->
-                                            val group = visibleGroups.getOrNull(page) ?: return@HorizontalPager
-
-                                            GroupPagerPage(
-                                                groupId = group.id,
-                                                mainViewModel = mainViewModel,
-                                                selectedGuid = selectedGuid,
-                                                locateTarget = uiState.locateTarget,
-                                                doubleColumnDisplay = doubleColumnDisplay,
-                                                searchQuery = searchQuery,
-                                                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                                onEditServer = { guid, profile ->
-                                                    onAction(MainAction.EditServer(guid, profile))
-                                                },
-                                                onShareServer = { guid, profile ->
-                                                    shareTarget = Triple(guid, profile, false)
-                                                },
-                                                onMoreServer = { guid, profile ->
-                                                    shareTarget = Triple(guid, profile, true)
-                                                },
-                                                onRemoveServer = removeServer,
-                                                contentPadding = PaddingValues(
-                                                    start = 0.dp,
-                                                    top = 0.dp,
-                                                    end = 0.dp,
-                                                    bottom = navBarHeight + 8.dp
-                                                )
-                                            )
-                                        }
-                                    }
+                                    // One layout only: every group is a card on the page, and its
+                                    // proxies are the two-column grid underneath it once it is
+                                    // open. The group tab bar and its pager were removed with this.
+                                    AllGroupsNodeList(
+                                        groups = groups,
+                                        mainViewModel = mainViewModel,
+                                        selectedGuid = selectedGuid,
+                                        locateTarget = uiState.locateTarget,
+                                        hiddenGroupIds = hiddenGroupIds,
+                                        cardDensity = nodesCardDensity,
+                                        stickyHeader = nodesStickyHeader,
+                                        hiddenServerGuids = hiddenServerGuids,
+                                        showHiddenServers = showHiddenServers,
+                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                        onEditServer = { guid, profile ->
+                                            onAction(MainAction.EditServer(guid, profile))
+                                        },
+                                        onShareServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, false)
+                                        },
+                                        onMoreServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, true)
+                                        },
+                                        onRemoveServer = removeServer,
+                                        onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
+                                        onLocateHandled = {
+                                            uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                        },
+                                        contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                    )
                                 }
                             }
                         }
