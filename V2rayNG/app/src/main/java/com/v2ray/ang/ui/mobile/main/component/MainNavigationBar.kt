@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -37,27 +39,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -69,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
@@ -117,8 +133,9 @@ private val NAV_LABEL_LINE = 14.5.sp
 private val NAV_LABEL_GAP = 2.dp
 private val NAV_LABEL_INSET = 2.dp
 private const val NAV_MAX_ITEM_EXTENT = 86f
-private const val NAV_MIN_LENS_WIDTH = 84f
+private const val NAV_MIN_LENS_WIDTH = 40f
 private const val NAV_FULL_WIDTH_COUNT = 5
+private const val NAV_MIN_LABEL_SCALE = 0.9f
 
 /** A docked bar is the stock Material navigation bar: it leans on the bottom edge, 56 dp tall. */
 private val NAV_DOCKED_HEIGHT = 56.dp
@@ -127,17 +144,7 @@ private val NAV_DOCKED_HEIGHT = 56.dp
 private val NAV_DOCKED_SHAPE: Shape =
     RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
-/**
- * How far a label that does not fit its slot may shrink before it is cut off. The dock keeps every
- * label visible — an icon alone makes people guess which tab they are on — so a long translation
- * (Russian, Portuguese) is drawn smaller instead of being replaced by an ellipsis.
- */
-private const val NAV_MIN_LABEL_SCALE = 0.9f
-
-// The glass is a setting now: [LiquidGlass] owns the gaussian and lens radii, so the numbers the
-// dock draws with and the numbers the settings page names cannot drift apart.
-
-/** 玻璃亮边：1dp 的白色描边（unicanta 的底栏就这么画，比 FlClash 的 0.67dp 更明显）。 */
+// 玻璃亮边：1dp 的白色描边（参考实现 unicanta 的底栏就这么画）。
 private val GLASS_HAIRLINE = 1.dp
 
 /** 顶部半高的白色渐变，即 unicanta 的 `barHighlight`；标准/极致两档、深浅两套。 */
@@ -152,18 +159,39 @@ private const val GLASS_RIM_LIGHT_ULTRA = 0.75f
 private const val GLASS_RIM_DARK = 0.18f
 private const val GLASS_RIM_DARK_ULTRA = 0.28f
 
-// Lens motion: 8 dp of growth on every side while it is lifted, and a stretch along the travel
-// that reaches 20 % at three slots per second.
+// Lens motion: 8 dp of growth on every side while it is lifted, a stretch along the travel that
+// reaches 20 % at three slots per second, and the squash that follows a braking lens.
 private const val NAV_LENS_GROWTH = 8f
 private const val NAV_JELLY_STRETCH = 0.2f
 private const val NAV_JELLY_SPEED = 3f
+private const val NAV_JELLY_SQUASH = 0.15f
+private const val NAV_JELLY_BRAKE = 25f
 private const val NAV_JELLY_ASPECT = 1.4f
 private const val NAV_OVERDRAG = 0.35f
+private const val NAV_FLING_PROJECTION = 0.1f
+
+/** 抬起时镜头里的内容放大多少（FlClash 的 `_lensMagnify = 0.16`）。 */
+private const val NAV_LENS_MAGNIFY = 0.16f
+
+/** 拖出两端时整条沿方向拉长的比例（prism_ui 的 `_pullStretch = 0.5`）。 */
+private const val NAV_PULL_STRETCH = 0.5f
+
+// 触摸光晕：半径 28dp，扩散时最多再放大 3 倍，峰值 0.06（平方后当强度），不挡字。
+private const val NAV_GLOW_REACH = 28f
+private const val NAV_GLOW_GROWTH = 3f
+private const val NAV_GLOW_PEAK = 0.06f
 
 // FlClash's springs, converted from their durations and bounces.
-private val NAV_TRAVEL_SPRING = spring<Float>(dampingRatio = 0.85f, stiffness = 247f)
+private val NAV_TRAVEL_SPRING = spring<Float>(dampingRatio = 0.52f, stiffness = 320f)
 private val NAV_LIFT_SPRING = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private val NAV_PRESS_SPRING = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
+private val NAV_JELLY_SPRING = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
+
+/** 镜头追手指用的弹簧（prism_ui 的 `_followSpring`）：1024/0.9，比贴合慢一点点。 */
+private val NAV_FOLLOW_SPRING = spring<Float>(dampingRatio = 0.9f, stiffness = 1024f)
+
+private val NAV_GLOW_IN = tween<Float>(durationMillis = 100)
+private val NAV_GLOW_OUT = tween<Float>(durationMillis = 500)
 
 /** A pill: the bar and its lens both round to half their shortest side. */
 private val NAV_STADIUM: Shape = RoundedCornerShape(percent = 50)
@@ -216,12 +244,14 @@ private fun rubberBand(overshoot: Float, limit: Float): Float {
 
 private fun saturate(value: Float): Float = 1f - 2f / (exp(2f * value) + 1f)
 
-/** How far the lens stretches at its current speed, in fractions of its width. */
-private fun lensStretch(lens: Animatable<Float, AnimationVector1D>, pitch: Float): Float {
-    if (pitch <= 0f) {
-        return 0f
-    }
-    return NAV_JELLY_STRETCH * saturate(abs(lens.velocity) / pitch / NAV_JELLY_SPEED)
+/**
+ * 果冻目标值：移动越快拉伸越大，减速越快压扁越狠（FlClash 的 `_wobble`）。
+ * [velocity] 是镜头位置（格）每秒，[acceleration] 是它每秒的增量。
+ */
+private fun jellyTarget(velocity: Float, acceleration: Float): Float {
+    val braking = maxOf(0f, -acceleration * sign(velocity))
+    return NAV_JELLY_STRETCH * saturate(abs(velocity) / NAV_JELLY_SPEED) -
+        NAV_JELLY_SQUASH * saturate(braking / NAV_JELLY_BRAKE)
 }
 
 /**
@@ -229,10 +259,10 @@ private fun lensStretch(lens: Animatable<Float, AnimationVector1D>, pitch: Float
  * selection is a lens that springs between destinations, swells under a press, follows a dragged
  * finger across the bar, and swells the whole bar while it is held.
  *
- * Geometry, springs and the jelly read are the ones FlClash draws with; the port follows the
- * Kotlin implementation in the workspace's unicanta project (its `FloatingPillBar`), which is the
- * same dock translated to Compose. The surface itself keeps this app's backdrop glass, so the bar
- * refracts the page under it instead of only painting a translucent colour.
+ * Geometry, springs, the jelly read, the touch glow and the press-time content split are the ones
+ * the reference dock draws with (FlClash's `prism_ui`), taken from the workspace's unicanta project
+ * (`FloatingPillBar`), which is the same dock translated to Compose. The surface itself keeps this
+ * app's backdrop glass, so the bar refracts the page under it instead of only painting a tint.
  *
  * Presses are read as raw pointers rather than per-item clickables, as FlClash does: a tap has
  * nothing to win from a gesture arena, and the lens can start travelling on touch-down instead of
@@ -261,22 +291,40 @@ fun MainNavigationBar(
 ) {
     val isDarkTheme = LocalDarkTheme.current
     val colors = MaterialTheme.colorScheme
-    // A docked bar is the stock Material surface: it belongs to the page instead of hovering over
-    // it, so it takes no glass, no shadow and no side margin.
+    // A docked bar belongs to the page instead of hovering over it: it takes no margin, no shadow
+    // and no backdrop.
     val docked = dockStyle == DockStyle.DOCKED
-    // The dock stands one surface level above the page, its lens one above that, as FlClash's
-    // NavigationDock and unicanta's dock both do; the levels are the ones FlPalette resolves.
-    val floating = FlSurfaceLevel.floatingOf(colors)
-    val surfaceColor = if (docked) colors.surfaceContainer else floating.colorOf(colors)
-    val lensColor = floating.raised.colorOf(colors)
-    val glassActive =
-        liquidGlass.isGlass && glassEnabled && backdrop != null &&
-            isGlassBackdropSupported()
-    // A tinted, blurred bar reads as glass in either dock style; the docked one just takes its
-    // shape and tint from the page instead of floating above it.
+    val floating = !docked
+    // The dock stands one surface level above the page; the raised level is the lens's own.
+    val floatingLevel = FlSurfaceLevel.floatingOf(colors)
+    val surfaceColor = if (docked) colors.surfaceContainer else floatingLevel.colorOf(colors)
+    // 玻璃关掉时不要那套"镜头"：不浮动、不拉伸、按下也不胀大，选中就是选中——一块浅浅的
+    // 底 + 主色图标，和系统/网页里的普通选中一样。
+    val plainSelection = !liquidGlass.isGlass
     val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
+    // 背后那层能不能用来采样：玻璃开着、宿主给了句柄、而且这台机器有 RenderEffect。
+    val backdropAvailable =
+        !plainSelection && glassEnabled && backdrop != null && isGlassBackdropSupported()
+
+    // Liquid-glass treatment: the dock drops to a translucent film and picks up a white sheen and
+    // a hairline rim. 三档：关 = 实底；标准 = 半透明 + 模糊；极致 = 更透、模糊更厚、光边更亮。
+    //
+    // 有模糊可采样时底色必须压得低：0.5 这种 alpha 会把模糊层盖成一整块实色，看着跟关掉
+    // 玻璃没区别——「液态玻璃不出来」最常见的就是这个原因。
+    val glassTint = when (liquidGlass) {
+        LiquidGlass.NONE -> 1f
+        LiquidGlass.STANDARD -> if (isDarkTheme) 0.30f else 0.34f
+        LiquidGlass.ULTRA -> if (isDarkTheme) 0.18f else 0.22f
+    }
+    // 停靠形态不采样背后那层（全宽 + 方角的 backdrop 是最少验证的一条路径），没有模糊就不能
+    // 这么透，否则页面内容原样透上来，整条看着像一块没画完的区域。
     val containerColor = surfaceColor.copy(
-        alpha = if (isDarkTheme) liquidGlass.tintAlphaDark else liquidGlass.tintAlphaLight
+        alpha = when {
+            plainSelection -> 1f
+            !floating -> 0.94f
+            backdropAvailable -> glassTint
+            else -> glassTint.coerceAtLeast(0.55f)
+        }
     )
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
     val ultra = liquidGlass == LiquidGlass.ULTRA
@@ -295,44 +343,15 @@ fun MainNavigationBar(
             else -> if (ultra) GLASS_SHEEN_LIGHT_ULTRA else GLASS_SHEEN_LIGHT
         }
     )
-    // 选中镜头的四层，照 unicanta 的 DockContents 逐层来：
-    // ① 投影 ② 玻璃本体 ③ 上 40% 高光 ④ 1dp 描边。
-    val lensGlass = when (liquidGlass) {
-        LiquidGlass.NONE -> colors.secondaryContainer
-        else -> lensColor.copy(
-            alpha = if (isDarkTheme) {
-                if (ultra) 0.58f else 0.78f
-            } else {
-                if (ultra) 0.74f else 0.92f
-            }
-        )
-    }
-    val lensHighlight = when (liquidGlass) {
-        LiquidGlass.NONE -> Color.Transparent
-        else -> Color.White.copy(
-            alpha = if (isDarkTheme) {
-                if (ultra) 0.26f else 0.16f
-            } else {
-                if (ultra) 1f else 0.95f
-            }
-        )
-    }
-    val lensEdge = when (liquidGlass) {
-        LiquidGlass.NONE -> Color.Transparent
-        else -> if (isDarkTheme) {
-            Color.White.copy(alpha = 0.28f)
-        } else {
-            Color(0xFF9AA0AE).copy(alpha = 0.85f)
-        }
-    }
-    val lensShadow = Color.Black.copy(alpha = if (isDarkTheme) 0.30f else 0.14f)
 
     val density = LocalDensity.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomMargin = maxOf(NAV_EDGE_MARGIN, bottomInset)
-    // The bar grows with the label's line so a larger system font is not clipped, as the dock in
-    // the reference project does; the app's own text scale counts too, because the label is sized
-    // here rather than through the typography table.
+    val barBottomMargin = if (floating) bottomMargin else 0.dp
+    // 停靠时条内让出系统导航栏的高度，图标与文字不会被那一条压住。
+    val insetInBar = if (floating) 0.dp else bottomInset
+    // The bar grows with the label's line so a larger system font is not clipped; the app's own
+    // text scale counts too, because the label is sized here rather than through the typography table.
     val labelTextScale = LocalTextScale.current
     val scaledLabelLine = with(density) { (NAV_LABEL_SIZE * labelTextScale).toDp() }
     val labelDelta = (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
@@ -343,7 +362,16 @@ fun MainNavigationBar(
     val lens = remember { Animatable(selectedIndex.toFloat()) }
     val lift = remember { Animatable(0f) }
     val swell = remember { Animatable(0f) }
+    val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    // 手指拖出两端之后多出来的那几像素：整条按方向拉长并跟着走（prism_ui 的 `_PressTransform`）。
+    var pullX by remember { mutableStateOf(0f) }
+    // 触摸光晕：按下时在手指出扩散一圈柔光。两层各一个 Animatable：一层亮度、一层扩散半径。
+    val glow = remember { Animatable(0f) }
+    val glowSpread = remember { Animatable(0f) }
+    var glowAt by remember { mutableStateOf(Offset.Unspecified) }
+    val glowValue = glow.value
+    val glowSpreadValue = glowSpread.value
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentTabs by rememberUpdatedState(tabs)
@@ -353,10 +381,38 @@ fun MainNavigationBar(
     // Uptime of the last release that landed on the current destination; 0 means nothing pending.
     val lastReselectAt = remember { longArrayOf(0L) }
 
+    // 普通选中直接落位，没有滑行也没有回弹；玻璃那两档仍是弹簧。
+    suspend fun moveLens(target: Float) {
+        if (plainSelection) lens.snapTo(target) else lens.animateTo(target, NAV_TRAVEL_SPRING)
+    }
+
     // A selection made elsewhere (the top bar's settings shortcut) still slides the lens.
     LaunchedEffect(selectedIndex) {
         if (pressedIndex == null) {
-            lens.animateTo(selectedIndex.toFloat(), NAV_TRAVEL_SPRING)
+            moveLens(selectedIndex.toFloat())
+        }
+    }
+
+    // 果冻：镜头移动时按速度拉伸、减速压扁（即时 snap），停稳后用软弹簧回弹抖两下。
+    LaunchedEffect(lens) {
+        var prevVelocity = 0f
+        var prevNanos = 0L
+        var wasMoving = false
+        while (true) {
+            val nanos = withFrameNanos { it }
+            val velocity = lens.velocity
+            val dt = if (prevNanos == 0L) 0f else (nanos - prevNanos) / 1e9f
+            val acceleration = if (dt > 0f) (velocity - prevVelocity) / dt else 0f
+            prevVelocity = velocity
+            prevNanos = nanos
+            val target = jellyTarget(velocity, acceleration)
+            if (abs(target) > 0.0005f) {
+                jelly.snapTo(target)
+                wasMoving = true
+            } else if (wasMoving) {
+                wasMoving = false
+                jelly.animateTo(0f, NAV_JELLY_SPRING)
+            }
         }
     }
 
@@ -371,36 +427,39 @@ fun MainNavigationBar(
         } else {
             (NAV_MAX_ITEM_EXTENT * tabs.size + NAV_PADDING.value * 4f).dp
         }
+        // 在组合阶段读一次：`graphicsLayer` 的 block 里读 State 不会让图层更新。
+        val pull = pullX
         Box(
             modifier = Modifier
                 .padding(
-                    start = if (docked) 0.dp else NAV_EDGE_MARGIN,
-                    end = if (docked) 0.dp else NAV_EDGE_MARGIN,
-                    top = if (docked) 0.dp else NAV_SHADOW_ROOM,
-                    bottom = if (docked) 0.dp else bottomMargin
+                    start = if (floating) NAV_EDGE_MARGIN else 0.dp,
+                    end = if (floating) NAV_EDGE_MARGIN else 0.dp,
+                    top = if (floating) NAV_SHADOW_ROOM else 0.dp,
+                    bottom = barBottomMargin
                 )
-                // A docked bar also covers the system navigation area, so its own content is
-                // pushed above that inset further down.
-                .height(if (docked) barHeight + bottomInset else barHeight)
+                .height(barHeight + insetInBar)
                 .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
                 .fillMaxWidth()
-                // A press swells the bar the way FlClash's ElasticPress does: it only paints,
-                // layout and hit testing still see the resting size. A docked bar does not swell —
-                // it is part of the page, not a thing hovering over it.
+                // A press swells the bar the way FlClash's ElasticPress does, and dragging past
+                // either end carries the whole bar along and stretches it: it only paints, layout
+                // and hit testing still see the resting size.
                 .graphicsLayer {
                     val side = maxOf(size.width, size.height)
                     val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
                     val scale = if (docked) 1f else 1f + swell.value * growth
-                    scaleX = scale
+                    val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
+                    scaleX = scale * (1f + pullRatio * NAV_PULL_STRETCH)
                     scaleY = scale
+                    translationX = pull
                 }
+                // A soft, wide drop in the manner of iOS rather than a Material elevation: the bar
+                // is meant to float over the content. A docked bar does not float.
                 .then(
                     if (docked) {
                         Modifier
                     } else {
-                        // A soft, wide drop in the manner of iOS rather than a Material elevation.
                         Modifier.shadow(
-                            elevation = 10.dp,
+                            elevation = if (plainSelection) 0.dp else 10.dp,
                             shape = NAV_STADIUM,
                             clip = false,
                             ambientColor = shadowColor.copy(alpha = if (isDarkTheme) 0.30f else 0.10f),
@@ -408,15 +467,12 @@ fun MainNavigationBar(
                         )
                     }
                 )
-                .clip(if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM)
-        ) {
-            if (glassActive && backdrop != null) {
-                // The bar surface: vibrancy keeps the tint alive, blur frosts the page underneath
-                // and the lens bends it at the rim like a thick piece of glass.
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .drawBackdrop(
+                .clip(barShape)
+                // 液态玻璃的底：背后那层页面先模一遍（vibrancy 提饱和、blur 打高斯、lens 在
+                // 边缘折射），再压一层半透明底色。没有 handle 或者玻璃关掉时退回纯底色。
+                .then(
+                    if (backdropAvailable && backdrop != null) {
+                        Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { barShape },
                             effects = {
@@ -432,50 +488,36 @@ fun MainNavigationBar(
                             shadow = null,
                             onDrawSurface = { drawRect(containerColor) }
                         )
+                    } else {
+                        Modifier.background(containerColor)
+                    }
                 )
-            } else {
-                // No backdrop: either the bar is docked, or the user turned the glass off, or this
-                // Android build has no RenderEffect to blur with.
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(containerColor)
-                )
-            }
-
-            if (liquidGlass.isGlass) {
-                // 顶部半高白色渐变（unicanta 的 barHighlight）。以前这里是斜向三段渐变，在浅色
-                // 主题下把那半截胶囊刷成了白色，背后的模糊反而看不出来。
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .drawBehind {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    listOf(sheenColor, Color.Transparent)
-                                ),
-                                size = Size(size.width, size.height * 0.5f)
-                            )
-                        }
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .border(
+                // 顶部半高白色渐变（unicanta 的 barHighlight）。
+                .drawBehind {
+                    if (!plainSelection) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                listOf(sheenColor, Color.Transparent)
+                            ),
+                            size = Size(size.width, size.height * 0.5f)
+                        )
+                    }
+                }
+                .then(
+                    if (plainSelection) {
+                        Modifier
+                    } else {
+                        Modifier.border(
                             width = GLASS_HAIRLINE,
                             color = hairlineColor,
                             shape = barShape
                         )
+                    }
                 )
-            }
-
-            // The destinations sit above the system navigation inset when the bar covers it.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(bottom = if (docked) bottomInset else 0.dp)
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().padding(bottom = insetInBar)
             ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val pad = NAV_PADDING.value * density.density
                 val span = constraints.maxWidth.toFloat() - pad * 2
                 val minLens = NAV_MIN_LENS_WIDTH * density.density
@@ -492,8 +534,11 @@ fun MainNavigationBar(
                                 // A press cut short by the dock leaving leaves its swell and lift
                                 // behind; clear them so the dock comes back at rest.
                                 pressedIndex = null
+                                pullX = 0f
                                 swell.snapTo(0f)
                                 lift.snapTo(0f)
+                                glow.snapTo(0f)
+                                glowSpread.snapTo(0f)
                                 // A dock that is sliding away answers nothing: the press belongs to
                                 // the page underneath it.
                                 return@pointerInput
@@ -501,14 +546,25 @@ fun MainNavigationBar(
                             val inner = NAV_PADDING.value * density.density
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
+                                val velocityTracker = VelocityTracker()
+                                velocityTracker.addPosition(down.uptimeMillis, down.position)
                                 var index = dockIndexAt(
                                     dockPositionAt(down.position.x - inner, layout, lastIndex),
                                     lastIndex
                                 )
                                 pressedIndex = index
-                                scope.launch { swell.animateTo(1f, NAV_PRESS_SPRING) }
-                                scope.launch { lens.animateTo(index.toFloat(), NAV_TRAVEL_SPRING) }
-                                scope.launch { lift.animateTo(1f, NAV_LIFT_SPRING) }
+                                pullX = 0f
+                                // 光晕落在手指处（坐标要减去条内的 4dp 内边距）。
+                                glowAt = down.position - Offset(inner, inner)
+                                scope.launch {
+                                    glowSpread.snapTo(0f)
+                                    glow.animateTo(1f, NAV_GLOW_IN)
+                                }
+                                if (!plainSelection) {
+                                    scope.launch { swell.animateTo(1f, NAV_PRESS_SPRING) }
+                                    scope.launch { lift.animateTo(1f, NAV_LIFT_SPRING) }
+                                }
+                                scope.launch { moveLens(index.toFloat()) }
 
                                 var dragging = false
                                 var committed = true
@@ -535,12 +591,17 @@ fun MainNavigationBar(
                                     if (dragging) {
                                         // The lens rides the finger, so the slot it covers is the
                                         // one a release would pick.
-                                        val position = dockPositionAt(
-                                            change.position.x - inner,
-                                            layout,
-                                            lastIndex
-                                        )
-                                        scope.launch { lens.snapTo(position) }
+                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                        val rawX = change.position.x - inner
+                                        val position = dockPositionAt(rawX, layout, lastIndex)
+                                        // 镜头用 `_followSpring` 追手指，不是硬贴上去。
+                                        scope.launch { lens.animateTo(position, NAV_FOLLOW_SPRING) }
+                                        glowAt = change.position - Offset(inner, inner)
+                                        // 越出两端多出来的那几像素：整条跟着走一点，松手归零。
+                                        val firstCentre = layout.inset + layout.pitch / 2f
+                                        val lastCentre =
+                                            layout.inset + (tabs.size - 0.5f) * layout.pitch
+                                        pullX = rawX - rawX.coerceIn(firstCentre, lastCentre)
                                         val moved = dockIndexAt(position, lastIndex)
                                         if (moved != index) {
                                             index = moved
@@ -556,14 +617,34 @@ fun MainNavigationBar(
                                 }
 
                                 // UIKit keeps the lens lifted until it has arrived.
-                                val released = pressedIndex
+                                pullX = 0f
+                                // 松手：光淡掉，同时往外散一圈。
+                                scope.launch { glow.animateTo(0f, NAV_GLOW_OUT) }
+                                scope.launch { glowSpread.animateTo(1f, NAV_GLOW_OUT) }
+                                val pressed = pressedIndex
                                 pressedIndex = null
-                                scope.launch { swell.animateTo(0f, NAV_PRESS_SPRING) }
+                                // 快速滑动松手：lens 带着惯性落到相邻项（最多一格）。
+                                val released: Int? = if (dragging && pressed != null) {
+                                    val lead = velocityTracker.calculateVelocity().x /
+                                        layout.pitch * NAV_FLING_PROJECTION
+                                    (pressed + lead).roundToInt()
+                                        .coerceIn(pressed - 1, pressed + 1)
+                                        .coerceIn(0, lastIndex)
+                                } else {
+                                    pressed
+                                }
+                                if (!plainSelection) scope.launch { swell.animateTo(0f, NAV_PRESS_SPRING) }
                                 scope.launch {
                                     if (released != null) {
-                                        lens.animateTo(released.toFloat(), NAV_TRAVEL_SPRING)
+                                        moveLens(released.toFloat())
                                     }
-                                    lift.animateTo(0f, NAV_LIFT_SPRING)
+                                    // 快速点击也得先抬到顶点再落下，不能半途缩回。
+                                    if (!plainSelection) {
+                                        if (lift.value < 0.975f) {
+                                            lift.animateTo(1f, NAV_LIFT_SPRING)
+                                        }
+                                        lift.animateTo(0f, NAV_LIFT_SPRING)
+                                    }
                                 }
                                 if (committed && released != null && released in currentTabs.indices) {
                                     val tab = currentTabs[released]
@@ -594,12 +675,14 @@ fun MainNavigationBar(
                         layout = layout,
                         lens = lens,
                         lift = lift,
-                        lensGlass = lensGlass,
-                        lensHighlight = lensHighlight,
-                        lensEdge = lensEdge,
-                        lensShadow = lensShadow,
-                        glass = liquidGlass.isGlass,
-                        docked = docked,
+                        jelly = jelly,
+                        liquidGlass = liquidGlass,
+                        backdrop = if (backdropAvailable) backdrop else null,
+                        glow = glowValue,
+                        glowSpread = glowSpreadValue,
+                        glowAt = glowAt,
+                        floating = floating,
+                        plainSelection = plainSelection,
                         interactive = interactive,
                         onSelect = { index ->
                             // The accessibility tap has no double tap behind it: landing on the
@@ -614,7 +697,6 @@ fun MainNavigationBar(
                         }
                     )
                 }
-                }
             }
         }
     }
@@ -628,18 +710,49 @@ private fun DockContents(
     layout: DockLayout,
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
-    lensGlass: Color,
-    lensHighlight: Color,
-    lensEdge: Color,
-    lensShadow: Color,
-    glass: Boolean,
-    docked: Boolean,
+    jelly: Animatable<Float, AnimationVector1D>,
+    liquidGlass: LiquidGlass,
+    /** 背后那一层的句柄：选中块抬起时自己也是一片玻璃，要有它才能在边缘做折射。 */
+    backdrop: LayerBackdrop?,
+    /** 触摸光晕的亮度（0..1，平方后当强度）、扩散（0..1）和落点。 */
+    glow: Float,
+    glowSpread: Float,
+    glowAt: Offset,
+    floating: Boolean,
+    plainSelection: Boolean,
     interactive: Boolean,
     onSelect: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
-    val growth = (NAV_LENS_GROWTH * 2f).dp.value * density.density
-    val horizontalInset = with(density) { layout.inset.toDp() }
+    val scheme = MaterialTheme.colorScheme
+    val dark = LocalDarkTheme.current
+    // 选中块那块底是「主题色相的浅调」，不是近白的 surface：直接用 surface 再刷一层白高光，
+    // 在半透明底栏上就是一颗跟着手指走的白色长圆。
+    val platter = if (dark) {
+        lerp(scheme.surface, scheme.secondary, 0.32f)
+    } else {
+        lerp(Color.White, scheme.secondary, 0.16f)
+    }
+    val lensGlass = when (liquidGlass) {
+        LiquidGlass.NONE -> scheme.secondaryContainer
+        LiquidGlass.STANDARD -> platter.copy(alpha = if (dark) 0.70f else 0.58f)
+        LiquidGlass.ULTRA -> platter.copy(alpha = if (dark) 0.42f else 0.34f)
+    }
+    val lensHighlight = when (liquidGlass) {
+        LiquidGlass.NONE -> Color.Transparent
+        LiquidGlass.STANDARD -> Color.White.copy(alpha = if (dark) 0.10f else 0.32f)
+        LiquidGlass.ULTRA -> Color.White.copy(alpha = if (dark) 0.14f else 0.40f)
+    }
+    // 玻璃关掉时不描边；开着时也只留一道很浅的光边，重了就会读成一个"框"。
+    val lensEdge = when {
+        plainSelection -> Color.Transparent
+        dark -> Color.White.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.75f)
+    }
+    // FlClash 的镜头投影只在抬起时有；常驻状态压到很轻。
+    val lensShadow = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+    // 普通选中那块底：在可组合作用域里取一次，`drawBehind` 里不能再调 MaterialTheme。
+    val plainSelectedFill = scheme.secondaryContainer
 
     // A label wider than its slot shrinks, down to the smallest size the dock allows, instead of
     // being cut off: four slots leave each one fairly narrow in the longer translations.
@@ -663,47 +776,97 @@ private fun DockContents(
         widest <= room || widest <= 0f -> 1f
         else -> maxOf(room / widest, NAV_MIN_LABEL_SCALE)
     }
-    val labelTextStyle = labelStyle.copy(fontSize = NAV_LABEL_SIZE * labelScale)
+    val textStyle = labelStyle.copy(fontSize = NAV_LABEL_SIZE * labelScale)
+    val horizontalInset = with(density) { layout.inset.toDp() }
+    val growth = (NAV_LENS_GROWTH * 2f).dp.value * density.density
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(NAV_PADDING)
-    ) {
-        // 选中镜头，四层照 unicanta 的 DockContents：
-        // ① 投影（下移 2dp）② 玻璃本体 ③ 上 40% 高光 ④ 1dp 描边。悬浮是胶囊、停靠是圆角方块。
+    // 抬起值（按下/长按那一档）。它串起三件事：platter 淡出、镜头那片玻璃出现、镜头里的
+    // 内容放大 [NAV_LENS_MAGNIFY]。
+    val liftValue = lift.value
+    val lensPosition = lens.value
+    val jellyValue = jelly.value
+    val liftFade = 1f - liftValue.coerceIn(0f, 1f)
+    // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
+    val lensFill = lensGlass.copy(alpha = lensGlass.alpha * liftFade)
+    val glassLensLayer = !plainSelection && backdrop != null
+    val lensRadiusPercent = if (floating) 50 else 34
+    // 抬起时内容要拆成两遍画：镜头外那份原尺寸、镜头里那份放大并单独折射。
+    val lensed = glassLensLayer && liftValue > 0.001f
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(NAV_PADDING)) {
+        val areaWidth = constraints.maxWidth.toFloat()
+        val areaHeight = constraints.maxHeight.toFloat()
+        val stretch = jellyValue
+        val grow = growth * liftValue
+        val lensWidth = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
+        val lensHeight = ((areaHeight + grow) * (1f - stretch * NAV_JELLY_ASPECT))
+            .coerceAtMost(areaHeight)
+        val lensLeft = (layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f)
+            .coerceIn(0f, (areaWidth - lensWidth).coerceAtLeast(0f))
+        val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
+        val lensCorner = if (floating) {
+            minOf(lensWidth, lensHeight) / 2f
+        } else {
+            minOf(lensWidth, lensHeight) / 3f
+        }
+        val lensRect = Rect(lensLeft, lensTop, lensLeft + lensWidth, lensTop + lensHeight)
+        // 镜头那条轮廓：玻璃层用它当形状，内容用它分"里面/外面"两份。
+        val lensPath = Path().apply {
+            addRoundRect(RoundRect(lensRect, CornerRadius(lensCorner)))
+        }
+
+        // The lens: a stadium that rests over the selected slot, overhanging it by the bar's inner
+        // padding, and grows and stretches while pressed.
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // 选中块永远不许画到条外面：按下胀大那 8dp、以及任何尺寸/位置算歪的情况，
+                // 都在这里被切住，屏幕上不会出现"底栏上面多一块"。
+                .clipToBounds()
                 .drawBehind {
-                    val stretch = lensStretch(lens, layout.pitch)
-                    val grow = growth * lift.value
-                    val width = (layout.lens + grow) * (1f + stretch)
-                    val height = (size.height + grow) * (1f - stretch * NAV_JELLY_ASPECT)
-                    val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
-                    val top = (size.height - height) / 2f
-                    val radius = if (docked) {
-                        minOf(width, height) / 3f
-                    } else {
-                        minOf(width, height) / 2f
-                    }
-                    val corner = CornerRadius(radius)
-                    val shadowDrop = 2.dp.toPx()
-                    if (glass && lensShadow.alpha > 0f) {
+                    if (plainSelection) {
+                        // 普通选中：一块贴住槽位的圆角底，尺寸只跟槽位走。
+                        val slotWidth = layout.pitch.coerceAtMost(size.width)
+                        val slotLeft = (layout.inset + lens.value * layout.pitch)
+                            .coerceIn(0f, (size.width - slotWidth).coerceAtLeast(0f))
+                        val blockHeight = size.height - 2.dp.toPx()
                         drawRoundRect(
-                            color = lensShadow,
-                            topLeft = Offset(left, top + shadowDrop),
-                            size = Size(width, height),
-                            cornerRadius = corner
+                            color = plainSelectedFill,
+                            topLeft = Offset(slotLeft + 2.dp.toPx(), 1.dp.toPx()),
+                            size = Size(slotWidth - 4.dp.toPx(), blockHeight),
+                            cornerRadius = CornerRadius(minOf(blockHeight, slotWidth) / 3f)
                         )
+                        return@drawBehind
                     }
+                    val currentStretch = jelly.value
+                    val currentGrow = growth * lift.value
+                    val width = ((layout.lens + currentGrow) * (1f + currentStretch))
+                        .coerceAtMost(size.width)
+                    val height = ((size.height + currentGrow) * (1f - currentStretch * NAV_JELLY_ASPECT))
+                        .coerceAtMost(size.height)
+                    val left = (layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f)
+                        .coerceIn(0f, (size.width - width).coerceAtLeast(0f))
+                    val top = ((size.height - height) / 2f).coerceAtLeast(0f)
+                    // 停靠时底纹是圆角方块而不是胶囊：贴满的一条底栏上再放一颗胶囊看着像两个控件。
+                    val radius = if (floating) minOf(width, height) / 2f else minOf(width, height) / 3f
+                    val corner = CornerRadius(radius)
+                    // 投影让选中胶囊从底栏上浮起来，玻璃才有立体感。
+                    val shadowOffset = 2.dp.toPx()
                     drawRoundRect(
-                        color = lensGlass,
+                        color = lensShadow,
+                        topLeft = Offset(left, top + shadowOffset),
+                        size = Size(width, height),
+                        cornerRadius = corner
+                    )
+                    // 玻璃本体：静止是淡色 platter，抬起时淡出。
+                    drawRoundRect(
+                        color = lensFill,
                         topLeft = Offset(left, top),
                         size = Size(width, height),
                         cornerRadius = corner
                     )
-                    if (lensHighlight != Color.Transparent) {
+                    // 高光与描边：抬起那一段由玻璃层自己画（它在上面，画在这里会被盖掉）。
+                    if (!lensed && lensHighlight != Color.Transparent) {
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 listOf(lensHighlight, Color.Transparent)
@@ -713,7 +876,7 @@ private fun DockContents(
                             cornerRadius = corner
                         )
                     }
-                    if (lensEdge != Color.Transparent) {
+                    if (!lensed && lensEdge != Color.Transparent) {
                         drawRoundRect(
                             color = lensEdge,
                             topLeft = Offset(left, top),
@@ -724,26 +887,132 @@ private fun DockContents(
                     }
                 }
         )
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = horizontalInset),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                BarEntry(
-                    tab = tab,
-                    label = labels[index],
-                    textStyle = labelTextStyle,
-                    selected = index == selectedIndex,
-                    tinted = index == tintedIndex,
-                    interactive = interactive,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+
+        // 选中块的那一片玻璃：跟整条底栏一样采样背后的页面，边缘按镜头半径弯折。只在抬起时
+        // 出现——静止时它是那块 platter，抬起来才换成一片真的玻璃。
+        if (lensed && backdrop != null) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
+                    .size(
+                        with(density) { lensWidth.toDp() },
+                        with(density) { lensHeight.toDp() }
+                    )
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(percent = lensRadiusPercent) },
+                        effects = {
+                            vibrancy()
+                            // 弯折半径跟着块高走：边缘那一圈像放大镜，把底下的页面推一下。
+                            lens(size.height / 3f, size.height / 3f)
+                        },
+                        highlight = null,
+                        shadow = null,
+                        onDrawSurface = {
+                            // 玻璃自己几乎不留色：抬起时那点 platter 已经淡掉了。
+                            drawRect(lensGlass.copy(alpha = 0.14f * liftValue))
+                        }
+                    )
+                    .drawWithContent {
+                        drawContent()
+                        // 光边和最上面那道高光压在玻璃之上，不然会被它的底色盖掉。
+                        val radius = if (floating) {
+                            size.minDimension / 2f
+                        } else {
+                            size.minDimension / 3f
+                        }
+                        if (lensHighlight != Color.Transparent) {
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    listOf(lensHighlight, Color.Transparent)
+                                ),
+                                size = Size(size.width, size.height * 0.40f),
+                                cornerRadius = CornerRadius(radius)
+                            )
+                        }
+                        if (lensEdge != Color.Transparent) {
+                            drawRoundRect(
+                                color = lensEdge,
+                                cornerRadius = CornerRadius(radius),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                        }
+                    }
+            )
+        }
+
+        // 图标与文字。抬起时拆成两份画，和 FlClash 的 `_LensContent` 一样：镜头外那份原尺寸，
+        // 镜头里那份放大——内容本来就在同一行上，按镜头轮廓裁一刀就分开了。
+        val entries: @Composable (Float) -> Unit = { boost ->
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = horizontalInset),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    BarEntry(
+                        tab = tab,
+                        label = labels[index],
+                        textStyle = textStyle,
+                        selected = index == selectedIndex,
+                        tinted = index == tintedIndex,
+                        liftValue = boost,
+                        interactive = interactive,
+                        onClick = { onSelect(index) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
+        }
+        if (lensed) {
+            Box(
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    // `clipPath` 的 block receiver 是 DrawScope，而 `drawContent()` 只在
+                    // ContentDrawScope 上：先把"画内容"这一步记下来再交给裁剪。
+                    val content = this
+                    val lensDraw: DrawScope.() -> Unit = { content.drawContent() }
+                    clipPath(lensPath, ClipOp.Difference) { lensDraw() }
+                }
+            ) {
+                entries(0f)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // 这份是画出来的第二遍（镜头里那份），不该再报一遍语义。
+                    .clearAndSetSemantics {}
+                    .drawWithContent {
+                        // 镜头里那一份：放大之后由这条轮廓裁住，边缘正好压在玻璃上。
+                        val content = this
+                        val lensDraw: DrawScope.() -> Unit = { content.drawContent() }
+                        clipPath(lensPath) { lensDraw() }
+                    }
+            ) {
+                entries(liftValue)
+            }
+        } else {
+            entries(0f)
+        }
+
+        // 手指出那一圈柔光：压在内容之上，但峰值只有 0.06，不挡字。
+        if (glowAt.isSpecified && glow > 0.001f) {
+            Box(
+                modifier = Modifier.fillMaxSize().drawBehind {
+                    val strength = NAV_GLOW_PEAK * glow * glow
+                    val reach = (NAV_GLOW_REACH * (1f + NAV_GLOW_GROWTH * glowSpread)).dp.toPx()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White.copy(alpha = strength),
+                            1f to Color.Transparent,
+                            center = glowAt,
+                            radius = reach
+                        ),
+                        radius = reach,
+                        center = glowAt
+                    )
+                }
+            )
         }
     }
 }
@@ -755,6 +1024,8 @@ private fun BarEntry(
     textStyle: TextStyle,
     selected: Boolean,
     tinted: Boolean,
+    /** 抬起值：FlClash 的 `_motion(1 + _lensMagnify * lift)` 就是拿它放大这一格的内容。 */
+    liftValue: Float,
     interactive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -765,23 +1036,28 @@ private fun BarEntry(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    // 照 `_lensMagnify = 0.16`：长按时这一格的图标+文字整体放大 16%，松手回到原尺寸。
+    val contentScale = if (tinted) 1f + NAV_LENS_MAGNIFY * liftValue.coerceIn(0f, 1f) else 1f
     Column(
-        modifier = modifier.semantics(mergeDescendants = true) {
-            role = Role.Tab
-            this.selected = selected
-            // A dock on its way out of the window answers no accessibility action either: the tap
-            // that put it away belongs to the page, not to a destination nobody can see. Hiding it
-            // from the reader matters as much as dropping the click — a bar slid off screen is not
-            // something TalkBack should still walk through.
-            if (interactive) {
-                onClick(label = label) {
-                    onClick()
-                    true
-                }
-            } else {
-                invisibleToUser()
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = contentScale
+                scaleY = contentScale
             }
-        },
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                // A dock on its way out of the window answers no accessibility action either: the
+                // tap that put it away belongs to the page, not to a destination nobody can see.
+                if (interactive) {
+                    onClick(label = label) {
+                        onClick()
+                        true
+                    }
+                } else {
+                    invisibleToUser()
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
