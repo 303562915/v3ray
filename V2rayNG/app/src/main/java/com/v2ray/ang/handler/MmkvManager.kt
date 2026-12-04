@@ -16,6 +16,8 @@ import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_APP_POLICIES
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
+import com.v2ray.ang.AppConfig.PREF_SUB_NOTICE_FILTER
+import com.v2ray.ang.AppConfig.PREF_SUB_NOTICE_FILTER_WORDS
 import com.v2ray.ang.AppConfig.TAG
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.entities.AppPolicyItem
@@ -1015,6 +1017,21 @@ object MmkvManager {
      */
     fun decodeStartOnBoot(): Boolean {
         return decodeSettingsBool(PREF_IS_BOOTED, false)
+    }
+
+    /**
+     * Snapshot of the subscription notice-filter settings for one parse run.
+     *
+     * Plain read instead of a `remember*` helper: subscriptions are parsed on a background thread, where Compose state
+     * outside a composition is not available.
+     */
+    fun readNoticeFilterRules(): NoticeFilterRules {
+        return NoticeFilterRules(
+            enabled = decodeSettingsBool(PREF_SUB_NOTICE_FILTER, true),
+            extraWords = SubscriptionNoticeFilter.parseExtraWords(
+                decodeSettingsString(PREF_SUB_NOTICE_FILTER_WORDS, "")
+            ),
+        )
     }
 
     //endregion

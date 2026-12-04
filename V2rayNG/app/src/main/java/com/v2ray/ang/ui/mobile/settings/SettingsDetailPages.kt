@@ -51,6 +51,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.handler.SubscriptionNoticeFilter
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -665,25 +666,24 @@ fun AppearanceSettingsPage() {
                 ThemeManager.setThemeMode(value)
             }
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_dynamic_color),
             summary = stringResource(R.string.summary_pref_dynamic_color),
             checked = dynamicColor,
             enabled = dynamicColorSupported,
+            divider = true,
             onCheckedChange = {
                 dynamicColor = it
                 ThemeManager.setDynamicColorEnabled(it)
             }
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_pure_black),
             summary = stringResource(R.string.summary_pref_pure_black),
             checked = pureBlackMode,
+            divider = true,
             onCheckedChange = { ThemeManager.setPureBlack(it) }
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_glass_bottom_bar),
             summary = stringResource(R.string.summary_pref_glass_bottom_bar),
@@ -698,26 +698,26 @@ fun AppearanceSettingsPage() {
             title = stringResource(R.string.title_pref_speed_enabled),
             summary = stringResource(R.string.summary_pref_speed_enabled),
             checked = speedEnabled,
+            divider = true,
             onCheckedChange = { speedEnabled = it }
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_confirm_remove),
             summary = stringResource(R.string.summary_pref_confirm_remove),
             checked = confirmRemove,
+            divider = true,
             onCheckedChange = { confirmRemove = it }
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_double_column_display),
             summary = stringResource(R.string.summary_pref_double_column_display),
             checked = doubleColumnDisplay,
+            divider = true,
             onCheckedChange = {
                 doubleColumnDisplay = it
                 SettingsChangeManager.makeSetupGroupTab()
             }
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_group_all_display),
             summary = stringResource(R.string.summary_pref_group_all_display),
@@ -814,7 +814,7 @@ private fun ThemePreview(accent: Color) {
 }
 
 /**
- * The accent swatches, four to a row: a bare circle each, and the selected one is ringed rather
+ * The accent swatches, six to a row: a bare circle each, and the selected one is ringed rather
  * than filled with a badge over its own colour.
  */
 @Composable
@@ -994,4 +994,55 @@ fun AdvancedSettingsPage(
             )
         }
     }
+
+    // 订阅通知过滤留在页尾、不塞进上面折叠的「不常用设置」：伪节点默认就被剔除，开关状态得一眼可见。
+    SettingsGroupCard(title = stringResource(R.string.settings_sub_notice_filter)) {
+        var noticeFilterEnabled by rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
+        var noticeFilterWords by rememberMmkvString(AppConfig.PREF_SUB_NOTICE_FILTER_WORDS, "")
+        var noticeWordsExpanded by rememberSaveable { mutableStateOf(false) }
+
+        SettingsSwitchItem(
+            title = stringResource(R.string.settings_sub_notice_filter),
+            summary = stringResource(R.string.settings_sub_notice_filter_summary),
+            checked = noticeFilterEnabled,
+            onCheckedChange = { noticeFilterEnabled = it }
+        )
+        SettingsGroupDivider()
+        SettingsMenuItem(
+            title = stringResource(R.string.settings_sub_notice_filter_words),
+            subtitle = noticeWordsSummary(
+                raw = noticeFilterWords,
+                none = stringResource(R.string.settings_sub_notice_filter_words_none)
+            ),
+            showChevron = true,
+            onClick = { noticeWordsExpanded = true }
+        )
+        if (noticeWordsExpanded) {
+            NoticeFilterDialog(
+                initialWords = noticeFilterWords,
+                onSave = { words ->
+                    noticeFilterWords = words
+                    noticeWordsExpanded = false
+                },
+                onReset = { noticeFilterWords = "" },
+                onDismiss = { noticeWordsExpanded = false }
+            )
+        }
+    }
 }
+
+/**
+ * The keywords already saved, short enough for a settings row: `必看、测试、直连…`.
+ *
+ * Split with the same parser the rule layer uses, so what the row says is exactly what the filter
+ * sees — a raw string with commas, ideographic commas or spaces all land here as separate words.
+ */
+private fun noticeWordsSummary(raw: String, none: String): String {
+    val words = SubscriptionNoticeFilter.parseExtraWords(raw)
+    if (words.isEmpty()) return none
+    val shown = words.take(NOTICE_SUMMARY_WORDS).joinToString("、")
+    return if (words.size > NOTICE_SUMMARY_WORDS) "$shown…" else shown
+}
+
+/** How many keywords the settings row prints before it gives up and adds an ellipsis. */
+private const val NOTICE_SUMMARY_WORDS = 3

@@ -250,6 +250,7 @@ object AngConfigManager {
             if (servers == null) {
                 return 0
             }
+            val noticeRules = MmkvManager.readNoticeFilterRules()
             val subItem = MmkvManager.decodeSubscription(subid)
 
             // Parse all configs first (no I/O during parsing)
@@ -272,7 +273,7 @@ object AngConfigManager {
 
             val v2raynConfigs = V2rayNFmt.parse(v2raynLines, subid)
             val parsedConfigs = v2raynConfigs + configs
-            val allConfigs = parsedConfigs.filterNot { SubscriptionNoticeFilter.isNotice(it.remarks) }
+            val allConfigs = parsedConfigs.filterNot { SubscriptionNoticeFilter.isNotice(it.remarks, noticeRules) }
             val noticeCount = parsedConfigs.size - allConfigs.size
             if (noticeCount > 0) {
                 LogUtil.i(AppConfig.TAG, "Skipped $noticeCount account-notice entries")
@@ -336,6 +337,7 @@ object AngConfigManager {
         if (server == null) {
             return 0
         }
+        val noticeRules = MmkvManager.readNoticeFilterRules()
         if (server.contains("inbounds")
             && server.contains("outbounds")
             && server.contains("routing")
@@ -347,7 +349,7 @@ object AngConfigManager {
                 if (serverList.isNotEmpty()) {
                     val configs = serverList.reversed().mapNotNull { srv ->
                         val config = CustomFmt.parse(JsonUtil.toJson(srv))
-                        if (SubscriptionNoticeFilter.isNotice(config.remarks)) return@mapNotNull null
+                        if (SubscriptionNoticeFilter.isNotice(config.remarks, noticeRules)) return@mapNotNull null
                         config.subscriptionId = subid
                         config.description = generateDescription(config)
                         ParsedProfile(
@@ -370,7 +372,7 @@ object AngConfigManager {
             try {
                 // For compatibility
                 val config = CustomFmt.parse(server)
-                if (SubscriptionNoticeFilter.isNotice(config.remarks)) return 0
+                if (SubscriptionNoticeFilter.isNotice(config.remarks, noticeRules)) return 0
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 commitProfiles(
@@ -388,7 +390,7 @@ object AngConfigManager {
         } else if (!server.contains("outbounds") && server.contains("protocol")) {
             try {
                 val (config, rawOutbound) = CustomOutboundFmt.parse(server)
-                if (SubscriptionNoticeFilter.isNotice(config.remarks)) return 0
+                if (SubscriptionNoticeFilter.isNotice(config.remarks, noticeRules)) return 0
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 commitProfiles(
@@ -406,7 +408,7 @@ object AngConfigManager {
         } else if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
             try {
                 val config = WireguardFmt.parseWireguardConfFile(server)
-                if (SubscriptionNoticeFilter.isNotice(config.remarks)) return 0
+                if (SubscriptionNoticeFilter.isNotice(config.remarks, noticeRules)) return 0
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 commitProfiles(

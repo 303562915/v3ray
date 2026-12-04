@@ -125,6 +125,10 @@ object AppConfig {
     const val PREF_AUTO_SORT_AFTER_TEST = "pref_auto_sort_after_test"
     const val PREF_REAL_PING_CONCURRENCY = "pref_real_ping_concurrency"
 
+    /** Subscription notice filtering: the switch plus the user's own extra keywords. */
+    const val PREF_SUB_NOTICE_FILTER = "pref_sub_notice_filter"
+    const val PREF_SUB_NOTICE_FILTER_WORDS = "pref_sub_notice_filter_words"
+
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"
 
