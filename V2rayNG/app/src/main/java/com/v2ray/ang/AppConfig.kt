@@ -64,8 +64,11 @@ object AppConfig {
     const val PREF_THEME_SEED_COLOR = "pref_theme_seed_color"
     const val PREF_PURE_BLACK = "pref_pure_black"
 
-    /** Comma-joined ids of the home dashboard cards the user hid. */
+    /** Comma-joined ids of the home dashboard cards the user hid. Read once to migrate to the list below. */
     const val PREF_DASHBOARD_HIDDEN_CARDS = "pref_dashboard_hidden_cards"
+
+    /** Comma-joined ids of the home dashboard cards that are shown. */
+    const val PREF_DASHBOARD_VISIBLE_CARDS = "pref_dashboard_visible_cards"
 
     /** Comma-joined ids of the home dashboard cards in display order. */
     const val PREF_DASHBOARD_CARD_ORDER = "pref_dashboard_card_order"

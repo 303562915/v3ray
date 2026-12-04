@@ -205,6 +205,10 @@
     <string name="dashboard_hide_card">隱藏此卡片</string>
     <string name="dashboard_move_up">上移</string>
     <string name="dashboard_move_down">下移</string>
+    <string name="dashboard_exit_title">出口</string>
+    <string name="dashboard_exit_ip">IP</string>
+    <string name="dashboard_memory_title">記憶體</string>
+    <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_total_traffic">總流量 %1$s</string>
     <string name="dashboard_download">下載</string>
     <string name="dashboard_upload">上傳</string>

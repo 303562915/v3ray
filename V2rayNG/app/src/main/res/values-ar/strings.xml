@@ -205,6 +205,10 @@
     <string name="dashboard_hide_card">إخفاء هذه البطاقة</string>
     <string name="dashboard_move_up">نقل لأعلى</string>
     <string name="dashboard_move_down">نقل لأسفل</string>
+    <string name="dashboard_exit_title">الخروج</string>
+    <string name="dashboard_exit_ip">IP</string>
+    <string name="dashboard_memory_title">الذاكرة</string>
+    <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_total_traffic">الإجمالي %1$s</string>
     <string name="dashboard_download">تنزيل</string>
     <string name="dashboard_upload">رفع</string>

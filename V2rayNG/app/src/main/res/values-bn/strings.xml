@@ -205,6 +205,10 @@
     <string name="dashboard_hide_card">এই কার্ডটি লুকান</string>
     <string name="dashboard_move_up">উপরে সরান</string>
     <string name="dashboard_move_down">নিচে সরান</string>
+    <string name="dashboard_exit_title">এক্সিট</string>
+    <string name="dashboard_exit_ip">IP</string>
+    <string name="dashboard_memory_title">মেমরি</string>
+    <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_total_traffic">মোট %1$s</string>
     <string name="dashboard_download">ডাউনলোড</string>
     <string name="dashboard_upload">আপলোড</string>

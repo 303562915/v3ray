@@ -205,6 +205,10 @@
     <string name="dashboard_hide_card">Hide this card</string>
     <string name="dashboard_move_up">Move up</string>
     <string name="dashboard_move_down">Move down</string>
+    <string name="dashboard_exit_title">Exit</string>
+    <string name="dashboard_exit_ip">IP</string>
+    <string name="dashboard_memory_title">Memory</string>
+    <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_total_traffic">Total %1$s</string>
     <string name="dashboard_download">Download</string>
     <string name="dashboard_upload">Upload</string>

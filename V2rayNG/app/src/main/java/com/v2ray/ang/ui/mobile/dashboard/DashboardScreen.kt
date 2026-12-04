@@ -1,5 +1,7 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import android.app.ActivityManager
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -61,7 +63,10 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
+import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
+import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +81,9 @@ import kotlin.math.max
 private val CARD_RADIUS = RoundedCornerShape(24.dp)
 private val CARD_PADDING = 16.dp
 private val CARD_GAP = 12.dp
+
+/** How often the memory card re-reads the system memory info while it is on screen. */
+private const val MEMORY_SAMPLE_INTERVAL_MS = 2_000L
 
 /**
  * Home dashboard: connection state, outbound identity, live throughput and shortcuts.
@@ -194,9 +202,20 @@ fun DashboardScreen(
                             onHide = if (editing) ({ setCardVisible(DashboardSection.Connection, false) }) else null
                         )
 
+                        DashboardSection.Exit -> ExitCard(
+                            result = test,
+                            testing = testing,
+                            onTest = { onAction(MainAction.TestCurrentServer) },
+                            onHide = if (editing) ({ setCardVisible(DashboardSection.Exit, false) }) else null
+                        )
+
                         DashboardSection.Speed -> SpeedCard(
                             traffic = traffic,
                             onHide = if (editing) ({ setCardVisible(DashboardSection.Speed, false) }) else null
+                        )
+
+                        DashboardSection.Memory -> MemoryCard(
+                            onHide = if (editing) ({ setCardVisible(DashboardSection.Memory, false) }) else null
                         )
 
                         DashboardSection.Shortcuts -> ShortcutCard(
@@ -220,10 +239,20 @@ fun DashboardScreen(
     }
 }
 
-/** Cards the home dashboard can hide and reorder. The [key] doubles as the stored id. */
-private enum class DashboardSection(val key: String, val titleRes: Int) {
+/**
+ * Cards the home dashboard can show, hide and reorder, following Bettbox's dashboard widgets in a
+ * smaller set. The [key] doubles as the stored id; [defaultVisible] decides what a fresh install
+ * opens with, so a card that costs a sample loop stays behind the edit screen until it is asked for.
+ */
+private enum class DashboardSection(
+    val key: String,
+    val titleRes: Int,
+    val defaultVisible: Boolean = true,
+) {
     Connection("connection", R.string.dashboard_current_node),
+    Exit("exit", R.string.dashboard_exit_title),
     Speed("speed", R.string.dashboard_speed_title),
+    Memory("memory", R.string.dashboard_memory_title, defaultVisible = false),
     Shortcuts("shortcuts", R.string.dashboard_shortcuts);
 
     companion object {
@@ -232,16 +261,27 @@ private enum class DashboardSection(val key: String, val titleRes: Int) {
 }
 
 private fun readHiddenCards(): Set<DashboardSection> {
-    val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_DASHBOARD_HIDDEN_CARDS).orEmpty()
-    if (raw.isEmpty()) return emptySet()
-    return raw.split(',').mapNotNull { DashboardSection.fromKey(it.trim()) }.toSet()
+    val visibleRaw = MmkvManager.decodeSettingsString(AppConfig.PREF_DASHBOARD_VISIBLE_CARDS)
+    val hidden = if (visibleRaw == null) {
+        // Older builds stored the hidden ids instead; translate once so nothing jumps on upgrade.
+        val hiddenRaw = MmkvManager.decodeSettingsString(AppConfig.PREF_DASHBOARD_HIDDEN_CARDS).orEmpty()
+        if (hiddenRaw.isEmpty()) {
+            DashboardSection.entries.filter { !it.defaultVisible }.toSet()
+        } else {
+            hiddenRaw.split(',').mapNotNull { DashboardSection.fromKey(it.trim()) }.toSet()
+        }
+    } else {
+        val visible = visibleRaw.split(',').mapNotNull { DashboardSection.fromKey(it.trim()) }.toSet()
+        DashboardSection.entries.filter { it !in visible }.toSet()
+    }
+    return hidden
 }
 
 private fun writeHiddenCards(cards: Set<DashboardSection>) {
     // Stored in declaration order so the value is stable and diffable.
     MmkvManager.encodeSettings(
-        AppConfig.PREF_DASHBOARD_HIDDEN_CARDS,
-        DashboardSection.entries.filter { it in cards }.joinToString(",") { it.key }
+        AppConfig.PREF_DASHBOARD_VISIBLE_CARDS,
+        DashboardSection.entries.filter { it !in cards }.joinToString(",") { it.key }
     )
 }
 
@@ -334,6 +374,32 @@ private fun rememberUptime(isRunning: Boolean): Long {
     return uptime
 }
 
+private data class MemoryUsage(val usedBytes: Long = 0L, val totalBytes: Long = 0L) {
+    val fraction: Float
+        get() = if (totalBytes <= 0L) 0f else (usedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+}
+
+/** System memory, sampled only while the memory card is on screen. */
+@Composable
+private fun rememberMemoryUsage(): MemoryUsage {
+    val context = LocalContext.current
+    var usage by remember { mutableStateOf(MemoryUsage()) }
+    LaunchedEffect(Unit) {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return@LaunchedEffect
+        val info = ActivityManager.MemoryInfo()
+        while (isActive) {
+            withContext(Dispatchers.Default) { manager.getMemoryInfo(info) }
+            usage = MemoryUsage(
+                usedBytes = info.totalMem - info.availMem,
+                totalBytes = info.totalMem
+            )
+            delay(MEMORY_SAMPLE_INTERVAL_MS)
+        }
+    }
+    return usage
+}
+
 //endregion
 
 //region cards
@@ -405,6 +471,119 @@ private fun ConnectionCard(
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             DelayBadge(delay = delay, testing = testing, onClick = onTest)
+        }
+    }
+}
+
+/**
+ * Outbound identity: where the current node exits and which address the probe saw. Tapping the card
+ * re-runs the probe, the same way Bettbox's network detection tile refreshes.
+ */
+@Composable
+private fun ExitCard(
+    result: ConnectionTestResult?,
+    testing: Boolean,
+    onTest: () -> Unit,
+    onHide: (() -> Unit)? = null,
+) {
+    DashboardCard(onClick = onTest) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_explore_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.dashboard_exit_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (onHide != null) {
+                Spacer(Modifier.width(4.dp))
+                HideCardButton(onHide)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = result?.country?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.dashboard_no_country),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = result?.ipAddress?.takeIf { it.isNotBlank() }
+                        ?: if (testing) "…" else "—",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = stringResource(R.string.dashboard_exit_ip),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Process-free system memory readout; BETTbox keeps the same tile next to its speed widget. */
+@Composable
+private fun MemoryCard(onHide: (() -> Unit)? = null) {
+    val usage = rememberMemoryUsage()
+    DashboardCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_source_code_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.dashboard_memory_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(
+                    R.string.dashboard_memory_usage,
+                    formatBytes(usage.usedBytes),
+                    formatBytes(usage.totalBytes)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (onHide != null) {
+                Spacer(Modifier.width(4.dp))
+                HideCardButton(onHide)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(usage.fraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+            )
         }
     }
 }
@@ -645,6 +824,7 @@ private fun StatusChip(isRunning: Boolean) {
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
     val actionLabel = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
+    val isDarkTheme = LocalDarkTheme.current
     val scope = rememberCoroutineScope()
     // The spin that used to sit on the node tab's connect bar: press to start winds the icon a
     // little over two turns while the service comes up, and stopping snaps it back to zero.
@@ -655,20 +835,17 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
     Box(
         modifier = Modifier
             .size(56.dp)
-            // The node tab's bar drew its knob out of live backdrop glass. A card sits inside the
-            // captured layer, so real refraction there would sample itself; the knob keeps the same
-            // read with a lifted shadow, a translucent fill and a hairline rim instead.
-            .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
+            // Same knob the node tab's bar carried: the state colour when connected, the neutral
+            // inactive colour otherwise, and no glow — the card is flat like the rest of the page.
             .clip(CircleShape)
-            .background(if (isRunning) colorFabActive else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-            .border(
-                width = 0.7.dp,
-                color = if (isRunning) {
-                    Color.White.copy(alpha = 0.35f)
+            .background(
+                if (isRunning) {
+                    colorFabActive
+                } else if (isDarkTheme) {
+                    colorFabInactiveDark
                 } else {
-                    Color.White.copy(alpha = 0.45f)
-                },
-                shape = CircleShape
+                    colorFabInactiveLight
+                }
             )
             .clickable {
                 if (!isRunning) {
@@ -691,9 +868,9 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit) {
                 if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_play_24dp
             ),
             contentDescription = null,
-            tint = if (isRunning) Color.White else MaterialTheme.colorScheme.primary,
+            tint = Color.White,
             modifier = Modifier
-                .size(26.dp)
+                .size(24.dp)
                 .graphicsLayer { rotationZ = spin.value }
         )
     }

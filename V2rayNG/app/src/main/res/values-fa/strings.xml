@@ -205,6 +205,10 @@
     <string name="dashboard_hide_card">این کارت را پنهان کن</string>
     <string name="dashboard_move_up">بالا بردن</string>
     <string name="dashboard_move_down">پایین بردن</string>
+    <string name="dashboard_exit_title">خروج</string>
+    <string name="dashboard_exit_ip">IP</string>
+    <string name="dashboard_memory_title">حافظه</string>
+    <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_total_traffic">مجموع %1$s</string>
     <string name="dashboard_download">دریافت</string>
     <string name="dashboard_upload">ارسال</string>

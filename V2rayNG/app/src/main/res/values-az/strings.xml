@@ -205,6 +205,10 @@
     <string name="dashboard_hide_card">Bu kartı gizlət</string>
     <string name="dashboard_move_up">Yuxarı köçür</string>
     <string name="dashboard_move_down">Aşağı köçür</string>
+    <string name="dashboard_exit_title">Çıxış</string>
+    <string name="dashboard_exit_ip">IP</string>
+    <string name="dashboard_memory_title">Yaddaş</string>
+    <string name="dashboard_memory_usage">%1$s / %2$s</string>
     <string name="dashboard_total_traffic">Cəmi %1$s</string>
     <string name="dashboard_download">Endirmə</string>
     <string name="dashboard_upload">Yükləmə</string>
