@@ -39,6 +39,16 @@ object AppUpdateManager {
         FAILED,
     }
 
+    /**
+     * The outcome plus why it ended that way.
+     *
+     * [detail] carries the privileged channels' own refusals — one line each, `pm`'s answer
+     * included. Without it every install failure reaches the user as the same sentence and the
+     * cause (a signature clash, a version downgrade, a channel that could not read the file) is
+     * only visible to someone reading the log.
+     */
+    data class InstallResult(val outcome: InstallOutcome, val detail: String = "")
+
     private const val MIME_APK = "application/vnd.android.package-archive"
     private const val UPDATE_DIR = "update"
     private const val CONNECT_TIMEOUT_SECONDS = 20L
@@ -166,30 +176,39 @@ object AppUpdateManager {
      * Shizuku is preferred when the user enabled it and already granted access, because it
      * installs silently. Otherwise the system installer is opened, which needs the "install
      * unknown apps" permission.
+     *
+     * A Shizuku that is present but unauthorized no longer ends the attempt: the permission is
+     * requested and the system installer is opened right away, so one tap on "update" always puts
+     * an install dialog on screen instead of only a toast.
      */
-    suspend fun install(context: Context, apkFile: File): InstallOutcome {
-        if (!apkFile.exists() || apkFile.length() <= 0L) return InstallOutcome.FAILED
+    suspend fun install(context: Context, apkFile: File): InstallResult {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return InstallResult(InstallOutcome.FAILED, "安装包不见了")
 
         val useShizuku = MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
+        var shizukuReport = ""
         if (useShizuku && ShizukuInstaller.isAvailable()) {
             if (!ShizukuInstaller.hasPermission()) {
                 ShizukuInstaller.requestPermission()
-                return InstallOutcome.SHIZUKU_PERMISSION_REQUIRED
-            }
-            if (ShizukuInstaller.install(context, apkFile)) {
-                return InstallOutcome.INSTALLED_SILENTLY
+                shizukuReport = "Shizuku 没被授权"
+            } else {
+                val outcome = ShizukuInstaller.install(context, apkFile)
+                if (outcome.installed) return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
+                shizukuReport = outcome.report
             }
         }
 
         if (!canRequestPackageInstalls(context)) {
             openInstallPermissionSettings(context)
-            return InstallOutcome.PERMISSION_REQUIRED
+            return InstallResult(InstallOutcome.PERMISSION_REQUIRED, shizukuReport)
         }
 
         return if (openInstaller(context, apkFile)) {
-            InstallOutcome.INSTALLER_OPENED
+            InstallResult(InstallOutcome.INSTALLER_OPENED, shizukuReport)
         } else {
-            InstallOutcome.FAILED
+            InstallResult(
+                InstallOutcome.FAILED,
+                shizukuReport.ifBlank { "没有安装器接这个更新包" },
+            )
         }
     }
 

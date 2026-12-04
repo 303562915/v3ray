@@ -64,10 +64,12 @@ class AppPolicyActivity : BaseComponentActivity() {
     override fun ScreenContent() {
         val policies by viewModel.policies.collectAsStateWithLifecycle()
         val runtimeReady by viewModel.runtimeReady.collectAsStateWithLifecycle()
+        val knownOutboundTags by viewModel.knownOutboundTags.collectAsStateWithLifecycle()
 
         AppPolicyScreen(
             policies = policies,
             runtimeReady = runtimeReady,
+            knownOutboundTags = knownOutboundTags,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
             onEditClick = { position ->
@@ -84,6 +86,7 @@ class AppPolicyActivity : BaseComponentActivity() {
 fun AppPolicyScreen(
     policies: List<AppPolicyItem>,
     runtimeReady: Boolean,
+    knownOutboundTags: Set<String>,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
@@ -170,6 +173,8 @@ fun AppPolicyScreen(
                     ) {
                         AppPolicyRow(
                             policy = policy,
+                            outboundKnown = policy.outboundTag.isNullOrBlank() ||
+                                policy.outboundTag in knownOutboundTags,
                             onEdit = { onEditClick(index) },
                             onEnabledChange = { enabled -> onEnabledChange(index, enabled) }
                         )
@@ -225,6 +230,7 @@ private fun RuntimeModeCard(onApply: () -> Unit) {
 @Composable
 private fun AppPolicyRow(
     policy: AppPolicyItem,
+    outboundKnown: Boolean,
     onEdit: () -> Unit,
     onEnabledChange: (Boolean) -> Unit
 ) {
@@ -265,9 +271,17 @@ private fun AppPolicyRow(
             policy.outboundTag?.takeIf { it.isNotBlank() }?.let { tag ->
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = tag,
+                    text = if (outboundKnown) {
+                        tag
+                    } else {
+                        stringResource(R.string.app_policy_outbound_missing, tag)
+                    },
                     style = MaterialTheme.typography.labelMedium,
-                    color = colorConfigType
+                    color = if (outboundKnown) {
+                        colorConfigType
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
                 )
             }
         }

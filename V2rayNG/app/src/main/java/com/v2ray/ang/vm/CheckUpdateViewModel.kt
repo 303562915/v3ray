@@ -117,7 +117,11 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
 
             _downloadState.value = UpdateDownloadState(progressPercent = 100, source = result.source)
             _showUpdateDialog.value = false
-            when (AppUpdateManager.install(app, apkFile)) {
+            val installResult = AppUpdateManager.install(app, apkFile)
+            if (installResult.detail.isNotBlank()) {
+                LogUtil.w(AppConfig.TAG, "更新安装：${installResult.outcome}\n${installResult.detail}")
+            }
+            when (installResult.outcome) {
                 AppUpdateManager.InstallOutcome.INSTALLED_SILENTLY -> {
                     toastSuccess(R.string.update_install_shizuku_done)
                 }
@@ -130,8 +134,10 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                     toast(R.string.update_install_permission_required)
                 }
 
+                // 安装失败必须说清是哪一步、为什么：`pm` / 通道的原话在这里，写"下载失败"就
+                // 等于把签名冲突、版本降级、目录读不到全糊成同一句话。
                 AppUpdateManager.InstallOutcome.FAILED -> {
-                    toastError(R.string.update_download_failed)
+                    toastError(installResult.detail.ifBlank { getString(R.string.update_download_failed) })
                 }
 
                 AppUpdateManager.InstallOutcome.INSTALLER_OPENED -> Unit

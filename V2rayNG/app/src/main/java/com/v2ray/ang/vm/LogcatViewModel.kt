@@ -51,7 +51,10 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
                 lst.add("-v")
                 lst.add("time")
                 lst.add("-s")
-                lst.add("GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err")
+                // 更新链路的分区日志：`com.v2ray.ang` 是本应用的 tag（AppConfig.TAG），
+                // `PackageInstaller` / `InstallPackageHelper` 是系统安装器在拒绝一个包时打
+                // `INSTALL_FAILED_*` 的地方——少这两个 tag，用户点完"安装"在日志页里什么都看不到。
+                lst.add("GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err,PackageInstaller,InstallPackageHelper")
                 val process = Runtime.getRuntime().exec(lst.toTypedArray())
                 val allText = process.inputStream.bufferedReader().use { it.readLines() }.reversed()
 

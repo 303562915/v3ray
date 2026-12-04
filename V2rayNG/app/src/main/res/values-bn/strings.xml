@@ -719,4 +719,5 @@
     <string name="app_policy_runtime_switched">Switched to a mode that supports app policies</string>
     <string name="app_policy_runtime_ok">The current mode already supports app policies</string>
     <string name="app_policy_delete_confirm">Delete this app policy?</string>
+    <string name="app_policy_outbound_missing">%1$s (not found; falls back to the main proxy)</string>
 </resources>

@@ -717,4 +717,5 @@
     <string name="app_policy_runtime_switched">已切換到支援應用策略的模式</string>
     <string name="app_policy_runtime_ok">目前模式已支援應用策略</string>
     <string name="app_policy_delete_confirm">刪除這個應用策略？</string>
+    <string name="app_policy_outbound_missing">%1$s（出口找不到，將回退主節點）</string>
 </resources>

@@ -96,46 +96,51 @@ object CoreConfigContextBuilder {
     }
 
     /**
-     * Collect and resolve non-builtin routing targets from enabled rules.
+     * Collect and resolve non-builtin routing targets from enabled rules and app policies.
      *
+     * App policies are included because they name their own outbound: without an outbound built
+     * for that tag, the generated policy rule would silently fall back to the primary proxy.
      * Invalid or empty targets are skipped and handled by fallback logic later.
      */
     private fun resolveRoutingOutbounds(): List<CoreConfigContext.ResolvedOutbound> {
-        val rulesetItems = MmkvManager.decodeRoutingRulesets() ?: return emptyList()
+        val rulesetTags = MmkvManager.decodeRoutingRulesets().orEmpty()
+            .filter { it.enabled }
+            .mapNotNull { it.outboundTag.takeIf { tag -> tag.isNotBlank() } }
+        val policyTags = AppPolicyExpander.expand(MmkvManager.decodeAppPolicies().orEmpty())
+            .map { it.outboundTag }
+        val candidateTags = (rulesetTags + policyTags)
+            .filter { tag -> tag !in AppConfig.BUILTIN_OUTBOUND_TAGS }
+            .distinct()
+
         val resolvedOutbounds = mutableListOf<CoreConfigContext.ResolvedOutbound>()
         val processedTags = mutableSetOf<String>()
 
         try {
-            rulesetItems
-                .filter { it.enabled }
-                .mapNotNull { it.outboundTag.takeIf { tag -> tag.isNotBlank() } }
-                .filter { tag -> tag !in AppConfig.BUILTIN_OUTBOUND_TAGS }
-                .distinct()
-                .forEach { tag ->
-                    if (tag in processedTags) {
+            candidateTags.forEach { tag ->
+                if (tag in processedTags) {
+                    return@forEach
+                }
+                processedTags.add(tag)
+
+                try {
+                    val entry = SettingsManager.getProfileEntryViaRemarks(tag) ?: run {
+                        LogUtil.w(AppConfig.TAG, "Routing tag '$tag' has no matching profile — will fall back to proxy at routing time")
                         return@forEach
                     }
-                    processedTags.add(tag)
-
-                    try {
-                        val entry = SettingsManager.getProfileEntryViaRemarks(tag) ?: run {
-                            LogUtil.w(AppConfig.TAG, "Routing tag '$tag' has no matching profile — will fall back to proxy at routing time")
-                            return@forEach
-                        }
-                        val resolvedOutbound = resolveOutbound(tag, entry) ?: run {
-                            LogUtil.w(AppConfig.TAG, "Cannot use CUSTOM profile as routing outbound for tag '$tag', skipping")
-                            return@forEach
-                        }
-                        if (resolvedOutbound.resolvedEntries.isEmpty()) {
-                            LogUtil.w(AppConfig.TAG, "Routing outbound '$tag' resolved to empty list, skipping")
-                            return@forEach
-                        }
-                        resolvedOutbounds.add(resolvedOutbound)
-                        LogUtil.d(AppConfig.TAG, "Resolved routing outbound: tag='$tag', type='${resolvedOutbound.resolvedType}', profiles=${resolvedOutbound.resolvedEntries.size}")
-                    } catch (e: Exception) {
-                        LogUtil.e(AppConfig.TAG, "Failed to resolve routing outbound for tag '$tag', skipping", e)
+                    val resolvedOutbound = resolveOutbound(tag, entry) ?: run {
+                        LogUtil.w(AppConfig.TAG, "Cannot use CUSTOM profile as routing outbound for tag '$tag', skipping")
+                        return@forEach
                     }
+                    if (resolvedOutbound.resolvedEntries.isEmpty()) {
+                        LogUtil.w(AppConfig.TAG, "Routing outbound '$tag' resolved to empty list, skipping")
+                        return@forEach
+                    }
+                    resolvedOutbounds.add(resolvedOutbound)
+                    LogUtil.d(AppConfig.TAG, "Resolved routing outbound: tag='$tag', type='${resolvedOutbound.resolvedType}', profiles=${resolvedOutbound.resolvedEntries.size}")
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Failed to resolve routing outbound for tag '$tag', skipping", e)
                 }
+            }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to resolve routing outbounds from rulesets", e)
         }

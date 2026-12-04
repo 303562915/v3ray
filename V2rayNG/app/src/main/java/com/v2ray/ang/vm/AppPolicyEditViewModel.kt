@@ -3,8 +3,8 @@ package com.v2ray.ang.vm
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.entities.AppPolicyItem
-import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -38,8 +38,9 @@ class AppPolicyEditViewModel(application: Application) : BaseViewModel(applicati
         }
         SettingsManager.saveAppPolicy(position, policy)
         if (policy.enabled && SettingsManager.ensureAppPolicyRuntimeMode()) {
-            // The run mode had to change; let the main screen restart the core on its next resume.
-            SettingsChangeManager.makeRestartService()
+            // The run mode changed; restart the running core now so the policy is live without
+            // waiting for the main screen to resume.
+            LauncherManager.restartServiceOrStart(app) { }
         }
         toastSuccess(R.string.toast_success)
         viewModelScope.launch {

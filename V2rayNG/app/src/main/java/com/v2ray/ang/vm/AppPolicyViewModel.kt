@@ -1,10 +1,10 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.entities.AppPolicyItem
-import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,9 +24,15 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
     private val _runtimeReady = MutableStateFlow(SettingsManager.canUseAppPolicies())
     val runtimeReady: StateFlow<Boolean> = _runtimeReady.asStateFlow()
 
+    /** Outbound tags that resolve to something the core can build; everything else falls back. */
+    private val _knownOutboundTags = MutableStateFlow<Set<String>>(emptySet())
+    val knownOutboundTags: StateFlow<Set<String>> = _knownOutboundTags.asStateFlow()
+
     fun reload() {
         _policies.value = SettingsManager.getAppPolicies().toList()
         _runtimeReady.value = SettingsManager.canUseAppPolicies()
+        _knownOutboundTags.value =
+            (SettingsManager.getProfileRemarks() + AppConfig.BUILTIN_OUTBOUND_TAGS).toSet()
     }
 
     fun setEnabled(position: Int, enabled: Boolean) {
@@ -37,14 +43,15 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         if (enabled) {
             SettingsManager.ensureAppPolicyRuntimeMode()
         }
-        SettingsChangeManager.makeRestartService()
         reload()
+        restartRunningCore()
     }
 
     fun move(fromPosition: Int, toPosition: Int) {
         if (fromPosition < 0 || toPosition < 0 || fromPosition == toPosition) return
         SettingsManager.moveAppPolicy(fromPosition, toPosition)
         reload()
+        restartRunningCore()
     }
 
     /**
@@ -56,11 +63,20 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         when {
             changed -> {
                 toastSuccess(R.string.app_policy_runtime_switched)
-                LauncherManager.restartService(app)
+                restartRunningCore()
             }
             _runtimeReady.value -> toast(R.string.app_policy_runtime_ok)
             // Root mode, proxy-only mode and Android 9 or lower cannot be fixed by settings.
             else -> toast(R.string.app_policy_runtime_missing)
         }
+    }
+
+    /**
+     * Restart the daemon right away instead of leaving a flag for the main screen to consume:
+     * the user reaches this screen from the main screen, so a pending restart would only happen
+     * on the next resume — after the policy was supposed to be live.
+     */
+    private fun restartRunningCore() {
+        LauncherManager.restartServiceOrStart(app) { }
     }
 }
