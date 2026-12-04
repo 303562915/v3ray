@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import sh.calvin.reorderable.ReorderableItem
@@ -168,11 +169,16 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(DashboardMetrics.SPACING_DP.dp),
                 verticalArrangement = Arrangement.spacedBy(DashboardMetrics.SPACING_DP.dp)
             ) {
-                items(tiles, key = { it.widget.key }) { tile ->
+                items(
+                    items = tiles,
+                    key = { it.widget.key },
+                    // A tile that spans two columns is a property of the grid cell, not of the
+                    // reorderable item inside it, so the span is declared here.
+                    span = { tile -> GridItemSpan(tile.size.cross) }
+                ) { tile ->
                     ReorderableItem(
                         state = reorderState,
                         key = tile.widget.key,
-                        span = { GridItemSpan(tile.size.cross) },
                     ) { isDragging ->
                         DashboardTileHolder(
                             tile = tile,
