@@ -739,6 +739,7 @@
     <string name="settings_sub_notice_filter_words_hint">Palavras-chave extras, separadas por vírgulas ou espaços</string>
     <string name="settings_sub_notice_filter_words_tip">Correspondência literal, nunca expressão regular: "importante" também remove toda entrada que contenha essa palavra</string>
     <string name="settings_sub_notice_filter_words_reset">Restaurar padrão</string>
+    <string name="settings_sub_notice_filter_builtin">Built-in rules</string>
     <string name="nodes_page_settings">Node page</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>

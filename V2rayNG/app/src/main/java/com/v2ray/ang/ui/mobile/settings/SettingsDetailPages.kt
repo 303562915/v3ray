@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.mobile.settings
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -54,6 +56,7 @@ import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SubscriptionNoticeFilter
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
+import com.v2ray.ang.ui.mobile.NoticeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
@@ -1053,7 +1056,14 @@ fun AdvancedSettingsPage(
     SettingsGroupCard(title = stringResource(R.string.settings_sub_notice_filter)) {
         var noticeFilterEnabled by rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
         var noticeFilterWords by rememberMmkvString(AppConfig.PREF_SUB_NOTICE_FILTER_WORDS, "")
-        var noticeWordsExpanded by rememberSaveable { mutableStateOf(false) }
+        // 设置页是 tab 内嵌页，被关键字页压住时不销毁也不重组，`rememberMmkvString` 不会再读一次；
+        // 所以经 launcher 打开，回来时从 MMKV 重读，摘要才不会停在旧词。
+        val noticeWordsLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult()
+        ) {
+            noticeFilterWords =
+                MmkvManager.decodeSettingsString(AppConfig.PREF_SUB_NOTICE_FILTER_WORDS, "") ?: ""
+        }
 
         SettingsSwitchItem(
             title = stringResource(R.string.settings_sub_notice_filter),
@@ -1069,19 +1079,8 @@ fun AdvancedSettingsPage(
                 none = stringResource(R.string.settings_sub_notice_filter_words_none)
             ),
             showChevron = true,
-            onClick = { noticeWordsExpanded = true }
+            onClick = { noticeWordsLauncher.launch(Intent(context, NoticeFilterActivity::class.java)) }
         )
-        if (noticeWordsExpanded) {
-            NoticeFilterDialog(
-                initialWords = noticeFilterWords,
-                onSave = { words ->
-                    noticeFilterWords = words
-                    noticeWordsExpanded = false
-                },
-                onReset = { noticeFilterWords = "" },
-                onDismiss = { noticeWordsExpanded = false }
-            )
-        }
     }
 }
 

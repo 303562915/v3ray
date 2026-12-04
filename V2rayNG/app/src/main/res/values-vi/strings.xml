@@ -754,6 +754,7 @@
     <string name="settings_sub_notice_filter_words_hint">Từ khóa bổ sung, phân tách bằng dấu phẩy hoặc dấu cách</string>
     <string name="settings_sub_notice_filter_words_tip">Chỉ so khớp nguyên văn, không dùng biểu thức chính quy: thêm "quan trọng" cũng sẽ bỏ mọi mục có chứa từ đó</string>
     <string name="settings_sub_notice_filter_words_reset">Khôi phục mặc định</string>
+    <string name="settings_sub_notice_filter_builtin">Built-in rules</string>
     <string name="nodes_page_settings">Node page</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>

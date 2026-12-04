@@ -754,6 +754,7 @@
     <string name="settings_sub_notice_filter_words_hint">額外關鍵字，用逗號或空格分隔</string>
     <string name="settings_sub_notice_filter_words_tip">只按字面比對，不會當成正規表達式；填「必看」就會丟掉名稱裡帶「必看」的條目</string>
     <string name="settings_sub_notice_filter_words_reset">恢復預設</string>
+    <string name="settings_sub_notice_filter_builtin">內建規則</string>
     <string name="nodes_page_settings">代理頁設定</string>
     <string name="nodes_view_tab">分組檢視</string>
     <string name="nodes_card_density">卡片密度</string>

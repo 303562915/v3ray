@@ -157,6 +157,10 @@
             android:name=".ui.mobile.LogcatActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.mobile.NoticeFilterActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
+        <activity
             android:name=".ui.mobile.RoutingSettingActivity"
             android:exported="false" />
         <activity

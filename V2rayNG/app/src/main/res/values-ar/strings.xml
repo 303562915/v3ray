@@ -764,6 +764,7 @@
     <string name="settings_sub_notice_filter_words_hint">Extra keywords, separated by commas or spaces</string>
     <string name="settings_sub_notice_filter_words_tip">Matched literally, never as a regular expression: adding "must-read" also drops every entry whose name contains it</string>
     <string name="settings_sub_notice_filter_words_reset">Reset</string>
+    <string name="settings_sub_notice_filter_builtin">Built-in rules</string>
     <string name="nodes_page_settings">Node page</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
