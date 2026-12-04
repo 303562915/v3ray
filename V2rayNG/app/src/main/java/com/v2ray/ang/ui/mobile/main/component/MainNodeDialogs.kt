@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.enums.CountryPreset
 
 /**
  * Every switch that shapes the node page, in one panel: how tall a server card is, whether the
@@ -49,9 +50,11 @@ internal fun NodePageSettingsDialog(
     cardDensity: String,
     stickyHeader: Boolean,
     showHiddenServers: Boolean,
+    regionCount: Int,
     onCardDensityChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
     onShowHiddenServersChange: (Boolean) -> Unit,
+    onOpenRegions: () -> Unit,
     onCollapseAll: () -> Unit,
     onExpandAll: () -> Unit,
     onOpenGroupVisibility: () -> Unit,
@@ -93,6 +96,14 @@ internal fun NodePageSettingsDialog(
                     checked = showHiddenServers,
                     onCheckedChange = onShowHiddenServersChange
                 )
+                Spacer(Modifier.height(6.dp))
+                // The managed mode's switches live on their own panel: eight regions is already
+                // longer than this list, and they change what is stored rather than how it is drawn.
+                NavRow(
+                    titleRes = R.string.managed_regions_title,
+                    trailing = regionCount.toString(),
+                    onClick = onOpenRegions
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -106,29 +117,11 @@ internal fun NodePageSettingsDialog(
                         Text(stringResource(R.string.nodes_expand_all))
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenGroupVisibility)
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.nodes_group_visibility),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    // The same chevron the group headers use, turned into a "leads to another page"
-                    // arrow: this row opens a dialog rather than flipping a value in place.
-                    Icon(
-                        painterResource(R.drawable.ic_expand_more_24dp),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .rotate(-90f)
-                    )
-                }
+                NavRow(
+                    titleRes = R.string.nodes_group_visibility,
+                    trailing = null,
+                    onClick = onOpenGroupVisibility
+                )
             }
         },
         confirmButton = {
@@ -202,6 +195,47 @@ private fun SectionLabel(@StringRes labelRes: Int) {
 }
 
 /**
+ * A row that leads to another panel rather than flipping a value in place: the title, an optional
+ * count, and the chevron the group cards use, turned into a "goes deeper" arrow.
+ */
+@Composable
+private fun NavRow(
+    @StringRes titleRes: Int,
+    trailing: String?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(titleRes),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Icon(
+            painterResource(R.drawable.ic_expand_more_24dp),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(-90f)
+        )
+    }
+}
+
+/**
  * Which groups the node page shows.
  *
  * Hiding is a view filter: the group, its subscription and its servers stay stored, so the same
@@ -245,6 +279,43 @@ internal fun GroupVisibilityDialog(
                             )
                         }
                     }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_ok))
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    )
+}
+
+/**
+ * The managed mode's first layer: the regions that become policy groups.
+ *
+ * A switch that is on keeps one least-ping policy group for that region, generated from the region's
+ * keyword filter, so the node page's region cards balance the nodes of that region instead of asking
+ * the user to pick one. Turning a switch off deletes the group again. Turning every switch off puts
+ * the node page back to plain region cards with no generated groups.
+ */
+@Composable
+internal fun RegionGroupDialog(
+    enabled: Set<CountryPreset>,
+    onToggle: (CountryPreset, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.managed_regions_title)) },
+        text = {
+            LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                items(items = CountryPreset.entries.toList(), key = { it.name }) { preset ->
+                    SwitchRow(
+                        labelRes = preset.labelRes,
+                        checked = preset in enabled,
+                        onCheckedChange = { checked -> onToggle(preset, checked) }
+                    )
                 }
             }
         },

@@ -846,4 +846,5 @@
     <string name="sub_info_no_headers">Provider sends no usage</string>
     <string name="sub_info_failed">Usage fetch failed</string>
     <string name="sub_info_refresh">Refresh usage</string>
+    <string name="managed_regions_title">مجموعات المناطق</string>
 </resources>

@@ -88,6 +88,7 @@ fun MainScreen(
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val groups = uiState.groups
     val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
+    val managedRegions by mainViewModel.managedRegions.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
@@ -139,6 +140,7 @@ fun MainScreen(
     var showUpdateSubDialog by remember { mutableStateOf(false) }
     var showGroupVisibility by remember { mutableStateOf(false) }
     var showNodePageSettings by remember { mutableStateOf(false) }
+    var showRegionGroups by remember { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -272,14 +274,27 @@ fun MainScreen(
         )
     }
 
+    if (showRegionGroups) {
+        RegionGroupDialog(
+            enabled = managedRegions,
+            onToggle = { preset, enabled -> mainViewModel.setRegionManaged(preset, enabled) },
+            onDismiss = { showRegionGroups = false }
+        )
+    }
+
     if (showNodePageSettings) {
         NodePageSettingsDialog(
             cardDensity = nodesCardDensity,
             stickyHeader = nodesStickyHeader,
             showHiddenServers = showHiddenServers,
+            regionCount = managedRegions.size,
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
             onShowHiddenServersChange = { enabled -> mainViewModel.setShowHiddenServers(enabled) },
+            onOpenRegions = {
+                showNodePageSettings = false
+                showRegionGroups = true
+            },
             onCollapseAll = {
                 mainViewModel.collapseAllGroups()
                 showNodePageSettings = false

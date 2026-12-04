@@ -49,6 +49,16 @@ object SettingsManager {
     /** Storage key for "the fold set above is the user's own choice, not the first-run default". */
     private const val PREF_COLLAPSED_GROUP_STATE_SET = "pref_nodes_collapsed_groups_set"
 
+    /**
+     * Regions the managed mode keeps as policy groups, stored as [com.v2ray.ang.enums.CountryPreset]
+     * names. An empty set means the mode is off: the page then lists the regions it finds nodes
+     * for, and nothing is generated behind the user's back.
+     */
+    private const val PREF_MANAGED_REGIONS = "pref_managed_regions"
+
+    /** Storage key for "the region switches above are the user's choice, not the seeded default". */
+    private const val PREF_MANAGED_REGIONS_SET = "pref_managed_regions_set"
+
     fun initApp(context: Context) {
         ensureDefaultSettings()
         //ensureDefaultSubscription()
@@ -365,6 +375,27 @@ object SettingsManager {
 
     fun setCollapsedGroupIds(groupIds: Set<String>) {
         MmkvManager.encodeSettings(PREF_COLLAPSED_GROUP_IDS, groupIds.toMutableSet())
+    }
+
+    /** Regions the managed mode keeps as policy groups; see [PREF_MANAGED_REGIONS]. */
+    fun managedRegions(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(PREF_MANAGED_REGIONS)?.toSet() ?: emptySet()
+    }
+
+    fun setManagedRegions(regions: Set<String>) {
+        MmkvManager.encodeSettings(PREF_MANAGED_REGIONS, regions.toMutableSet())
+    }
+
+    /**
+     * True once the user has flipped a region switch at least once. Before that the app seeds the
+     * region groups itself, so an empty set must not be read as "the user turned everything off".
+     */
+    fun hasManagedRegionState(): Boolean {
+        return MmkvManager.decodeSettingsBool(PREF_MANAGED_REGIONS_SET, false)
+    }
+
+    fun markManagedRegionState() {
+        MmkvManager.encodeSettings(PREF_MANAGED_REGIONS_SET, true)
     }
 
     /**

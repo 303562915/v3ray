@@ -836,4 +836,5 @@
     <string name="sub_info_no_headers">机场未返回用量</string>
     <string name="sub_info_failed">用量获取失败</string>
     <string name="sub_info_refresh">刷新用量</string>
+    <string name="managed_regions_title">地区分组</string>
 </resources>
