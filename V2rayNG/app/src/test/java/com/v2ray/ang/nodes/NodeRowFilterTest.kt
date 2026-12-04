@@ -32,7 +32,7 @@ class NodeRowFilterTest {
     @Test
     fun `keeps the original order of the surviving rows`() {
         assertEquals(
-            listOf("c", "a"),
+            listOf("a", "c"),
             filterNodeRows(rows, setOf("b"), showHidden = false).map { it.guid },
         )
     }
