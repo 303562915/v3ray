@@ -465,39 +465,58 @@ fun MainScreen(
                         }
 
                         MainTab.Subscriptions -> {
-                            SubSettingScreen(
-                                viewModel = subscriptionsViewModel,
-                                isLoading = subscriptionsLoading,
-                                onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                                onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
-                                onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
-                                onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
-                                onEditSub = { subId ->
-                                    context.startActivity(
-                                        Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
-                                    )
-                                },
-                                onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
-                                onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
-                                onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
-                                selectedGroupId = uiState.selectedGroupId,
-                                onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
-                                // The host draws the floating bars over this screen, so its add button
-                                // has to sit above them rather than behind the glass.
-                                fabBottomInset = navBarHeight,
-                                embedded = true
-                            )
+                            // The host owns this tab's title bar, so the embedded page starts below
+                            // it: Scaffold only reports the bar height and leaves the offset to the
+                            // content, which is why this page used to scroll underneath the bar.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = innerPadding.calculateTopPadding())
+                            ) {
+                                SubSettingScreen(
+                                    viewModel = subscriptionsViewModel,
+                                    isLoading = subscriptionsLoading,
+                                    onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                                    onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
+                                    onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
+                                    onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
+                                    onEditSub = { subId ->
+                                        context.startActivity(
+                                            Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
+                                        )
+                                    },
+                                    onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
+                                    onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
+                                    onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
+                                    selectedGroupId = uiState.selectedGroupId,
+                                    onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
+                                    // The host draws the floating bars over this screen, so its add button
+                                    // has to sit above them rather than behind the glass.
+                                    fabBottomInset = navBarHeight,
+                                    embedded = true
+                                )
+                            }
                         }
 
                         MainTab.Settings -> {
-                            SettingsScreen(
-                                viewModel = settingsViewModel,
-                                onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                                onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
-                                onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
-                                onDetailVisibilityChange = { open -> tabDetailOpen = open },
-                                embedded = true
-                            )
+                            // Same rule as the subscription list: the host draws the bar, this page
+                            // keeps clear of it. While a section is pushed the host hides its own
+                            // bar and this inset drops to zero, so the section's bar takes its place
+                            // at the same height instead of stacking on top of it.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = innerPadding.calculateTopPadding())
+                            ) {
+                                SettingsScreen(
+                                    viewModel = settingsViewModel,
+                                    onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                                    onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
+                                    onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
+                                    onDetailVisibilityChange = { open -> tabDetailOpen = open },
+                                    embedded = true
+                                )
+                            }
                         }
                     }
                 }
