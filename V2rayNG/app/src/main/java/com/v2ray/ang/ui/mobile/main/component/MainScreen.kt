@@ -525,9 +525,12 @@ private val BARS_HIDE_SHIFT = 140.dp
 private val BARS_HIDE_SCROLL_THRESHOLD = 12.dp
 
 /**
- * Hides the floating bars while the page scrolls down and brings them back on the first upward
- * scroll. The accumulated distance resets whenever the scroll direction flips, so a small jitter
- * never toggles the bars.
+ * Hides the floating bars while the page scrolls further down and brings them back on the first
+ * upward scroll — or the moment the page runs out of content to reveal, which is the common case on
+ * a short screen: a settings list only travels a few dozen pixels before it ends.
+ *
+ * The accumulated distance resets whenever the scroll direction flips, so a small jitter never
+ * toggles the bars.
  */
 private class BarsHideOnScrollConnection(
     private val thresholdPx: Float,
@@ -541,6 +544,14 @@ private class BarsHideOnScrollConnection(
         available: Offset,
         source: NestedScrollSource
     ): Offset {
+        // A page that refuses the drag has nothing left to reveal: either it is already at its top,
+        // or — the case that used to strand the bars off screen — its content is short enough that
+        // it hit its end. Both mean the destinations should be reachable again.
+        if (available.y != 0f) {
+            accumulated = 0f
+            lastDirection = 0
+            onHiddenChange(false)
+        }
         val dy = consumed.y
         if (dy == 0f) return Offset.Zero
         val direction = if (dy > 0f) 1 else -1
