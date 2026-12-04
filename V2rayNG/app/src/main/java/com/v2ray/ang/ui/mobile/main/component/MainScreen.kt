@@ -197,9 +197,26 @@ fun MainScreen(
         label = "floatingBarsAlpha"
     )
 
+    // A tab can push a page of its own (the settings sections). That page covers the tab, so the
+    // dock steps aside with it and returns when the page is popped.
+    var tabDetailOpen by remember { mutableStateOf(false) }
+    val detailShift by animateDpAsState(
+        targetValue = if (tabDetailOpen) barsHideShift else 0.dp,
+        animationSpec = tween(durationMillis = 220),
+        label = "tabDetailShift"
+    )
+    val detailAlpha by animateFloatAsState(
+        targetValue = if (tabDetailOpen) 0f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "tabDetailAlpha"
+    )
+
     // A hidden bar must not stay away once the page changes: the top bar's settings shortcut is the
     // one way to switch tabs while the bars are off screen, and the new tab has to show its bar.
-    LaunchedEffect(currentTab) { barsHidden = false }
+    LaunchedEffect(currentTab) {
+        barsHidden = false
+        tabDetailOpen = false
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
@@ -436,6 +453,7 @@ fun MainScreen(
                         onBackClick = { selectedTab = MainTab.Nodes.ordinal },
                         onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
                         onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
+                        onDetailVisibilityChange = { open -> tabDetailOpen = open },
                         embedded = true
                     )
                 }
@@ -450,8 +468,8 @@ fun MainScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
-                        translationY = barShift.toPx()
-                        alpha = barAlpha
+                        translationY = barShift.toPx() + detailShift.toPx()
+                        alpha = barAlpha * detailAlpha
                     }
                     .onSizeChanged { navBarHeightPx = it.height }
             )
@@ -531,10 +549,12 @@ private class BarsHideOnScrollConnection(
             lastDirection = direction
         }
         accumulated += dy
-        if (direction < 0 && accumulated <= -thresholdPx) {
+        // Forward travel (the page moving up, further into its list) is what hides the bars: the
+        // content is what the user is reading. Dragging back the other way brings them home.
+        if (direction > 0 && accumulated >= thresholdPx) {
             onHiddenChange(true)
             accumulated = 0f
-        } else if (direction > 0 && accumulated >= thresholdPx) {
+        } else if (direction < 0 && accumulated <= -thresholdPx) {
             onHiddenChange(false)
             accumulated = 0f
         }
