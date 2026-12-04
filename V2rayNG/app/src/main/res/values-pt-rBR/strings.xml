@@ -775,4 +775,5 @@
     <string name="summary_pref_text_scale">Desenha o texto do app maior ou menor que o tamanho do sistema</string>
     <string name="theme_accent_add">Adicionar uma cor</string>
     <string name="theme_accent_remove">Remover esta cor</string>
+    <string name="theme_accent_reset">Limpar as cores adicionadas</string>
 </resources>

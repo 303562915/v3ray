@@ -81,6 +81,7 @@ import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.FlSurfaceLevel
 import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
+import com.v2ray.ang.ui.mobile.compose.LocalTextScale
 import com.v2ray.ang.ui.mobile.compose.colorOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -263,8 +264,10 @@ fun MainNavigationBar(
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomMargin = maxOf(NAV_EDGE_MARGIN, bottomInset)
     // The bar grows with the label's line so a larger system font is not clipped, as the dock in
-    // the reference project does.
-    val scaledLabelLine = with(density) { NAV_LABEL_SIZE.toDp() }
+    // the reference project does; the app's own text scale counts too, because the label is sized
+    // here rather than through the typography table.
+    val labelTextScale = LocalTextScale.current
+    val scaledLabelLine = with(density) { (NAV_LABEL_SIZE * labelTextScale).toDp() }
     val labelDelta = (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
     val barHeight = (if (docked) NAV_DOCKED_HEIGHT else NAV_HEIGHT) + labelDelta
 
@@ -537,10 +540,12 @@ private fun DockContents(
     // being cut off: four slots leave each one fairly narrow in the longer translations.
     val labels = tabs.map { stringResource(it.labelRes) }
     val measurer = rememberTextMeasurer()
+    // The dock draws its labels itself, so the app's text scale has to be applied here too.
+    val labelTextScale = LocalTextScale.current
     val labelStyle = TextStyle(
         fontWeight = FontWeight.Medium,
-        fontSize = NAV_LABEL_SIZE,
-        lineHeight = NAV_LABEL_LINE
+        fontSize = NAV_LABEL_SIZE * labelTextScale,
+        lineHeight = NAV_LABEL_LINE * labelTextScale
     )
     val widest = remember(labels, labelStyle, measurer) {
         labels.maxOf { label ->

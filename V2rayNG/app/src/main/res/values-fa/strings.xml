@@ -792,4 +792,5 @@
     <string name="summary_pref_text_scale">متن برنامه را بزرگ‌تر یا کوچک‌تر از اندازه سیستم بکش</string>
     <string name="theme_accent_add">افزودن رنگ</string>
     <string name="theme_accent_remove">حذف این رنگ</string>
+    <string name="theme_accent_reset">پاک کردن رنگ‌های افزوده</string>
 </resources>

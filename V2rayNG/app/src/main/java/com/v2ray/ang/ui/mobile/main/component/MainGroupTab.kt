@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.ServersCache
+import com.v2ray.ang.ui.mobile.compose.LocalTextScale
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.StateFlow
 
@@ -233,7 +234,10 @@ private fun GroupTabItem(
             ) {
                 Text(
                     text = count.toString(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp * LocalTextScale.current,
+                        lineHeight = 12.sp * LocalTextScale.current
+                    ),
                     color = if (selected) colors.onPrimary else colors.surface,
                     maxLines = 1
                 )

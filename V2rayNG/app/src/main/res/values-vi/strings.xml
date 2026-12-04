@@ -790,4 +790,5 @@
     <string name="summary_pref_text_scale">Vẽ chữ của ứng dụng lớn hơn hoặc nhỏ hơn cỡ hệ thống</string>
     <string name="theme_accent_add">Thêm màu</string>
     <string name="theme_accent_remove">Xoá màu này</string>
+    <string name="theme_accent_reset">Xoá các màu đã thêm</string>
 </resources>

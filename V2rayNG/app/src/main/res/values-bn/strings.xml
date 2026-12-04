@@ -792,4 +792,5 @@
     <string name="summary_pref_text_scale">অ্যাপের লেখা সিস্টেমের আকারের চেয়ে বড় বা ছোট করুন</string>
     <string name="theme_accent_add">রঙ যোগ করুন</string>
     <string name="theme_accent_remove">এই রঙ সরান</string>
+    <string name="theme_accent_reset">যোগ করা রঙ মুছুন</string>
 </resources>

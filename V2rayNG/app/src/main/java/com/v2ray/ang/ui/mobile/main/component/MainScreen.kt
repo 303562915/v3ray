@@ -200,7 +200,9 @@ fun MainScreen(
     // scroll towards its start, so long node and settings lists get the full screen height. When
     // that happens is the shared dock visibility's call; how the bars leave stays this screen's.
     val (dock, dockConnection) = rememberDockVisibility()
-    val barsHidden = !dock.visible
+    // A docked bar is part of the page rather than floating over it, so there is nowhere for it to
+    // retreat to: only the floating capsule follows the scroll.
+    val barsHidden = dockStyle == DockStyle.FLOATING && !dock.visible
     val density = LocalDensity.current
     // A retreating bar slides out by its own measured height, so no strip of glass is left hanging
     // at the edge. The constant is only the fallback for the frames before the bar reports a size.

@@ -23,6 +23,7 @@ import com.v2ray.ang.ui.mobile.BackupActivity
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.CheckUpdateActivity
 import com.v2ray.ang.ui.mobile.LogcatActivity
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -90,6 +91,13 @@ open class MainActivity : HelperBaseComponentActivity() {
         mainViewModel.onAction(MainAction.Initialize)
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The `auto` night mode follows the clock, and the clock keeps running while the app is in
+        // the background: re-read it here so a return after 19:00 does not stay light.
+        ThemeManager.refreshNight()
     }
 
     override fun onNewIntent(intent: Intent) {

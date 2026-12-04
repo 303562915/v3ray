@@ -234,6 +234,24 @@ object ThemeManager {
     private fun encodeCustomAccents(values: List<Long>): String =
         values.joinToString(",") { it.toString(16) }
 
+    /** Drops every accent the user added and returns the theme to the built-in palette. */
+    fun resetCustomAccents() {
+        MmkvManager.encodeSettings(AppConfig.PREF_THEME_CUSTOM_ACCENTS, "")
+        _customAccents.value = emptyList()
+        setSeedIndex(THEME_SEED_DEFAULT)
+    }
+
+    /**
+     * A counter the host bumps when the app comes back to the foreground, so a clock-based night
+     * mode re-reads the hour. A counter rather than a timer: nothing runs while the app is away.
+     */
+    private val _nightTick = MutableStateFlow(0)
+    val nightTick: StateFlow<Int> = _nightTick.asStateFlow()
+
+    fun refreshNight() {
+        _nightTick.value += 1
+    }
+
     fun refresh() {
         _themeMode.value =
             MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
@@ -269,6 +287,9 @@ object ThemeManager {
 @Composable
 fun resolveDarkTheme(): Boolean {
     val mode by ThemeManager.themeMode.collectAsState()
+    // Read only to re-run this when the app returns to the foreground: the clock may have crossed
+    // 19:00 or 07:00 while it was in the background, and no timer is kept alive to notice.
+    ThemeManager.nightTick.collectAsState()
     return when (mode) {
         // 1 = light, 2 = dark, 3 = follow the clock (see [isNightAt]): the fourth choice the theme
         // page offers, for people whose ROM has no working sunset switch. The hour is read on every
@@ -347,6 +368,8 @@ fun AppTheme(
     CompositionLocalProvider(
         LocalDarkTheme provides darkTheme,
         LocalFlColorScheme provides colorScheme,
+        // The parts that size their own text read this instead of the typography table.
+        LocalTextScale provides if (textScaleEnabled) textScale else 1f,
         LocalAppNotification provides AppNotificationManager
     ) {
         MaterialTheme(

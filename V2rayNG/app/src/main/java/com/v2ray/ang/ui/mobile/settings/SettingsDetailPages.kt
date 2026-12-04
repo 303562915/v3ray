@@ -79,6 +79,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
+import com.v2ray.ang.ui.mobile.compose.THEME_SEED_DEFAULT
 import com.v2ray.ang.ui.mobile.compose.TextScaleRange
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.formatScalePercent
@@ -760,6 +761,16 @@ fun AppearanceSettingsPage() {
             onAdd = { showColorPicker = true },
             onRemove = { ThemeManager.removeCustomAccent(it) }
         )
+        if (customAccents.isNotEmpty()) {
+            SettingsMenuItem(
+                title = stringResource(R.string.theme_accent_reset),
+                divider = true,
+                onClick = {
+                    ThemeManager.resetCustomAccents()
+                    pickAccent(THEME_SEED_DEFAULT)
+                }
+            )
+        }
         SettingsGroupDivider()
         ThemeSectionLabel(stringResource(R.string.title_pref_color_style))
         SegmentedControl(
@@ -814,7 +825,15 @@ fun AppearanceSettingsPage() {
                     thumb = { MiniScreenThumb(dark = true, pureBlack = true) }
                 )
             ),
-            onSelect = { ThemeManager.setPureBlack(it) }
+            onSelect = { enabled ->
+                // Pure black is a dark-mode surface. Choosing it while the app is light would
+                // store a setting that visibly changes nothing, so the theme follows along.
+                if (enabled && !dark) {
+                    uiModeNight = UI_MODE_DARK
+                    ThemeManager.setThemeMode(UI_MODE_DARK)
+                }
+                ThemeManager.setPureBlack(enabled)
+            }
         )
     }
 
@@ -886,12 +905,12 @@ fun AppearanceSettingsPage() {
                 PreviewChoice(
                     value = LiquidGlass.STANDARD,
                     label = stringResource(R.string.liquid_glass_standard),
-                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true) }
+                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true, glassStrength = 1f) }
                 ),
                 PreviewChoice(
                     value = LiquidGlass.ULTRA,
                     label = stringResource(R.string.liquid_glass_ultra),
-                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true) }
+                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true, glassStrength = 1.4f) }
                 )
             ),
             onSelect = { ThemeManager.setLiquidGlass(it) }
@@ -953,6 +972,9 @@ fun AppearanceSettingsPage() {
 
 /** Side inset inside a card: the same 14dp the reference theme page uses. */
 private val ThemeRowInset = 14.dp
+
+/** The `PREF_UI_MODE_NIGHT` value that means "always dark"; see `resolveDarkTheme`. */
+private const val UI_MODE_DARK = "2"
 
 /** A small label over one block of the theme card: the row below it needs a name. */
 @Composable

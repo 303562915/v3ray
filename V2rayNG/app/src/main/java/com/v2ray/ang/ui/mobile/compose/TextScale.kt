@@ -1,10 +1,20 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+
+/**
+ * The multiplier the theme page asks for, 1 when the setting is off.
+ *
+ * [Typography.scaledBy] covers everything drawn through `MaterialTheme.typography`, but a handful
+ * of components size their own text (the dock label, the group tabs, the search field). Those read
+ * this local, so one setting moves all of the app's text instead of most of it.
+ */
+val LocalTextScale = staticCompositionLocalOf { 1f }
 
 /**
  * The receiver with every text style's size and line height multiplied by [scale].

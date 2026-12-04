@@ -796,4 +796,5 @@
     <string name="summary_pref_text_scale">Рисует текст приложения крупнее или мельче системного</string>
     <string name="theme_accent_add">Добавить цвет</string>
     <string name="theme_accent_remove">Удалить этот цвет</string>
+    <string name="theme_accent_reset">Очистить добавленные цвета</string>
 </resources>

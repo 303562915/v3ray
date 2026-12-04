@@ -800,4 +800,5 @@
     <string name="summary_pref_text_scale">اجعل نص التطبيق أكبر أو أصغر من حجم النظام</string>
     <string name="theme_accent_add">إضافة لون</string>
     <string name="theme_accent_remove">إزالة هذا اللون</string>
+    <string name="theme_accent_reset">مسح الألوان المضافة</string>
 </resources>

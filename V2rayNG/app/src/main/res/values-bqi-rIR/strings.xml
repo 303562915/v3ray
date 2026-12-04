@@ -792,4 +792,5 @@
     <string name="summary_pref_text_scale">متن برنامه نه بزرگتر یا کوچکتر از اندازه سیستم کو</string>
     <string name="theme_accent_add">رنگ اضافه کو</string>
     <string name="theme_accent_remove">ای رنگ نه بردیر</string>
+    <string name="theme_accent_reset">رنگ‌های اضافه شده نه پاک کو</string>
 </resources>

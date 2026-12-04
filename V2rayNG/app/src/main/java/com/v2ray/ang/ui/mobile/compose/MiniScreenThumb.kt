@@ -64,6 +64,9 @@ private val GLASS_ALPHA_DARK = 0.62f
 private val GLASS_HAIRLINE = 0.7.dp
 private val GLASS_RIM_ALPHA = 0.7f
 
+/** How opaque the sketch may draw the glass, however thick the setting asks for. */
+private const val MAX_GLASS_ALPHA = 0.85f
+
 /** A hairline ring keeps the sketch from bleeding into the card it stands on. */
 private val MINI_OUTLINE_WIDTH = 0.5.dp
 private val MINI_OUTLINE_ALPHA = 0.4f
@@ -83,6 +86,8 @@ private val MINI_OUTLINE_ALPHA = 0.4f
  * that leans on the bottom edge.
  * @param liquidGlass true to draw the floating capsule as glass: a translucent fill plus a bright
  * hairline instead of a blur, which the sketch is too small for and older APIs lack.
+ * @param glassStrength how thick that glass reads, 1 for the standard step; the ultra step passes
+ * more so its thumbnail is not identical to the standard one.
  * @param pureBlack true to push a [dark] screen's page to [Color.Black].
  */
 @Composable
@@ -91,9 +96,18 @@ fun MiniScreenThumb(
     dark: Boolean,
     floatingBar: Boolean = true,
     liquidGlass: Boolean = false,
+    glassStrength: Float = 1f,
     pureBlack: Boolean = false,
 ) {
-    val scheme = if (dark) FlPalette.dark else FlPalette.light
+    // The sketch has to show the theme the user is looking at: when it draws the side that is
+    // currently active, it takes the live scheme (accent, colour style, pure black and all),
+    // and only falls back to the fixed palette for the side that is not on screen.
+    val liveScheme = LocalFlColorScheme.current
+    val scheme = when (dark) {
+        LocalDarkTheme.current -> liveScheme
+        true -> FlPalette.dark
+        else -> FlPalette.light
+    }
     val page = if (dark && pureBlack) Color.Black else scheme.surface
     // What the app itself fills a floating bar or a dock with: one surface level above the page,
     // which is `surfaceContainerHigh` on the dark palette.
@@ -130,6 +144,7 @@ fun MiniScreenThumb(
         DockBar(
             floating = floatingBar,
             glass = glass,
+            glassStrength = glassStrength,
             dark = dark,
             dock = dock
         )
@@ -156,12 +171,16 @@ private fun ContentLine(fraction: Float, color: Color) {
 private fun BoxScope.DockBar(
     floating: Boolean,
     glass: Boolean,
+    glassStrength: Float,
     dark: Boolean,
     dock: Color
 ) {
     if (floating) {
+        // A thicker glass reads as more opaque with a heavier rim, which is the only difference a
+        // 56 dp sketch can show between the standard and ultra steps.
         val fill = if (glass) {
-            dock.copy(alpha = if (dark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT)
+            val base = if (dark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT
+            dock.copy(alpha = (base * glassStrength).coerceAtMost(MAX_GLASS_ALPHA))
         } else {
             dock
         }
@@ -175,7 +194,7 @@ private fun BoxScope.DockBar(
                     if (glass) {
                         // A bright hairline stands in for the refracted rim: glass without a blur.
                         Modifier.border(
-                            width = GLASS_HAIRLINE,
+                            width = GLASS_HAIRLINE * glassStrength,
                             color = Color.White.copy(alpha = GLASS_RIM_ALPHA),
                             shape = BAR_SHAPE
                         )
