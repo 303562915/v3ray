@@ -753,4 +753,12 @@
     <string name="install_stage_pushing">Enviando o pacote %1$d%%</string>
     <string name="install_stage_installing">Instalando</string>
     <string name="install_stage_root">Instalando via root</string>
+    <string name="title_pref_dock_style">Barra inferior</string>
+    <string name="dock_style_floating">Flutuante</string>
+    <string name="dock_style_docked">Fixada</string>
+    <string name="title_pref_liquid_glass">Vidro líquido</string>
+    <string name="liquid_glass_none">Desligado</string>
+    <string name="liquid_glass_standard">Padrão</string>
+    <string name="liquid_glass_ultra">Ultra</string>
+    <string name="summary_pref_liquid_glass">Desfoca o conteúdo atrás da barra. «Padrão» é a cápsula fosca; «Ultra» engrossa o vidro e curva a borda.</string>
 </resources>

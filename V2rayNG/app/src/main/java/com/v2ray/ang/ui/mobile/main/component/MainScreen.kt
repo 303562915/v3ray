@@ -58,6 +58,7 @@ import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
+import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
@@ -108,7 +109,9 @@ fun MainScreen(
     // actually sample it. With the switch off, or below API 31 where RenderEffect is missing, the
     // layer is never attached and the screen keeps its plain path.
     val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
-    val glassActive = glassBottomBar && isGlassBackdropSupported()
+    val dockStyle by ThemeManager.dockStyle.collectAsStateWithLifecycle()
+    val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
+    val glassActive = glassBottomBar && dockStyle == DockStyle.FLOATING && isGlassBackdropSupported()
     val backdrop = rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
 
@@ -541,6 +544,8 @@ fun MainScreen(
                 // AnimatedVisibility: a tap on the glass that is on its way down would still land
                 // on a destination. The bar takes itself out of touch and accessibility instead.
                 interactive = !barsHidden && !tabDetailOpen,
+                dockStyle = dockStyle,
+                liquidGlass = liquidGlass,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {

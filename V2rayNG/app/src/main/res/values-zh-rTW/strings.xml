@@ -768,4 +768,12 @@
     <string name="install_stage_pushing">正在推送安裝包 %1$d%%</string>
     <string name="install_stage_installing">正在安裝</string>
     <string name="install_stage_root">正在透過 root 安裝</string>
+    <string name="title_pref_dock_style">底欄</string>
+    <string name="dock_style_floating">懸浮</string>
+    <string name="dock_style_docked">貼底</string>
+    <string name="title_pref_liquid_glass">液態玻璃</string>
+    <string name="liquid_glass_none">關閉</string>
+    <string name="liquid_glass_standard">標準</string>
+    <string name="liquid_glass_ultra">加強</string>
+    <string name="summary_pref_liquid_glass">把底欄後面的內容模糊掉。「標準」是磨砂膠囊；「加強」加厚玻璃並彎曲邊緣。</string>
 </resources>

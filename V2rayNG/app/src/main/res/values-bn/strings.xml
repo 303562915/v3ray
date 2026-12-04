@@ -770,4 +770,12 @@
     <string name="install_stage_pushing">প্যাকেজ পাঠানো হচ্ছে %1$d%%</string>
     <string name="install_stage_installing">ইনস্টল হচ্ছে</string>
     <string name="install_stage_root">root দিয়ে ইনস্টল হচ্ছে</string>
+    <string name="title_pref_dock_style">নিচের বার</string>
+    <string name="dock_style_floating">ভাসমান</string>
+    <string name="dock_style_docked">সংযুক্ত</string>
+    <string name="title_pref_liquid_glass">তরল কাচ</string>
+    <string name="liquid_glass_none">বন্ধ</string>
+    <string name="liquid_glass_standard">স্ট্যান্ডার্ড</string>
+    <string name="liquid_glass_ultra">আল্ট্রা</string>
+    <string name="summary_pref_liquid_glass">বারের পেছনের বিষয়বস্তু ঝাপসা করে। «স্ট্যান্ডার্ড» হলো হিমায়িত ক্যাপসুল; «আল্ট্রা» কাচ ঘন করে ও প্রান্ত বাঁকায়।</string>
 </resources>

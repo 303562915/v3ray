@@ -77,7 +77,9 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.FlSurfaceLevel
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorOf
 import kotlinx.coroutines.launch
@@ -116,6 +118,13 @@ private const val NAV_MAX_ITEM_EXTENT = 86f
 private const val NAV_MIN_LENS_WIDTH = 84f
 private const val NAV_FULL_WIDTH_COUNT = 5
 
+/** A docked bar is the stock Material navigation bar: it leans on the bottom edge, 56 dp tall. */
+private val NAV_DOCKED_HEIGHT = 56.dp
+
+/** A docked bar still rounds its top corners, so it reads as a bar rather than a slab. */
+private val NAV_DOCKED_SHAPE: Shape =
+    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+
 /**
  * How far a label that does not fit its slot may shrink before it is cut off. The dock keeps every
  * label visible — an icon alone makes people guess which tab they are on — so a long translation
@@ -123,15 +132,8 @@ private const val NAV_FULL_WIDTH_COUNT = 5
  */
 private const val NAV_MIN_LABEL_SCALE = 0.9f
 
-/**
- * Gaussian radius of the frosted layer. FlClash ships 12 dp for its dock; the extra reach here is
- * what makes the gaussian read as glass on a phone instead of a flat scrim, since Android's
- * RenderEffect blur loses contrast faster than Flutter's backdrop filter.
- */
-private val NAV_GLASS_BLUR = 20.dp
-
-/** Lens refraction strength of the glass rim. */
-private val NAV_LENS = 22.dp
+// The glass is a setting now: [LiquidGlass] owns the gaussian and lens radii, so the numbers the
+// dock draws with and the numbers the settings page names cannot drift apart.
 
 // Lens motion: 8 dp of growth on every side while it is lifted, and a stretch along the travel
 // that reaches 20 % at three slots per second.
@@ -235,27 +237,36 @@ fun MainNavigationBar(
      * is on its way out or back. False takes the dock out of both touch and accessibility.
      */
     interactive: Boolean = true,
+    /** The capsule that floats over the page, or the bar that leans on its bottom edge. */
+    dockStyle: DockStyle = DockStyle.FLOATING,
+    /** How much glass the floating bar draws, and with which radii. */
+    liquidGlass: LiquidGlass = LiquidGlass.STANDARD,
 ) {
     val isDarkTheme = LocalDarkTheme.current
     val colors = MaterialTheme.colorScheme
+    // A docked bar is the stock Material surface: it belongs to the page instead of hovering over
+    // it, so it takes no glass, no shadow and no side margin.
+    val docked = dockStyle == DockStyle.DOCKED
     // The dock stands one surface level above the page, its lens one above that, as FlClash's
     // NavigationDock and unicanta's dock both do; the levels are the ones FlPalette resolves.
     val floating = FlSurfaceLevel.floatingOf(colors)
-    val surfaceColor = floating.colorOf(colors)
+    val surfaceColor = if (docked) colors.surfaceContainer else floating.colorOf(colors)
     val lensColor = floating.raised.colorOf(colors)
-    val glassActive = glassEnabled && backdrop != null && isGlassBackdropSupported()
-    val containerColor = surfaceColor.copy(alpha = if (isDarkTheme) 0.72f else 0.66f)
+    val glassActive =
+        !docked && liquidGlass.isGlass && glassEnabled && backdrop != null &&
+            isGlassBackdropSupported()
+    val containerColor =
+        if (docked) surfaceColor else surfaceColor.copy(alpha = if (isDarkTheme) 0.72f else 0.66f)
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
 
     val density = LocalDensity.current
-    val bottomMargin = maxOf(
-        NAV_EDGE_MARGIN,
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    )
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomMargin = maxOf(NAV_EDGE_MARGIN, bottomInset)
     // The bar grows with the label's line so a larger system font is not clipped, as the dock in
     // the reference project does.
     val scaledLabelLine = with(density) { NAV_LABEL_SIZE.toDp() }
-    val barHeight = NAV_HEIGHT + (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
+    val labelDelta = (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
+    val barHeight = (if (docked) NAV_DOCKED_HEIGHT else NAV_HEIGHT) + labelDelta
 
     val tabs = MainTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
@@ -283,8 +294,9 @@ fun MainNavigationBar(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // Below five destinations the dock stops growing and centres itself, as FlClash's does.
-        val cap: Dp = if (tabs.size >= NAV_FULL_WIDTH_COUNT) {
+        // Below five destinations the dock stops growing and centres itself, as FlClash's does;
+        // a docked bar always spans the screen.
+        val cap: Dp = if (docked || tabs.size >= NAV_FULL_WIDTH_COUNT) {
             Dp.Unspecified
         } else {
             (NAV_MAX_ITEM_EXTENT * tabs.size + NAV_PADDING.value * 4f).dp
@@ -292,32 +304,41 @@ fun MainNavigationBar(
         Box(
             modifier = Modifier
                 .padding(
-                    start = NAV_EDGE_MARGIN,
-                    end = NAV_EDGE_MARGIN,
-                    top = NAV_SHADOW_ROOM,
-                    bottom = bottomMargin
+                    start = if (docked) 0.dp else NAV_EDGE_MARGIN,
+                    end = if (docked) 0.dp else NAV_EDGE_MARGIN,
+                    top = if (docked) 0.dp else NAV_SHADOW_ROOM,
+                    bottom = if (docked) 0.dp else bottomMargin
                 )
-                .height(barHeight)
+                // A docked bar also covers the system navigation area, so its own content is
+                // pushed above that inset further down.
+                .height(if (docked) barHeight + bottomInset else barHeight)
                 .then(if (cap.isSpecified) Modifier.widthIn(max = cap) else Modifier)
                 .fillMaxWidth()
                 // A press swells the bar the way FlClash's ElasticPress does: it only paints,
-                // layout and hit testing still see the resting size.
+                // layout and hit testing still see the resting size. A docked bar does not swell —
+                // it is part of the page, not a thing hovering over it.
                 .graphicsLayer {
                     val side = maxOf(size.width, size.height)
                     val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
-                    val scale = 1f + swell.value * growth
+                    val scale = if (docked) 1f else 1f + swell.value * growth
                     scaleX = scale
                     scaleY = scale
                 }
-                // A soft, wide drop in the manner of iOS rather than a Material elevation.
-                .shadow(
-                    elevation = 10.dp,
-                    shape = NAV_STADIUM,
-                    clip = false,
-                    ambientColor = shadowColor.copy(alpha = if (isDarkTheme) 0.30f else 0.10f),
-                    spotColor = shadowColor.copy(alpha = if (isDarkTheme) 0.40f else 0.16f)
+                .then(
+                    if (docked) {
+                        Modifier
+                    } else {
+                        // A soft, wide drop in the manner of iOS rather than a Material elevation.
+                        Modifier.shadow(
+                            elevation = 10.dp,
+                            shape = NAV_STADIUM,
+                            clip = false,
+                            ambientColor = shadowColor.copy(alpha = if (isDarkTheme) 0.30f else 0.10f),
+                            spotColor = shadowColor.copy(alpha = if (isDarkTheme) 0.40f else 0.16f)
+                        )
+                    }
                 )
-                .clip(NAV_STADIUM)
+                .clip(if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM)
         ) {
             if (glassActive && backdrop != null) {
                 // The bar surface: vibrancy keeps the tint alive, blur frosts the page underneath
@@ -330,11 +351,11 @@ fun MainNavigationBar(
                             shape = { Capsule() },
                             effects = {
                                 vibrancy()
-                                blur(NAV_GLASS_BLUR.toPx())
+                                blur(liquidGlass.blur.toPx())
                                 lens(
-                                    NAV_GLASS_BLUR.toPx(),
-                                    NAV_LENS.toPx(),
-                                    chromaticAberration = true
+                                    liquidGlass.blur.toPx(),
+                                    liquidGlass.lens.toPx(),
+                                    chromaticAberration = liquidGlass.chromaticAberration
                                 )
                             },
                             highlight = { Highlight.Default },
@@ -350,7 +371,13 @@ fun MainNavigationBar(
                 )
             }
 
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // The destinations sit above the system navigation inset when the bar covers it.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(bottom = if (docked) bottomInset else 0.dp)
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val pad = NAV_PADDING.value * density.density
                 val span = constraints.maxWidth.toFloat() - pad * 2
                 val minLens = NAV_MIN_LENS_WIDTH * density.density
@@ -483,6 +510,7 @@ fun MainNavigationBar(
                             }
                         }
                     )
+                }
                 }
             }
         }

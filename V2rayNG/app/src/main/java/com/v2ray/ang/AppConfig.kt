@@ -83,6 +83,19 @@ object AppConfig {
 
     /** Comma-joined ids of the home dashboard cards in display order. */
     const val PREF_DASHBOARD_CARD_ORDER = "pref_dashboard_card_order"
+    /**
+     * Whether the bottom bar is a floating capsule or a docked full-width bar:
+     * [DockStyle.FLOATING] / [DockStyle.DOCKED]. The old boolean below is migrated into it.
+     */
+    const val PREF_DOCK_STYLE = "pref_dock_style"
+
+    /**
+     * How much glass the floating bar draws: [LiquidGlass.NONE] / [LiquidGlass.STANDARD] /
+     * [LiquidGlass.ULTRA].
+     */
+    const val PREF_LIQUID_GLASS = "pref_liquid_glass"
+
+    /** The pre-[PREF_LIQUID_GLASS] on/off switch, kept so an existing choice survives the upgrade. */
     const val PREF_GLASS_BOTTOM_BAR = "pref_glass_bottom_bar"
     const val PREF_USE_SHIZUKU_INSTALL = "pref_use_shizuku_install"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"

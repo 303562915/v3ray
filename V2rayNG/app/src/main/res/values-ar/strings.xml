@@ -778,4 +778,12 @@
     <string name="install_stage_pushing">جارٍ إرسال الحزمة %1$d%%</string>
     <string name="install_stage_installing">جارٍ التثبيت</string>
     <string name="install_stage_root">التثبيت عبر root</string>
+    <string name="title_pref_dock_style">الشريط السفلي</string>
+    <string name="dock_style_floating">عائم</string>
+    <string name="dock_style_docked">ملتصق</string>
+    <string name="title_pref_liquid_glass">زجاج سائل</string>
+    <string name="liquid_glass_none">إيقاف</string>
+    <string name="liquid_glass_standard">قياسي</string>
+    <string name="liquid_glass_ultra">فائق</string>
+    <string name="summary_pref_liquid_glass">يموه المحتوى خلف الشريط. «قياسي» هو الكبسولة المصنفرة؛ و«فائق» يثخّن الزجاج ويثني حافته.</string>
 </resources>

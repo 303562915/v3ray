@@ -774,4 +774,12 @@
     <string name="install_stage_pushing">Передача пакета %1$d%%</string>
     <string name="install_stage_installing">Установка</string>
     <string name="install_stage_root">Установка через root</string>
+    <string name="title_pref_dock_style">Нижняя панель</string>
+    <string name="dock_style_floating">Плавающая</string>
+    <string name="dock_style_docked">Закреплённая</string>
+    <string name="title_pref_liquid_glass">Жидкое стекло</string>
+    <string name="liquid_glass_none">Выкл</string>
+    <string name="liquid_glass_standard">Стандарт</string>
+    <string name="liquid_glass_ultra">Ультра</string>
+    <string name="summary_pref_liquid_glass">Размывает содержимое под панелью. «Стандарт» — матовая капсула; «Ультра» утолщает стекло и искривляет его край.</string>
 </resources>

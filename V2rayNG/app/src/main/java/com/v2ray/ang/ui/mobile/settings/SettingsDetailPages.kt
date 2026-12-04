@@ -59,6 +59,8 @@ import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.NoticeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
+import com.v2ray.ang.ui.mobile.compose.DockStyle
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.SegmentedControl
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
@@ -669,7 +671,8 @@ fun AppearanceSettingsPage() {
     }
     val themeSeedIndex by ThemeManager.seedIndex.collectAsStateWithLifecycle()
     val pureBlackMode by ThemeManager.pureBlack.collectAsStateWithLifecycle()
-    val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
+    val dockStyle by ThemeManager.dockStyle.collectAsStateWithLifecycle()
+    val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
 
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     LaunchedEffect(dynamicColorSupported) {
@@ -730,15 +733,40 @@ fun AppearanceSettingsPage() {
             title = stringResource(R.string.title_pref_pure_black),
             summary = stringResource(R.string.summary_pref_pure_black),
             checked = pureBlackMode,
-            divider = true,
             onCheckedChange = { ThemeManager.setPureBlack(it) }
         )
-        SettingsSwitchItem(
-            title = stringResource(R.string.title_pref_glass_bottom_bar),
-            summary = stringResource(R.string.summary_pref_glass_bottom_bar),
-            checked = glassBottomBar,
-            onCheckedChange = { ThemeManager.setGlassBottomBar(it) }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+    // The bar's own card, the way the reference theme page groups it: how it sits on the page,
+    // then how much glass it draws.
+    SettingsGroupCard(title = stringResource(R.string.title_pref_dock_style)) {
+        SegmentedControl(
+            segments = listOf(
+                stringResource(R.string.dock_style_floating),
+                stringResource(R.string.dock_style_docked)
+            ),
+            selectedIndex = dockStyle.ordinal,
+            onSelect = { index ->
+                ThemeManager.setDockStyle(DockStyle.entries.getOrNull(index) ?: DockStyle.Default)
+            }
         )
+        SettingsGroupDivider()
+        ThemeSectionLabel(stringResource(R.string.title_pref_liquid_glass))
+        SegmentedControl(
+            segments = listOf(
+                stringResource(R.string.liquid_glass_none),
+                stringResource(R.string.liquid_glass_standard),
+                stringResource(R.string.liquid_glass_ultra)
+            ),
+            selectedIndex = liquidGlass.ordinal,
+            onSelect = { index ->
+                ThemeManager.setLiquidGlass(
+                    LiquidGlass.entries.getOrNull(index) ?: LiquidGlass.Default
+                )
+            }
+        )
+        ThemeHint(stringResource(R.string.summary_pref_liquid_glass))
     }
 
     Spacer(modifier = Modifier.height(12.dp))
@@ -808,6 +836,22 @@ private fun ThemeSectionLabel(text: String) {
             end = ThemeRowInset,
             top = 12.dp,
             bottom = 2.dp
+        )
+    )
+}
+
+/** One line of explanation under a control that cannot explain itself. */
+@Composable
+private fun ThemeHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            start = ThemeRowInset,
+            end = ThemeRowInset,
+            top = 2.dp,
+            bottom = 12.dp
         )
     )
 }

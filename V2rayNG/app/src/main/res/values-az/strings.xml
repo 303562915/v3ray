@@ -772,4 +772,12 @@
     <string name="install_stage_pushing">Paket göndərilir %1$d%%</string>
     <string name="install_stage_installing">Quraşdırılır</string>
     <string name="install_stage_root">root ilə quraşdırılır</string>
+    <string name="title_pref_dock_style">Alt zolaq</string>
+    <string name="dock_style_floating">Üzən</string>
+    <string name="dock_style_docked">Bitişik</string>
+    <string name="title_pref_liquid_glass">Maye şüşə</string>
+    <string name="liquid_glass_none">Bağlı</string>
+    <string name="liquid_glass_standard">Standart</string>
+    <string name="liquid_glass_ultra">Ultra</string>
+    <string name="summary_pref_liquid_glass">Zolağın arxasındakı məzmunu bulanıqlaşdırır. «Standart» buzlu kapsuldur; «Ultra» şüşəni qalınlaşdırır və kənarını əyir.</string>
 </resources>

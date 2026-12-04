@@ -768,4 +768,12 @@
     <string name="install_stage_pushing">Đang truyền gói %1$d%%</string>
     <string name="install_stage_installing">Đang cài đặt</string>
     <string name="install_stage_root">Đang cài qua root</string>
+    <string name="title_pref_dock_style">Thanh dưới</string>
+    <string name="dock_style_floating">Nổi</string>
+    <string name="dock_style_docked">Dính đáy</string>
+    <string name="title_pref_liquid_glass">Kính lỏng</string>
+    <string name="liquid_glass_none">Tắt</string>
+    <string name="liquid_glass_standard">Tiêu chuẩn</string>
+    <string name="liquid_glass_ultra">Cực mạnh</string>
+    <string name="summary_pref_liquid_glass">Làm mờ nội dung phía sau thanh. «Tiêu chuẩn» là viên nang mờ; «Cực mạnh» làm dày kính và uốn cong mép.</string>
 </resources>

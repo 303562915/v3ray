@@ -60,9 +60,31 @@ object ThemeManager {
     )
     val pureBlack: StateFlow<Boolean> = _pureBlack.asStateFlow()
 
-    private val _glassBottomBar = MutableStateFlow(
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
+    private val _dockStyle = MutableStateFlow(
+        DockStyle.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_DOCK_STYLE))
     )
+    val dockStyle: StateFlow<DockStyle> = _dockStyle.asStateFlow()
+
+    /**
+     * The glass level, migrated from the on/off switch this setting used to be. An install that
+     * had it on gets [LiquidGlass.STANDARD] — the look it already had — and one that never touched
+     * it gets [LiquidGlass.NONE].
+     */
+    private val _liquidGlass = MutableStateFlow(
+        MmkvManager.decodeSettingsString(AppConfig.PREF_LIQUID_GLASS)?.let { LiquidGlass.ofStored(it) }
+            ?: LiquidGlass.fromLegacySwitch(
+                MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
+            )
+    )
+
+    /** How much glass the bar draws. */
+    val liquidGlass: StateFlow<LiquidGlass> = _liquidGlass.asStateFlow()
+
+    /**
+     * Whether a backdrop is worth recording. Derived from [liquidGlass] and kept as its own flow
+     * because the host asks this question, not the level.
+     */
+    private val _glassBottomBar = MutableStateFlow(_liquidGlass.value.isGlass)
     val glassBottomBar: StateFlow<Boolean> = _glassBottomBar.asStateFlow()
 
     fun setThemeMode(mode: String) {
@@ -85,9 +107,21 @@ object ThemeManager {
         _pureBlack.value = enabled
     }
 
+    fun setDockStyle(style: DockStyle) {
+        MmkvManager.encodeSettings(AppConfig.PREF_DOCK_STYLE, style.stored)
+        _dockStyle.value = style
+    }
+
+    fun setLiquidGlass(glass: LiquidGlass) {
+        MmkvManager.encodeSettings(AppConfig.PREF_LIQUID_GLASS, glass.stored)
+        _liquidGlass.value = glass
+        _glassBottomBar.value = glass.isGlass
+    }
+
+    /** The switch this setting used to be; two states of [setLiquidGlass]. */
     fun setGlassBottomBar(enabled: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_GLASS_BOTTOM_BAR, enabled)
-        _glassBottomBar.value = enabled
+        setLiquidGlass(LiquidGlass.fromLegacySwitch(enabled))
     }
 
     fun refresh() {
@@ -99,8 +133,14 @@ object ThemeManager {
             MmkvManager.decodeSettingsInt(AppConfig.PREF_THEME_SEED_COLOR, THEME_SEED_DEFAULT)
         _pureBlack.value =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_PURE_BLACK, false)
-        _glassBottomBar.value =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
+        _dockStyle.value =
+            DockStyle.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_DOCK_STYLE))
+        _liquidGlass.value =
+            MmkvManager.decodeSettingsString(AppConfig.PREF_LIQUID_GLASS)?.let { LiquidGlass.ofStored(it) }
+                ?: LiquidGlass.fromLegacySwitch(
+                    MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
+                )
+        _glassBottomBar.value = _liquidGlass.value.isGlass
     }
 }
 

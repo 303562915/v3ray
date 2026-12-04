@@ -771,4 +771,12 @@
     <string name="install_stage_pushing">Pushing the package %1$d%%</string>
     <string name="install_stage_installing">Installing</string>
     <string name="install_stage_root">Installing through root</string>
+    <string name="title_pref_dock_style">Bottom bar</string>
+    <string name="dock_style_floating">Floating</string>
+    <string name="dock_style_docked">Docked</string>
+    <string name="title_pref_liquid_glass">Liquid glass</string>
+    <string name="liquid_glass_none">Off</string>
+    <string name="liquid_glass_standard">Standard</string>
+    <string name="liquid_glass_ultra">Ultra</string>
+    <string name="summary_pref_liquid_glass">Blur the content behind the bar. Standard is the frosted capsule; Ultra thickens the glass and bends its rim.</string>
 </resources>

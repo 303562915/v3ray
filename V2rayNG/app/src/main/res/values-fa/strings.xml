@@ -770,4 +770,12 @@
     <string name="install_stage_pushing">ارسال بسته %1$d%%</string>
     <string name="install_stage_installing">در حال نصب</string>
     <string name="install_stage_root">نصب با root</string>
+    <string name="title_pref_dock_style">نوار پایین</string>
+    <string name="dock_style_floating">شناور</string>
+    <string name="dock_style_docked">چسبیده</string>
+    <string name="title_pref_liquid_glass">شیشه مایع</string>
+    <string name="liquid_glass_none">خاموش</string>
+    <string name="liquid_glass_standard">استاندارد</string>
+    <string name="liquid_glass_ultra">اولترا</string>
+    <string name="summary_pref_liquid_glass">محتوای پشت نوار را محو می‌کند. «استاندارد» کپسول مات است؛ «اولترا» شیشه را ضخیم‌تر می‌کند و لبه آن را خم می‌کند.</string>
 </resources>
