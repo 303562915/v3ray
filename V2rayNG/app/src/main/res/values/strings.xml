@@ -209,6 +209,15 @@
     <string name="dashboard_exit_ip">IP</string>
     <string name="dashboard_memory_title">Memory</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
+    <string name="dashboard_start_title">Connection</string>
+    <string name="dashboard_traffic_title">Traffic</string>
+    <string name="dashboard_intranet_title">Local network</string>
+    <string name="dashboard_intranet_hint">Address of this device</string>
+    <string name="dashboard_add_widget">Add widget</string>
+    <string name="dashboard_add_widget_empty">Every widget is already on the home page</string>
+    <string name="dashboard_add_widget_hint">Add</string>
+    <string name="dashboard_resize_widget">Change size</string>
+    <string name="dashboard_remove_widget">Remove widget</string>
     <string name="dashboard_total_traffic">Total %1$s</string>
     <string name="dashboard_download">Download</string>
     <string name="dashboard_upload">Upload</string>

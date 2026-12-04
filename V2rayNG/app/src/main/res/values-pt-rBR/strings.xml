@@ -205,6 +205,15 @@
     <string name="dashboard_exit_ip">IP</string>
     <string name="dashboard_memory_title">Memória</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
+    <string name="dashboard_start_title">Conexão</string>
+    <string name="dashboard_traffic_title">Tráfego</string>
+    <string name="dashboard_intranet_title">Rede local</string>
+    <string name="dashboard_intranet_hint">Endereço deste dispositivo</string>
+    <string name="dashboard_add_widget">Adicionar cartão</string>
+    <string name="dashboard_add_widget_empty">Todos os cartões já estão na página inicial</string>
+    <string name="dashboard_add_widget_hint">Adicionar</string>
+    <string name="dashboard_resize_widget">Alterar tamanho</string>
+    <string name="dashboard_remove_widget">Remover cartão</string>
     <string name="dashboard_total_traffic">Total %1$s</string>
     <string name="dashboard_download">Download</string>
     <string name="dashboard_upload">Upload</string>

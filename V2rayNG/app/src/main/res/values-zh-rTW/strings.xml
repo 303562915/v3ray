@@ -209,6 +209,15 @@
     <string name="dashboard_exit_ip">IP</string>
     <string name="dashboard_memory_title">記憶體</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
+    <string name="dashboard_start_title">連線</string>
+    <string name="dashboard_traffic_title">流量</string>
+    <string name="dashboard_intranet_title">區域網路</string>
+    <string name="dashboard_intranet_hint">本機位址</string>
+    <string name="dashboard_add_widget">新增元件</string>
+    <string name="dashboard_add_widget_empty">所有元件都已在首頁</string>
+    <string name="dashboard_add_widget_hint">新增</string>
+    <string name="dashboard_resize_widget">改尺寸</string>
+    <string name="dashboard_remove_widget">移除元件</string>
     <string name="dashboard_total_traffic">總流量 %1$s</string>
     <string name="dashboard_download">下載</string>
     <string name="dashboard_upload">上傳</string>

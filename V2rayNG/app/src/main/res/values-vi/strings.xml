@@ -209,6 +209,15 @@
     <string name="dashboard_exit_ip">IP</string>
     <string name="dashboard_memory_title">Bộ nhớ</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
+    <string name="dashboard_start_title">Kết nối</string>
+    <string name="dashboard_traffic_title">Lưu lượng</string>
+    <string name="dashboard_intranet_title">Mạng nội bộ</string>
+    <string name="dashboard_intranet_hint">Địa chỉ thiết bị này</string>
+    <string name="dashboard_add_widget">Thêm thẻ</string>
+    <string name="dashboard_add_widget_empty">Mọi thẻ đã có trên trang chủ</string>
+    <string name="dashboard_add_widget_hint">Thêm</string>
+    <string name="dashboard_resize_widget">Đổi kích thước</string>
+    <string name="dashboard_remove_widget">Xóa thẻ</string>
     <string name="dashboard_total_traffic">Tổng %1$s</string>
     <string name="dashboard_download">Tải xuống</string>
     <string name="dashboard_upload">Tải lên</string>

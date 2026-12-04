@@ -209,6 +209,15 @@
     <string name="dashboard_exit_ip">IP</string>
     <string name="dashboard_memory_title">মেমরি</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
+    <string name="dashboard_start_title">সংযোগ</string>
+    <string name="dashboard_traffic_title">ট্রাফিক</string>
+    <string name="dashboard_intranet_title">স্থানীয় নেটওয়ার্ক</string>
+    <string name="dashboard_intranet_hint">এই ডিভাইসের ঠিকানা</string>
+    <string name="dashboard_add_widget">উইজেট যোগ করুন</string>
+    <string name="dashboard_add_widget_empty">সব উইজেট ইতিমধ্যে হোম পেজে আছে</string>
+    <string name="dashboard_add_widget_hint">যোগ করুন</string>
+    <string name="dashboard_resize_widget">আকার পরিবর্তন</string>
+    <string name="dashboard_remove_widget">উইজেট সরান</string>
     <string name="dashboard_total_traffic">মোট %1$s</string>
     <string name="dashboard_download">ডাউনলোড</string>
     <string name="dashboard_upload">আপলোড</string>

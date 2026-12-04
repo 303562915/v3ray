@@ -209,6 +209,15 @@
     <string name="dashboard_exit_ip">IP</string>
     <string name="dashboard_memory_title">Yaddaş</string>
     <string name="dashboard_memory_usage">%1$s / %2$s</string>
+    <string name="dashboard_start_title">Bağlantı</string>
+    <string name="dashboard_traffic_title">Trafik</string>
+    <string name="dashboard_intranet_title">Yerli şəbəkə</string>
+    <string name="dashboard_intranet_hint">Bu cihazın ünvanı</string>
+    <string name="dashboard_add_widget">Vidcet əlavə et</string>
+    <string name="dashboard_add_widget_empty">Bütün vidcetlər artıq əsas səhifədədir</string>
+    <string name="dashboard_add_widget_hint">Əlavə et</string>
+    <string name="dashboard_resize_widget">Ölçünü dəyiş</string>
+    <string name="dashboard_remove_widget">Vidceti sil</string>
     <string name="dashboard_total_traffic">Cəmi %1$s</string>
     <string name="dashboard_download">Endirmə</string>
     <string name="dashboard_upload">Yükləmə</string>
