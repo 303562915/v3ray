@@ -137,6 +137,14 @@ fun SettingsScreen(
 
 private const val NO_PAGE = -1
 
+/**
+ * Gap between the top bar and the first card.
+ *
+ * A section card that carries no label of its own would otherwise start flush under the bar,
+ * while a labelled one gets its gap from the label.
+ */
+private val SECTION_TOP_PADDING = 10.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSectionScreen(
@@ -163,6 +171,7 @@ private fun SettingsSectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .padding(top = SECTION_TOP_PADDING)
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
@@ -198,20 +207,6 @@ private fun SettingsHomeScreen(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val useShizukuInstall = MmkvManager.rememberMmkvBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
-
-    // What the runtime currently grants, read off the binder rather than remembered: a phone that
-    // was authorized yesterday and denied today has to say so on the row that opens the grant.
-    var shizukuAccess by remember { mutableStateOf<ShizukuInstaller.Access?>(null) }
-    var accessProbe by remember { mutableIntStateOf(0) }
-    LaunchedEffect(accessProbe) {
-        shizukuAccess = withContext(Dispatchers.IO) { ShizukuInstaller.access(context) }
-        if (accessProbe > 0) {
-            // The grant dialog is answered outside this app; give it a moment, then read again.
-            delay(1_200)
-            shizukuAccess = withContext(Dispatchers.IO) { ShizukuInstaller.access(context) }
-        }
-    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -231,18 +226,6 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // What this phone grants the updater, first: the settings screen is where someone looks
-            // after an update refused to install, so the answer belongs above everything else.
-            ShizukuAccessCard(
-                enabled = useShizukuInstall.value,
-                onEnabledChange = { useShizukuInstall.value = it },
-                access = shizukuAccess,
-                onRequestAccess = {
-                    ShizukuInstaller.requestPermission()
-                    accessProbe++
-                }
-            )
-
             // Every group is one card, the way the reference apps stack their settings rows.
             SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
                 SettingsMenuItem(
@@ -276,28 +259,16 @@ private fun SettingsHomeScreen(
 
             SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_settings_24dp),
-                    title = stringResource(R.string.title_ui_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Appearance) }
-                )
-            }
-
-            SettingsGroupCard(title = stringResource(R.string.title_more_entry_points)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_backup_24dp),
-                    title = stringResource(R.string.title_configuration_backup_restore),
-                    onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) },
-                    divider = true,
-                )
-                SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_logcat_24dp),
                     title = stringResource(R.string.title_logcat),
                     onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) },
                     divider = true,
                 )
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_check_update_24dp),
+                    icon = painterResource(R.drawable.ic_about_24dp),
+                    title = stringResource(R.string.title_about),
+                    onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
+                )
                     title = stringResource(R.string.update_check_for_update),
                     onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
                     divider = true,

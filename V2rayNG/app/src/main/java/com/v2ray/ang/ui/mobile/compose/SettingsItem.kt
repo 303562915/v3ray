@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,21 @@ private val TrailingIcon = 18.dp
 
 /** A switch is drawn at this fraction of its Material size. */
 private const val SWITCH_SCALE = 0.78f
+
+/**
+ * Width cap on the current value printed at the end of a row.
+ *
+ * Taken from the reference settings list, which stops the value button from growing so a long
+ * value never pushes the title out of view; widened here because two of the values are repository
+ * paths that a 160dp single line would cut in half.
+ */
+private val ValueMaxWidth = 200.dp
+
+/** Gap between a row's value and the glyph that says the value can be picked. */
+private val ValuePickerGap = 2.dp
+
+/** Size of that glyph. */
+private val ValuePickerIcon = 16.dp
 
 /** Opacity of disabled rows. */
 private const val DISABLED_ALPHA = 0.4f
@@ -160,6 +177,33 @@ fun SettingsGroupDivider() {
         modifier = Modifier.padding(horizontal = RowPaddingH),
         thickness = DividerThickness,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+    )
+}
+
+/**
+ * The note under a group card: the one thing the rows above cannot say for themselves.
+ *
+ * The reference settings pages end a section with such a line rather than a tooltip, so a
+ * consequence (a restart, a warning) is read before the row is tapped instead of after.
+ */
+@Composable
+fun PreferenceGroupFooter(
+    text: String,
+    modifier: Modifier = Modifier,
+    topPadding: Dp = 6.dp
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = GroupInset + RowPaddingH,
+                end = GroupInset + RowPaddingH,
+                top = topPadding,
+                bottom = 2.dp
+            )
     )
 }
 
@@ -338,6 +382,26 @@ fun SettingsEditItem(
     }
 }
 
+/**
+ * The value a pickable row currently holds, printed at the end of the row.
+ *
+ * It sits where the reference list puts its options value — after the title, in the quiet text
+ * colour, capped in width — so the row reads as "name … value ⌄" instead of burying the value in
+ * the subtitle, which is where a toggle keeps its explanation.
+ */
+@Composable
+private fun SettingsValueText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.End,
+        modifier = Modifier.widthIn(max = ValueMaxWidth)
+    )
+}
+
 @Composable
 fun SettingsListItem(
     icon: Painter? = null,
@@ -358,13 +422,27 @@ fun SettingsListItem(
     SettingsItemRow(
         icon = icon,
         title = title,
-        description = summary.ifEmpty { null },
+        description = null,
         enabled = enabled,
         onClick = if (enabled) {
             { showDialog = true }
         } else null,
         modifier = modifier,
-        divider = divider
+        divider = divider,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (summary.isNotEmpty()) {
+                    SettingsValueText(summary)
+                    Spacer(modifier = Modifier.width(ValuePickerGap))
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_expand_more_24dp),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(ValuePickerIcon)
+                )
+            }
+        }
     )
 
     if (showDialog) {
