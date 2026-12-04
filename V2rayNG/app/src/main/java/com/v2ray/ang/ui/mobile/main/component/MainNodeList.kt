@@ -3,9 +3,14 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -32,16 +37,16 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 
 /**
- * Bettbox's default proxies layout: every group is laid out one after another, each under its own
- * header card, instead of hiding the other groups behind a tab.
+ * Bettbox's default proxies layout: every group is a card of its own, laid out one after another,
+ * and its proxies are the two-column grid of cards underneath once the group is open.
  *
  * The group tab bar remains the alternative layout; this one is what a user picks when they want
- * to compare servers across groups without switching tabs. The header doubles as the fold control
- * for the rows below it, and can be pinned while they scroll.
+ * to compare servers across groups without switching tabs. The group card doubles as the fold
+ * control for the cards below it, and can be pinned while they scroll.
  *
  * @param cardDensity one of the [com.v2ray.ang.AppConfig.NODES_DENSITY_*] values; it only changes
  * the card's vertical rhythm, never the type scale.
- * @param stickyHeader pins the current group header at the top while its rows scroll under it.
+ * @param stickyHeader pins the current group card at the top while its cards scroll under it.
  * @param hiddenServerGuids servers the user hid from the page; they stay stored and connectable.
  * @param showHiddenServers brings the hidden servers back without unhiding them.
  * @param onHideServer hides one server. The row menu that offers it is the next step: hiding exists
@@ -117,14 +122,16 @@ internal fun AllGroupsNodeList(
         for ((group, rows) in groupRows) {
             val collapsed = group.id in collapsedGroupIds
             if (group.id == target.groupId) {
-                // A folded group cannot show the target row, so locating it opens the group first.
+                // A folded group cannot show the target card, so locating it opens the group first.
                 if (collapsed) mainViewModel.setGroupCollapsed(group.id, false)
                 val rowIndex = rows.indexOfFirst { it.guid == target.serverGuid }
-                listState.animateScrollToItem(if (rowIndex >= 0) index + 1 + rowIndex else index)
+                listState.animateScrollToItem(
+                    if (rowIndex >= 0) index + 1 + rowIndex / NODE_GRID_COLUMNS else index
+                )
                 onLocateHandled()
                 return@LaunchedEffect
             }
-            index += if (collapsed) 1 else 1 + rows.size
+            index += if (collapsed) 1 else 1 + rows.chunked(NODE_GRID_COLUMNS).size
         }
     }
 
@@ -142,54 +149,70 @@ internal fun AllGroupsNodeList(
             val onToggle = {
                 mainViewModel.setGroupCollapsed(group.id, !collapsed)
             }
+            val selectedInGroup = rows.any { it.guid == selectedGuid }
+            val header: @Composable () -> Unit = {
+                NodeGroupHeader(
+                    title = group.remarks,
+                    nodeCount = rows.size,
+                    isTesting = isSelectedGroup && uiState.isTesting,
+                    canTest = isSelectedGroup,
+                    collapsed = collapsed,
+                    selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    // The locate button only makes sense while the cards are on screen, and only
+                    // for the group the selected server belongs to.
+                    showLocate = !collapsed && selectedInGroup,
+                    onLocate = { mainViewModel.onAction(MainAction.LocateSelectedServer) },
+                    onTestToggle = {
+                        mainViewModel.onAction(
+                            if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+                        )
+                    },
+                    onToggle = onToggle
+                )
+            }
             if (stickyHeader) {
-                stickyHeader(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) {
-                    NodeGroupHeader(
-                        title = group.remarks,
-                        nodeCount = rows.size,
-                        isTesting = isSelectedGroup && uiState.isTesting,
-                        canTest = isSelectedGroup,
-                        collapsed = collapsed,
-                        onTestToggle = {
-                            mainViewModel.onAction(
-                                if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
-                            )
-                        },
-                        onToggle = onToggle
-                    )
-                }
+                stickyHeader(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) { header() }
             } else {
-                item(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) {
-                    NodeGroupHeader(
-                        title = group.remarks,
-                        nodeCount = rows.size,
-                        isTesting = isSelectedGroup && uiState.isTesting,
-                        canTest = isSelectedGroup,
-                        collapsed = collapsed,
-                        onTestToggle = {
-                            mainViewModel.onAction(
-                                if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
-                            )
-                        },
-                        onToggle = onToggle
-                    )
-                }
+                item(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) { header() }
             }
             if (!collapsed) {
-                items(items = rows, key = { row -> "${group.id}:${row.guid}" }) { row ->
-                    ServerListItem(
-                        row = row,
-                        isSelected = row.guid == selectedGuid,
-                        compact = false,
-                        actions = actions,
-                        density = cardDensity,
-                        onLongClick = { onMoreServer(row.guid, row.profile) }
-                    )
+                // Two cards per list item: the pair is one row of the grid, so the list keeps its
+                // lazy rows while the cards sit side by side. The row takes the height of its
+                // taller card so a long remark never leaves a ragged edge.
+                val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
+                items(items = rowPairs, key = { pair -> "${group.id}:${pair.first().guid}" }) { pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                    ) {
+                        pair.forEach { row ->
+                            ServerListItem(
+                                row = row,
+                                isSelected = row.guid == selectedGuid,
+                                compact = true,
+                                actions = actions,
+                                density = cardDensity,
+                                onLongClick = { onMoreServer(row.guid, row.profile) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                actionsInFooter = true
+                            )
+                        }
+                        // The odd card in the last row keeps its half width instead of stretching.
+                        if (pair.size < NODE_GRID_COLUMNS) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** Cards per row of the group grid: two, so a card stays wide enough for a two-line remark. */
+internal const val NODE_GRID_COLUMNS = 2
 
 /** Prefix of the group header item key; a server row key is "group:guid", so the two never collide. */
 private const val GROUP_HEADER_ITEM_KEY_PREFIX = "group-header-"
@@ -224,8 +247,8 @@ private fun Modifier.topEdgeFade(state: LazyListState, enabled: Boolean): Modifi
 }
 
 /**
- * One group header of the flat list. The header itself carries an opaque background strip so a
- * pinned header never lets the rows scrolling under it show through the card's rounded corners.
+ * One group card of the stacked layout. The card carries an opaque background strip so a pinned
+ * card never lets the grid scrolling under it show through the rounded corners.
  */
 @Composable
 private fun NodeGroupHeader(
@@ -234,6 +257,9 @@ private fun NodeGroupHeader(
     isTesting: Boolean,
     canTest: Boolean,
     collapsed: Boolean,
+    selectedRemarks: String?,
+    showLocate: Boolean,
+    onLocate: () -> Unit,
     onTestToggle: () -> Unit,
     onToggle: () -> Unit
 ) {
@@ -249,7 +275,10 @@ private fun NodeGroupHeader(
             canTest = canTest,
             onTestToggle = onTestToggle,
             collapsed = collapsed,
-            onToggle = onToggle
+            onToggle = onToggle,
+            selectedRemarks = selectedRemarks,
+            showLocate = showLocate,
+            onLocate = onLocate
         )
     }
 }

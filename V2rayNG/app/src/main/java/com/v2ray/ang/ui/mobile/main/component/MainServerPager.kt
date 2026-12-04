@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -304,7 +303,8 @@ private fun ServerListPage(
                         row = row,
                         isSelected = row.guid == selectedGuid,
                         compact = true,
-                        actions = actions
+                        actions = actions,
+                        actionsInFooter = true
                     )
                 }
                 if (canReorder && reorderableGridState != null) {
@@ -412,17 +412,25 @@ private fun GroupSectionHeader(
             mainViewModel.onAction(
                 if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
             )
-        }
+        },
+        selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks
     )
 }
 
 /**
- * The per-group header Bettbox puts above its proxy list: the group name on the left, the node
- * count as a small pill, then one button that starts or cancels the delay test of the group.
+ * The policy-group card Bettbox puts above each stack of proxy cards: an avatar block, the group
+ * name, and a second line that names the group kind and the proxy it currently resolves to.
  *
- * [collapsed] and [onToggle] belong to the flat list: that layout stacks every group, so each
- * header doubles as the fold control for the rows underneath. The pager layout leaves them, and
- * the header stays a plain card.
+ * [selectedRemarks] is that current proxy, when the app's selected server lives in this group; an
+ * empty value falls back to the node count, so a group that is not in use still says something.
+ *
+ * [canTest] and [onTestToggle] are the group's delay test: the bulk action always targets the
+ * selected group, so only that card offers it. [showLocate] and [onLocate] jump to the selected
+ * proxy; the reference client shows them only while the group is open.
+ *
+ * [collapsed] and [onToggle] belong to the stacked layout: every group is on the page, so each
+ * card doubles as the fold control for the cards underneath. The pager layout leaves them, and the
+ * header stays a plain card.
  */
 @Composable
 internal fun GroupHeaderCard(
@@ -432,12 +440,18 @@ internal fun GroupHeaderCard(
     canTest: Boolean,
     onTestToggle: () -> Unit,
     collapsed: Boolean = false,
-    onToggle: (() -> Unit)? = null
+    onToggle: (() -> Unit)? = null,
+    selectedRemarks: String? = null,
+    showLocate: Boolean = false,
+    onLocate: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val testLabel = stringResource(
         if (isTesting) R.string.connection_test_testing else R.string.dashboard_test_all
     )
+    val kindLabel = stringResource(R.string.dashboard_groups_title)
+    val countLabel = stringResource(R.string.dashboard_group_nodes, nodeCount)
+    val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -450,34 +464,60 @@ internal fun GroupHeaderCard(
                 shape = SERVER_CARD_SHAPE
             )
             .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
-            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        // The avatar keeps the card readable at a glance: a flag the group name already starts with
+        // stays as it is, anything else becomes its first letter.
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-                .clip(CircleShape)
-                .background(colors.primary.copy(alpha = 0.12f))
-                .padding(horizontal = 6.dp),
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.primary.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = nodeCount.toString(),
-                style = MaterialTheme.typography.labelSmall,
+                text = groupAvatarText(title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.primary,
                 maxLines = 1
             )
         }
-        Spacer(Modifier.width(8.dp))
-        // The bulk test action always targets the selected group, so only that page offers it.
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (showLocate && onLocate != null) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onLocate),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_my_location_24dp),
+                    contentDescription = stringResource(R.string.title_locate_selected_config),
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
         if (canTest) {
             Box(
                 modifier = Modifier
@@ -498,8 +538,8 @@ internal fun GroupHeaderCard(
             }
         }
         if (onToggle != null) {
-            // One chevron, rotated: the darker arrow-down is the closed state, the lighter arrow-up
-            // the open one, which is how the reference client draws its fold control.
+            // One chevron, rotated: the arrow-down is the closed state, the arrow-up the open one,
+            // which is how the reference client draws its fold control.
             Icon(
                 painterResource(R.drawable.ic_expand_more_24dp),
                 contentDescription = null,
@@ -509,6 +549,27 @@ internal fun GroupHeaderCard(
                     .rotate(if (collapsed) 0f else 180f)
             )
         }
+    }
+}
+
+/**
+ * The avatar text of a group card: the flag a group name usually starts with, otherwise its first
+ * letter. A name that starts with a regional-indicator pair is a flag and needs both code points,
+ * so the first character alone is not enough.
+ */
+internal fun groupAvatarText(name: String): String {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return "?"
+    val first = trimmed.codePointAt(0)
+    val firstLength = Character.charCount(first)
+    if (first !in 0x1F1E6..0x1F1FF) return trimmed.substring(0, firstLength).uppercase()
+    // A lone regional indicator has no pair to read, so it stays a one-code-point avatar.
+    if (firstLength >= trimmed.length) return trimmed.substring(0, firstLength)
+    val second = trimmed.codePointAt(firstLength)
+    return if (second in 0x1F1E6..0x1F1FF) {
+        trimmed.substring(0, firstLength + Character.charCount(second))
+    } else {
+        trimmed.substring(0, firstLength)
     }
 }
 
@@ -596,6 +657,11 @@ private fun LocateTargetEffect(
  * [density] is the node page's card density setting; it only moves the vertical padding and the
  * minimum card height, so the type scale is the same in every density. [onLongClick] is the flat
  * list's shortcut to the same menu the trailing button opens.
+ *
+ * [actionsInFooter] moves that overflow button into the footer line, bottom-right, which is where
+ * the reference client puts its per-card control: in a two-column grid a full-height button would
+ * eat the width the name needs. [modifier] lets the grid stretch a card to the height of the card
+ * beside it, so a row never shows two different card heights.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -605,7 +671,9 @@ internal fun ServerListItem(
     compact: Boolean,
     actions: ServerRowActions,
     density: String = AppConfig.NODES_DENSITY_STANDARD,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    actionsInFooter: Boolean = false
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
@@ -623,9 +691,11 @@ internal fun ServerListItem(
         MaterialTheme.colorScheme.surfaceContainer
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = SERVER_CARD_MARGIN, vertical = SERVER_CARD_GAP)
+            // A grid card sits beside another one, so its own margin is only half of the gap the
+            // two cards have to show between them.
+            .padding(horizontal = if (compact) 8.dp else SERVER_CARD_MARGIN, vertical = SERVER_CARD_GAP)
             .heightIn(min = serverCardMinHeight(density))
             .clip(SERVER_CARD_SHAPE)
             .background(cardColor)
@@ -736,17 +806,33 @@ internal fun ServerListItem(
                             )
                     )
                 }
+                if (actionsInFooter) {
+                    Spacer(modifier = Modifier.width(2.dp))
+                    IconButton(
+                        onClick = { actions.more(row.guid, row.profile) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_more_vert_24dp),
+                            stringResource(R.string.acc_more),
+                            Modifier.size(16.dp),
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
-        IconButton(
-            onClick = { actions.more(row.guid, row.profile) },
-            modifier = Modifier.size(if (compact) 32.dp else 40.dp)
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_more_vert_24dp),
-                stringResource(R.string.acc_more),
-                Modifier.size(if (compact) 18.dp else 20.dp)
-            )
+        if (!actionsInFooter) {
+            IconButton(
+                onClick = { actions.more(row.guid, row.profile) },
+                modifier = Modifier.size(if (compact) 32.dp else 40.dp)
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_more_vert_24dp),
+                    stringResource(R.string.acc_more),
+                    Modifier.size(if (compact) 18.dp else 20.dp)
+                )
+            }
         }
     }
 }
