@@ -115,6 +115,15 @@ object ShizukuInstaller {
     /** How the last install attempt ended, plus one line per channel that refused. */
     data class Outcome(val installed: Boolean, val report: String = "")
 
+    /**
+     * Serialises install attempts; see [installLocked].
+     *
+     * One `pm install` at a time: every Shizuku channel and the root route stage through the same
+     * `/data/local/tmp/.v3ray-update.apk`, so a second attempt would delete the package the first
+     * one is about to hand to `pm`.
+     */
+    private val installLock = Mutex()
+
     /** True when the Shizuku server is installed and reachable. */
     fun isAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
