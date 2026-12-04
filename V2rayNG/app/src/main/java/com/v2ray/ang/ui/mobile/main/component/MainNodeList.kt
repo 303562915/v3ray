@@ -222,6 +222,8 @@ internal fun AllGroupsNodeList(
                     isTesting = isSelectedGroup && uiState.isTesting,
                     canTest = isSelectedGroup,
                     collapsed = collapsed,
+                    isCurrent = isSelectedGroup,
+                    onSelectGroup = { mainViewModel.onAction(MainAction.SelectGroup(group.id)) },
                     selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
                     // The locate button only makes sense while the cards are on screen, and only
                     // for the group the selected server belongs to.
@@ -345,6 +347,8 @@ private fun NodeGroupHeader(
     isTesting: Boolean,
     canTest: Boolean,
     collapsed: Boolean,
+    isCurrent: Boolean,
+    onSelectGroup: () -> Unit,
     selectedRemarks: String?,
     showLocate: Boolean,
     onLocate: () -> Unit,
@@ -366,7 +370,9 @@ private fun NodeGroupHeader(
             onToggle = onToggle,
             selectedRemarks = selectedRemarks,
             showLocate = showLocate,
-            onLocate = onLocate
+            onLocate = onLocate,
+            isCurrent = isCurrent,
+            onSelectGroup = onSelectGroup
         )
     }
 }

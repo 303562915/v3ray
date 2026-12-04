@@ -446,7 +446,11 @@ internal fun GroupHeaderCard(
     showLocate: Boolean = false,
     onLocate: (() -> Unit)? = null,
     @DrawableRes applyIconRes: Int? = null,
-    onApply: (() -> Unit)? = null
+    onApply: (() -> Unit)? = null,
+    /** True for the group the app currently treats as the active one. */
+    isCurrent: Boolean = false,
+    /** Tapping the name area makes this the active group; the chevron still folds the card. */
+    onSelectGroup: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val testLabel = stringResource(
@@ -470,40 +474,62 @@ internal fun GroupHeaderCard(
             .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // The avatar keeps the card readable at a glance: a flag the group name already starts with
-        // stays as it is, anything else becomes its first letter.
-        Box(
+        // The name area is the group switch: tapping it makes this group the active one, while the
+        // chevron on the far right stays the fold control. A current group marks itself with the tick
+        // the node cards use, so the active group is readable without a label.
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .then(
+                    if (onSelectGroup != null) Modifier.clickable(onClick = onSelectGroup) else Modifier
+                ),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = groupAvatarText(title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.primary,
-                maxLines = 1
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isCurrent) colors.primary else colors.primary.copy(alpha = 0.14f)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCurrent) {
+                    Icon(
+                        painterResource(R.drawable.ic_action_done),
+                        contentDescription = stringResource(R.string.dashboard_groups_title),
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Text(
+                        text = groupAvatarText(title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isCurrent) colors.primary else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         if (showLocate && onLocate != null) {            Box(
                 modifier = Modifier
