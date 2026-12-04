@@ -394,7 +394,7 @@ fun MainNavigationBar(
                 // looks like a lighter block; they are what makes it read as a pane of glass.
                 // The ultra step gets a stronger sheen, because a clear pane catches more light.
                 val sheen = if (liquidGlass == LiquidGlass.ULTRA) {
-                    GLASS_SHEEN_ALPHA * 1.8f
+                    GLASS_SHEEN_ALPHA * 2f
                 } else {
                     GLASS_SHEEN_ALPHA
                 }
@@ -402,11 +402,13 @@ fun MainNavigationBar(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
-                            Brush.verticalGradient(
+                            // Diagonal, not top-down: light caught across a pane runs corner to
+                            // corner, and that diagonal is most of what reads as "liquid".
+                            Brush.linearGradient(
                                 listOf(
                                     Color.White.copy(alpha = sheen),
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = sheen / 3f)
+                                    Color.White.copy(alpha = sheen / 8f),
+                                    Color.White.copy(alpha = sheen / 2f)
                                 )
                             )
                         )
