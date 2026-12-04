@@ -92,6 +92,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                     context = app,
                     routes = routes,
                     fileName = fileName,
+                    expectedSha256 = result.expectedSha256,
                     onProgress = { downloaded, total ->
                         val percent = if (total > 0L) {
                             ((downloaded * 100L) / total).toInt().coerceIn(0, 100)

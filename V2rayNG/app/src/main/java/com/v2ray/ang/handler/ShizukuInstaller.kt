@@ -19,15 +19,16 @@ import com.v2ray.ang.root.RootShell
 import com.v2ray.ang.service.UserService
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import java.io.File
-import kotlin.coroutines.resume
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Silent APK installation through Shizuku.
@@ -120,6 +121,38 @@ object ShizukuInstaller {
      * one is about to hand to `pm`.
      */
     private val installLock = Mutex()
+
+    /** Rounds a bind is retried before the verdict is "the runtime is not there". */
+    private const val BIND_ROUNDS = 3
+
+    /** How long one bind may take to come up before the round is counted as failed. */
+    private const val BIND_TIMEOUT_MS = 10_000L
+
+    /** Wait between two bind attempts; the previous one is dropped first. */
+    private const val BIND_RETRY_DELAY_MS = 1_000L
+
+    /** The user service binder, reused by every channel; see [ensureBinder]. */
+    @Volatile
+    private var binder: IBinder? = null
+
+    private val bindLock = Mutex()
+
+    @Volatile
+    private var userServiceArgs: Shizuku.UserServiceArgs? = null
+
+    /** Completed by [connection] once the service is up; set while a bind is in flight. */
+    private val pendingRef = AtomicReference<CompletableDeferred<IBinder?>?>(null)
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            if (service != null) binder = service
+            pendingRef.get()?.complete(service)
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            binder = null
+        }
+    }
 
     /** True when the Shizuku server is installed and reachable. */
     fun isAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
@@ -538,7 +571,8 @@ object ShizukuInstaller {
      *
      * The timeout is ours, not the binder's: `transact` is a blocking call with no timeout of its
      * own, so a user service that died while its binder lives would hold the update screen at
-     * "installing" forever. On timeout the binder is dropped and the next call rebinds.
+     * "installing" forever. A timed-out call leaves the binder alone; [ensureBinder] drops it only
+     * when the binder itself reports dead.
      */
     private suspend fun run(
         context: Context,
@@ -558,41 +592,79 @@ object ShizukuInstaller {
     }
 
     /** One call on the Shizuku user service binder; null when it never answered. */
-    private suspend fun exec(context: Context, command: Array<String>): String? =
-        suspendCancellableCoroutine { continuation ->
-            val args = Shizuku.UserServiceArgs(ComponentName(context, UserService::class.java))
-                .processNameSuffix("installer")
-                .tag(USER_SERVICE_TAG)
-                .version(USER_SERVICE_VERSION)
-                .daemon(false)
+    private suspend fun exec(context: Context, command: Array<String>): String? {
+        val remote = ensureBinder(context) ?: return null
+        return runCatching {
+            IUserService.Stub.asInterface(remote).exec(command)
+        }.getOrElse {
+            LogUtil.e(AppConfig.TAG, "Shizuku user service call failed", it)
+            // The service died under us: drop the binder so the next call rebinds instead of
+            // talking to a corpse.
+            if (!remote.isBinderAlive) binder = null
+            null
+        }
+    }
 
-            val connection = object : ServiceConnection {
-                override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                    if (service == null) {
-                        if (continuation.isActive) continuation.resume(null)
-                        return
-                    }
-                    val output = runCatching {
-                        IUserService.Stub.asInterface(service).exec(command)
-                    }.getOrElse {
-                        LogUtil.e(AppConfig.TAG, "Shizuku user service call failed", it)
-                        null
-                    }
-                    runCatching { Shizuku.unbindUserService(args, this, false) }
-                    if (continuation.isActive) continuation.resume(output)
+    /**
+     * The user service binder, bound once and reused.
+     *
+     * Binding a fresh service per call is what made every channel report "no reply" at once:
+     * Shizuku keys a user service by app + tag, so N connections on one service leave all but the
+     * first one waiting. One binder, one connection, plus a retry loop for the rounds where Shizuku
+     * itself is still coming up — measured on real devices, the first bind after the manager starts
+     * often fails and the second one, a second later, succeeds.
+     */
+    private suspend fun ensureBinder(context: Context): IBinder? {
+        binder?.let { if (it.isBinderAlive) return it else binder = null }
+        return bindLock.withLock {
+            binder?.let { if (it.isBinderAlive) return@withLock it else binder = null }
+            if (!isAvailable()) return@withLock null
+
+            val args = argsFor(context)
+            for (round in 0 until BIND_ROUNDS) {
+                if (round > 0) {
+                    // Drop the previous attempt before retrying: Shizuku will not answer a second
+                    // connection for a user service it still believes is bound.
+                    runCatching { Shizuku.unbindUserService(args, connection, true) }
+                        .onFailure { LogUtil.w(AppConfig.TAG, "Could not drop the user service: $it") }
+                    delay(BIND_RETRY_DELAY_MS)
+                    if (!isAvailable()) return@withLock null
                 }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    if (continuation.isActive) continuation.resume(null)
+                val pending = CompletableDeferred<IBinder?>()
+                pendingRef.set(pending)
+                try {
+                    val started = runCatching { Shizuku.bindUserService(args, connection) }
+                    if (started.isFailure) {
+                        LogUtil.w(
+                            AppConfig.TAG,
+                            "Failed to bind the Shizuku user service: ${started.exceptionOrNull()}"
+                        )
+                    } else {
+                        val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }
+                        if (bound != null) {
+                            binder = bound
+                            return@withLock bound
+                        }
+                        LogUtil.w(
+                            AppConfig.TAG,
+                            "Shizuku 用户服务 ${BIND_TIMEOUT_MS / 1000} 秒内没连上（第 ${round + 1} 轮）"
+                        )
+                    }
+                } finally {
+                    pendingRef.set(null)
                 }
             }
-
-            runCatching { Shizuku.bindUserService(args, connection) }
-                .onFailure {
-                    LogUtil.e(AppConfig.TAG, "Failed to bind the Shizuku user service", it)
-                    if (continuation.isActive) continuation.resume(null)
-                }
+            null
         }
+    }
+
+    private fun argsFor(context: Context): Shizuku.UserServiceArgs =
+        userServiceArgs ?: Shizuku.UserServiceArgs(ComponentName(context, UserService::class.java))
+            .processNameSuffix("installer")
+            .tag(USER_SERVICE_TAG)
+            .version(USER_SERVICE_VERSION)
+            .daemon(false)
+            .also { userServiceArgs = it }
 
     /** Single-quotes [value] for `sh -c`, the quoting `pm install` needs for a path with spaces. */
     private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

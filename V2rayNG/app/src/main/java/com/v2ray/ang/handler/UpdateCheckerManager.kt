@@ -124,6 +124,8 @@ object UpdateCheckerManager {
             downloadUrls = routes,
             source = routes.first().channel,
             isPreRelease = !manifest.channel.equals("stable", ignoreCase = true),
+            // Keyed by file name, not by ABI: the manifest names the exact asset each route serves.
+            expectedSha256 = picked?.second?.let { name -> manifest.sha256[name] },
         )
     }
 

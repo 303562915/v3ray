@@ -19,6 +19,7 @@ import okhttp3.Request
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -104,6 +105,7 @@ object AppUpdateManager {
         context: Context,
         routes: List<UpdateRoute>,
         fileName: String,
+        expectedSha256: String? = null,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
         onSource: (UpdateRoute) -> Unit = {},
     ): File? = withContext(Dispatchers.IO) {
@@ -142,6 +144,17 @@ object AppUpdateManager {
                     false
                 }
                 if (ok && target.length() > 0L) {
+                    // A package whose bytes are not the ones the manifest published is a failure the
+                    // user cannot act on: the installer would only say "can't parse the package".
+                    // The whole route is dropped instead of retrying its second port.
+                    if (!matchesSha256(target, expectedSha256)) {
+                        LogUtil.w(
+                            AppConfig.TAG,
+                            "更新包校验值对不上（源 ${route.channel.label}），丢掉换下一个源"
+                        )
+                        target.delete()
+                        break
+                    }
                     LogUtil.i(
                         AppConfig.TAG,
                         "Update downloaded from ${route.channel.label} (proxyPort=$httpPort)"
@@ -236,6 +249,31 @@ object AppUpdateManager {
         val safeVersion = version.ifBlank { "latest" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
         return "v3ray_${safeVersion}_${abi}.apk"
+    }
+
+    /**
+     * Whether [file] hashes to [expected], hex, case-insensitive.
+     *
+     * A blank [expected] means there is nothing to compare against — the stable channel's release
+     * asset has no manifest — and answers true so that download is still accepted. The file is read
+     * in 64 KB chunks: the universal package is 75 MB and hashing must not add a second copy of it
+     * to the heap.
+     */
+    private fun matchesSha256(file: File, expected: String?): Boolean {
+        if (expected.isNullOrBlank()) return true
+        val digest = runCatching {
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    md.update(buffer, 0, read)
+                }
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }.getOrNull() ?: return false
+        return digest.equals(expected.trim(), ignoreCase = true)
     }
 
     private fun downloadOnce(
