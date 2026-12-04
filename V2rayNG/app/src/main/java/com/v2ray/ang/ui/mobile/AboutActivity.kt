@@ -84,27 +84,32 @@ fun AboutScreen(
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.title_source_code),
-                onClick = { viewModel.openSourceCodeUrl(context) }
+                onClick = { viewModel.openSourceCodeUrl(context) },
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.license_24px),
                 title = stringResource(R.string.title_oss_license),
-                onClick = { showOssDialog = true }
+                onClick = { showOssDialog = true },
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_translate_24dp),
                 title = stringResource(R.string.title_translators),
-                onClick = onTranslatorsClick
+                onClick = onTranslatorsClick,
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_feedback_24dp),
                 title = stringResource(R.string.title_pref_feedback),
-                onClick = { viewModel.openIssuesUrl(context) }
+                onClick = { viewModel.openIssuesUrl(context) },
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_telegram_24dp),
                 title = stringResource(R.string.title_tg_channel),
-                onClick = { viewModel.openTelegramChannelUrl(context) }
+                onClick = { viewModel.openTelegramChannelUrl(context) },
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_privacy_24dp),

@@ -181,17 +181,20 @@ fun BackupScreen(
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_backup_24dp),
                 title = stringResource(R.string.title_configuration_backup),
-                onClick = { showBackupDialog = true }
+                onClick = { showBackupDialog = true },
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_share_24dp),
                 title = stringResource(R.string.title_configuration_share),
-                onClick = onShareClick
+                onClick = onShareClick,
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_restore_24dp),
                 title = stringResource(R.string.title_configuration_restore),
-                onClick = { showRestoreDialog = true }
+                onClick = { showRestoreDialog = true },
+                divider = true,
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_delete_24dp),

@@ -107,40 +107,46 @@ fun VpnSettingsPage() {
         title = stringResource(R.string.title_pref_ipv6_enabled),
         summary = stringResource(R.string.summary_pref_ipv6_enabled),
         checked = ipv6Enabled,
-        onCheckedChange = { ipv6Enabled = it }
+        onCheckedChange = { ipv6Enabled = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_prefer_ipv6),
         summary = stringResource(R.string.summary_pref_prefer_ipv6),
         checked = preferIpv6,
-        onCheckedChange = { preferIpv6 = it }
+        onCheckedChange = { preferIpv6 = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_local_dns_enabled),
         summary = stringResource(R.string.summary_pref_local_dns_enabled),
         checked = localDns,
         enabled = isVpn,
-        onCheckedChange = { localDns = it }
+        onCheckedChange = { localDns = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_fake_dns_enabled),
         summary = stringResource(R.string.summary_pref_fake_dns_enabled),
         checked = fakeDns,
         enabled = isVpn && localDns,
-        onCheckedChange = { fakeDns = it }
+        onCheckedChange = { fakeDns = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_vpn_dns),
         value = vpnDns,
         enabled = isVpn && !localDns,
-        onValueChanged = { vpnDns = it }
+        onValueChanged = { vpnDns = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_append_http_proxy),
         summary = stringResource(R.string.summary_pref_append_http_proxy),
         checked = appendHttpProxy,
         enabled = effectiveLocalProxy,
-        onCheckedChange = { appendHttpProxy = it }
+        onCheckedChange = { appendHttpProxy = it },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_pref_vpn_bypass_lan),
@@ -148,7 +154,8 @@ fun VpnSettingsPage() {
         values = bypassLanValues,
         selectedValue = vpnBypassLan,
         enabled = isVpn,
-        onSelected = { vpnBypassLan = it }
+        onSelected = { vpnBypassLan = it },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_pref_vpn_interface_address),
@@ -156,14 +163,16 @@ fun VpnSettingsPage() {
         values = interfaceAddrValues,
         selectedValue = vpnInterfaceAddress,
         enabled = isVpn,
-        onSelected = { vpnInterfaceAddress = it }
+        onSelected = { vpnInterfaceAddress = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_vpn_mtu),
         value = vpnMtu,
         enabled = isVpn,
         keyboardNumber = true,
-        onValueChanged = { vpnMtu = it }
+        onValueChanged = { vpnMtu = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_use_hev_tunnel),
@@ -175,7 +184,8 @@ fun VpnSettingsPage() {
             if (it && !enableLocalProxy) {
                 enableLocalProxy = true
             }
-        }
+        },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_pref_hev_tunnel_loglevel),
@@ -183,7 +193,8 @@ fun VpnSettingsPage() {
         values = hevLogEntries,
         selectedValue = hevTunLogLevel,
         enabled = hevTunEnabled,
-        onSelected = { hevTunLogLevel = it }
+        onSelected = { hevTunLogLevel = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_hev_tunnel_rw_timeout),
@@ -222,41 +233,47 @@ fun LocalProxySettingsPage() {
                     appendHttpProxy = false
                 }
             }
-        }
+        },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_proxy_sharing_enabled),
         summary = stringResource(R.string.summary_pref_proxy_sharing_enabled),
         checked = proxySharing,
         enabled = effectiveLocalProxy,
-        onCheckedChange = { proxySharing = it }
+        onCheckedChange = { proxySharing = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_dynamic_socks_port),
         summary = stringResource(R.string.summary_pref_dynamic_socks_port),
         checked = dynamicSocksPort,
         enabled = effectiveLocalProxy,
-        onCheckedChange = { dynamicSocksPort = it }
+        onCheckedChange = { dynamicSocksPort = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_socks_port),
         value = socksPort,
         enabled = effectiveLocalProxy && !dynamicSocksPort,
         keyboardNumber = true,
-        onValueChanged = { socksPort = it }
+        onValueChanged = { socksPort = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_socks_username),
         value = socksUsername,
         enabled = effectiveLocalProxy,
-        onValueChanged = { socksUsername = it }
+        onValueChanged = { socksUsername = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_socks_password),
         value = socksPassword,
         enabled = effectiveLocalProxy,
         isPassword = true,
-        onValueChanged = { socksPassword = it }
+        onValueChanged = { socksPassword = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_socks_enable_udp),
@@ -281,35 +298,41 @@ fun DnsSettingsPage() {
         title = stringResource(R.string.title_pref_local_dns_enabled),
         summary = stringResource(R.string.summary_pref_local_dns_enabled),
         checked = localDns,
-        onCheckedChange = { localDns = it }
+        onCheckedChange = { localDns = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_remote_dns),
         value = remoteDns,
-        onValueChanged = { remoteDns = it }
+        onValueChanged = { remoteDns = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_domestic_dns),
         value = domesticDns,
-        onValueChanged = { domesticDns = it }
+        onValueChanged = { domesticDns = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_dns_parallel_query),
         summary = stringResource(R.string.summary_dns_parallel_query),
         checked = dnsParallelQuery,
-        onCheckedChange = { dnsParallelQuery = it }
+        onCheckedChange = { dnsParallelQuery = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_dns_serve_stale),
         summary = stringResource(R.string.summary_dns_serve_stale),
         checked = dnsServeStale,
-        onCheckedChange = { dnsServeStale = it }
+        onCheckedChange = { dnsServeStale = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_dns_validate_region),
         summary = stringResource(R.string.summary_pref_dns_validate_region),
         checked = validateRegion,
-        onCheckedChange = { validateRegion = it }
+        onCheckedChange = { validateRegion = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_dns_hosts),
@@ -335,33 +358,38 @@ fun CoreSettingsPage() {
         title = stringResource(R.string.title_pref_ignore_insecure_node_warning),
         summary = stringResource(R.string.summary_pref_ignore_insecure_node_warning),
         checked = ignoreInsecureNodeWarning,
-        onCheckedChange = { ignoreInsecureNodeWarning = it }
+        onCheckedChange = { ignoreInsecureNodeWarning = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_sniffing_enabled),
         summary = stringResource(R.string.summary_pref_sniffing_enabled),
         checked = sniffingEnabled,
-        onCheckedChange = { sniffingEnabled = it }
+        onCheckedChange = { sniffingEnabled = it },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_route_only_enabled),
         summary = stringResource(R.string.summary_pref_route_only_enabled),
         checked = routeOnlyEnabled,
-        onCheckedChange = { routeOnlyEnabled = it }
+        onCheckedChange = { routeOnlyEnabled = it },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_core_loglevel),
         entries = coreLogLevelEntries,
         values = coreLogLevelEntries,
         selectedValue = coreLogLevel,
-        onSelected = { coreLogLevel = it }
+        onSelected = { coreLogLevel = it },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_outbound_domain_resolve_method),
         entries = outboundResolveEntries,
         values = outboundResolveValues,
         selectedValue = outboundResolveMethod,
-        onSelected = { outboundResolveMethod = it }
+        onSelected = { outboundResolveMethod = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_hysteria_port_hopping_interval),
@@ -385,21 +413,24 @@ fun MuxSettingsPage() {
         title = stringResource(R.string.title_pref_mux_enabled),
         summary = stringResource(R.string.summary_pref_mux_enabled),
         checked = mux,
-        onCheckedChange = { mux = it }
+        onCheckedChange = { mux = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_mux_concurrency),
         value = muxConcurrency,
         enabled = mux,
         keyboardNumber = true,
-        onValueChanged = { muxConcurrency = it }
+        onValueChanged = { muxConcurrency = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_mux_xudp_concurrency),
         value = muxXudpConcurrency,
         enabled = mux,
         keyboardNumber = true,
-        onValueChanged = { muxXudpConcurrency = it }
+        onValueChanged = { muxXudpConcurrency = it },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_pref_mux_xudp_quic),
@@ -424,7 +455,8 @@ fun FragmentSettingsPage() {
     SettingsSwitchItem(
         title = stringResource(R.string.title_pref_fragment_enabled),
         checked = fragment,
-        onCheckedChange = { fragment = it }
+        onCheckedChange = { fragment = it },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_pref_fragment_packets),
@@ -432,19 +464,22 @@ fun FragmentSettingsPage() {
         values = fragmentPacketsEntries,
         selectedValue = fragmentPackets,
         enabled = fragment,
-        onSelected = { fragmentPackets = it }
+        onSelected = { fragmentPackets = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_fragment_length),
         value = fragmentLength,
         enabled = fragment,
-        onValueChanged = { fragmentLength = it }
+        onValueChanged = { fragmentLength = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_fragment_interval),
         value = fragmentInterval,
         enabled = fragment,
-        onValueChanged = { fragmentInterval = it }
+        onValueChanged = { fragmentInterval = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_fragment_maxsplit),
@@ -472,7 +507,8 @@ fun ObservatorySettingsPage(viewModel: SettingsViewModel) {
             viewModel.validateObservatoryDuration(it)?.let { value ->
                 observatoryLeastPingInterval = value
             }
-        }
+        },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_observatory_least_load_interval),
@@ -481,14 +517,16 @@ fun ObservatorySettingsPage(viewModel: SettingsViewModel) {
             viewModel.validateObservatoryDuration(it)?.let { value ->
                 observatoryLeastLoadInterval = value
             }
-        }
+        },
+        divider = true,
     )
     SettingsListItem(
         title = stringResource(R.string.title_pref_observatory_least_load_method),
         entries = observatoryLeastLoadMethodEntries,
         values = observatoryLeastLoadMethodEntries,
         selectedValue = observatoryLeastLoadMethod,
-        onSelected = { observatoryLeastLoadMethod = it }
+        onSelected = { observatoryLeastLoadMethod = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_observatory_least_load_sampling),
@@ -498,7 +536,8 @@ fun ObservatorySettingsPage(viewModel: SettingsViewModel) {
             viewModel.validateObservatorySampling(it)?.let { value ->
                 observatoryLeastLoadSampling = value
             }
-        }
+        },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_observatory_least_load_timeout),
@@ -525,25 +564,29 @@ private fun AdvancedCoreSettingsPage(
         title = stringResource(R.string.title_pref_is_booted),
         summary = stringResource(R.string.summary_pref_is_booted),
         checked = isBooted,
-        onCheckedChange = { isBooted = it }
+        onCheckedChange = { isBooted = it },
+        divider = true,
     )
     if (systemVpnSettingsAvailable) {
         SettingsMenuItem(
             title = stringResource(R.string.title_system_vpn_settings),
             subtitle = stringResource(R.string.summary_system_vpn_settings),
-            onClick = onSystemVpnSettingsClicked
+            onClick = onSystemVpnSettingsClicked,
+            divider = true,
         )
     }
     SettingsEditItem(
         title = stringResource(R.string.title_pref_delay_test_url),
         value = delayTestUrl,
-        onValueChanged = { delayTestUrl = it }
+        onValueChanged = { delayTestUrl = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_real_ping_concurrency),
         value = realPingConcurrency,
         keyboardNumber = true,
-        onValueChanged = { realPingConcurrency = it }
+        onValueChanged = { realPingConcurrency = it },
+        divider = true,
     )
     SettingsEditItem(
         title = stringResource(R.string.title_pref_ip_api_url),
@@ -569,11 +612,13 @@ fun ModeSettingsPage(
         entries = modeEntries,
         values = modeValues,
         selectedValue = mode,
-        onSelected = { mode = it }
+        onSelected = { mode = it },
+        divider = true,
     )
     SettingsMenuItem(
         title = stringResource(R.string.title_mode_help),
-        onClick = onModeHelpClicked
+        onClick = onModeHelpClicked,
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_root_mode_enabled),
@@ -587,7 +632,8 @@ fun ModeSettingsPage(
             } else {
                 enableRootMode = newValue
             }
-        }
+        },
+        divider = true,
     )
     SettingsSwitchItem(
         title = stringResource(R.string.title_root_lan_sharing),
@@ -640,7 +686,7 @@ fun AppearanceSettingsPage() {
     // One card for the theme itself, the way the reference apps stack it: a live preview, the
     // swatches, then the dark-mode switch. Everything below is ordinary display preference.
     SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
-        ThemePreview(accent = Color(themeSeedSwatches[swatchIndex]))
+        ThemePreview()
         SettingsGroupDivider()
         ThemeSectionLabel(stringResource(R.string.title_pref_theme_color))
         ThemeAccentPicker(
@@ -773,9 +819,13 @@ private val AccentSwatchSize = 34.dp
  * The accent as the app actually fills things: a pill on primary, a dot on its container and one
  * on the secondary container. It repaints the moment a swatch is picked, because the theme is
  * applied above this page.
+ *
+ * The hex is read back off [MaterialTheme.colorScheme] rather than off the swatch: what the theme
+ * paints is the derived accent, which is a different tone from the seed on either side of the
+ * light/dark divide.
  */
 @Composable
-private fun ThemePreview(accent: Color) {
+private fun ThemePreview() {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -790,7 +840,7 @@ private fun ThemePreview(accent: Color) {
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
-                text = accent.hexLabel(),
+                text = scheme.primary.hexLabel(),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onPrimary
@@ -909,14 +959,16 @@ fun AdvancedSettingsPage(
         icon = painterResource(R.drawable.ic_qu_switch_24dp),
         title = stringResource(R.string.title_kernel_toggle),
         subtitle = stringResource(R.string.summary_kernel_toggle),
-        onClick = { MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "") }
+        onClick = { MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "") },
+        divider = true,
     )
     var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
     SettingsSwitchItem(
         title = stringResource(R.string.title_kernel_auto_restore),
         summary = stringResource(R.string.summary_kernel_auto_restore),
         checked = kernelAutoRestore,
-        onCheckedChange = { kernelAutoRestore = it }
+        onCheckedChange = { kernelAutoRestore = it },
+        divider = true,
     )
 
     var releaseUiMode by remember {
@@ -943,7 +995,8 @@ fun AdvancedSettingsPage(
         onSelected = { mode ->
             releaseUiMode = mode
             MmkvManager.encodeSettings(AppConfig.PREF_RELEASE_UI_ON_CONNECT, mode)
-        }
+        },
+        divider = true,
     )
     SettingsMenuItem(
         icon = painterResource(R.drawable.ic_lock_24dp),
@@ -957,7 +1010,8 @@ fun AdvancedSettingsPage(
         icon = painterResource(R.drawable.ic_routing_24dp),
         title = stringResource(R.string.routing_settings_title),
         showChevron = true,
-        onClick = { context.startActivity(Intent(context, RoutingSettingActivity::class.java)) }
+        onClick = { context.startActivity(Intent(context, RoutingSettingActivity::class.java)) },
+        divider = true,
     )
     SettingsMenuItem(
         icon = painterResource(R.drawable.ic_file_24dp),
@@ -1005,9 +1059,9 @@ fun AdvancedSettingsPage(
             title = stringResource(R.string.settings_sub_notice_filter),
             summary = stringResource(R.string.settings_sub_notice_filter_summary),
             checked = noticeFilterEnabled,
-            onCheckedChange = { noticeFilterEnabled = it }
+            onCheckedChange = { noticeFilterEnabled = it },
+            divider = true,
         )
-        SettingsGroupDivider()
         SettingsMenuItem(
             title = stringResource(R.string.settings_sub_notice_filter_words),
             subtitle = noticeWordsSummary(

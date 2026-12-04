@@ -57,9 +57,13 @@ fun isNightAt(hour: Int): Boolean = hour >= NIGHT_START_HOUR || hour < NIGHT_END
 fun accentColorScheme(seed: Color, dark: Boolean): ColorScheme {
     val base = if (dark) FlPalette.dark else FlPalette.light
     val hsl = seed.toHsl()
-    // A near-grey seed has no hue to spread; floor the saturation so fills stay visible.
+    // A near-grey seed has no hue to spread. Flooring the saturation on it would invent a colour
+    // out of almost nothing — the grey swatch would come back blue — so a grey stays grey.
     val hue = hsl.hue
-    val sat = hsl.saturation.coerceAtLeast(0.45f)
+    val sat = when {
+        hsl.saturation < 0.08f -> 0f
+        else -> hsl.saturation.coerceAtLeast(0.45f)
+    }
     return if (!dark) {
         val primary = hsl(hue, sat, hsl.lightness.coerceIn(0.34f, 0.52f))
         base.copy(

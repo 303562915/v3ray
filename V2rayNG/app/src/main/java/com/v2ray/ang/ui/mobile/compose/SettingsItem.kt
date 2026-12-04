@@ -121,6 +121,10 @@ fun PreferenceGroupHeader(
  * Rows draw their own hairline with their `divider` flag, so a card never needs a divider under
  * its last row. Callers that still spell the hairline out with [SettingsGroupDivider] keep
  * working unchanged.
+ *
+ * [modifier] applies to the whole group — the label and the card together, not to the card alone;
+ * no caller needs the finer control yet, and guessing which one was meant would be worse than
+ * saying it.
  */
 @Composable
 fun SettingsGroupCard(
@@ -251,18 +255,8 @@ private fun SettingsItemRow(
                 Box(contentAlignment = Alignment.CenterEnd) { trailing() }
             }
         }
-        if (divider) SettingsRowDivider()
+        if (divider) SettingsGroupDivider()
     }
-}
-
-/** The hairline a row draws under itself, inset by the row's own side padding. */
-@Composable
-private fun SettingsRowDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = RowPaddingH),
-        thickness = DividerThickness,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
-    )
 }
 
 /**

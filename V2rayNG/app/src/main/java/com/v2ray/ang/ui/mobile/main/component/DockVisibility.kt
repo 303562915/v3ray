@@ -65,7 +65,9 @@ class DockVisibility(private val thresholdPx: Float) {
 @Composable
 fun rememberDockVisibility(): Pair<DockVisibility, NestedScrollConnection> {
     val thresholdPx = with(LocalDensity.current) { DOCK_SCROLL_THRESHOLD.toPx() }
-    val dock = remember { DockVisibility(thresholdPx) }
+    // Keyed on the threshold: raising the display size changes the pixel distance 12 dp means, and
+    // a remembered object would keep answering with the old one.
+    val dock = remember(thresholdPx) { DockVisibility(thresholdPx) }
     val connection = remember(dock) {
         // Only *consumed* travel counts: a page that cannot scroll reports an offset it never took,
         // and a list at its end keeps reporting drags that move nothing.
@@ -80,10 +82,10 @@ fun rememberDockVisibility(): Pair<DockVisibility, NestedScrollConnection> {
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                dock.scroll(consumed.y)
                 if (available.y != 0f) {
                     dock.show()
                 }
+                dock.scroll(consumed.y)
                 return Offset.Zero
             }
         }

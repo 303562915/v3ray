@@ -240,7 +240,8 @@ fun SubEditScreen(
             SettingsSwitchItem(
                 title = stringResource(R.string.sub_setting_enable),
                 checked = enabled,
-                onCheckedChange = { enabled = it }
+                onCheckedChange = { enabled = it },
+                divider = true,
             )
 
             SettingsSwitchItem(

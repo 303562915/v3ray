@@ -109,7 +109,9 @@ fun resolveDarkTheme(): Boolean {
     val mode by ThemeManager.themeMode.collectAsState()
     return when (mode) {
         // 1 = light, 2 = dark, 3 = follow the clock (see [isNightAt]): the fourth choice the theme
-        // page offers, for people whose ROM has no working sunset switch.
+        // page offers, for people whose ROM has no working sunset switch. The hour is read on every
+        // composition, so the switch happens the next time the app draws after 19:00 or 07:00 —
+        // no timer is kept alive just for a colour.
         "1" -> false
         "2" -> true
         "3" -> isNightAt(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))

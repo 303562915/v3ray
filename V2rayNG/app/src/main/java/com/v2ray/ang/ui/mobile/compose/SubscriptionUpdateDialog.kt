@@ -35,20 +35,23 @@ fun SubscriptionUpdateDialog(
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_sub_update),
                     checked = updateSubscription,
-                    onCheckedChange = { updateSubscription = it }
+                    onCheckedChange = { updateSubscription = it },
+                    divider = true,
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
                     summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
                     checked = autoTestAfterUpdateSubscription,
-                    onCheckedChange = { autoTestAfterUpdateSubscription = it }
+                    onCheckedChange = { autoTestAfterUpdateSubscription = it },
+                    divider = true,
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
                     summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
                     checked = autoRemoveInvalidAfterTest,
                     enabled = autoTestAfterUpdateSubscription,
-                    onCheckedChange = { autoRemoveInvalidAfterTest = it }
+                    onCheckedChange = { autoRemoveInvalidAfterTest = it },
+                    divider = true,
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_sort_after_test),

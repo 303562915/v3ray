@@ -47,7 +47,6 @@ import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
-import com.v2ray.ang.ui.mobile.compose.SettingsGroupDivider
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -250,23 +249,23 @@ private fun SettingsHomeScreen(
                     icon = painterResource(R.drawable.ic_privacy_24dp),
                     title = stringResource(R.string.title_vpn_settings),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Vpn) }
+                    onClick = { onPageSelected(SettingsPage.Vpn) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_share_24dp),
                     title = stringResource(R.string.title_local_proxy_settings),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.LocalProxy) }
+                    onClick = { onPageSelected(SettingsPage.LocalProxy) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_routing_24dp),
                     title = stringResource(R.string.title_dns_settings),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Dns) }
+                    onClick = { onPageSelected(SettingsPage.Dns) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_qu_switch_24dp),
                     title = stringResource(R.string.title_mode_settings),
@@ -288,21 +287,21 @@ private fun SettingsHomeScreen(
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_backup_24dp),
                     title = stringResource(R.string.title_configuration_backup_restore),
-                    onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) }
+                    onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_logcat_24dp),
                     title = stringResource(R.string.title_logcat),
-                    onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) }
+                    onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_check_update_24dp),
                     title = stringResource(R.string.update_check_for_update),
-                    onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) }
+                    onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_about_24dp),
                     title = stringResource(R.string.title_about),
@@ -317,9 +316,9 @@ private fun SettingsHomeScreen(
                     icon = painterResource(R.drawable.ic_source_code_24dp),
                     title = stringResource(R.string.title_core_settings),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Core) }
+                    onClick = { onPageSelected(SettingsPage.Core) },
+                    divider = true,
                 )
-                SettingsGroupDivider()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_edit_24dp),
                     title = stringResource(R.string.title_advanced_settings),
@@ -362,9 +361,9 @@ private fun ShizukuAccessCard(
             icon = painterResource(R.drawable.ic_lock_24dp),
             title = stringResource(R.string.title_pref_shizuku_install),
             subtitle = status,
-            onClick = { if (enabled) onRequestAccess() }
+            onClick = { if (enabled) onRequestAccess() },
+            divider = true,
         )
-        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_shizuku_install),
             summary = stringResource(R.string.summary_pref_shizuku_install),

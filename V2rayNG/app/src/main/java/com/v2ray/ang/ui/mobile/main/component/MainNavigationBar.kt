@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -596,12 +597,16 @@ private fun BarEntry(
             role = Role.Tab
             this.selected = selected
             // A dock on its way out of the window answers no accessibility action either: the tap
-            // that put it away belongs to the page, not to a destination nobody can see.
+            // that put it away belongs to the page, not to a destination nobody can see. Hiding it
+            // from the reader matters as much as dropping the click — a bar slid off screen is not
+            // something TalkBack should still walk through.
             if (interactive) {
                 onClick(label = label) {
                     onClick()
                     true
                 }
+            } else {
+                invisibleToUser()
             }
         },
         horizontalAlignment = Alignment.CenterHorizontally,
