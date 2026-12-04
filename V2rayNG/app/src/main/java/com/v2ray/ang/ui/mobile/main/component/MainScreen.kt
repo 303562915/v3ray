@@ -177,14 +177,26 @@ fun MainScreen(
         }
     }
 
-    // Once the service reports it is up, the UI can step aside so the core keeps running in its own
-    // process while this one is reclaimed. Off by default: the user opts in under advanced settings.
+    // Release the UI only for the connection this window started. Binding it to "is running" made
+    // every later launch quit immediately while the core stayed up, which left no way back into the
+    // settings. Off by default: the user opts in under advanced settings.
     val releaseUiMode = remember {
         MmkvManager.decodeSettingsString(AppConfig.PREF_RELEASE_UI_ON_CONNECT, RELEASE_UI_OFF)
             ?: RELEASE_UI_OFF
     }
-    LaunchedEffect(isRunning) {
-        if (!isRunning || releaseUiMode == RELEASE_UI_OFF) return@LaunchedEffect
+    var releasePending by remember { mutableStateOf(false) }
+    // A release is armed only by a connect tap made in this window, so opening the app to look at
+    // the state never dismisses it.
+    val dispatchAction: (MainAction) -> Unit = { action ->
+        if (action == MainAction.ToggleService) {
+            releasePending = true
+        }
+        onAction(action)
+    }
+    LaunchedEffect(isRunning, releasePending) {
+        if (!isRunning || !releasePending) return@LaunchedEffect
+        releasePending = false
+        if (releaseUiMode == RELEASE_UI_OFF) return@LaunchedEffect
         val activity = context as? Activity ?: return@LaunchedEffect
         activity.finishAndRemoveTask()
         if (releaseUiMode == RELEASE_UI_EXIT) {
@@ -464,7 +476,7 @@ fun MainScreen(
                                 status = uiState.status,
                                 displayText = displayText,
                                 selectedGuid = selectedGuid,
-                                onAction = onAction,
+                                onAction = dispatchAction,
                                 contentPaddingBottom = navBarHeight
                             )
                         }
