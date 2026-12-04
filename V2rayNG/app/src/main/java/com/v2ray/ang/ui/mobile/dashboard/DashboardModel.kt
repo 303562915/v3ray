@@ -24,8 +24,27 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
     companion object {
         fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
 
-        /** Order a fresh install opens with. */
-        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Speed, Groups)
+        /**
+         * Order a fresh install opens with: status, memory and the shortcut row — the three cards
+         * that answer "is it on, how much is it using, what can I do". Speed, groups and the local
+         * address are one tap away in the editor.
+         */
+        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Memory, Quick)
+
+        /**
+         * Card lists earlier builds shipped as their default. A stored layout equal to one of them
+         * is replaced by [DEFAULT_ORDER], so an untouched install follows the new default; a layout
+         * the user actually arranged never matches and is left alone.
+         */
+        private val SUPERSEDED_DEFAULTS: Set<String> = setOf(
+            "status,speed,groups,memory,intranet,quick",
+            "status,speed,groups,memory,intranet",
+            "status,speed,groups,memory",
+            "status,speed,profile,groups,memory,intranet",
+        )
+
+        internal fun isSupersededDefault(cards: List<DashboardCard>): Boolean =
+            cards.joinToString(",") { it.key } in SUPERSEDED_DEFAULTS
     }
 }
 
@@ -45,7 +64,11 @@ internal object DashboardLayoutStore {
         if (raw.isNullOrBlank()) {
             return withRequired(migrateLegacy() ?: DashboardCard.DEFAULT_ORDER).also { save(it) }
         }
-        return withRequired(decode(raw)).also { save(it) }
+        val stored = decode(raw)
+        // A layout nobody arranged is still one of the old defaults; follow the new one instead.
+        val cards = if (DashboardCard.isSupersededDefault(stored)) DashboardCard.DEFAULT_ORDER
+        else stored
+        return withRequired(cards).also { save(it) }
     }
 
     fun save(cards: List<DashboardCard>) {
@@ -91,8 +114,9 @@ internal object DashboardLayoutStore {
             .split(',')
             .mapNotNull { legacyToCard[it.substringBefore(':').trim()] }
             .distinct()
-        val base = if (mapped.isEmpty()) DashboardCard.DEFAULT_ORDER else mapped
-        return base + DashboardCard.entries.filter { it !in base }
+        // Whatever those old keys held, they predate the arranged default, so an empty result falls
+        // back to the current default instead of turning every card back on.
+        return if (mapped.isEmpty()) DashboardCard.DEFAULT_ORDER else mapped
     }
 }
 
