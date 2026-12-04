@@ -5,7 +5,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.isSp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.ui.mobile.compose.FlTypography
 import com.v2ray.ang.ui.mobile.compose.formatScalePercent
