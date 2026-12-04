@@ -479,6 +479,7 @@ fun MainScreen(
                                 groups = groups,
                                 selectedGroupId = uiState.selectedGroupId,
                                 onAction = dispatchAction,
+                                onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 contentPaddingBottom = navBarHeight
                             )
                         }

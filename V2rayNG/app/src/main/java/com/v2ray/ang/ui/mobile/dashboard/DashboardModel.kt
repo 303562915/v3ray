@@ -109,6 +109,8 @@ internal object DashboardMetrics {
     const val CARD_PADDING_V = 18
     const val CARD_RADIUS = 34
     const val BLOCK_RADIUS = 20
+    /** FlClash's mobile inner tile (speed pair, group badges) uses 22 dp. */
+    const val TILE_RADIUS = 22
     const val CARD_GAP = 8
     const val MAX_COLUMN_WIDTH = 560
     const val MIN_SIDE_PADDING = 16

@@ -49,8 +49,10 @@ internal data class DashboardTick(
     val upBps: Long = 0L,
     val totalDown: Long = 0L,
     val totalUp: Long = 0L,
-    /** Downstream bytes per second, oldest first; drives the sparkline. */
+    /** Downstream bytes per second, oldest first; drives the download sparkline. */
     val speedHistory: List<Long> = emptyList(),
+    /** Upstream bytes per second, oldest first; the upload block draws its own sparkline. */
+    val upHistory: List<Long> = emptyList(),
     val uptimeMillis: Long = 0L,
     val memory: MemoryUsage = MemoryUsage(),
     val intranetIp: String? = null,
@@ -79,6 +81,7 @@ internal fun rememberDashboardTick(isRunning: Boolean): DashboardTick {
                 totalDown = 0L,
                 totalUp = 0L,
                 speedHistory = emptyList(),
+                upHistory = emptyList(),
                 uptimeMillis = 0L,
             )
             return@LaunchedEffect
@@ -86,6 +89,7 @@ internal fun rememberDashboardTick(isRunning: Boolean): DashboardTick {
 
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val history = ArrayDeque<Long>(SPEED_HISTORY_SIZE)
+            val upHistory = ArrayDeque<Long>(SPEED_HISTORY_SIZE)
             var totalDown = 0L
             var totalUp = 0L
             var lastAt = SystemClock.elapsedRealtime()
@@ -126,15 +130,19 @@ internal fun rememberDashboardTick(isRunning: Boolean): DashboardTick {
 
                 val seconds = (elapsedMs / 1000.0).coerceAtLeast(0.5)
                 val downBps = (sample.first / seconds).toLong()
+                val upBps = (sample.second / seconds).toLong()
                 if (history.size >= SPEED_HISTORY_SIZE) history.removeFirst()
                 history.addLast(downBps)
+                if (upHistory.size >= SPEED_HISTORY_SIZE) upHistory.removeFirst()
+                upHistory.addLast(upBps)
 
                 tick = tick.copy(
                     downBps = downBps,
-                    upBps = (sample.second / seconds).toLong(),
+                    upBps = upBps,
                     totalDown = totalDown,
                     totalUp = totalUp,
                     speedHistory = history.toList(),
+                    upHistory = upHistory.toList(),
                     uptimeMillis = now - startedAt,
                 )
                 delay(TICK_INTERVAL_MS)

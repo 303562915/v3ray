@@ -213,6 +213,8 @@
     <string name="dashboard_state_title">Trạng thái</string>
     <string name="dashboard_profile_title">Hồ sơ</string>
     <string name="dashboard_groups_title">Nhóm chính sách</string>
+    <string name="dashboard_groups_empty_title">Chưa có nhóm proxy</string>
+    <string name="dashboard_groups_empty_hint">Khởi động dịch vụ để các nhóm xuất hiện ở đây</string>
     <string name="dashboard_group_unit">nhóm</string>
     <string name="dashboard_profile_refresh">Làm mới hồ sơ</string>
     <string name="dashboard_updated_at">Cập nhật %1$s trước</string>

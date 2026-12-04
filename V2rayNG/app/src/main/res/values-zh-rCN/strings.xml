@@ -213,6 +213,8 @@
     <string name="dashboard_state_title">状态</string>
     <string name="dashboard_profile_title">配置</string>
     <string name="dashboard_groups_title">策略组</string>
+    <string name="dashboard_groups_empty_title">还没有代理组</string>
+    <string name="dashboard_groups_empty_hint">启动服务后，代理组会显示在这里</string>
     <string name="dashboard_group_unit">个</string>
     <string name="dashboard_profile_refresh">刷新配置</string>
     <string name="dashboard_updated_at">更新于 %1$s 前</string>

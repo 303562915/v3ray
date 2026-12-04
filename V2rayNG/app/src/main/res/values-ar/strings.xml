@@ -213,6 +213,8 @@
     <string name="dashboard_state_title">الحالة</string>
     <string name="dashboard_profile_title">الملف</string>
     <string name="dashboard_groups_title">المجموعات</string>
+    <string name="dashboard_groups_empty_title">لا توجد مجموعات وكيل بعد</string>
+    <string name="dashboard_groups_empty_hint">شغّل الخدمة لتظهر المجموعات هنا</string>
     <string name="dashboard_group_unit">مجموعات</string>
     <string name="dashboard_profile_refresh">تحديث الملف</string>
     <string name="dashboard_updated_at">تم التحديث قبل %1$s</string>

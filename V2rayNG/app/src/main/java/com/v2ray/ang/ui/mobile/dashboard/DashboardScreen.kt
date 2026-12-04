@@ -73,6 +73,7 @@ fun DashboardScreen(
     groups: List<GroupMapItem>,
     selectedGroupId: String,
     onAction: (MainAction) -> Unit,
+    onOpenNodes: () -> Unit,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
@@ -112,6 +113,14 @@ fun DashboardScreen(
         onTestCurrent = { onAction(MainAction.TestCurrentServer) },
         onTestAll = { onAction(MainAction.TestAllServers) },
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
+        // FlClash's profile card syncs the current profile only; the shortcut card keeps "all".
+        onUpdateCurrentSubscription = {
+            onAction(
+                if (selectedGroupId.isNotBlank()) MainAction.UpdateGroupSubscription(selectedGroupId)
+                else MainAction.UpdateSubscriptions
+            )
+        },
+        onOpenNodes = onOpenNodes,
         onOpenPerApp = {
             context.startActivity(
                 android.content.Intent(

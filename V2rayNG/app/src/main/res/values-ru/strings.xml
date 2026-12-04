@@ -213,6 +213,8 @@
     <string name="dashboard_state_title">Состояние</string>
     <string name="dashboard_profile_title">Профиль</string>
     <string name="dashboard_groups_title">Группы правил</string>
+    <string name="dashboard_groups_empty_title">Пока нет групп прокси</string>
+    <string name="dashboard_groups_empty_hint">Запустите службу, и группы появятся здесь</string>
     <string name="dashboard_group_unit">групп</string>
     <string name="dashboard_profile_refresh">Обновить профиль</string>
     <string name="dashboard_updated_at">Обновлено %1$s назад</string>

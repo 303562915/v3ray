@@ -209,6 +209,8 @@
     <string name="dashboard_state_title">Status</string>
     <string name="dashboard_profile_title">Perfil</string>
     <string name="dashboard_groups_title">Grupos de política</string>
+    <string name="dashboard_groups_empty_title">Ainda não há grupos de proxy</string>
+    <string name="dashboard_groups_empty_hint">Inicie o serviço para os grupos aparecerem aqui</string>
     <string name="dashboard_group_unit">grupos</string>
     <string name="dashboard_profile_refresh">Atualizar perfil</string>
     <string name="dashboard_updated_at">Atualizado há %1$s</string>

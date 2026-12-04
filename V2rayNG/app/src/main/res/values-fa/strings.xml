@@ -213,6 +213,8 @@
     <string name="dashboard_state_title">وضعیت</string>
     <string name="dashboard_profile_title">پروفایل</string>
     <string name="dashboard_groups_title">گروه‌های سیاست</string>
+    <string name="dashboard_groups_empty_title">هنوز گروه پراکسی وجود ندارد</string>
+    <string name="dashboard_groups_empty_hint">سرویس را اجرا کنید تا گروه‌ها اینجا نمایش داده شوند</string>
     <string name="dashboard_group_unit">گروه</string>
     <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>
     <string name="dashboard_updated_at">%1$s پیش به‌روز شد</string>

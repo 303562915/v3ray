@@ -2,9 +2,11 @@ package com.v2ray.ang.ui.mobile.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -33,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
@@ -67,14 +72,38 @@ internal data class DashboardCallbacks(
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
+    /** Refreshes only the subscription behind the selected node, as FlClash's profile sync does. */
+    val onUpdateCurrentSubscription: () -> Unit,
+    /** Leaves for the nodes tab; the group card is the shortcut into it. */
+    val onOpenNodes: () -> Unit,
     val onOpenPerApp: () -> Unit,
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
 )
 
+/** FlClash prints every dashboard figure in tabular digits, so counters do not jitter. */
+internal const val TABULAR_FIGURES = "tnum"
+
 internal val CARD_SHAPE = RoundedCornerShape(DashboardMetrics.CARD_RADIUS.dp)
 internal val BLOCK_SHAPE = RoundedCornerShape(DashboardMetrics.BLOCK_RADIUS.dp)
 internal val CHIP_SHAPE = RoundedCornerShape(percent = 50)
+
+/** FlClash's mobile inner tile: 22 dp corners, height = width / 1.45. */
+private val TILE_SHAPE = RoundedCornerShape(DashboardMetrics.TILE_RADIUS.dp)
+private const val SPEED_TILE_ASPECT = 1.45f
+
+/** Sparkline scale floor, so an idle tunnel draws a flat line instead of amplifying noise. */
+private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
+
+/** FlClash stacks four 40 dp group badges with 8 dp of overlap before collapsing into "+N". */
+private const val GROUP_BADGE_SIZE = 40
+private const val GROUP_BADGE_OVERLAP = 8
+private const val GROUP_BADGE_RADIUS = 14
+private const val GROUP_BADGE_MAX = 4
+
+/** Quota and expiry limits at which FlClash turns the profile card's accent to the warning tone. */
+private const val QUOTA_WARNING_FRACTION = 0.9f
+private const val EXPIRING_SOON_DAYS = 7L
 
 /**
  * Card shell, matching FlClash's mobile card: 34 dp corners, 20 × 18 padding, content decides the
@@ -99,11 +128,12 @@ internal fun DashboardCardShell(
     )
 }
 
-/** Card title row: glyph, title, optional chips on the right. */
+/** Card title row: glyph, title, and an optional chip right after the title, as FlClash does. */
 @Composable
 private fun CardHeader(
     iconRes: Int,
     title: String,
+    inline: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,8 +150,13 @@ private fun CardHeader(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = if (inline == null) Modifier.weight(1f) else Modifier
         )
+        if (inline != null) {
+            Spacer(Modifier.width(8.dp))
+            inline()
+            Spacer(Modifier.weight(1f))
+        }
         trailing()
     }
 }
@@ -138,18 +173,36 @@ private fun InfoBlock(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
+/** Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text. */
 @Composable
-private fun Chip(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        maxLines = 1,
+private fun Chip(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    dot: Boolean = false,
+) {
+    Row(
         modifier = Modifier
             .clip(CHIP_SHAPE)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    )
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (dot) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            maxLines = 1
+        )
+    }
 }
 
 /** Big number with a small unit, the way FlClash prints "355.9 MB". */
@@ -158,7 +211,9 @@ private fun ValueWithUnit(value: String, unit: String?, modifier: Modifier = Mod
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
@@ -166,7 +221,7 @@ private fun ValueWithUnit(value: String, unit: String?, modifier: Modifier = Mod
             Spacer(Modifier.width(3.dp))
             Text(
                 text = unit,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
@@ -176,7 +231,7 @@ private fun ValueWithUnit(value: String, unit: String?, modifier: Modifier = Mod
 
 /** Two-tone usage bar with an end dot, like the quota bar in FlClash's config card. */
 @Composable
-private fun UsageBar(primaryFraction: Float, secondaryFraction: Float) {
+private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryColor: Color) {
     val first = primaryFraction.coerceIn(0f, 1f)
     val second = secondaryFraction.coerceIn(0f, 1f - first)
     Box(
@@ -191,7 +246,7 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float) {
                 Modifier
                     .fillMaxHeight()
                     .weight(first.coerceAtLeast(0.0001f))
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(primaryColor)
             )
             Box(
                 Modifier
@@ -209,12 +264,14 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float) {
     }
 }
 
+/** FlClash's 88 dp start/stop knob; it dims instead of disappearing while editing. */
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean) {
     val isDarkTheme = LocalDarkTheme.current
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(88.dp)
+            .alpha(if (enabled) 1f else 0.55f)
             .clip(CircleShape)
             .background(
                 if (isRunning) colorFabActive
@@ -232,7 +289,7 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
                 if (isRunning) R.string.acc_stop else R.string.acc_start
             ),
             tint = Color.White,
-            modifier = Modifier.size(30.dp)
+            modifier = Modifier.size(34.dp)
         )
     }
 }
@@ -250,7 +307,7 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
         isRunning -> stringResource(R.string.dashboard_status_running)
         else -> stringResource(R.string.dashboard_status_stopped)
     }
-    Chip(text = text, color = color)
+    Chip(text = text, color = color, dot = isRunning && !testing)
 }
 
 @Composable
@@ -274,14 +331,17 @@ private fun DelayLabel(delay: Long?, testing: Boolean) {
     )
 }
 
+/**
+ * A bottom-anchored line over the samples. FlClash clamps the scale to an 8 KiB/s floor so an idle
+ * tunnel draws a flat line instead of amplifying noise, and so does this.
+ */
 @Composable
-private fun SpeedSparkline(samples: List<Long>, modifier: Modifier = Modifier) {
-    val line = MaterialTheme.colorScheme.primary
-    val fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+private fun SpeedSparkline(samples: List<Long>, color: Color, modifier: Modifier = Modifier) {
+    val fill = color.copy(alpha = 0.14f)
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val points = if (samples.isEmpty()) listOf(0L, 0L) else samples
-        val peak = points.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+        val peak = (points.maxOrNull() ?: 0L).coerceAtLeast(SPARKLINE_FLOOR_BPS)
         val stepX = size.width / (points.size - 1).coerceAtLeast(1)
         val path = Path()
         val area = Path()
@@ -300,7 +360,7 @@ private fun SpeedSparkline(samples: List<Long>, modifier: Modifier = Modifier) {
         area.lineTo(size.width, size.height)
         area.close()
         drawPath(area, color = fill)
-        drawPath(path, color = line, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, color = color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
@@ -313,9 +373,9 @@ internal fun DashboardCardBody(
 ) {
     when (card) {
         DashboardCard.Status -> StatusCard(view, callbacks)
-        DashboardCard.Speed -> SpeedCard(view, callbacks)
+        DashboardCard.Speed -> SpeedCard(view)
         DashboardCard.Profile -> ProfileCard(view, callbacks)
-        DashboardCard.Groups -> GroupsCard(view)
+        DashboardCard.Groups -> GroupsCard(view, callbacks)
         DashboardCard.Memory -> MemoryCard(view)
         DashboardCard.Intranet -> IntranetCard(view)
         DashboardCard.Quick -> QuickCard(callbacks)
@@ -324,143 +384,218 @@ internal fun DashboardCardBody(
 
 @Composable
 private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardCardShell(
-        onClick = if (callbacks.interactive) callbacks.onTestCurrent else null
-    ) {
+    DashboardCardShell {
         CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_state_title),
-            trailing = { StatusChip(view.isRunning, view.testing, view.delayMillis) }
+            inline = { StatusChip(view.isRunning, view.testing, view.delayMillis) }
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
+            CountryBadge(
+                country = view.country,
+                enabled = callbacks.interactive,
+                onClick = callbacks.onTestCurrent
+            )
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = view.country?.takeIf { it.isNotBlank() }
-                            ?: stringResource(R.string.dashboard_no_country),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    DelayLabel(view.delayMillis, view.testing)
-                }
-                Spacer(Modifier.height(8.dp))
                 Text(
                     text = view.ipAddress?.takeIf { it.isNotBlank() } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontFeatureSettings = TABULAR_FIGURES
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(
-                        text = if (view.isRunning) {
-                            formatUptime(view.tick.uptimeMillis)
-                        } else {
-                            stringResource(R.string.dashboard_status_stopped)
-                        }
-                    )
-                    if (view.profileName.isNotEmpty()) {
-                        Chip(text = view.profileName)
-                    }
-                }
+                Spacer(Modifier.height(4.dp))
+                DelayLabel(view.delayMillis, view.testing)
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             ConnectKnob(
                 isRunning = view.isRunning,
                 onToggle = callbacks.onToggle,
                 enabled = callbacks.interactive
             )
         }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            MetricCell(
+                label = stringResource(R.string.dashboard_uptime),
+                value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else "—",
+                modifier = Modifier.weight(1f)
+            )
+            MetricCell(
+                label = stringResource(R.string.dashboard_current_node),
+                value = view.profileName.ifBlank { "—" },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/** FlClash's exit badge: a 48 dp tile carrying the two-letter region code, tap re-probes the IP. */
+@Composable
+private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit) {
+    val code = country?.trim()?.uppercase(Locale.ROOT)?.take(2)?.takeIf { it.length == 2 }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (code != null) {
+            Text(
+                text = code,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.5.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_explore_24dp),
+                contentDescription = stringResource(R.string.dashboard_refresh),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/** Small label-over-value pair; FlClash puts run time and the exit details side by side. */
+@Composable
+private fun MetricCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
-private fun SpeedCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+private fun SpeedCard(view: DashboardViewState) {
     DashboardCardShell {
         CardHeader(
             iconRes = R.drawable.ic_promotion_24dp,
-            title = stringResource(R.string.dashboard_speed_title),
-            trailing = { if (callbacks.interactive) DelayLabel(view.delayMillis, view.testing) }
+            title = stringResource(R.string.dashboard_speed_title)
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SpeedBlock(
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SpeedTile(
                 labelRes = R.string.dashboard_upload,
                 arrow = "↑",
                 rate = view.tick.upBps,
                 total = view.tick.totalUp,
+                samples = view.tick.upHistory,
+                accent = colorFabActive,
                 modifier = Modifier.weight(1f)
             )
-            SpeedBlock(
+            SpeedTile(
                 labelRes = R.string.dashboard_download,
                 arrow = "↓",
                 rate = view.tick.downBps,
                 total = view.tick.totalDown,
+                samples = view.tick.speedHistory,
+                accent = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(Modifier.height(10.dp))
-        SpeedSparkline(
-            samples = view.tick.speedHistory,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-        )
     }
 }
 
+/** FlClash keeps each direction in its own 1.45-ratio tile with its own line behind the figure. */
 @Composable
-private fun SpeedBlock(
+private fun SpeedTile(
     labelRes: Int,
     arrow: String,
     rate: Long,
     total: Long,
+    samples: List<Long>,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    InfoBlock(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = arrow,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    BoxWithConstraints(modifier = modifier) {
+        val tileHeight = (maxWidth / SPEED_TILE_ASPECT).coerceAtLeast(96.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(tileHeight)
+                .clip(TILE_SHAPE)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        ) {
+            SpeedSparkline(
+                samples = samples,
+                color = accent,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(tileHeight * 0.62f)
             )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = stringResource(labelRes),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = arrow,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = formatRateValue(rate),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFeatureSettings = TABULAR_FIGURES
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        text = formatRateUnit(rate),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.dashboard_total_traffic, formatBytes(total)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = formatRateValue(rate),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-            Spacer(Modifier.width(2.dp))
-            Text(
-                text = formatRateUnit(rate),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = stringResource(R.string.dashboard_total_traffic, formatBytes(total)),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
     }
 }
 
@@ -472,6 +607,11 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
     } else {
         0f
     }
+    val remaining = remainingDays(view.usageExpireSeconds)
+    // FlClash turns the quota bar and the expiry line to the warning tone near either limit.
+    val warning = (hasQuota && usedFraction >= QUOTA_WARNING_FRACTION) ||
+        (view.usageExpireSeconds > 0L && remaining <= EXPIRING_SOON_DAYS)
+    val accentColor = if (warning) MaterialTheme.colorScheme.error else colorFabActive
     DashboardCardShell {
         CardHeader(
             iconRes = R.drawable.ic_description_24dp,
@@ -484,7 +624,7 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .size(20.dp)
-                            .clickable(onClick = callbacks.onUpdateSubscriptions)
+                            .clickable(onClick = callbacks.onUpdateCurrentSubscription)
                     )
                 }
             }
@@ -494,7 +634,7 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
             text = view.subscriptionName.ifEmpty { view.profileName.ifEmpty {
                 stringResource(R.string.dashboard_no_profile)
             } },
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -517,12 +657,9 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
             )
             if (view.usageExpireSeconds > 0L) {
                 Text(
-                    text = stringResource(
-                        R.string.dashboard_remaining_days,
-                        remainingDays(view.usageExpireSeconds)
-                    ),
+                    text = stringResource(R.string.dashboard_remaining_days, remaining),
                     style = MaterialTheme.typography.bodySmall,
-                    color = colorFabActive,
+                    color = accentColor,
                     maxLines = 1
                 )
             }
@@ -532,7 +669,10 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = "${(usedFraction * 100).toInt()}%",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = TABULAR_FIGURES
+                    ),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.width(6.dp))
@@ -545,48 +685,124 @@ private fun ProfileCard(view: DashboardViewState, callbacks: DashboardCallbacks)
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "${formatBytes(view.usageUsed)} / ${formatBytes(view.usageTotal)}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = TABULAR_FIGURES
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.height(8.dp))
-            UsageBar(primaryFraction = usedFraction, secondaryFraction = 0f)
+            UsageBar(
+                primaryFraction = usedFraction,
+                secondaryFraction = 0f,
+                primaryColor = if (warning) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
 
 @Composable
-private fun GroupsCard(view: DashboardViewState) {
-    DashboardCardShell {
+private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    val hasGroups = view.groupNames.isNotEmpty()
+    val canOpen = hasGroups && callbacks.interactive
+    DashboardCardShell(onClick = if (canOpen) callbacks.onOpenNodes else null) {
         CardHeader(
             iconRes = R.drawable.ic_folder_shared_24dp,
-            title = stringResource(R.string.dashboard_groups_title)
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = view.groupNames.size.toString(),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.dashboard_group_unit),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 3.dp, bottom = 4.dp)
-            )
-        }
-        if (view.groupNames.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                view.groupNames.take(4).forEach { name ->
-                    Chip(text = name.take(1))
-                }
-                if (view.groupNames.size > 4) {
-                    Chip(text = "+${view.groupNames.size - 4}")
+            title = stringResource(R.string.dashboard_groups_title),
+            trailing = {
+                if (hasGroups) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_expand_more_24dp),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(-90f)
+                    )
                 }
             }
+        )
+        Spacer(Modifier.height(12.dp))
+        if (hasGroups) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = view.groupNames.size.toString(),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontFeatureSettings = TABULAR_FIGURES
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.dashboard_group_unit),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    )
+                }
+                GroupBadgeStack(view.groupNames)
+            }
+        } else {
+            // FlClash separates "the core is not running" from "there really are no groups".
+            Text(
+                text = stringResource(R.string.dashboard_groups_empty_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.dashboard_groups_empty_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+    }
+}
+
+/** Overlapping group badges; the first glyph of each group name stands in for a group icon. */
+@Composable
+private fun GroupBadgeStack(names: List<String>) {
+    val shown = names.take(GROUP_BADGE_MAX)
+    val rest = names.size - shown.size
+    Row(
+        horizontalArrangement = Arrangement.spacedBy((-GROUP_BADGE_OVERLAP).dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        shown.forEach { name ->
+            BadgeTile(text = name.trim().firstOrNull()?.toString().orEmpty())
+        }
+        if (rest > 0) {
+            BadgeTile(text = "+$rest")
+        }
+    }
+}
+
+@Composable
+private fun BadgeTile(text: String) {
+    Box(
+        modifier = Modifier
+            .size(GROUP_BADGE_SIZE.dp)
+            .clip(RoundedCornerShape(GROUP_BADGE_RADIUS.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(
+                width = 2.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(GROUP_BADGE_RADIUS.dp)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 
@@ -613,7 +829,11 @@ private fun MemoryCard(view: DashboardViewState) {
         Spacer(Modifier.height(12.dp))
         ValueWithUnit(value = formatBytesValue(app), unit = formatBytesUnit(app))
         Spacer(Modifier.height(10.dp))
-        UsageBar(primaryFraction = primary, secondaryFraction = secondary)
+        UsageBar(
+            primaryFraction = primary,
+            secondaryFraction = secondary,
+            primaryColor = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LegendDot(MaterialTheme.colorScheme.primary, stringResource(R.string.dashboard_memory_app, formatBytes(app)))
@@ -655,7 +875,9 @@ private fun IntranetCard(view: DashboardViewState) {
         Spacer(Modifier.height(10.dp))
         Text(
             text = view.tick.intranetIp ?: "—",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
