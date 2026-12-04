@@ -462,7 +462,6 @@ fun MainScreen(
 
             if (currentTab == MainTab.Nodes) {
                 MainBottomBar(
-                    displayText = displayText,
                     isRunning = isRunning,
                     isDarkTheme = isDarkTheme,
                     onAction = onAction,
