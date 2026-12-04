@@ -434,3 +434,96 @@ jobs:
           user_name: 'github-actions[bot]'
           user_email: '41898282+github-actions[bot]@users.noreply.github.com'
           commit_message: 'update manifest ${{ env.VERSION_NAME }} (${{ env.VERSION_CODE }})'
+
+      # DingTalk notice, last step of the run: it must come after the image bed sync and the
+      # gh-pages deploy, otherwise the links in the message still point at the previous build
+      # (unicanta hit exactly that when the notice lived in the release workflow).
+      #
+      # The bot drops any message whose body lacks its keyword `rr` (HTTP 200 with errcode
+      # 310000), so the keyword stays in the body and errcode is checked: a misconfigured
+      # webhook or keyword fails here instead of failing silently.
+      #
+      # Skipped when the secret is absent, and for tag builds without signing secrets (no
+      # release was produced, so there is nothing to announce).
+      - name: Notify DingTalk
+        if: ${{ success() && env.DINGTALK_WEBHOOK != '' && (!startsWith(github.ref, 'refs/tags/v') || env.KEYSTORE_BASE64 != '') }}
+        env:
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          MIRROR_OK: ${{ steps.mirror.outputs.ok }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, os, subprocess
+
+          stable = os.environ["GITHUB_REF"].startswith("refs/tags/v")
+          tag = os.environ["GITHUB_REF_NAME"]
+          owner, repo_slug = os.environ["GITHUB_REPOSITORY"].split("/", 1)
+          version = os.environ["VERSION_NAME"]
+          code = os.environ["VERSION_CODE"]
+          build = os.environ["GITHUB_RUN_NUMBER"]
+          sha = os.environ["GITHUB_SHA"][:8]
+          subject = subprocess.run(
+              ["git", "log", "-1", "--pretty=%s"], capture_output=True, text=True
+          ).stdout.strip()
+          stamp = datetime.datetime.now(
+              datetime.timezone(datetime.timedelta(hours=8))
+          ).strftime("%Y-%m-%d %H:%M")
+          base = os.environ["IMAGEBED_BASE"].rstrip("/")
+          root = os.environ["IMAGEBED_ROOT"].strip("/")
+          # `ok` is empty when the mirror step was skipped (no token), which is not a success.
+          mirror_ok = os.environ.get("MIRROR_OK", "") == "true"
+
+          files = json.load(open(os.path.join("out", "update.json"), encoding="utf-8"))["files"]
+          order = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86", "universal"]
+          abis = [a for a in order if a in files] + [a for a in sorted(files) if a not in order]
+
+          # Stable builds never reach the image bed (that mirror is dev-only), so their links
+          # come from the release assets.
+          download_tag = tag if stable else "dev"
+          gh_base = "https://github.com/%s/releases/download/%s" % (os.environ["GITHUB_REPOSITORY"], download_tag)
+          use_bed = (not stable) and mirror_ok
+          link_base = "%s/file/%s" % (base, root) if use_bed else gh_base
+
+          apk_lines = "\n".join(
+              "- %s：[%s](%s/%s)" % (abi, files[abi], link_base, files[abi]) for abi in abis
+          )
+          page = "https://%s.github.io/%s/" % (owner, repo_slug)
+          release = "https://github.com/%s/releases/tag/%s" % (os.environ["GITHUB_REPOSITORY"], download_tag)
+
+          if stable:
+              title = "v3ray 正式版已发布"
+              channel = "稳定版（%s）" % tag
+              source = "GitHub release"
+          else:
+              title = "v3ray 开发版已发布"
+              channel = "开发版（dev）"
+              source = "图床，已回读校验 sha256" if mirror_ok else "GitHub release（图床未同步，客户端会自动回退）"
+
+          text = "\n".join([
+              "### " + title,
+              "",
+              "- 时间：" + stamp,
+              "- 通道：" + channel,
+              "- 版本 %s · versionCode %s · build %s · 提交 %s" % (version, code, build, sha),
+              "- 本次改动：" + (subject or "（无提交说明）"),
+              "",
+              "APK 直链（%s）：" % source,
+              apk_lines,
+              "",
+              "- 下载页：" + page,
+              "- 发布页：" + release,
+              "",
+              "rr",
+          ])
+          with open("dingtalk.json", "w", encoding="utf-8") as fh:
+              json.dump(
+                  {"msgtype": "markdown", "markdown": {"title": title, "text": text}},
+                  fh,
+                  ensure_ascii=False,
+              )
+          print(text)
+          PY
+          answer=$(curl -sS --fail-with-body -X POST "$DINGTALK_WEBHOOK" \
+            -H 'Content-Type: application/json' --data-binary @dingtalk.json)
+          echo "$answer"
+          echo "$answer" | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("errcode") == 0 else 1)'
