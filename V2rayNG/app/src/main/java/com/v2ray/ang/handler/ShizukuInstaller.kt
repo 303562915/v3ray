@@ -152,6 +152,16 @@ object ShizukuInstaller {
     @Volatile
     private var bindGaveUp = false
 
+    /**
+     * Whether a bind ever succeeded in this process.
+     *
+     * `unbindUserService` throws `IllegalArgumentException: conn or args is null` when Shizuku
+     * has no such binding, which is every case where the previous round never connected — a
+     * warning on the log for something that is simply not there to drop.
+     */
+    @Volatile
+    private var boundOnce = false
+
     @Volatile
     private var userServiceArgs: Shizuku.UserServiceArgs? = null
 
@@ -674,8 +684,16 @@ object ShizukuInstaller {
             exec(context, arrayOf(SHELL, "-c", script))
         }
         if (raw == null) {
-            LogUtil.w(AppConfig.TAG, "Shizuku 用户服务 ${timeoutMs / 1000} 秒内没有回复")
-            return CommandResult(124, "Shizuku ${timeoutMs / 1000} 秒内没有回复")
+            // A failed bind and a slow call both land here. They are reported separately:
+            // calling a bind failure "180 秒超时" sent a real-device investigation in exactly
+            // the wrong direction.
+            val why = if (bindGaveUp) {
+                "Shizuku 用户服务没连上（绑定失败）"
+            } else {
+                "Shizuku ${timeoutMs / 1000} 秒内没有回复"
+            }
+            LogUtil.w(AppConfig.TAG, why)
+            return CommandResult(124, why)
         }
         val firstLine = raw.lineSequence().firstOrNull().orEmpty()
         val exitCode = firstLine.removePrefix("exit:").trim().toIntOrNull() ?: 1
@@ -716,9 +734,13 @@ object ShizukuInstaller {
             for (round in 0 until BIND_ROUNDS) {
                 if (round > 0) {
                     // Drop the previous attempt before retrying: Shizuku will not answer a second
-                    // connection for a user service it still believes is bound.
-                    runCatching { Shizuku.unbindUserService(args, connection, true) }
-                        .onFailure { LogUtil.w(AppConfig.TAG, "Could not drop the user service: $it") }
+                    // connection for a user service it still believes is bound. Only when one
+                    // actually connected — otherwise there is nothing to drop and Shizuku
+                    // answers with an argument error instead.
+                    if (boundOnce) {
+                        runCatching { Shizuku.unbindUserService(args, connection, true) }
+                            .onFailure { LogUtil.w(AppConfig.TAG, "Could not drop the user service: $it") }
+                    }
                     delay(BIND_RETRY_DELAY_MS)
                     if (!isAvailable()) return@withLock null
                 }
@@ -735,6 +757,7 @@ object ShizukuInstaller {
                         val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }
                         if (bound != null) {
                             binder = bound
+                            boundOnce = true
                             return@withLock bound
                         }
                         LogUtil.w(
