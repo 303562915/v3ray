@@ -193,6 +193,8 @@
     <string name="settings_group_connection">Bağlantı</string>
     <string name="settings_group_core">Nüvə</string>
     <string name="settings_group_appearance">Görünüş</string>
+    <string name="settings_group_theme">Mövzu</string>
+    <string name="settings_group_other">Digər</string>
     <string name="menu_home">Ana səhifə</string>
     <string name="dashboard_current_node">Cari düyün</string>
     <string name="dashboard_no_profile">Düyün seçilməyib</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">Sistem nüvəni sonlandırdıqdan sonra bərpa et</string>
     <string name="summary_kernel_auto_restore">Söndürsəniz, Android fon təmizliyində nüvəni geri qaldırmaz.</string>
     <string name="title_advanced_settings">Qabaqcıl parametrlər</string>
+    <string name="title_kernel_control">Nüvə açarı</string>
+    <string name="title_route_rules">Marşrut qaydaları</string>
+    <string name="title_policy_group">Avtomatik seçim</string>
+    <string name="title_tuning">Bağlantı tənzimi</string>
     <string name="title_advanced">Ətraflı Tənzimləmələr</string>
     <string name="title_core_settings">Nüvə Tənzimləmələri</string>
     <string name="title_vpn_settings">VPN Tənzimləmələri</string>

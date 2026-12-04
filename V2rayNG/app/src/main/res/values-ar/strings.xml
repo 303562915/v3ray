@@ -193,6 +193,8 @@
     <string name="settings_group_connection">الاتصال</string>
     <string name="settings_group_core">النواة</string>
     <string name="settings_group_appearance">المظهر</string>
+    <string name="settings_group_theme">المظهر</string>
+    <string name="settings_group_other">أخرى</string>
     <string name="menu_home">الرئيسية</string>
     <string name="dashboard_current_node">العقدة الحالية</string>
     <string name="dashboard_no_profile">لم يتم اختيار عقدة</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">استعادة النواة بعد إنهائها من النظام</string>
     <string name="summary_kernel_auto_restore">أوقفه لمنع أندرويد من إعادة تشغيل النواة عند تنظيف الخلفية.</string>
     <string name="title_advanced_settings">إعدادات متقدمة</string>
+    <string name="title_kernel_control">مفتاح النواة</string>
+    <string name="title_route_rules">قواعد التوجيه</string>
+    <string name="title_policy_group">اختيار تلقائي</string>
+    <string name="title_tuning">ضبط الاتصال</string>
     <string name="title_advanced">إعدادات متقدمة</string>
     <string name="title_core_settings">إعدادات النواة</string>
     <string name="title_vpn_settings">إعدادات VPN</string>

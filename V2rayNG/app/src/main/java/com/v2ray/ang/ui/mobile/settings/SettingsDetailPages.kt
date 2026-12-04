@@ -1313,13 +1313,53 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
  * short.
  */
 @Composable
-fun AdvancedSettingsPage(
-    viewModel: SettingsViewModel,
-    systemVpnSettingsAvailable: Boolean,
-    onSystemVpnSettingsClicked: () -> Unit
-) {
+/**
+ * Advanced is an index: every row opens one page instead of stacking all of them here.
+ */
+@Composable
+fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
+    SettingsGroupCard {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_qu_switch_24dp),
+            title = stringResource(R.string.title_kernel_control),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Kernel) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_routing_24dp),
+            title = stringResource(R.string.title_route_rules),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Route) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_flash_on_24dp),
+            title = stringResource(R.string.title_policy_group),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.PolicyGroup) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_edit_24dp),
+            title = stringResource(R.string.title_tuning),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Tuning) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_search_24dp),
+            title = stringResource(R.string.settings_node_filter),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.NodeFilter) }
+        )
+    }
+}
+
+/** Core start/stop, the restore policy, and what happens to this window once it connects. */
+@Composable
+fun KernelSettingsPage(viewModel: SettingsViewModel) {
     val context = LocalContext.current
-    var rareExpanded by rememberSaveable { mutableStateOf(false) }
     SettingsGroupCard {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_qu_switch_24dp),
@@ -1336,7 +1376,6 @@ fun AdvancedSettingsPage(
             onCheckedChange = { kernelAutoRestore = it },
             divider = true,
         )
-
         var releaseUiMode by remember {
             mutableStateOf(
                 MmkvManager.decodeSettingsString(
@@ -1371,11 +1410,16 @@ fun AdvancedSettingsPage(
             onClick = { viewModel.openBatteryOptimizationSettings(context) }
         )
     }
+}
 
-    SettingsGroupCard(title = stringResource(R.string.routing_settings_title)) {
+/** Split tunnelling rules and the bundled asset lists they can reference. */
+@Composable
+fun RouteSettingsPage() {
+    val context = LocalContext.current
+    SettingsGroupCard {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_routing_24dp),
-            title = stringResource(R.string.routing_settings_title),
+            title = stringResource(R.string.title_route_rules),
             showChevron = true,
             onClick = { context.startActivity(Intent(context, RoutingSettingActivity::class.java)) },
             divider = true,
@@ -1387,34 +1431,26 @@ fun AdvancedSettingsPage(
             onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
         )
     }
+}
 
-    // 策略组的「多久探测一轮、怎么选节点」直接摆在页面上：自动切换全靠它，埋进折叠区等于没有。
-    PolicyGroupDetectionPage(viewModel = viewModel)
-
-    // MUX、分片和高级内核：调一次就不碰的东西收在一次展开里，上面只留真正会改的那几项。
-    SettingsMenuItem(
-        icon = painterResource(R.drawable.ic_expand_more_24dp),
-        title = stringResource(R.string.title_rare_settings),
-        onClick = { rareExpanded = !rareExpanded }
+/** Everything that only ever gets tuned once: reuse, splitting and the diagnostic knobs. */
+@Composable
+fun TuningSettingsPage(
+    systemVpnSettingsAvailable: Boolean,
+    onSystemVpnSettingsClicked: () -> Unit
+) {
+    MuxSettingsPage()
+    FragmentSettingsPage()
+    AdvancedCoreSettingsPage(
+        systemVpnSettingsAvailable = systemVpnSettingsAvailable,
+        onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
     )
-    AnimatedVisibility(
-        visible = rareExpanded,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut()
-    ) {
-        Column {
-            MuxSettingsPage()
+}
 
-            FragmentSettingsPage()
-
-            AdvancedCoreSettingsPage(
-                systemVpnSettingsAvailable = systemVpnSettingsAvailable,
-                onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
-            )
-        }
-    }
-
-    // 节点过滤留在页尾、不塞进上面折叠的「不常用设置」：伪节点默认就被剔除，开关状态得一眼可见。
+/** The filter that keeps advertisement and expired nodes out of the list. */
+@Composable
+fun NodeFilterSettingsPage() {
+    val context = LocalContext.current
     SettingsGroupCard(title = stringResource(R.string.settings_node_filter)) {
         var nodeFilterEnabled by rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
         var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }

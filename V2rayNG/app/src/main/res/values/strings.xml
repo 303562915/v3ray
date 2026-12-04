@@ -193,6 +193,8 @@
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_core">Core</string>
     <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_theme">Theme</string>
+    <string name="settings_group_other">Other</string>
     <string name="menu_home">Home</string>
     <string name="dashboard_current_node">Current node</string>
     <string name="dashboard_no_profile">No node selected</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">Restore the core after the system kills it</string>
     <string name="summary_kernel_auto_restore">Turn off to stop Android from bringing the core back when it clears background apps.</string>
     <string name="title_advanced_settings">Advanced settings</string>
+    <string name="title_kernel_control">Core switch</string>
+    <string name="title_route_rules">Split rules</string>
+    <string name="title_policy_group">Auto select</string>
+    <string name="title_tuning">Connection tuning</string>
     <string name="title_advanced">Advanced Settings</string>
     <string name="title_core_settings">Core Settings</string>
     <string name="title_vpn_settings">VPN Settings</string>

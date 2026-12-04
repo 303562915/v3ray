@@ -193,6 +193,8 @@
     <string name="settings_group_connection">اتصال</string>
     <string name="settings_group_core">هسته</string>
     <string name="settings_group_appearance">ظاهر</string>
+    <string name="settings_group_theme">پوسته</string>
+    <string name="settings_group_other">دیگر</string>
     <string name="menu_home">خانه</string>
     <string name="dashboard_current_node">گره فعلی</string>
     <string name="dashboard_no_profile">گره‌ای انتخاب نشده</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">بازیابی هسته پس از پایان توسط سیستم</string>
     <string name="summary_kernel_auto_restore">با خاموش کردن، اندروید هسته را پس از پاک‌سازی پس‌زمینه بالا نمی‌آورد.</string>
     <string name="title_advanced_settings">تنظیمات پیشرفته</string>
+    <string name="title_kernel_control">کلید هسته</string>
+    <string name="title_route_rules">قواعد مسیر</string>
+    <string name="title_policy_group">انتخاب خودکار</string>
+    <string name="title_tuning">تنظیم اتصال</string>
     <string name="title_advanced">تنظیمات پیشرفته</string>
     <string name="title_core_settings">تنظیمات هسته</string>
     <string name="title_vpn_settings">تنظیمات VPN</string>

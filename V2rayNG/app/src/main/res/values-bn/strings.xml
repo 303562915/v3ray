@@ -193,6 +193,8 @@
     <string name="settings_group_connection">সংযোগ</string>
     <string name="settings_group_core">কোর</string>
     <string name="settings_group_appearance">চেহারা</string>
+    <string name="settings_group_theme">থিম</string>
+    <string name="settings_group_other">অন্যান্য</string>
     <string name="menu_home">হোম</string>
     <string name="dashboard_current_node">বর্তমান নোড</string>
     <string name="dashboard_no_profile">কোনো নোড নির্বাচিত নয়</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">সিস্টেম কোর বন্ধ করলে পুনরুদ্ধার করুন</string>
     <string name="summary_kernel_auto_restore">বন্ধ করলে ব্যাকগ্রাউন্ড পরিষ্কারের সময় অ্যান্ড্রয়েড কোর ফিরিয়ে আনে না।</string>
     <string name="title_advanced_settings">উন্নত সেটিংস</string>
+    <string name="title_kernel_control">কোর সুইচ</string>
+    <string name="title_route_rules">রাউটিং নিয়ম</string>
+    <string name="title_policy_group">স্বয়ংক্রিয় নির্বাচন</string>
+    <string name="title_tuning">সংযোগ টিউনিং</string>
     <string name="title_advanced">এডভান্সড সেটিংস</string>
     <string name="title_core_settings">কোর সেটিংস</string>
     <string name="title_vpn_settings">VPN সেটিংস</string>

@@ -193,6 +193,8 @@
     <string name="settings_group_connection">连接</string>
     <string name="settings_group_core">内核</string>
     <string name="settings_group_appearance">外观</string>
+    <string name="settings_group_theme">主题</string>
+    <string name="settings_group_other">其他</string>
     <string name="menu_home">首页</string>
     <string name="dashboard_current_node">当前节点</string>
     <string name="dashboard_no_profile">未选择节点</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">被系统结束后自动恢复内核</string>
     <string name="summary_kernel_auto_restore">关闭后不再自动拉起内核</string>
     <string name="title_advanced_settings">高级设置</string>
+    <string name="title_kernel_control">内核开关</string>
+    <string name="title_route_rules">分流规则</string>
+    <string name="title_policy_group">自动选节点</string>
+    <string name="title_tuning">连接调优</string>
     <string name="title_advanced">进阶设置</string>
     <string name="title_core_settings">核心设置</string>
     <string name="title_vpn_settings">VPN 设置</string>
@@ -394,7 +400,7 @@
     <string name="title_mode">模式</string>
     <string name="title_mode_help">点此查看更多帮助</string>
     <string name="title_language">语言</string>
-    <string name="title_ui_settings">用户界面设置</string>
+    <string name="title_ui_settings">主题设置</string>
     <string name="title_pref_ui_mode_night">深色模式</string>
     <string name="title_pref_dynamic_color">开启莫奈取色</string>
     <string name="summary_pref_dynamic_color">Android 12+ 取色</string>

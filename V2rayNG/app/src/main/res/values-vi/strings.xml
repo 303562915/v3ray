@@ -193,6 +193,8 @@
     <string name="settings_group_connection">Kết nối</string>
     <string name="settings_group_core">Lõi</string>
     <string name="settings_group_appearance">Giao diện</string>
+    <string name="settings_group_theme">Giao diện</string>
+    <string name="settings_group_other">Khác</string>
     <string name="menu_home">Trang chủ</string>
     <string name="dashboard_current_node">Nút hiện tại</string>
     <string name="dashboard_no_profile">Chưa chọn nút</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">Tự khôi phục nhân sau khi bị hệ thống kết thúc</string>
     <string name="summary_kernel_auto_restore">Tắt để Android không tự bật lại nhân khi dọn ứng dụng nền.</string>
     <string name="title_advanced_settings">Cài đặt nâng cao</string>
+    <string name="title_kernel_control">Công tắc nhân</string>
+    <string name="title_route_rules">Quy tắc phân luồng</string>
+    <string name="title_policy_group">Tự chọn nút</string>
+    <string name="title_tuning">Tinh chỉnh kết nối</string>
     <string name="title_advanced">Cài đặt nâng cao</string>
     <string name="title_core_settings">Cài đặt lõi</string>
     <string name="title_vpn_settings">Cài đặt VPN</string>

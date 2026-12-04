@@ -193,6 +193,8 @@
     <string name="settings_group_connection">連線</string>
     <string name="settings_group_core">核心</string>
     <string name="settings_group_appearance">外觀</string>
+    <string name="settings_group_theme">主題</string>
+    <string name="settings_group_other">其他</string>
     <string name="menu_home">首頁</string>
     <string name="dashboard_current_node">目前節點</string>
     <string name="dashboard_no_profile">未選擇節點</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">被系統結束後自動恢復核心</string>
     <string name="summary_kernel_auto_restore">關閉後不再自動拉起核心</string>
     <string name="title_advanced_settings">進階設定</string>
+    <string name="title_kernel_control">核心開關</string>
+    <string name="title_route_rules">分流規則</string>
+    <string name="title_policy_group">自動選節點</string>
+    <string name="title_tuning">連線調校</string>
     <string name="title_advanced">進階</string>
     <string name="title_core_settings">核心設定</string>
     <string name="title_vpn_settings">VPN 設定</string>
@@ -394,7 +400,7 @@
     <string name="title_mode">模式</string>
     <string name="title_mode_help">輕觸以檢視說明</string>
     <string name="title_language">語言</string>
-    <string name="title_ui_settings">介面顯示設定</string>
+    <string name="title_ui_settings">主題設定</string>
     <string name="title_pref_ui_mode_night">深色模式</string>
     <string name="title_pref_dynamic_color">開啟莫奈取色</string>
     <string name="summary_pref_dynamic_color">Android 12+ 取色</string>

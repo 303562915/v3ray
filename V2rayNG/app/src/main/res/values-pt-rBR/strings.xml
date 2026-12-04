@@ -189,6 +189,8 @@
     <string name="settings_group_connection">Conexão</string>
     <string name="settings_group_core">Núcleo</string>
     <string name="settings_group_appearance">Aparência</string>
+    <string name="settings_group_theme">Tema</string>
+    <string name="settings_group_other">Outros</string>
     <string name="menu_home">Início</string>
     <string name="dashboard_current_node">Nó atual</string>
     <string name="dashboard_no_profile">Nenhum nó selecionado</string>
@@ -249,6 +251,10 @@
     <string name="title_kernel_auto_restore">Restaurar o núcleo após o sistema encerrá-lo</string>
     <string name="summary_kernel_auto_restore">Desligue para o Android não reativar o núcleo ao limpar segundo plano.</string>
     <string name="title_advanced_settings">Configurações avançadas</string>
+    <string name="title_kernel_control">Interruptor do núcleo</string>
+    <string name="title_route_rules">Regras de rota</string>
+    <string name="title_policy_group">Seleção automática</string>
+    <string name="title_tuning">Ajuste de conexão</string>
     <string name="title_advanced">Configurações avançadas</string>
     <string name="title_core_settings">Configurações do núcleo</string>
     <string name="title_vpn_settings">Configurações de VPN</string>

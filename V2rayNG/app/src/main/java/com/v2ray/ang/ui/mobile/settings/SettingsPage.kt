@@ -72,6 +72,11 @@ enum class SettingsPage(
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
     Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
     Advanced(R.string.title_advanced_settings, R.drawable.ic_edit_24dp),
+    Kernel(R.string.title_kernel_control, R.drawable.ic_qu_switch_24dp),
+    Route(R.string.title_route_rules, R.drawable.ic_routing_24dp),
+    PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
+    Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
+    NodeFilter(R.string.settings_node_filter, R.drawable.ic_search_24dp),
 }
 
 /**
@@ -129,6 +134,7 @@ fun SettingsScreen(
                 systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                 onModeHelpClicked = onModeHelpClicked,
                 onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
+                onPageSelected = { pageIndex = it.ordinal },
                 onBack = { pageIndex = NO_PAGE }
             )
         }
@@ -154,6 +160,7 @@ private fun SettingsSectionScreen(
     systemVpnSettingsAvailable: Boolean,
     onModeHelpClicked: () -> Unit,
     onSystemVpnSettingsClicked: () -> Unit,
+    onPageSelected: (SettingsPage) -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(
@@ -186,11 +193,16 @@ private fun SettingsSectionScreen(
 
                 SettingsPage.Core -> CoreSettingsPage()
                 SettingsPage.Appearance -> AppearanceSettingsPage()
-                SettingsPage.Advanced -> AdvancedSettingsPage(
-                    viewModel = viewModel,
+                SettingsPage.Advanced -> AdvancedSettingsPage(onPageSelected = onPageSelected)
+                SettingsPage.Kernel -> KernelSettingsPage(viewModel = viewModel)
+                SettingsPage.Route -> RouteSettingsPage()
+                SettingsPage.PolicyGroup -> PolicyGroupDetectionPage(viewModel = viewModel)
+                SettingsPage.Tuning -> TuningSettingsPage(
                     systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                     onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
                 )
+
+                SettingsPage.NodeFilter -> NodeFilterSettingsPage()
             }
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
@@ -257,20 +269,20 @@ private fun SettingsHomeScreen(
                 )
             }
 
-            SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
+            SettingsGroupCard(title = stringResource(R.string.settings_group_theme)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_settings_24dp),
+                    title = stringResource(R.string.title_ui_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Appearance) }
+                )
+            }
+
+            SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_logcat_24dp),
                     title = stringResource(R.string.title_logcat),
                     onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_about_24dp),
-                    title = stringResource(R.string.title_about),
-                    onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
-                )
-                    title = stringResource(R.string.update_check_for_update),
-                    onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
                     divider = true,
                 )
                 SettingsMenuItem(

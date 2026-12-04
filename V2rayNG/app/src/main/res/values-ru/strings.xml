@@ -193,6 +193,8 @@
     <string name="settings_group_connection">Подключение</string>
     <string name="settings_group_core">Ядро</string>
     <string name="settings_group_appearance">Внешний вид</string>
+    <string name="settings_group_theme">Тема</string>
+    <string name="settings_group_other">Прочее</string>
     <string name="menu_home">Главная</string>
     <string name="dashboard_current_node">Текущий узел</string>
     <string name="dashboard_no_profile">Узел не выбран</string>
@@ -253,6 +255,10 @@
     <string name="title_kernel_auto_restore">Восстанавливать ядро после завершения системой</string>
     <string name="summary_kernel_auto_restore">Выключите, чтобы Android не поднимал ядро при очистке фона.</string>
     <string name="title_advanced_settings">Дополнительные настройки</string>
+    <string name="title_kernel_control">Ядро вкл/выкл</string>
+    <string name="title_route_rules">Правила маршрутов</string>
+    <string name="title_policy_group">Автовыбор</string>
+    <string name="title_tuning">Настройка соединения</string>
     <string name="title_advanced">Расширенные настройки</string>
     <string name="title_core_settings">Настройки ядра</string>
     <string name="title_vpn_settings">Настройки VPN</string>

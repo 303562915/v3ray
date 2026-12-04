@@ -28,12 +28,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
+import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.vm.AboutViewModel
 
@@ -65,6 +68,7 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     var showOssDialog by remember { mutableStateOf(false) }
+    val silentInstall = MmkvManager.rememberMmkvBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -81,6 +85,18 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_check_update_24dp),
+                title = stringResource(R.string.update_check_for_update),
+                onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
+                divider = true,
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_backup_24dp),
+                title = stringResource(R.string.title_configuration_backup_restore),
+                onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) },
+                divider = true,
+            )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.title_source_code),
@@ -115,6 +131,12 @@ fun AboutScreen(
                 icon = painterResource(R.drawable.ic_privacy_24dp),
                 title = stringResource(R.string.title_privacy_policy),
                 onClick = { viewModel.openPrivacyPolicyUrl(context) }
+            )
+            SettingsSwitchItem(
+                title = stringResource(R.string.title_pref_shizuku_install),
+                summary = stringResource(R.string.summary_pref_shizuku_install),
+                checked = silentInstall.value,
+                onCheckedChange = { silentInstall.value = it }
             )
             VersionInfoBlock(
                 versionText = viewModel.versionText,
