@@ -3,16 +3,19 @@ package com.v2ray.ang.vm
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.lifecycle.viewModelScope
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
+import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.util.HttpUtil
+import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class SubscriptionsViewModel(application: Application) : BaseViewModel(application) {
     private var qrCodeJob: Job? = null
@@ -36,6 +40,16 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
 
     private val _subsFlow = MutableStateFlow(subscriptions.toList())
     val subsFlow: StateFlow<List<SubscriptionCache>> = _subsFlow.asStateFlow()
+
+    private val _usageOutcomes = MutableStateFlow<Map<String, UsageOutcome>>(emptyMap())
+
+    /**
+     * Result of the last account-header read per subscription id.
+     *
+     * A card with no numbers has to say which kind of nothing it is: still reading, a panel that
+     * sends no account headers, or a request that failed. Without that the list looks unchanged.
+     */
+    val usageOutcomes: StateFlow<Map<String, UsageOutcome>> = _usageOutcomes.asStateFlow()
 
     fun getAll(): List<SubscriptionCache> = subscriptions.toList()
 
@@ -106,12 +120,13 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
      * The traffic and expiry a panel reports only arrive on an update, which is why a card could
      * sit on an old — or empty — quota for days. This asks each URL for its headers alone and
      * keeps the result, so opening the subscription list is enough to see the current numbers.
-     * Throttled because a tab switch must not hammer the provider.
+     * Throttled because a tab switch must not hammer the provider; [force] skips the throttle for
+     * the card menu's explicit refresh.
      */
-    fun refreshUsageInfo() {
+    fun refreshUsageInfo(force: Boolean = false) {
         if (usageRefreshJob?.isActive == true) return
         val now = System.currentTimeMillis()
-        if (now - lastUsageRefreshAt < USAGE_REFRESH_INTERVAL_MS) return
+        if (!force && now - lastUsageRefreshAt < USAGE_REFRESH_INTERVAL_MS) return
 
         val targets = subscriptions
             .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
@@ -119,47 +134,102 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         if (targets.isEmpty()) return
 
         lastUsageRefreshAt = now
+        _usageOutcomes.value = targets.associate { (guid, _) -> guid to UsageOutcome.Reading }
         usageRefreshJob = viewModelScope.launch {
-            val httpPort = SettingsManager.getHttpPort()
-            val proxyUsername = SettingsManager.getSocksUsername()
-            val proxyPassword = SettingsManager.getSocksPassword()
-            val changed = withContext(Dispatchers.IO) {
-                var any = false
-                for ((guid, subscription) in targets) {
-                    val info = runCatching {
-                        val headers = HttpUtil.fetchResponseHeaders(
-                            UrlContentRequest(
-                                url = HttpUtil.toIdnUrl(subscription.url),
-                                userAgent = subscription.userAgent,
-                                requestHeaders = subscription.requestHeaders,
-                                timeout = USAGE_REFRESH_TIMEOUT_MS,
-                                httpPort = httpPort,
-                                proxyUsername = proxyUsername,
-                                proxyPassword = proxyPassword
-                            )
-                        ) ?: return@runCatching null
-                        SubscriptionInfoParser.parse(
-                            userInfo = headers["Subscription-Userinfo"],
-                            profileTitle = headers["Profile-Title"],
-                            supportUrl = headers["Support-Url"],
-                            webPageUrl = headers["Profile-Web-Page-Url"]
-                        )
-                    }.getOrNull() ?: continue
-
-                    val index = subscriptions.indexOfFirst { it.guid == guid }
-                    if (index < 0) continue
-                    val current = subscriptions[index].subscription
-                    if (current.usageInfo == info) continue
-                    val updated = current.copy().apply { usageInfo = info }
-                    subscriptions[index] = SubscriptionCache(guid, updated)
-                    MmkvManager.encodeSubscription(guid, updated)
-                    any = true
-                }
-                any
+            // Networking happens off the main thread; the cache and the outcome map are written
+            // back here so the list is never mutated from two threads.
+            val results = withContext(Dispatchers.IO) {
+                targets.map { (guid, subscription) -> guid to readUsageInfo(subscription) }
             }
+            val outcomes = HashMap<String, UsageOutcome>()
+            var changed = false
+            for ((guid, result) in results) {
+                val info = result.getOrNull()
+                outcomes[guid] = when {
+                    result.isFailure -> UsageOutcome.Failed
+                    info == null -> UsageOutcome.NoAccountHeaders
+                    else -> UsageOutcome.Read
+                }
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "usage refresh $guid: ${outcomes[guid]}${result.exceptionOrNull()?.let { " ($it)" }.orEmpty()}"
+                )
+                if (info == null) continue
+                val index = subscriptions.indexOfFirst { it.guid == guid }
+                if (index < 0) continue
+                val current = subscriptions[index].subscription
+                if (current.usageInfo == info) continue
+                val updated = current.copy().apply { usageInfo = info }
+                subscriptions[index] = SubscriptionCache(guid, updated)
+                MmkvManager.encodeSubscription(guid, updated)
+                changed = true
+            }
+            _usageOutcomes.value = outcomes
             if (changed) _subsFlow.value = subscriptions.toList()
         }
     }
+
+    /**
+     * Reads one subscription's account headers.
+     *
+     * The local proxy is tried first and a direct connection second, the same pair the subscription
+     * update uses: with the core stopped the proxy port answers nothing, and an update still works
+     * on a network that can reach the panel directly.
+     *
+     * @return success with the parsed info (null when the panel sent no account headers at all), or
+     * failure when neither route produced a response.
+     */
+    private fun readUsageInfo(subscription: SubscriptionItem): Result<SubscriptionUsageInfo?> {
+        val httpPort = SettingsManager.getHttpPort()
+        val proxyUsername = SettingsManager.getSocksUsername()
+        val proxyPassword = SettingsManager.getSocksPassword()
+        var lastError: Throwable? = null
+
+        for (port in intArrayOf(httpPort, DIRECT_CONNECTION)) {
+            val attempt = runCatching {
+                HttpUtil.fetchResponseHeaders(
+                    UrlContentRequest(
+                        url = HttpUtil.toIdnUrl(subscription.url),
+                        userAgent = subscription.userAgent,
+                        requestHeaders = subscription.requestHeaders,
+                        timeout = USAGE_REFRESH_TIMEOUT_MS,
+                        httpPort = port,
+                        proxyUsername = proxyUsername,
+                        proxyPassword = proxyPassword
+                    )
+                )
+            }
+            val headers = attempt.getOrNull()
+            if (headers == null) {
+                lastError = attempt.exceptionOrNull()
+                continue
+            }
+            return Result.success(
+                SubscriptionInfoParser.parse(
+                    userInfo = headers["Subscription-Userinfo"],
+                    profileTitle = headers["Profile-Title"],
+                    supportUrl = headers["Support-Url"],
+                    webPageUrl = headers["Profile-Web-Page-Url"]
+                )
+            )
+        }
+        return Result.failure(lastError ?: IOException("no response"))
+    }
+}
+
+/** What the last account-header read produced for one subscription. */
+enum class UsageOutcome {
+    /** A read is in flight; the card shows it is working on it. */
+    Reading,
+
+    /** The panel answered with account headers. */
+    Read,
+
+    /** The panel answered, but sent no account headers: there is no quota to show. */
+    NoAccountHeaders,
+
+    /** Neither the local proxy nor a direct connection produced a response. */
+    Failed,
 }
 
 /** How long a read of the account headers stays fresh before the list asks again. */
@@ -167,3 +237,6 @@ private const val USAGE_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
 
 /** Headers-only requests are cheap, but a panel that never answers must not hold the list open. */
 private const val USAGE_REFRESH_TIMEOUT_MS = 8000
+
+/** The port value that tells [HttpUtil] to open no local proxy at all. */
+private const val DIRECT_CONNECTION = 0

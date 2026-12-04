@@ -73,6 +73,7 @@ import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.SubscriptionsViewModel
+import com.v2ray.ang.vm.UsageOutcome
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -90,12 +91,21 @@ private enum class SubscriptionMenuAction(
     val needsUrl: Boolean
 ) {
     Update(R.string.title_sub_update, true),
+    RefreshUsage(R.string.sub_info_refresh, false),
     Share(R.string.acc_share_subscription, true),
     Edit(R.string.acc_edit, false),
     Delete(R.string.acc_delete, false),
 }
 
 private data class SubscriptionMenuTarget(val guid: String, val url: String, val name: String)
+
+/**
+ * What a card prints under its name.
+ *
+ * The traffic line is the one worth reading, so it gets the louder style; the fallbacks exist so a
+ * card with no numbers says why instead of looking like the old card.
+ */
+private enum class SubscriptionSubtitleKind { Quota, Note, NoteError, Url }
 
 class SubSettingActivity : BaseComponentActivity() {
     private val viewModel: SubscriptionsViewModel by viewModels()
@@ -176,6 +186,7 @@ fun SubSettingScreen(
     embedded: Boolean = false
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
+    val usageOutcomes by viewModel.usageOutcomes.collectAsStateWithLifecycle()
     // The traffic and expiry on a card ride in the subscription's response headers, which used to
     // arrive only on a full update. The list asks for those headers when it opens instead, so a
     // card never sits on a quota from days ago — the view model throttles the repeated calls.
@@ -303,6 +314,40 @@ fun SubSettingScreen(
                         } else {
                             stringResource(R.string.sub_info_updated, updatedAt)
                         }
+                        val outcome = usageOutcomes[subCache.guid]
+                        val subtitleText: String?
+                        val subtitleKind: SubscriptionSubtitleKind
+                        when {
+                            !usageText.isNullOrEmpty() -> {
+                                subtitleText = usageText
+                                subtitleKind = SubscriptionSubtitleKind.Quota
+                            }
+
+                            outcome == UsageOutcome.Reading -> {
+                                subtitleText = stringResource(R.string.sub_info_reading)
+                                subtitleKind = SubscriptionSubtitleKind.Note
+                            }
+
+                            outcome == UsageOutcome.NoAccountHeaders -> {
+                                subtitleText = stringResource(R.string.sub_info_no_headers)
+                                subtitleKind = SubscriptionSubtitleKind.Note
+                            }
+
+                            outcome == UsageOutcome.Failed -> {
+                                subtitleText = stringResource(R.string.sub_info_failed)
+                                subtitleKind = SubscriptionSubtitleKind.NoteError
+                            }
+
+                            subCache.subscription.url.isNotEmpty() -> {
+                                subtitleText = subCache.subscription.url
+                                subtitleKind = SubscriptionSubtitleKind.Url
+                            }
+
+                            else -> {
+                                subtitleText = null
+                                subtitleKind = SubscriptionSubtitleKind.Url
+                            }
+                        }
                         ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
                             ReorderableListItem(
                                 scope = this,
@@ -310,9 +355,9 @@ fun SubSettingScreen(
                             ) {
                                 SubscriptionCard(
                                     remarks = subCache.subscription.remarks,
-                                    url = subCache.subscription.url,
+                                    subtitleText = subtitleText,
+                                    subtitleKind = subtitleKind,
                                     enabled = subCache.subscription.enabled,
-                                    usageText = usageText,
                                     usageRatio = usageRatio,
                                     updatedText = updatedText,
                                     expireText = expireText,
@@ -354,6 +399,8 @@ fun SubSettingScreen(
                         pendingUpdateSubId = target.guid
                         showUpdateDialog = true
                     }
+                    // Skips the throttle: someone tapping this wants the numbers now.
+                    SubscriptionMenuAction.RefreshUsage -> viewModel.refreshUsageInfo(force = true)
                     SubscriptionMenuAction.Share -> {
                         shareTarget = Pair(target.guid, target.url)
                     }
@@ -526,9 +573,9 @@ private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier =
 @Composable
 private fun SubscriptionCard(
     remarks: String,
-    url: String,
+    subtitleText: String?,
+    subtitleKind: SubscriptionSubtitleKind,
     enabled: Boolean,
-    usageText: String?,
     usageRatio: Float?,
     updatedText: String,
     expireText: String,
@@ -571,22 +618,24 @@ private fun SubscriptionCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                // The traffic line sits right under the name, where the reference profile card
-                // prints it. A panel that sends no account headers leaves that line empty, and an
-                // empty card says nothing about which subscription it is, so the URL stays as the
-                // fallback until the next update fills the quota in.
-                val subtitle = usageText?.takeIf { it.isNotEmpty() } ?: url.takeIf { it.isNotEmpty() }
-                if (subtitle != null) {
-                    val fromQuota = !usageText.isNullOrEmpty()
+                // The line under the name carries the quota when there is one. Otherwise it says
+                // what happened to the read, and only falls back to the url when nothing has been
+                // tried yet: an unchanged-looking card is exactly what made this hard to read.
+                if (subtitleText != null) {
+                    val fromQuota = subtitleKind == SubscriptionSubtitleKind.Quota
                     Text(
-                        text = subtitle,
+                        text = subtitleText,
                         style = if (fromQuota) {
                             MaterialTheme.typography.bodyMedium
                         } else {
                             MaterialTheme.typography.bodySmall
                         },
                         fontWeight = if (fromQuota) FontWeight.Medium else FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (subtitleKind == SubscriptionSubtitleKind.NoteError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

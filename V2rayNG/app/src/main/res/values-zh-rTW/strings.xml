@@ -832,4 +832,8 @@
     <string name="sub_info_expire">到期 %1$s</string>
     <string name="sub_info_expired">已過期 %1$s</string>
     <string name="sub_info_no_expire">不限時間</string>
+    <string name="sub_info_reading">正在取得用量…</string>
+    <string name="sub_info_no_headers">機場未回傳用量</string>
+    <string name="sub_info_failed">用量取得失敗</string>
+    <string name="sub_info_refresh">重新取得用量</string>
 </resources>

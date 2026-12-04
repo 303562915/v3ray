@@ -817,4 +817,8 @@
     <string name="sub_info_expire">Expire %1$s</string>
     <string name="sub_info_expired">Expired %1$s</string>
     <string name="sub_info_no_expire">No expiry</string>
+    <string name="sub_info_reading">Reading usage…</string>
+    <string name="sub_info_no_headers">Provider sends no usage</string>
+    <string name="sub_info_failed">Usage fetch failed</string>
+    <string name="sub_info_refresh">Refresh usage</string>
 </resources>
