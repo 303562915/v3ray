@@ -10,13 +10,13 @@ import org.junit.jupiter.api.Test
 class DockAppearanceTest {
     /**
      * Both settings are stored as strings, and an install that has never written them hands the
-     * reader null. Falling back to the wrong default would either move every dock to the bottom
-     * edge or paint glass on a phone that never asked for it.
+     * reader null. The dock falls back to the capsule (not the docked bar) and to the standard
+     * glass, because glass is the look this app is about.
      */
     @Test
-    fun missingValuesFallBackToTheOldLook() {
+    fun missingValuesFallBackToTheShippedLook() {
         assertEquals(DockStyle.FLOATING, DockStyle.ofStored(null))
-        assertEquals(LiquidGlass.NONE, LiquidGlass.ofStored(null))
+        assertEquals(LiquidGlass.STANDARD, LiquidGlass.ofStored(null))
     }
 
     @Test
@@ -24,12 +24,13 @@ class DockAppearanceTest {
         assertEquals(DockStyle.DOCKED, DockStyle.ofStored("docked"))
         assertEquals(LiquidGlass.STANDARD, LiquidGlass.ofStored("standard"))
         assertEquals(LiquidGlass.ULTRA, LiquidGlass.ofStored("ultra"))
+        assertEquals(LiquidGlass.NONE, LiquidGlass.ofStored("none"))
     }
 
     @Test
     fun unknownValuesDoNotCrash() {
         assertEquals(DockStyle.FLOATING, DockStyle.ofStored("sideways"))
-        assertEquals(LiquidGlass.NONE, LiquidGlass.ofStored("very glassy"))
+        assertEquals(LiquidGlass.STANDARD, LiquidGlass.ofStored("very glassy"))
     }
 
     /** The switch this setting replaced: on meant glass, and glass now means the standard step. */
