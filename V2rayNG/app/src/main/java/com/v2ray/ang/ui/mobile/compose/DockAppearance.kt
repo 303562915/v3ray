@@ -25,11 +25,10 @@ enum class DockStyle(val stored: String) {
 /**
  * How much glass the floating bar draws, and with which numbers.
  *
- * The numbers are taken from the reference dock itself (FlClash's `prism_ui`
- * `LiquidGlassStyle.pill`): a light tint of `#F4F4F4` at 58 % over a 15.6 dp frost, with a 0.67 dp
- * bright hairline at the rim. [NONE] paints an opaque surface; [STANDARD] is that pill; [ULTRA]
- * leans harder on the lens and the colour split, which is the closest this side of the renderer
- * gets to the reference's "ultra" warp.
+ * The numbers come from the reference dock this app copies (the workspace's unicanta project,
+ * `FloatingPillBar`): a surface tint at ~34 % over a 20 dp frost, a vertical white sheen across the
+ * top half and a 1 dp white hairline at the rim. [NONE] paints an opaque surface; [STANDARD] is that
+ * pane; [ULTRA] is clearer still (18–22 % tint) with a thicker frost and the colour split on.
  *
  * [tintAlphaLight] / [tintAlphaDark] are how much of the surface colour stays over the blur. They
  * are deliberately low: a tint at two thirds opacity covers the blurred page almost completely,
@@ -48,10 +47,11 @@ enum class LiquidGlass(
     val chromaticAberration: Boolean
 ) {
     NONE("none", 0.dp, 0.dp, 1f, 1f, false),
-    STANDARD("standard", 15.6f.dp, 30.dp, 0.52f, 0.44f, false),
-    // Ultra is meant to be obvious: almost no tint (the page and its list show straight through
-    // the frost), a wide lens at the rim and the colour split on.
-    ULTRA("ultra", 30.dp, 44.dp, 0.20f, 0.18f, true);
+    // 底色只留三分之一左右：再高一点就把背后的模糊盖成一整块实色，「液态玻璃看不出来」
+    // 最常见的就是这个原因。数值取参考实现（unicanta 的 FloatingPillBar）那一档。
+    STANDARD("standard", 20.dp, 30.dp, 0.34f, 0.30f, false),
+    // Ultra 比 Standard 更透、模糊更厚，色彩分离也开着。
+    ULTRA("ultra", 34.dp, 44.dp, 0.22f, 0.18f, true);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -136,11 +137,20 @@ private const val NAV_MIN_LABEL_SCALE = 0.9f
 // The glass is a setting now: [LiquidGlass] owns the gaussian and lens radii, so the numbers the
 // dock draws with and the numbers the settings page names cannot drift apart.
 
-/** The hairline a glass bar keeps at its rim, in the builds that cannot blur. */
-private val GLASS_HAIRLINE = 0.7.dp
+/** 玻璃亮边：1dp 的白色描边（unicanta 的底栏就这么画，比 FlClash 的 0.67dp 更明显）。 */
+private val GLASS_HAIRLINE = 1.dp
 
-/** A faint sheen along the top edge, so a bar that cannot blur still reads as glass. */
-private const val GLASS_SHEEN_ALPHA = 0.14f
+/** 顶部半高的白色渐变，即 unicanta 的 `barHighlight`；标准/极致两档、深浅两套。 */
+private const val GLASS_SHEEN_LIGHT = 0.10f
+private const val GLASS_SHEEN_LIGHT_ULTRA = 0.16f
+private const val GLASS_SHEEN_DARK = 0.06f
+private const val GLASS_SHEEN_DARK_ULTRA = 0.10f
+
+/** 亮边的 alpha，同样两档两套（unicanta 的 `barEdgeColor`）。 */
+private const val GLASS_RIM_LIGHT = 0.55f
+private const val GLASS_RIM_LIGHT_ULTRA = 0.75f
+private const val GLASS_RIM_DARK = 0.18f
+private const val GLASS_RIM_DARK_ULTRA = 0.28f
 
 // Lens motion: 8 dp of growth on every side while it is lifted, and a stretch along the travel
 // that reaches 20 % at three slots per second.
@@ -269,8 +279,53 @@ fun MainNavigationBar(
         alpha = if (isDarkTheme) liquidGlass.tintAlphaDark else liquidGlass.tintAlphaLight
     )
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
-    // The rim reads as light, not as an outline: the reference draws a white hairline at 0.67 dp.
-    val hairlineColor = Color.White.copy(alpha = if (isDarkTheme) 0.28f else 0.50f)
+    val ultra = liquidGlass == LiquidGlass.ULTRA
+    // 亮边（unicanta 的 barEdgeColor）：模糊在，它就是那圈光；没有模糊时它是"这块是玻璃"
+    // 唯一的线索，所以颜色按档走、不跟底色一起变。
+    val hairlineColor = Color.White.copy(
+        alpha = when {
+            isDarkTheme -> if (ultra) GLASS_RIM_DARK_ULTRA else GLASS_RIM_DARK
+            else -> if (ultra) GLASS_RIM_LIGHT_ULTRA else GLASS_RIM_LIGHT
+        }
+    )
+    // 顶部半高高光（unicanta 的 barHighlight）：光从上方压下来那一层。
+    val sheenColor = Color.White.copy(
+        alpha = when {
+            isDarkTheme -> if (ultra) GLASS_SHEEN_DARK_ULTRA else GLASS_SHEEN_DARK
+            else -> if (ultra) GLASS_SHEEN_LIGHT_ULTRA else GLASS_SHEEN_LIGHT
+        }
+    )
+    // 选中镜头的四层，照 unicanta 的 DockContents 逐层来：
+    // ① 投影 ② 玻璃本体 ③ 上 40% 高光 ④ 1dp 描边。
+    val lensGlass = when (liquidGlass) {
+        LiquidGlass.NONE -> colors.secondaryContainer
+        else -> lensColor.copy(
+            alpha = if (isDarkTheme) {
+                if (ultra) 0.58f else 0.78f
+            } else {
+                if (ultra) 0.74f else 0.92f
+            }
+        )
+    }
+    val lensHighlight = when (liquidGlass) {
+        LiquidGlass.NONE -> Color.Transparent
+        else -> Color.White.copy(
+            alpha = if (isDarkTheme) {
+                if (ultra) 0.26f else 0.16f
+            } else {
+                if (ultra) 1f else 0.95f
+            }
+        )
+    }
+    val lensEdge = when (liquidGlass) {
+        LiquidGlass.NONE -> Color.Transparent
+        else -> if (isDarkTheme) {
+            Color.White.copy(alpha = 0.28f)
+        } else {
+            Color(0xFF9AA0AE).copy(alpha = 0.85f)
+        }
+    }
+    val lensShadow = Color.Black.copy(alpha = if (isDarkTheme) 0.30f else 0.14f)
 
     val density = LocalDensity.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -389,29 +444,19 @@ fun MainNavigationBar(
             }
 
             if (liquidGlass.isGlass) {
-                // The rim the reference shader draws on every pane: a sheen along the top edge and
-                // a bright hairline (`kLine`, 0.67 dp) around it. Without them a blurred bar just
-                // looks like a lighter block; they are what makes it read as a pane of glass.
-                // The ultra step gets a stronger sheen, because a clear pane catches more light.
-                val sheen = if (liquidGlass == LiquidGlass.ULTRA) {
-                    GLASS_SHEEN_ALPHA * 2f
-                } else {
-                    GLASS_SHEEN_ALPHA
-                }
+                // 顶部半高白色渐变（unicanta 的 barHighlight）。以前这里是斜向三段渐变，在浅色
+                // 主题下把那半截胶囊刷成了白色，背后的模糊反而看不出来。
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(
-                            // Diagonal, not top-down: light caught across a pane runs corner to
-                            // corner, and that diagonal is most of what reads as "liquid".
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = sheen),
-                                    Color.White.copy(alpha = sheen / 8f),
-                                    Color.White.copy(alpha = sheen / 2f)
-                                )
+                        .drawBehind {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    listOf(sheenColor, Color.Transparent)
+                                ),
+                                size = Size(size.width, size.height * 0.5f)
                             )
-                        )
+                        }
                 )
                 Box(
                     modifier = Modifier
@@ -549,7 +594,12 @@ fun MainNavigationBar(
                         layout = layout,
                         lens = lens,
                         lift = lift,
-                        lensColor = lensColor,
+                        lensGlass = lensGlass,
+                        lensHighlight = lensHighlight,
+                        lensEdge = lensEdge,
+                        lensShadow = lensShadow,
+                        glass = liquidGlass.isGlass,
+                        docked = docked,
                         interactive = interactive,
                         onSelect = { index ->
                             // The accessibility tap has no double tap behind it: landing on the
@@ -578,7 +628,12 @@ private fun DockContents(
     layout: DockLayout,
     lens: Animatable<Float, AnimationVector1D>,
     lift: Animatable<Float, AnimationVector1D>,
-    lensColor: Color,
+    lensGlass: Color,
+    lensHighlight: Color,
+    lensEdge: Color,
+    lensShadow: Color,
+    glass: Boolean,
+    docked: Boolean,
     interactive: Boolean,
     onSelect: (Int) -> Unit,
 ) {
@@ -615,8 +670,8 @@ private fun DockContents(
             .fillMaxSize()
             .padding(NAV_PADDING)
     ) {
-        // The lens: a stadium that rests over the selected slot, overhanging it by the bar's inner
-        // padding, and grows and stretches while pressed.
+        // 选中镜头，四层照 unicanta 的 DockContents：
+        // ① 投影（下移 2dp）② 玻璃本体 ③ 上 40% 高光 ④ 1dp 描边。悬浮是胶囊、停靠是圆角方块。
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -626,12 +681,47 @@ private fun DockContents(
                     val width = (layout.lens + grow) * (1f + stretch)
                     val height = (size.height + grow) * (1f - stretch * NAV_JELLY_ASPECT)
                     val left = layout.inset + (lens.value + 0.5f) * layout.pitch - width / 2f
+                    val top = (size.height - height) / 2f
+                    val radius = if (docked) {
+                        minOf(width, height) / 3f
+                    } else {
+                        minOf(width, height) / 2f
+                    }
+                    val corner = CornerRadius(radius)
+                    val shadowDrop = 2.dp.toPx()
+                    if (glass && lensShadow.alpha > 0f) {
+                        drawRoundRect(
+                            color = lensShadow,
+                            topLeft = Offset(left, top + shadowDrop),
+                            size = Size(width, height),
+                            cornerRadius = corner
+                        )
+                    }
                     drawRoundRect(
-                        color = lensColor,
-                        topLeft = Offset(left, (size.height - height) / 2f),
+                        color = lensGlass,
+                        topLeft = Offset(left, top),
                         size = Size(width, height),
-                        cornerRadius = CornerRadius(minOf(width, height) / 2f)
+                        cornerRadius = corner
                     )
+                    if (lensHighlight != Color.Transparent) {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(lensHighlight, Color.Transparent)
+                            ),
+                            topLeft = Offset(left, top),
+                            size = Size(width, height * 0.40f),
+                            cornerRadius = corner
+                        )
+                    }
+                    if (lensEdge != Color.Transparent) {
+                        drawRoundRect(
+                            color = lensEdge,
+                            topLeft = Offset(left, top),
+                            size = Size(width, height),
+                            cornerRadius = corner,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
                 }
         )
         Row(

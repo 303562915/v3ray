@@ -59,9 +59,9 @@ private val CONTENT_LINE_ALPHA = 0.4f
 private val CONTENT_FAINT_ALPHA = 0.16f
 
 /** The app's own glass numbers, so the sketch matches the bar the skin actually draws. */
-private val GLASS_ALPHA_LIGHT = 0.55f
-private val GLASS_ALPHA_DARK = 0.62f
-private val GLASS_HAIRLINE = 0.7.dp
+private val GLASS_ALPHA_LIGHT = 0.34f
+private val GLASS_ALPHA_DARK = 0.30f
+private val GLASS_HAIRLINE = 1.dp
 private val GLASS_RIM_ALPHA = 0.7f
 
 /** How opaque the sketch may draw the glass, however thick the setting asks for. */
