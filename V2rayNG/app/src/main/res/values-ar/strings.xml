@@ -788,4 +788,16 @@
     <string name="summary_pref_liquid_glass">يموه المحتوى خلف الشريط. «قياسي» هو الكبسولة المصنفرة؛ و«فائق» يثخّن الزجاج ويثني حافته.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">نمط الألوان</string>
+    <string name="color_style_vivid">زاهي</string>
+    <string name="color_style_soft">ناعم</string>
+    <string name="color_style_monochrome">أحادي</string>
+    <string name="title_pref_motion">الحركة</string>
+    <string name="title_pref_tab_animation">انتقال التبويب</string>
+    <string name="tab_animation_slide">انزلاق</string>
+    <string name="tab_animation_fade">تلاشي</string>
+    <string name="title_pref_text_scale">حجم الخط</string>
+    <string name="summary_pref_text_scale">اجعل نص التطبيق أكبر أو أصغر من حجم النظام</string>
+    <string name="theme_accent_add">إضافة لون</string>
+    <string name="theme_accent_remove">إزالة هذا اللون</string>
 </resources>

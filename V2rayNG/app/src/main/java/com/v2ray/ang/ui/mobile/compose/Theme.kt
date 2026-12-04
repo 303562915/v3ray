@@ -124,6 +124,118 @@ object ThemeManager {
         setLiquidGlass(LiquidGlass.fromLegacySwitch(enabled))
     }
 
+    private val _colorStyle = MutableStateFlow(
+        ColorStyle.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_COLOR_STYLE))
+    )
+    val colorStyle: StateFlow<ColorStyle> = _colorStyle.asStateFlow()
+
+    private val _tabAnimation = MutableStateFlow(
+        TabAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_TAB_ANIMATION))
+    )
+    val tabAnimation: StateFlow<TabAnimation> = _tabAnimation.asStateFlow()
+
+    private val _textScaleEnabled = MutableStateFlow(
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_TEXT_SCALE_ENABLED, false)
+    )
+    val textScaleEnabled: StateFlow<Boolean> = _textScaleEnabled.asStateFlow()
+
+    private val _textScale = MutableStateFlow(
+        TextScaleRange.coerce(
+            MmkvManager.decodeSettingsFloat(AppConfig.PREF_TEXT_SCALE_VALUE, TextScaleRange.DEFAULT)
+        )
+    )
+    val textScale: StateFlow<Float> = _textScale.asStateFlow()
+
+    /**
+     * Accents the user added to the theme page, in the order they were added.
+     *
+     * Stored as comma-joined hex so an old MMKV file stays a string map; a token that does not
+     * parse is dropped instead of failing the whole list, which is what a half-written value would
+     * otherwise do.
+     */
+    private val _customAccents = MutableStateFlow(
+        decodeCustomAccents(
+            MmkvManager.decodeSettingsString(AppConfig.PREF_THEME_CUSTOM_ACCENTS)
+        )
+    )
+    val customAccents: StateFlow<List<Long>> = _customAccents.asStateFlow()
+
+    fun setColorStyle(style: ColorStyle) {
+        MmkvManager.encodeSettings(AppConfig.PREF_COLOR_STYLE, style.stored)
+        _colorStyle.value = style
+    }
+
+    fun setTabAnimation(animation: TabAnimation) {
+        MmkvManager.encodeSettings(AppConfig.PREF_TAB_ANIMATION, animation.stored)
+        _tabAnimation.value = animation
+    }
+
+    fun setTextScaleEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_TEXT_SCALE_ENABLED, enabled)
+        _textScaleEnabled.value = enabled
+    }
+
+    fun setTextScale(scale: Float) {
+        val clamped = TextScaleRange.coerce(scale)
+        MmkvManager.encodeSettings(AppConfig.PREF_TEXT_SCALE_VALUE, clamped)
+        _textScale.value = clamped
+    }
+
+    /** Adds an accent to the swatches; a duplicate is a no-op, and the list is capped. */
+    fun addCustomAccent(argb: Long) {
+        val current = _customAccents.value
+        if (argb in current || current.size >= MAX_CUSTOM_ACCENTS) {
+            return
+        }
+        val updated = current + argb
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_THEME_CUSTOM_ACCENTS,
+            encodeCustomAccents(updated)
+        )
+        _customAccents.value = updated
+    }
+
+    fun removeCustomAccent(argb: Long) {
+        val current = _customAccents.value
+        val position = current.indexOf(argb)
+        if (position < 0) {
+            return
+        }
+        val updated = current.toMutableList().apply { removeAt(position) }
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_THEME_CUSTOM_ACCENTS,
+            encodeCustomAccents(updated)
+        )
+        _customAccents.value = updated
+        // The stored seed is an index into the combined list, so removing an accent before the
+        // chosen one moves it down; removing the chosen one has to fall back instead of silently
+        // pointing at whatever slid into its slot.
+        val removedIndex = themeSeedSwatches.size + position
+        val selected = _seedIndex.value
+        when {
+            selected == removedIndex -> setSeedIndex(THEME_SEED_DEFAULT)
+            selected > removedIndex -> setSeedIndex(selected - 1)
+        }
+    }
+
+    companion object {
+        /** How many accents a page may add; beyond this the swatch strip stops fitting a phone. */
+        const val MAX_CUSTOM_ACCENTS = 8
+
+        private fun decodeCustomAccents(raw: String?): List<Long> =
+            raw.orEmpty().split(',').mapNotNull { token ->
+                val hex = token.trim()
+                if (hex.isEmpty()) {
+                    null
+                } else {
+                    hex.toLongOrNull(16)?.takeIf { it in 0L..0xFFFFFFFFL }
+                }
+            }
+
+        private fun encodeCustomAccents(values: List<Long>): String =
+            values.joinToString(",") { it.toString(16) }
+    }
+
     fun refresh() {
         _themeMode.value =
             MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
@@ -141,6 +253,18 @@ object ThemeManager {
                     MmkvManager.decodeSettingsBool(AppConfig.PREF_GLASS_BOTTOM_BAR, false)
                 )
         _glassBottomBar.value = _liquidGlass.value.isGlass
+        _colorStyle.value =
+            ColorStyle.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_COLOR_STYLE))
+        _tabAnimation.value =
+            TabAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_TAB_ANIMATION))
+        _textScaleEnabled.value =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_TEXT_SCALE_ENABLED, false)
+        _textScale.value = TextScaleRange.coerce(
+            MmkvManager.decodeSettingsFloat(AppConfig.PREF_TEXT_SCALE_VALUE, TextScaleRange.DEFAULT)
+        )
+        _customAccents.value = decodeCustomAccents(
+            MmkvManager.decodeSettingsString(AppConfig.PREF_THEME_CUSTOM_ACCENTS)
+        )
     }
 }
 
@@ -169,14 +293,21 @@ fun AppTheme(
     val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
     val seedIndex by ThemeManager.seedIndex.collectAsState()
     val pureBlack by ThemeManager.pureBlack.collectAsState()
+    val colorStyle by ThemeManager.colorStyle.collectAsState()
+    val customAccents by ThemeManager.customAccents.collectAsState()
+    val textScaleEnabled by ThemeManager.textScaleEnabled.collectAsState()
+    val textScale by ThemeManager.textScale.collectAsState()
     val context = LocalContext.current
+    // The swatch list is what the index points into, so it has to be the same list the theme page
+    // draws: the built-in twelve, then whatever the user added.
+    val swatches = themeAccentSwatches(customAccents)
     val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-        seedIndex in themeSeedSwatches.indices && seedIndex != THEME_SEED_DEFAULT ->
-            accentColorScheme(Color(themeSeedSwatches[seedIndex]), darkTheme)
+        seedIndex in swatches.indices && seedIndex != THEME_SEED_DEFAULT ->
+            accentColorScheme(Color(swatches[seedIndex]), darkTheme, colorStyle)
 
         darkTheme -> FlPalette.dark
         else -> FlPalette.light
@@ -207,6 +338,14 @@ fun AppTheme(
         }
     }
 
+    // The app's own text scale, on top of the system's fontScale. Off (the default) keeps the
+    // typography table exactly as it was.
+    val typography = if (textScaleEnabled && textScale != 1f) {
+        FlTypography.scaledBy(textScale)
+    } else {
+        FlTypography
+    }
+
     CompositionLocalProvider(
         LocalDarkTheme provides darkTheme,
         LocalFlColorScheme provides colorScheme,
@@ -214,7 +353,7 @@ fun AppTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = FlTypography,
+            typography = typography,
             shapes = FlShapes
         ) {
             Box(modifier = Modifier.fillMaxSize()) {

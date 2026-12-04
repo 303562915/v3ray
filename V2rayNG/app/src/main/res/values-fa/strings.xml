@@ -780,4 +780,16 @@
     <string name="summary_pref_liquid_glass">محتوای پشت نوار را محو می‌کند. «استاندارد» کپسول مات است؛ «اولترا» شیشه را ضخیم‌تر می‌کند و لبه آن را خم می‌کند.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">سبک رنگ</string>
+    <string name="color_style_vivid">پررنگ</string>
+    <string name="color_style_soft">ملایم</string>
+    <string name="color_style_monochrome">تک‌رنگ</string>
+    <string name="title_pref_motion">حرکت</string>
+    <string name="title_pref_tab_animation">تغییر تب</string>
+    <string name="tab_animation_slide">لغزش</string>
+    <string name="tab_animation_fade">محو شدن</string>
+    <string name="title_pref_text_scale">اندازه متن</string>
+    <string name="summary_pref_text_scale">متن برنامه را بزرگ‌تر یا کوچک‌تر از اندازه سیستم بکش</string>
+    <string name="theme_accent_add">افزودن رنگ</string>
+    <string name="theme_accent_remove">حذف این رنگ</string>
 </resources>

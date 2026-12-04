@@ -2,6 +2,12 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import android.app.Activity
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,6 +68,7 @@ import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import com.v2ray.ang.ui.mobile.compose.TabAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -115,6 +122,7 @@ fun MainScreen(
     val glassBottomBar by ThemeManager.glassBottomBar.collectAsStateWithLifecycle()
     val dockStyle by ThemeManager.dockStyle.collectAsStateWithLifecycle()
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
+    val tabAnimation by ThemeManager.tabAnimation.collectAsStateWithLifecycle()
     val glassActive = glassBottomBar && dockStyle == DockStyle.FLOATING && isGlassBackdropSupported()
     val backdrop = rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
@@ -418,160 +426,192 @@ fun MainScreen(
                     .fillMaxSize()
                     .then(if (glassActive) Modifier.layerBackdrop(backdrop) else Modifier)
             ) {
-                when (currentTab) {
-                MainTab.Home -> {
-                    DashboardScreen(
-                        isRunning = isRunning,
-                        status = uiState.status,
-                        displayText = displayText,
-                        selectedGuid = selectedGuid,
-                        onAction = onAction,
-                        contentPaddingBottom = navBarHeight
-                    )
-                }
+                // The tab animation runs at cross-fade length in both modes because the outgoing and
+                // the incoming page are composed side by side until it ends, and every page here is a
+                // list on top of the layer the glass dock records. No SizeTransform is applied on
+                // purpose: both branches fill the same box, so animating the container size would buy
+                // nothing and cost a second measurement pass per frame.
+                AnimatedContent(
+                    targetState = currentTab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        // Moving down the bar order means moving forward, so the incoming page enters
+                        // from the end side and the outgoing one leaves towards the start side.
+                        val forward = targetState.ordinal > initialState.ordinal
+                        when (tabAnimation) {
+                            TabAnimation.SLIDE ->
+                                (slideInHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
+                                    if (forward) width else -width
+                                } + fadeIn(tween(durationMillis = TAB_SLIDE_MS))) togetherWith
+                                    (slideOutHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
+                                        if (forward) -width else width
+                                    } + fadeOut(tween(durationMillis = TAB_FADE_MS)))
 
-                MainTab.Nodes -> {
-                    if (groups.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = innerPadding.calculateStartPadding(layoutDirection),
-                                    top = innerPadding.calculateTopPadding(),
-                                    end = innerPadding.calculateEndPadding(layoutDirection)
-                                )
-                        ) {
-                            CountryPresetBar(
-                                presets = countryPresets,
+                            TabAnimation.FADE ->
+                                fadeIn(tween(durationMillis = TAB_FADE_MS)) togetherWith
+                                    fadeOut(tween(durationMillis = TAB_FADE_MS))
+                        }
+                    },
+                    contentKey = { it },
+                    label = "tabContent"
+                ) { targetTab ->
+                    when (targetTab) {
+                        MainTab.Home -> {
+                            DashboardScreen(
+                                isRunning = isRunning,
+                                status = uiState.status,
+                                displayText = displayText,
                                 selectedGuid = selectedGuid,
-                                onPresetClick = { preset, label ->
-                                    onAction(MainAction.ApplyCountryPreset(preset, label))
-                                }
+                                onAction = onAction,
+                                contentPaddingBottom = navBarHeight
                             )
+                        }
 
-                            if (nodesListView) {
-                                AllGroupsNodeList(
-                                    groups = groups,
-                                    mainViewModel = mainViewModel,
-                                    selectedGuid = selectedGuid,
-                                    locateTarget = uiState.locateTarget,
-                                    hiddenGroupIds = hiddenGroupIds,
-                                    cardDensity = nodesCardDensity,
-                                    stickyHeader = nodesStickyHeader,
-                                    hiddenServerGuids = hiddenServerGuids,
-                                    showHiddenServers = showHiddenServers,
-                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                    onEditServer = { guid, profile ->
-                                        onAction(MainAction.EditServer(guid, profile))
-                                    },
-                                    onShareServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, false)
-                                    },
-                                    onMoreServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, true)
-                                    },
-                                    onRemoveServer = removeServer,
-                                    onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
-                                    onLocateHandled = {
-                                        uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
-                                    },
-                                    contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                )
-                            } else {
-                                if (visibleGroups.size > 1) {
-                                    GroupTabBar(
-                                        groups = visibleGroups,
-                                        selectedTabIndex = pagerState.currentPage.coerceIn(
-                                            0,
-                                            visibleGroups.lastIndex
-                                        ),
-                                        mainViewModel = mainViewModel,
-                                        onTabClick = { targetIndex ->
-                                            scope.launch {
-                                                pagerState.navigateToPageOptimized(
-                                                    targetPage = targetIndex,
-                                                    animateAdjacentPage = true
-                                                )
-                                            }
+                        MainTab.Nodes -> {
+                            if (groups.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(
+                                            start = innerPadding.calculateStartPadding(layoutDirection),
+                                            top = innerPadding.calculateTopPadding(),
+                                            end = innerPadding.calculateEndPadding(layoutDirection)
+                                        )
+                                ) {
+                                    CountryPresetBar(
+                                        presets = countryPresets,
+                                        selectedGuid = selectedGuid,
+                                        onPresetClick = { preset, label ->
+                                            onAction(MainAction.ApplyCountryPreset(preset, label))
                                         }
                                     )
-                                }
 
-                                HorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    userScrollEnabled = true,
-                                    beyondViewportPageCount = 1,
-                                    key = { page ->
-                                        visibleGroups.getOrNull(page)?.id ?: "group-page-$page"
-                                    }
-                                ) { page ->
-                                    val group = visibleGroups.getOrNull(page) ?: return@HorizontalPager
-
-                                    GroupPagerPage(
-                                        groupId = group.id,
-                                        mainViewModel = mainViewModel,
-                                        selectedGuid = selectedGuid,
-                                        locateTarget = uiState.locateTarget,
-                                        doubleColumnDisplay = doubleColumnDisplay,
-                                        searchQuery = searchQuery,
-                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                        onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
-                                        onShareServer = { guid, profile ->
-                                            shareTarget = Triple(guid, profile, false)
-                                        },
-                                        onMoreServer = { guid, profile ->
-                                            shareTarget = Triple(guid, profile, true)
-                                        },
-                                        onRemoveServer = removeServer,
-                                        contentPadding = PaddingValues(
-                                            start = 0.dp,
-                                            top = 0.dp,
-                                            end = 0.dp,
-                                            bottom = navBarHeight + 8.dp
+                                    if (nodesListView) {
+                                        AllGroupsNodeList(
+                                            groups = groups,
+                                            mainViewModel = mainViewModel,
+                                            selectedGuid = selectedGuid,
+                                            locateTarget = uiState.locateTarget,
+                                            hiddenGroupIds = hiddenGroupIds,
+                                            cardDensity = nodesCardDensity,
+                                            stickyHeader = nodesStickyHeader,
+                                            hiddenServerGuids = hiddenServerGuids,
+                                            showHiddenServers = showHiddenServers,
+                                            onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                            onEditServer = { guid, profile ->
+                                                onAction(MainAction.EditServer(guid, profile))
+                                            },
+                                            onShareServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, false)
+                                            },
+                                            onMoreServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, true)
+                                            },
+                                            onRemoveServer = removeServer,
+                                            onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
+                                            onLocateHandled = {
+                                                uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                            },
+                                            contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
                                         )
-                                    )
+                                    } else {
+                                        if (visibleGroups.size > 1) {
+                                            GroupTabBar(
+                                                groups = visibleGroups,
+                                                selectedTabIndex = pagerState.currentPage.coerceIn(
+                                                    0,
+                                                    visibleGroups.lastIndex
+                                                ),
+                                                mainViewModel = mainViewModel,
+                                                onTabClick = { targetIndex ->
+                                                    scope.launch {
+                                                        pagerState.navigateToPageOptimized(
+                                                            targetPage = targetIndex,
+                                                            animateAdjacentPage = true
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+
+                                        HorizontalPager(
+                                            state = pagerState,
+                                            modifier = Modifier.fillMaxSize(),
+                                            userScrollEnabled = true,
+                                            beyondViewportPageCount = 1,
+                                            key = { page ->
+                                                visibleGroups.getOrNull(page)?.id ?: "group-page-$page"
+                                            }
+                                        ) { page ->
+                                            val group = visibleGroups.getOrNull(page) ?: return@HorizontalPager
+
+                                            GroupPagerPage(
+                                                groupId = group.id,
+                                                mainViewModel = mainViewModel,
+                                                selectedGuid = selectedGuid,
+                                                locateTarget = uiState.locateTarget,
+                                                doubleColumnDisplay = doubleColumnDisplay,
+                                                searchQuery = searchQuery,
+                                                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                                onEditServer = { guid, profile ->
+                                                    onAction(MainAction.EditServer(guid, profile))
+                                                },
+                                                onShareServer = { guid, profile ->
+                                                    shareTarget = Triple(guid, profile, false)
+                                                },
+                                                onMoreServer = { guid, profile ->
+                                                    shareTarget = Triple(guid, profile, true)
+                                                },
+                                                onRemoveServer = removeServer,
+                                                contentPadding = PaddingValues(
+                                                    start = 0.dp,
+                                                    top = 0.dp,
+                                                    end = 0.dp,
+                                                    bottom = navBarHeight + 8.dp
+                                                )
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-                }
 
-                MainTab.Subscriptions -> {
-                    SubSettingScreen(
-                        viewModel = subscriptionsViewModel,
-                        isLoading = subscriptionsLoading,
-                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                        onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
-                        onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
-                        onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
-                        onEditSub = { subId ->
-                            context.startActivity(
-                                Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
+                        MainTab.Subscriptions -> {
+                            SubSettingScreen(
+                                viewModel = subscriptionsViewModel,
+                                isLoading = subscriptionsLoading,
+                                onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                                onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
+                                onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
+                                onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
+                                onEditSub = { subId ->
+                                    context.startActivity(
+                                        Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
+                                    )
+                                },
+                                onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
+                                onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
+                                onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
+                                selectedGroupId = uiState.selectedGroupId,
+                                onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
+                                // The host draws the floating bars over this screen, so its add button
+                                // has to sit above them rather than behind the glass.
+                                fabBottomInset = navBarHeight,
+                                embedded = true
                             )
-                        },
-                        onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
-                        onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
-                        onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
-                        selectedGroupId = uiState.selectedGroupId,
-                        onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
-                        // The host draws the floating bars over this screen, so its add button has
-                        // to sit above them rather than behind the glass.
-                        fabBottomInset = navBarHeight,
-                        embedded = true
-                    )
-                }
+                        }
 
-                MainTab.Settings -> {
-                    SettingsScreen(
-                        viewModel = settingsViewModel,
-                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                        onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
-                        onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
-                        onDetailVisibilityChange = { open -> tabDetailOpen = open },
-                        embedded = true
-                    )
-                }
+                        MainTab.Settings -> {
+                            SettingsScreen(
+                                viewModel = settingsViewModel,
+                                onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                                onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
+                                onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
+                                onDetailVisibilityChange = { open -> tabDetailOpen = open },
+                                embedded = true
+                            )
+                        }
+                    }
                 }
             }
 
@@ -641,3 +681,13 @@ fun MainScreen(
 
 /** Distance the floating bars slide down when they retreat. */
 private val BARS_HIDE_SHIFT = 140.dp
+
+/**
+ * Tab switch lengths. Both stay well under a fifth of a second: an [AnimatedContent] transition keeps
+ * the outgoing and the incoming page composed until it ends, and these pages are a node list, a
+ * subscription list and a settings list, drawn over the layer the glass dock records. The exit fade
+ * is the shorter of the two so the outgoing page is dropping out of the frame before the incoming one
+ * lands.
+ */
+private const val TAB_SLIDE_MS = 180
+private const val TAB_FADE_MS = 160

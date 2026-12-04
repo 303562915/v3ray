@@ -778,4 +778,16 @@
     <string name="summary_pref_liquid_glass">把底栏后面的内容模糊掉。「标准」是磨砂胶囊；「加强」加厚玻璃并弯曲边缘。</string>
     <string name="nodes_collapse_all">全部折叠</string>
     <string name="nodes_expand_all">全部展开</string>
+    <string name="title_pref_color_style">配色风格</string>
+    <string name="color_style_vivid">鲜艳</string>
+    <string name="color_style_soft">柔和</string>
+    <string name="color_style_monochrome">单色</string>
+    <string name="title_pref_motion">动效</string>
+    <string name="title_pref_tab_animation">页面切换</string>
+    <string name="tab_animation_slide">滑动</string>
+    <string name="tab_animation_fade">淡入淡出</string>
+    <string name="title_pref_text_scale">文字大小</string>
+    <string name="summary_pref_text_scale">让 App 文字比系统字号更大或更小</string>
+    <string name="theme_accent_add">添加颜色</string>
+    <string name="theme_accent_remove">移除这个颜色</string>
 </resources>

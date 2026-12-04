@@ -784,4 +784,16 @@
     <string name="summary_pref_liquid_glass">Размывает содержимое под панелью. «Стандарт» — матовая капсула; «Ультра» утолщает стекло и искривляет его край.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">Стиль цветов</string>
+    <string name="color_style_vivid">Яркий</string>
+    <string name="color_style_soft">Мягкий</string>
+    <string name="color_style_monochrome">Монохромный</string>
+    <string name="title_pref_motion">Движение</string>
+    <string name="title_pref_tab_animation">Смена вкладки</string>
+    <string name="tab_animation_slide">Сдвиг</string>
+    <string name="tab_animation_fade">Затухание</string>
+    <string name="title_pref_text_scale">Размер текста</string>
+    <string name="summary_pref_text_scale">Рисует текст приложения крупнее или мельче системного</string>
+    <string name="theme_accent_add">Добавить цвет</string>
+    <string name="theme_accent_remove">Удалить этот цвет</string>
 </resources>

@@ -97,6 +97,21 @@ object AppConfig {
 
     /** The pre-[PREF_LIQUID_GLASS] on/off switch, kept so an existing choice survives the upgrade. */
     const val PREF_GLASS_BOTTOM_BAR = "pref_glass_bottom_bar"
+
+    /** Comma-joined ARGB values of the accents the user added to the theme page. */
+    const val PREF_THEME_CUSTOM_ACCENTS = "pref_theme_custom_accents"
+
+    /** How the accents are turned into a scheme: `vivid`, `soft` or `monochrome`. */
+    const val PREF_COLOR_STYLE = "pref_color_style"
+
+    /** How a tab change animates: `slide` or `fade`. */
+    const val PREF_TAB_ANIMATION = "pref_tab_animation"
+
+    /** Whether the app's text is drawn larger or smaller than the system size. */
+    const val PREF_TEXT_SCALE_ENABLED = "pref_text_scale_enabled"
+
+    /** The multiplier stored by [PREF_TEXT_SCALE_ENABLED]; 1.0 is the system size. */
+    const val PREF_TEXT_SCALE_VALUE = "pref_text_scale_value"
     const val PREF_USE_SHIZUKU_INSTALL = "pref_use_shizuku_install"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"
     const val PREF_PREFER_IPV6 = "pref_prefer_ipv6"

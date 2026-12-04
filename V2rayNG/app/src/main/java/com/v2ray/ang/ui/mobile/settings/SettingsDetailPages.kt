@@ -8,9 +8,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -59,9 +62,15 @@ import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.NoticeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
+import com.v2ray.ang.ui.mobile.compose.ColorPickerDialog
+import com.v2ray.ang.ui.mobile.compose.ColorStyle
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.LiquidGlass
+import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
+import com.v2ray.ang.ui.mobile.compose.MiniScreenThumb
 import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
+import com.v2ray.ang.ui.mobile.compose.PreviewChoice
+import com.v2ray.ang.ui.mobile.compose.PreviewChoiceGroup
 import com.v2ray.ang.ui.mobile.compose.SegmentedControl
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
@@ -69,9 +78,13 @@ import com.v2ray.ang.ui.mobile.compose.SettingsGroupDivider
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.TabAnimation
+import com.v2ray.ang.ui.mobile.compose.TextScaleRange
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
+import com.v2ray.ang.ui.mobile.compose.formatScalePercent
 import com.v2ray.ang.ui.mobile.compose.hexLabel
 import com.v2ray.ang.ui.mobile.compose.perceivedLuminance
+import com.v2ray.ang.ui.mobile.compose.themeAccentSwatches
 import com.v2ray.ang.ui.mobile.compose.themeSeedSwatches
 import com.v2ray.ang.vm.SettingsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -673,6 +686,14 @@ fun AppearanceSettingsPage() {
     val pureBlackMode by ThemeManager.pureBlack.collectAsStateWithLifecycle()
     val dockStyle by ThemeManager.dockStyle.collectAsStateWithLifecycle()
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
+    val colorStyle by ThemeManager.colorStyle.collectAsStateWithLifecycle()
+    val tabAnimation by ThemeManager.tabAnimation.collectAsStateWithLifecycle()
+    val customAccents by ThemeManager.customAccents.collectAsStateWithLifecycle()
+    val textScaleEnabled by ThemeManager.textScaleEnabled.collectAsStateWithLifecycle()
+    val textScale by ThemeManager.textScale.collectAsStateWithLifecycle()
+    var showColorPicker by remember { mutableStateOf(false) }
+    // The miniatures have to be drawn on the side the user is actually looking at.
+    val dark = LocalDarkTheme.current
 
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     LaunchedEffect(dynamicColorSupported) {
@@ -687,7 +708,42 @@ fun AppearanceSettingsPage() {
     val uiModeNightEntries = stringArrayResource(R.array.ui_mode_night).toList()
     val uiModeNightValues = stringArrayResource(R.array.ui_mode_night_value).toList()
     val nightIndex = uiModeNightValues.indexOf(uiModeNight).coerceAtLeast(0)
-    val swatchIndex = themeSeedIndex.coerceIn(0, themeSeedSwatches.lastIndex)
+    // The swatches the page draws are the theme's own list: the built-in twelve plus the ones the
+    // user added, in the same order the stored index points into.
+    val swatches = themeAccentSwatches(customAccents)
+    val swatchIndex = themeSeedIndex.coerceIn(0, swatches.lastIndex)
+
+    /**
+     * Picks an accent: stores the index, and turns dynamic colour off if it was on — otherwise the
+     * wallpaper's colours would keep winning and the page would look unresponsive.
+     */
+    val pickAccent: (Int) -> Unit = { index ->
+        ThemeManager.setSeedIndex(index)
+        if (dynamicColor) {
+            dynamicColor = false
+            ThemeManager.setDynamicColorEnabled(false)
+        }
+    }
+
+    if (showColorPicker) {
+        ColorPickerDialog(
+            initialColor = Color(swatches[swatchIndex]),
+            onConfirm = { picked ->
+                showColorPicker = false
+                val argb = picked.toArgb().toLong() and 0xFFFFFFFFL
+                val existing = customAccents.indexOf(argb)
+                // A colour that is already in the list is selected rather than appended twice.
+                val index = if (existing >= 0) {
+                    themeSeedSwatches.size + existing
+                } else {
+                    ThemeManager.addCustomAccent(argb)
+                    themeSeedSwatches.size + customAccents.size
+                }
+                pickAccent(index)
+            },
+            onDismiss = { showColorPicker = false }
+        )
+    }
 
     // One card for the theme itself, the way the reference apps stack it: a live preview, the
     // swatches, then the dark-mode switch. Everything below is ordinary display preference.
@@ -696,15 +752,27 @@ fun AppearanceSettingsPage() {
         SettingsGroupDivider()
         ThemeSectionLabel(stringResource(R.string.title_pref_theme_color))
         ThemeAccentPicker(
+            swatches = swatches,
+            builtInCount = themeSeedSwatches.size,
             selectedIndex = swatchIndex,
+            canAdd = customAccents.size < ThemeManager.MAX_CUSTOM_ACCENTS,
+            onSelect = pickAccent,
+            onAdd = { showColorPicker = true },
+            onRemove = { ThemeManager.removeCustomAccent(it) }
+        )
+        SettingsGroupDivider()
+        ThemeSectionLabel(stringResource(R.string.title_pref_color_style))
+        SegmentedControl(
+            segments = listOf(
+                stringResource(R.string.color_style_vivid),
+                stringResource(R.string.color_style_soft),
+                stringResource(R.string.color_style_monochrome)
+            ),
+            selectedIndex = colorStyle.ordinal,
             onSelect = { index ->
-                ThemeManager.setSeedIndex(index)
-                // A swatch is a choice of accent; dynamic colour would silently win over it, so
-                // picking one also turns it off instead of leaving the page unresponsive.
-                if (dynamicColor) {
-                    dynamicColor = false
-                    ThemeManager.setDynamicColorEnabled(false)
-                }
+                ThemeManager.setColorStyle(
+                    ColorStyle.entries.getOrNull(index) ?: ColorStyle.Default
+                )
             }
         )
         SettingsGroupDivider()
@@ -729,11 +797,55 @@ fun AppearanceSettingsPage() {
                 ThemeManager.setDynamicColorEnabled(it)
             }
         )
-        SettingsSwitchItem(
+        // The two dark-mode surfaces with a screen miniature each, the way the reference theme
+        // page shows them: the difference between standard and pure black is invisible in words.
+        PreviewChoiceGroup(
             title = stringResource(R.string.title_pref_pure_black),
-            summary = stringResource(R.string.summary_pref_pure_black),
-            checked = pureBlackMode,
-            onCheckedChange = { ThemeManager.setPureBlack(it) }
+            value = pureBlackMode,
+            choices = listOf(
+                PreviewChoice(
+                    value = false,
+                    label = stringResource(R.string.liquid_glass_standard),
+                    thumb = { MiniScreenThumb(dark = true, pureBlack = false) }
+                ),
+                PreviewChoice(
+                    value = true,
+                    label = stringResource(R.string.title_pref_pure_black),
+                    thumb = { MiniScreenThumb(dark = true, pureBlack = true) }
+                )
+            ),
+            onSelect = { ThemeManager.setPureBlack(it) }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+    // Motion: how a page arrives, and how large the app's own text is drawn.
+    SettingsGroupCard(title = stringResource(R.string.title_pref_motion)) {
+        ThemeSectionLabel(stringResource(R.string.title_pref_tab_animation))
+        SegmentedControl(
+            segments = listOf(
+                stringResource(R.string.tab_animation_slide),
+                stringResource(R.string.tab_animation_fade)
+            ),
+            selectedIndex = tabAnimation.ordinal,
+            onSelect = { index ->
+                ThemeManager.setTabAnimation(
+                    TabAnimation.entries.getOrNull(index) ?: TabAnimation.Default
+                )
+            }
+        )
+        SettingsGroupDivider()
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_text_scale),
+            summary = stringResource(R.string.summary_pref_text_scale),
+            checked = textScaleEnabled,
+            divider = true,
+            onCheckedChange = { ThemeManager.setTextScaleEnabled(it) }
+        )
+        TextScaleRow(
+            enabled = textScaleEnabled,
+            scale = textScale,
+            onScale = { ThemeManager.setTextScale(it) }
         )
     }
 
@@ -741,30 +853,50 @@ fun AppearanceSettingsPage() {
     // The bar's own card, the way the reference theme page groups it: how it sits on the page,
     // then how much glass it draws.
     SettingsGroupCard(title = stringResource(R.string.title_pref_dock_style)) {
-        SegmentedControl(
-            segments = listOf(
-                stringResource(R.string.dock_style_floating),
-                stringResource(R.string.dock_style_docked)
+        // Both dock styles with a screen miniature: "floating" and "docked" only mean something
+        // once you see the bar leave the edge or lean on it.
+        PreviewChoiceGroup(
+            title = "",
+            value = dockStyle,
+            choices = listOf(
+                PreviewChoice(
+                    value = DockStyle.FLOATING,
+                    label = stringResource(R.string.dock_style_floating),
+                    thumb = { MiniScreenThumb(dark = dark, floatingBar = true) }
+                ),
+                PreviewChoice(
+                    value = DockStyle.DOCKED,
+                    label = stringResource(R.string.dock_style_docked),
+                    thumb = { MiniScreenThumb(dark = dark, floatingBar = false) }
+                )
             ),
-            selectedIndex = dockStyle.ordinal,
-            onSelect = { index ->
-                ThemeManager.setDockStyle(DockStyle.entries.getOrNull(index) ?: DockStyle.Default)
-            }
+            onSelect = { ThemeManager.setDockStyle(it) }
         )
         SettingsGroupDivider()
-        ThemeSectionLabel(stringResource(R.string.title_pref_liquid_glass))
-        SegmentedControl(
-            segments = listOf(
-                stringResource(R.string.liquid_glass_none),
-                stringResource(R.string.liquid_glass_standard),
-                stringResource(R.string.liquid_glass_ultra)
-            ),
-            selectedIndex = liquidGlass.ordinal,
-            onSelect = { index ->
-                ThemeManager.setLiquidGlass(
-                    LiquidGlass.entries.getOrNull(index) ?: LiquidGlass.Default
+        // The glass levels with a miniature each: three words cannot show what "ultra" looks like.
+        PreviewChoiceGroup(
+            title = stringResource(R.string.title_pref_liquid_glass),
+            value = liquidGlass,
+            choices = LiquidGlass.entries.map { level ->
+                PreviewChoice(
+                    value = level,
+                    label = stringResource(
+                        when (level) {
+                            LiquidGlass.NONE -> R.string.liquid_glass_none
+                            LiquidGlass.STANDARD -> R.string.liquid_glass_standard
+                            LiquidGlass.ULTRA -> R.string.liquid_glass_ultra
+                        }
+                    ),
+                    thumb = {
+                        MiniScreenThumb(
+                            dark = dark,
+                            floatingBar = true,
+                            liquidGlass = level.isGlass
+                        )
+                    }
                 )
-            }
+            },
+            onSelect = { ThemeManager.setLiquidGlass(it) }
         )
         ThemeHint(stringResource(R.string.summary_pref_liquid_glass))
     }
@@ -856,6 +988,62 @@ private fun ThemeHint(text: String) {
     )
 }
 
+/**
+ * The text scale as a stepper: the current percentage on the left, minus and plus on the right.
+ *
+ * A stepper rather than a slider because the range is small and every step is a deliberate choice;
+ * the buttons stop at the ends of the range instead of letting the value run past it.
+ */
+@Composable
+private fun TextScaleRow(enabled: Boolean, scale: Float, onScale: (Float) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = ThemeRowInset + 14.dp, end = ThemeRowInset, top = 4.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = formatScalePercent(scale),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.38f),
+            modifier = Modifier.weight(1f)
+        )
+        ScaleStepButton(
+            glyph = "\u2212",
+            enabled = enabled && scale > TextScaleRange.MIN,
+            onClick = { onScale(scale - TextScaleRange.STEP) }
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        ScaleStepButton(
+            glyph = "+",
+            enabled = enabled && scale < TextScaleRange.MAX,
+            onClick = { onScale(scale + TextScaleRange.STEP) }
+        )
+    }
+}
+
+@Composable
+private fun ScaleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(
+                if (enabled) scheme.surfaceContainerHigh else scheme.surfaceContainerLow
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = glyph,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f)
+        )
+    }
+}
+
 /** How many accent swatches share a row; twelve accents make two even rows of six. */
 private const val ACCENTS_PER_ROW = 6
 
@@ -913,23 +1101,45 @@ private fun ThemePreview() {
 /**
  * The accent swatches, six to a row: a bare circle each, and the selected one is ringed rather
  * than filled with a badge over its own colour.
+ *
+ * The last slot is the "add" affordance while there is room for another accent, and an accent the
+ * user added can be removed by a long press — the two things the reference app's swatch strip does
+ * that a fixed palette cannot.
  */
 @Composable
-private fun ThemeAccentPicker(selectedIndex: Int, onSelect: (Int) -> Unit) {
+private fun ThemeAccentPicker(
+    swatches: List<Long>,
+    builtInCount: Int,
+    selectedIndex: Int,
+    canAdd: Boolean,
+    onSelect: (Int) -> Unit,
+    onAdd: () -> Unit,
+    onRemove: (Long) -> Unit
+) {
+    val cells = swatches.size + if (canAdd) 1 else 0
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ThemeRowInset, vertical = 10.dp)
     ) {
-        themeSeedSwatches.indices.toList().chunked(ACCENTS_PER_ROW).forEach { row ->
+        (0 until cells).toList().chunked(ACCENTS_PER_ROW).forEach { row ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 row.forEach { index ->
-                    AccentSwatch(
-                        index = index,
-                        selected = index == selectedIndex,
-                        onSelect = onSelect,
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (index < swatches.size) {
+                        AccentSwatch(
+                            argb = swatches[index],
+                            selected = index == selectedIndex,
+                            onSelect = { onSelect(index) },
+                            onRemove = if (index >= builtInCount) {
+                                { onRemove(swatches[index]) }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        AddAccentSwatch(onAdd = onAdd, modifier = Modifier.weight(1f))
+                    }
                 }
                 // The last row may be short; the empty slots keep the columns aligned.
                 repeat(ACCENTS_PER_ROW - row.size) { Spacer(modifier = Modifier.weight(1f)) }
@@ -938,19 +1148,22 @@ private fun ThemeAccentPicker(selectedIndex: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AccentSwatch(
-    index: Int,
+    argb: Long,
     selected: Boolean,
-    onSelect: (Int) -> Unit,
+    onSelect: () -> Unit,
+    onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = Color(themeSeedSwatches[index])
+    val fill = Color(argb)
     // A ring in the text colour rather than in primary: on the accent's own circle a primary ring
     // would be the very same colour and read as no ring at all.
     val ring = if (selected) scheme.onSurface else scheme.outlineVariant.copy(alpha = 0.6f)
     val label = stringResource(R.string.title_pref_theme_color) + " " + fill.hexLabel()
+    val removeLabel = stringResource(R.string.theme_accent_remove) + " " + fill.hexLabel()
     Box(
         modifier = modifier.padding(vertical = 5.dp),
         contentAlignment = Alignment.Center
@@ -968,9 +1181,13 @@ private fun AccentSwatch(
                 .background(fill)
                 .semantics {
                     this.selected = selected
-                    contentDescription = label
+                    contentDescription = if (onRemove != null) removeLabel else label
                 }
-                .clickable(role = Role.RadioButton) { onSelect(index) },
+                .combinedClickable(
+                    role = Role.RadioButton,
+                    onClick = onSelect,
+                    onLongClick = onRemove
+                ),
             contentAlignment = Alignment.Center
         ) {
             // The selected accent keeps a dot of its own ink so it still reads on bright fills.
@@ -984,6 +1201,37 @@ private fun AccentSwatch(
                         )
                 )
             }
+        }
+    }
+}
+
+/** The empty slot that opens the colour picker. */
+@Composable
+private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.padding(vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(AccentSwatchSize)
+                .border(
+                    width = 1.dp,
+                    color = scheme.outlineVariant.copy(alpha = 0.8f),
+                    shape = CircleShape
+                )
+                .clip(CircleShape)
+                .background(scheme.surfaceContainerHigh)
+                .semantics { contentDescription = stringResource(R.string.theme_accent_add) }
+                .clickable(role = Role.Button, onClick = onAdd),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "+",
+                style = MaterialTheme.typography.titleMedium,
+                color = scheme.onSurfaceVariant
+            )
         }
     }
 }

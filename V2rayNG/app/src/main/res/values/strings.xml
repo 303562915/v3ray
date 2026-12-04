@@ -781,4 +781,16 @@
     <string name="summary_pref_liquid_glass">Blur the content behind the bar. Standard is the frosted capsule; Ultra thickens the glass and bends its rim.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">Color style</string>
+    <string name="color_style_vivid">Vivid</string>
+    <string name="color_style_soft">Soft</string>
+    <string name="color_style_monochrome">Mono</string>
+    <string name="title_pref_motion">Motion</string>
+    <string name="title_pref_tab_animation">Tab transition</string>
+    <string name="tab_animation_slide">Slide</string>
+    <string name="tab_animation_fade">Fade</string>
+    <string name="title_pref_text_scale">Text size</string>
+    <string name="summary_pref_text_scale">Draw the app's text larger or smaller than the system size</string>
+    <string name="theme_accent_add">Add a colour</string>
+    <string name="theme_accent_remove">Remove this colour</string>
 </resources>

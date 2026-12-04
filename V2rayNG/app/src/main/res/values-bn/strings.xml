@@ -780,4 +780,16 @@
     <string name="summary_pref_liquid_glass">বারের পেছনের বিষয়বস্তু ঝাপসা করে। «স্ট্যান্ডার্ড» হলো হিমায়িত ক্যাপসুল; «আল্ট্রা» কাচ ঘন করে ও প্রান্ত বাঁকায়।</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">রঙের ধরন</string>
+    <string name="color_style_vivid">উজ্জ্বল</string>
+    <string name="color_style_soft">কোমল</string>
+    <string name="color_style_monochrome">একরঙা</string>
+    <string name="title_pref_motion">গতি</string>
+    <string name="title_pref_tab_animation">ট্যাব পরিবর্তন</string>
+    <string name="tab_animation_slide">স্লাইড</string>
+    <string name="tab_animation_fade">ফেড</string>
+    <string name="title_pref_text_scale">লেখার আকার</string>
+    <string name="summary_pref_text_scale">অ্যাপের লেখা সিস্টেমের আকারের চেয়ে বড় বা ছোট করুন</string>
+    <string name="theme_accent_add">রঙ যোগ করুন</string>
+    <string name="theme_accent_remove">এই রঙ সরান</string>
 </resources>

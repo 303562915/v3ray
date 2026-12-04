@@ -782,4 +782,16 @@
     <string name="summary_pref_liquid_glass">Zolağın arxasındakı məzmunu bulanıqlaşdırır. «Standart» buzlu kapsuldur; «Ultra» şüşəni qalınlaşdırır və kənarını əyir.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">Rəng üslubu</string>
+    <string name="color_style_vivid">Canlı</string>
+    <string name="color_style_soft">Yumşaq</string>
+    <string name="color_style_monochrome">Tək rəng</string>
+    <string name="title_pref_motion">Hərəkət</string>
+    <string name="title_pref_tab_animation">Nişan keçidi</string>
+    <string name="tab_animation_slide">Sürüşmə</string>
+    <string name="tab_animation_fade">Solğunlaşma</string>
+    <string name="title_pref_text_scale">Mətn ölçüsü</string>
+    <string name="summary_pref_text_scale">Proqramın mətnini sistem ölçüsündən böyük və ya kiçik çək</string>
+    <string name="theme_accent_add">Rəng əlavə et</string>
+    <string name="theme_accent_remove">Bu rəngi sil</string>
 </resources>

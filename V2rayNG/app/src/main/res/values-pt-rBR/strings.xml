@@ -763,4 +763,16 @@
     <string name="summary_pref_liquid_glass">Desfoca o conteúdo atrás da barra. «Padrão» é a cápsula fosca; «Ultra» engrossa o vidro e curva a borda.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">Estilo de cor</string>
+    <string name="color_style_vivid">Vívido</string>
+    <string name="color_style_soft">Suave</string>
+    <string name="color_style_monochrome">Monocromático</string>
+    <string name="title_pref_motion">Movimento</string>
+    <string name="title_pref_tab_animation">Transição de aba</string>
+    <string name="tab_animation_slide">Deslizar</string>
+    <string name="tab_animation_fade">Esmaecer</string>
+    <string name="title_pref_text_scale">Tamanho do texto</string>
+    <string name="summary_pref_text_scale">Desenha o texto do app maior ou menor que o tamanho do sistema</string>
+    <string name="theme_accent_add">Adicionar uma cor</string>
+    <string name="theme_accent_remove">Remover esta cor</string>
 </resources>

@@ -778,4 +778,16 @@
     <string name="summary_pref_liquid_glass">Làm mờ nội dung phía sau thanh. «Tiêu chuẩn» là viên nang mờ; «Cực mạnh» làm dày kính và uốn cong mép.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
+    <string name="title_pref_color_style">Kiểu màu</string>
+    <string name="color_style_vivid">Rực rỡ</string>
+    <string name="color_style_soft">Dịu</string>
+    <string name="color_style_monochrome">Đơn sắc</string>
+    <string name="title_pref_motion">Chuyển động</string>
+    <string name="title_pref_tab_animation">Chuyển tab</string>
+    <string name="tab_animation_slide">Trượt</string>
+    <string name="tab_animation_fade">Mờ dần</string>
+    <string name="title_pref_text_scale">Cỡ chữ</string>
+    <string name="summary_pref_text_scale">Vẽ chữ của ứng dụng lớn hơn hoặc nhỏ hơn cỡ hệ thống</string>
+    <string name="theme_accent_add">Thêm màu</string>
+    <string name="theme_accent_remove">Xoá màu này</string>
 </resources>

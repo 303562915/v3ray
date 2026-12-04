@@ -33,6 +33,15 @@ val themeSeedSwatches: List<Long> = listOf(
 const val THEME_SEED_DEFAULT = 0
 
 /**
+ * The swatches a page shows: the built-in twelve, then whatever accents the user added.
+ *
+ * A custom accent is appended, so its index is stable until something before it is removed — the
+ * removal in [ThemeManager.removeCustomAccent] shifts the stored index along with the list so a
+ * colour never silently becomes another one.
+ */
+fun themeAccentSwatches(custom: List<Long>): List<Long> = themeSeedSwatches + custom
+
+/**
  * The hour at which the `auto` night mode turns dark, and the one at which it turns light again.
  *
  * A clock rule rather than the system's sunset switch: many ROMs ship no sunset switch, and the
@@ -54,14 +63,20 @@ fun isNightAt(hour: Int): Boolean = hour >= NIGHT_START_HOUR || hour < NIGHT_END
  * accent, dark enough for white ink on it), its container is the same hue washed out to near paper,
  * and the dark side mirrors it with a raised primary and a sunken container.
  */
-fun accentColorScheme(seed: Color, dark: Boolean): ColorScheme {
+fun accentColorScheme(
+    seed: Color,
+    dark: Boolean,
+    style: ColorStyle = ColorStyle.VIVID
+): ColorScheme {
     val base = if (dark) FlPalette.dark else FlPalette.light
     val hsl = seed.toHsl()
     // A near-grey seed has no hue to spread. Flooring the saturation on it would invent a colour
     // out of almost nothing — the grey swatch would come back blue — so a grey stays grey.
     val hue = hsl.hue
     val sat = when {
-        hsl.saturation < 0.08f -> 0f
+        style == ColorStyle.MONOCHROME || hsl.saturation < 0.08f -> 0f
+        // Soft is the same hue, pulled towards the paper the app is printed on.
+        style == ColorStyle.SOFT -> hsl.saturation.coerceAtLeast(0.45f) * 0.55f
         else -> hsl.saturation.coerceAtLeast(0.45f)
     }
     return if (!dark) {
