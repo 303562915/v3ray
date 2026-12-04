@@ -12,6 +12,7 @@ import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -210,6 +211,10 @@ object AppUpdateManager {
             // root route still gets its turn instead of the whole silent path being abandoned.
             if (ShizukuInstaller.isAvailable() && !ShizukuInstaller.hasPermission()) {
                 ShizukuInstaller.requestPermission()
+                // Give the grant dialog a moment before deciding: continuing immediately reads the
+                // permission as still denied and drops to the system installer over a grant the
+                // user is in the middle of giving.
+                delay(2_500)
             }
             val outcome = ShizukuInstaller.install(context, apkFile, onStage)
             if (outcome.installed) return InstallResult(InstallOutcome.INSTALLED_SILENTLY)

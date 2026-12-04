@@ -124,10 +124,16 @@ object ShizukuInstaller {
     private val installLock = Mutex()
 
     /** Rounds a bind is retried before the verdict is "the runtime is not there". */
-    private const val BIND_ROUNDS = 3
+    private const val BIND_ROUNDS = 2
 
-    /** How long one bind may take to come up before the round is counted as failed. */
-    private const val BIND_TIMEOUT_MS = 10_000L
+    /**
+     * How long one bind may take to come up before the round counts as failed.
+     *
+     * Kept short on purpose: this wait is repeated per round and sits inside every channel's own
+     * timeout, so a long one turns "nothing happened" into a two-minute silent stall before the
+     * system installer is even reached.
+     */
+    private const val BIND_TIMEOUT_MS = 5_000L
 
     /** Wait between two bind attempts; the previous one is dropped first. */
     private const val BIND_RETRY_DELAY_MS = 1_000L
@@ -137,6 +143,14 @@ object ShizukuInstaller {
     private var binder: IBinder? = null
 
     private val bindLock = Mutex()
+
+    /**
+     * Set once this attempt gave up on the user service, so the remaining channels do not each pay
+     * the same bind wait again. Reset when the user starts a new install, because a grant given in
+     * between is a new question.
+     */
+    @Volatile
+    private var bindGaveUp = false
 
     @Volatile
     private var userServiceArgs: Shizuku.UserServiceArgs? = null
@@ -163,11 +177,30 @@ object ShizukuInstaller {
         isAvailable() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
-    /** Ask the user to authorize this app inside the Shizuku app. */
+    /**
+     * Ask the user to authorize this app inside the Shizuku app.
+     *
+     * The result is collected through Shizuku's own listener rather than through the Activity's
+     * `onRequestPermissionsResult`: nobody forwards that callback in this app, and a request whose
+     * answer has no reader is a request Shizuku may refuse to show at all — which is exactly what
+     * "I tapped update and nothing happened" looks like.
+     */
     fun requestPermission(requestCode: Int = PERMISSION_REQUEST_CODE) {
         if (!isAvailable()) return
-        runCatching { Shizuku.requestPermission(requestCode) }
-            .onFailure { LogUtil.e(AppConfig.TAG, "Shizuku permission request failed", it) }
+        runCatching {
+            val listener = object : Shizuku.OnRequestPermissionResultListener {
+                override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+                    Shizuku.removeRequestPermissionResultListener(this)
+                    LogUtil.i(AppConfig.TAG, "Shizuku permission result: $grantResult")
+                    if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                        // The grant arrived: the next attempt can bind without asking again.
+                        bindGaveUp = false
+                    }
+                }
+            }
+            Shizuku.addRequestPermissionResultListener(listener)
+            Shizuku.requestPermission(requestCode)
+        }.onFailure { LogUtil.e(AppConfig.TAG, "Shizuku permission request failed", it) }
     }
 
     /**
@@ -230,6 +263,10 @@ object ShizukuInstaller {
         onStage: (UpdateInstallStage, Int) -> Unit,
     ): Outcome = withContext(Dispatchers.IO) {
         onStage(UpdateInstallStage.PREPARING, UpdateInstallStage.PROGRESS_UNKNOWN)
+        // A fresh attempt is a fresh question: forget the previous bind verdict so a Shizuku that
+        // was started or re-granted in between gets its chance.
+        bindGaveUp = false
+        binder = null
         // This attempt's start, for the "pm was cut off but the package landed" check at the end.
         val startedAt = System.currentTimeMillis()
         if (!file.exists() || file.length() <= 0L) return@withContext Outcome(false, "安装包不见了")
@@ -649,6 +686,7 @@ object ShizukuInstaller {
      */
     private suspend fun ensureBinder(context: Context): IBinder? {
         binder?.let { if (it.isBinderAlive) return it else binder = null }
+        if (bindGaveUp) return null
         return bindLock.withLock {
             binder?.let { if (it.isBinderAlive) return@withLock it else binder = null }
             if (!isAvailable()) return@withLock null
@@ -687,6 +725,9 @@ object ShizukuInstaller {
                     pendingRef.set(null)
                 }
             }
+            // Every round failed: remember it for the rest of this attempt so the next channel does
+            // not spend the same wait again before falling through to root / the system installer.
+            bindGaveUp = true
             null
         }
     }
