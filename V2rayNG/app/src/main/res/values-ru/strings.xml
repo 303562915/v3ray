@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">Внешний вид</string>
     <string name="settings_group_theme">Тема</string>
     <string name="settings_group_other">Прочее</string>
+    <string name="settings_group_update">Обновление</string>
+    <string name="settings_group_data">Данные</string>
+    <string name="settings_group_app_info">О приложении</string>
     <string name="menu_home">Главная</string>
     <string name="dashboard_current_node">Текущий узел</string>
     <string name="dashboard_no_profile">Узел не выбран</string>

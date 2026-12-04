@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">Görünüş</string>
     <string name="settings_group_theme">Mövzu</string>
     <string name="settings_group_other">Digər</string>
+    <string name="settings_group_update">Yeniləmə</string>
+    <string name="settings_group_data">Məlumat</string>
+    <string name="settings_group_app_info">Tətbiq məlumatı</string>
     <string name="menu_home">Ana səhifə</string>
     <string name="dashboard_current_node">Cari düyün</string>
     <string name="dashboard_no_profile">Düyün seçilməyib</string>

@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">المظهر</string>
     <string name="settings_group_theme">المظهر</string>
     <string name="settings_group_other">أخرى</string>
+    <string name="settings_group_update">التحديث</string>
+    <string name="settings_group_data">البيانات</string>
+    <string name="settings_group_app_info">معلومات التطبيق</string>
     <string name="menu_home">الرئيسية</string>
     <string name="dashboard_current_node">العقدة الحالية</string>
     <string name="dashboard_no_profile">لم يتم اختيار عقدة</string>

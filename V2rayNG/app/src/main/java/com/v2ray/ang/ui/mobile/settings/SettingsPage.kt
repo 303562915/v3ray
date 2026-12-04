@@ -135,6 +135,7 @@ fun SettingsScreen(
                 onModeHelpClicked = onModeHelpClicked,
                 onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
                 onPageSelected = { pageIndex = it.ordinal },
+                embedded = embedded,
                 onBack = { pageIndex = NO_PAGE }
             )
         }
@@ -161,11 +162,14 @@ private fun SettingsSectionScreen(
     onModeHelpClicked: () -> Unit,
     onSystemVpnSettingsClicked: () -> Unit,
     onPageSelected: (SettingsPage) -> Unit,
+    embedded: Boolean,
     onBack: () -> Unit
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
+            // The host hides its own bar while a section is open (onDetailVisibilityChange), so this
+            // one is the only title and the only back affordance on screen.
             AppTopBar(
                 title = stringResource(page.titleRes),
                 onBackClick = onBack,

@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">ظاهر</string>
     <string name="settings_group_theme">پوسته</string>
     <string name="settings_group_other">دیگر</string>
+    <string name="settings_group_update">به‌روزرسانی</string>
+    <string name="settings_group_data">داده</string>
+    <string name="settings_group_app_info">اطلاعات برنامه</string>
     <string name="menu_home">خانه</string>
     <string name="dashboard_current_node">گره فعلی</string>
     <string name="dashboard_no_profile">گره‌ای انتخاب نشده</string>

@@ -191,6 +191,9 @@
     <string name="settings_group_appearance">Aparência</string>
     <string name="settings_group_theme">Tema</string>
     <string name="settings_group_other">Outros</string>
+    <string name="settings_group_update">Atualização</string>
+    <string name="settings_group_data">Dados</string>
+    <string name="settings_group_app_info">Sobre o app</string>
     <string name="menu_home">Início</string>
     <string name="dashboard_current_node">Nó atual</string>
     <string name="dashboard_no_profile">Nenhum nó selecionado</string>

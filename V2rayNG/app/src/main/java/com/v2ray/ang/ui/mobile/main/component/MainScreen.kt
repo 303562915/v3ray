@@ -380,7 +380,7 @@ fun MainScreen(
                         }
                     }
                 )
-            } else if (currentTab != MainTab.Home) {
+            } else if (currentTab != MainTab.Home && !tabDetailOpen) {
                 TopAppBar(
                     title = { Text(stringResource(currentTab.labelRes)) },
                     actions = {

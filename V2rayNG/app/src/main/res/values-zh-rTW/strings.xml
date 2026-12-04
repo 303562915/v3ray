@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">外觀</string>
     <string name="settings_group_theme">主題</string>
     <string name="settings_group_other">其他</string>
+    <string name="settings_group_update">更新</string>
+    <string name="settings_group_data">資料</string>
+    <string name="settings_group_app_info">應用資訊</string>
     <string name="menu_home">首頁</string>
     <string name="dashboard_current_node">目前節點</string>
     <string name="dashboard_no_profile">未選擇節點</string>

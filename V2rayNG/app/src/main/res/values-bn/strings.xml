@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">চেহারা</string>
     <string name="settings_group_theme">থিম</string>
     <string name="settings_group_other">অন্যান্য</string>
+    <string name="settings_group_update">আপডেট</string>
+    <string name="settings_group_data">ডেটা</string>
+    <string name="settings_group_app_info">অ্যাপ তথ্য</string>
     <string name="menu_home">হোম</string>
     <string name="dashboard_current_node">বর্তমান নোড</string>
     <string name="dashboard_no_profile">কোনো নোড নির্বাচিত নয়</string>

@@ -35,6 +35,7 @@ import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
+import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
@@ -85,63 +86,66 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_check_update_24dp),
-                title = stringResource(R.string.update_check_for_update),
-                onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_backup_24dp),
-                title = stringResource(R.string.title_configuration_backup_restore),
-                onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_source_code_24dp),
-                title = stringResource(R.string.title_source_code),
-                onClick = { viewModel.openSourceCodeUrl(context) },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.license_24px),
-                title = stringResource(R.string.title_oss_license),
-                onClick = { showOssDialog = true },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_translate_24dp),
-                title = stringResource(R.string.title_translators),
-                onClick = onTranslatorsClick,
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_feedback_24dp),
-                title = stringResource(R.string.title_pref_feedback),
-                onClick = { viewModel.openIssuesUrl(context) },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_telegram_24dp),
-                title = stringResource(R.string.title_tg_channel),
-                onClick = { viewModel.openTelegramChannelUrl(context) },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_privacy_24dp),
-                title = stringResource(R.string.title_privacy_policy),
-                onClick = { viewModel.openPrivacyPolicyUrl(context) }
-            )
-            SettingsSwitchItem(
-                title = stringResource(R.string.title_pref_shizuku_install),
-                summary = stringResource(R.string.summary_pref_shizuku_install),
-                checked = silentInstall.value,
-                onCheckedChange = { silentInstall.value = it }
-            )
-            VersionInfoBlock(
-                versionText = viewModel.versionText,
-                appIdText = viewModel.appIdText
-            )
+            SettingsGroupCard(title = stringResource(R.string.settings_group_update)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_check_update_24dp),
+                    title = stringResource(R.string.update_check_for_update),
+                    onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
+                    divider = true,
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_shizuku_install),
+                    summary = stringResource(R.string.summary_pref_shizuku_install),
+                    checked = silentInstall.value,
+                    onCheckedChange = { silentInstall.value = it }
+                )
+            }
+
+            SettingsGroupCard(title = stringResource(R.string.settings_group_data)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_backup_24dp),
+                    title = stringResource(R.string.title_configuration_backup_restore),
+                    onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) }
+                )
+            }
+
+            SettingsGroupCard(title = stringResource(R.string.settings_group_app_info)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_source_code_24dp),
+                    title = stringResource(R.string.title_source_code),
+                    onClick = { viewModel.openSourceCodeUrl(context) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.license_24px),
+                    title = stringResource(R.string.title_oss_license),
+                    onClick = { showOssDialog = true },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_translate_24dp),
+                    title = stringResource(R.string.title_translators),
+                    onClick = onTranslatorsClick,
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_feedback_24dp),
+                    title = stringResource(R.string.title_pref_feedback),
+                    onClick = { viewModel.openIssuesUrl(context) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_telegram_24dp),
+                    title = stringResource(R.string.title_tg_channel),
+                    onClick = { viewModel.openTelegramChannelUrl(context) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_privacy_24dp),
+                    title = stringResource(R.string.title_privacy_policy),
+                    onClick = { viewModel.openPrivacyPolicyUrl(context) }
+                )
+            }
             NavigationBarsSpacer()
         }
     }

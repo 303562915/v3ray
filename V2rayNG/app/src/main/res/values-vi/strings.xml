@@ -195,6 +195,9 @@
     <string name="settings_group_appearance">Giao diện</string>
     <string name="settings_group_theme">Giao diện</string>
     <string name="settings_group_other">Khác</string>
+    <string name="settings_group_update">Cập nhật</string>
+    <string name="settings_group_data">Dữ liệu</string>
+    <string name="settings_group_app_info">Thông tin ứng dụng</string>
     <string name="menu_home">Trang chủ</string>
     <string name="dashboard_current_node">Nút hiện tại</string>
     <string name="dashboard_no_profile">Chưa chọn nút</string>
