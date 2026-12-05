@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">本地代理与 SOCKS</string>
     <string name="settings_group_connection">连接</string>
     <string name="settings_group_core">内核</string>
+    <string name="settings_group_routing">分流与选路</string>
     <string name="settings_group_appearance">外观</string>
     <string name="settings_group_theme">主题</string>
     <string name="settings_group_other">其他</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">应用信息</string>
     <string name="menu_home">首页</string>
     <string name="dashboard_current_node">当前节点</string>
+    <string name="dashboard_current_policy">当前策略</string>
     <string name="dashboard_no_profile">未选择节点</string>
     <string name="dashboard_uptime">运行时长</string>
     <string name="dashboard_outbound">出口</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">添加订阅后，日本、美国等地区会出现在这里，点一下就能切换</string>
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 个节点</string>
-    <string name="dashboard_group_sheet_auto_hint">组内按测速自动择优</string>
     <string name="dashboard_group_sheet_empty">这个策略组还没有节点</string>
     <string name="dashboard_group_unit">个</string>
     <string name="dashboard_profile_refresh">刷新配置</string>

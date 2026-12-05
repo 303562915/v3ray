@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">پروکسی محلی و SOCKS</string>
     <string name="settings_group_connection">اتصال</string>
     <string name="settings_group_core">هسته</string>
+    <string name="settings_group_routing">مسیریابی</string>
     <string name="settings_group_appearance">ظاهر</string>
     <string name="settings_group_theme">پوسته</string>
     <string name="settings_group_other">دیگر</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">اطلاعات برنامه</string>
     <string name="menu_home">خانه</string>
     <string name="dashboard_current_node">گره فعلی</string>
+    <string name="dashboard_current_policy">سیاست فعلی</string>
     <string name="dashboard_no_profile">گره‌ای انتخاب نشده</string>
     <string name="dashboard_uptime">مدت اجرا</string>
     <string name="dashboard_outbound">خروجی</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">سرویس را اجرا کنید تا گروه‌ها اینجا نمایش داده شوند</string>
     <string name="dashboard_groups_all">همه گروه‌ها</string>
     <string name="dashboard_group_nodes">%1$d گره</string>
-    <string name="dashboard_group_sheet_auto_hint">انتخاب خودکار سریع‌ترین گره</string>
     <string name="dashboard_group_sheet_empty">این گروه هنوز گره‌ای ندارد</string>
     <string name="dashboard_group_unit">گروه</string>
     <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>

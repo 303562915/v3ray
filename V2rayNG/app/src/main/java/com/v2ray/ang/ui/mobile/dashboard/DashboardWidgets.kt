@@ -88,10 +88,10 @@ internal data class DashboardCallbacks(
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
-    /** Leaves for the nodes tab; the group card's "all" chip is the shortcut into it. */
+    /** Leaves for the nodes tab; the policy sheet's footer chip is the shortcut into it. */
     val onOpenNodes: () -> Unit,
-    /** Switches the exit to a policy group, or creates the group a region row stands for. */
-    val onPickGroup: (DashboardGroupEntry) -> Unit,
+    /** Opens the policy picker sheet from the status card's choice cell. */
+    val onOpenGroupSheet: () -> Unit,
     val onOpenPerApp: () -> Unit,
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
@@ -110,9 +110,6 @@ private const val SPEED_TILE_ASPECT = 1.45f
 
 /** Sparkline scale floor, so an idle tunnel draws a flat line instead of amplifying noise. */
 private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
-
-/** How many policy groups the home card lists before its "all groups" entry takes over. */
-private const val GROUP_ROWS = 6
 
 /**
  * Card shell, matching FlClash's mobile card: 34 dp corners, 20 × 18 padding, content decides the
@@ -464,7 +461,6 @@ internal fun DashboardCardBody(
     when (card) {
         DashboardCard.Status -> StatusCard(view, callbacks)
         DashboardCard.Speed -> SpeedCard(view)
-        DashboardCard.Groups -> GroupsCard(view, callbacks)
         DashboardCard.Memory -> MemoryCard(view)
         DashboardCard.Intranet -> IntranetCard(view)
         DashboardCard.Quick -> QuickCard(callbacks)
@@ -532,9 +528,17 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else "—",
                 modifier = Modifier.weight(1f)
             )
-            MetricCell(
-                label = stringResource(R.string.dashboard_current_node),
-                value = view.profileName.ifBlank { "—" },
+            // Bettbox puts the current selection on the profile card; here it is the policy line:
+            // the group when a group is the exit, the node when one node is pinned, and a tap opens
+            // the picker instead of a card full of group rows.
+            val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
+                ?.takeIf { it.isNotBlank() }
+                ?: view.profileName.ifBlank { stringResource(R.string.dashboard_no_profile) }
+            ChoiceCell(
+                label = stringResource(R.string.dashboard_current_policy),
+                value = activePolicy,
+                enabled = callbacks.interactive,
+                onClick = callbacks.onOpenGroupSheet,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -637,6 +641,55 @@ private fun MetricCell(label: String, value: String, modifier: Modifier = Modifi
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * The same label-over-value pair, except the value is a choice: it carries a chevron and the whole
+ * cell opens the policy picker sheet.
+ */
+@Composable
+private fun ChoiceCell(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 2.dp)
+                    .size(16.dp)
+            )
+        }
     }
 }
 
@@ -744,160 +797,6 @@ private fun SpeedTile(
                     maxLines = 1
                 )
             }
-        }
-    }
-}
-
-/**
- * Policy groups as the home page's switch: one row per group, the current exit marked, and a tap
- * makes that group the exit — the balancer inside keeps choosing the best member by itself, which
- * is what Bettbox's url-test group does with its health-check interval.
- *
- * A row that names a region without a group yet is created on tap, so "pick Japan" works on a
- * subscription that never had a group built for it.
- *
- * The subscription card is gone on purpose — a subscription is what groups are made of, so the
- * home page talks about groups only.
- */
-@Composable
-private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
-    val hasGroups = view.groups.isNotEmpty()
-    DashboardCardShell {
-        CardHeader(
-            iconRes = R.drawable.ic_folder_shared_24dp,
-            title = stringResource(R.string.dashboard_groups_title),
-            trailing = {
-                if (hasGroups) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CHIP_SHAPE)
-                            .clickable(
-                                enabled = callbacks.interactive,
-                                onClick = callbacks.onOpenNodes
-                            )
-                            .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.dashboard_groups_all),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.ic_expand_more_24dp),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .rotate(-90f)
-                        )
-                    }
-                }
-            }
-        )
-        Spacer(Modifier.height(10.dp))
-        if (hasGroups) {
-            view.groups.take(GROUP_ROWS).forEach { group ->
-                GroupRow(
-                    group = group,
-                    selected = group.id == view.selectedGuid,
-                    enabled = callbacks.interactive,
-                    onClick = { callbacks.onPickGroup(group) }
-                )
-            }
-        } else {
-            Text(
-                text = stringResource(R.string.dashboard_groups_empty_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.dashboard_groups_empty_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun GroupRow(
-    group: DashboardGroupEntry,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = group.name.trim().firstOrNull()?.toString().orEmpty(),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = group.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        when {
-            // A region row has no profile yet: the plus says the tap will create the group.
-            group.preset != null -> Icon(
-                painter = painterResource(R.drawable.ic_add_24dp),
-                contentDescription = stringResource(R.string.dashboard_add_widget_hint),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-
-            selected -> Icon(
-                painter = painterResource(R.drawable.ic_action_done),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-
-            // Otherwise the chevron says the row opens the member sheet, like a Bettbox group card.
-            else -> Icon(
-                painter = painterResource(R.drawable.ic_expand_more_24dp),
-                contentDescription = stringResource(R.string.dashboard_groups_title),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(18.dp)
-                    .rotate(-90f)
-            )
         }
     }
 }

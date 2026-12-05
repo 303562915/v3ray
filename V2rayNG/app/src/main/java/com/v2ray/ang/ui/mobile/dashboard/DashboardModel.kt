@@ -13,7 +13,6 @@ import com.v2ray.ang.handler.MmkvManager
 internal enum class DashboardCard(val key: String, val titleRes: Int) {
     Status("status", R.string.dashboard_state_title),
     Speed("speed", R.string.dashboard_speed_title),
-    Groups("groups", R.string.dashboard_groups_title),
     Memory("memory", R.string.dashboard_memory_title),
     Intranet("intranet", R.string.dashboard_intranet_title),
     Quick("quick", R.string.dashboard_shortcuts);
@@ -25,12 +24,11 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
         fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
 
         /**
-         * Order a fresh install opens with: status, the group switcher, memory and the shortcut
-         * row. The group card is on the first screen the way Bettbox opens on its profile card —
-         * the home page has to show which group/node is live and let it be changed in place.
-         * Speed and the local address stay one tap away in the editor.
+         * Order a fresh install opens with: status, memory and the shortcut row. The policy-group
+         * picker is not a card of its own — the status card carries it as one tappable line, which
+         * is how Bettbox keeps the dashboard to a single "what am I on" surface.
          */
-        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Groups, Memory, Quick)
+        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Memory, Quick)
     }
 }
 
@@ -108,7 +106,6 @@ internal object DashboardLayoutStore {
             "start" to DashboardCard.Status,
             "exit" to DashboardCard.Status,
             "speed" to DashboardCard.Speed,
-            "groups" to DashboardCard.Groups,
             "memory" to DashboardCard.Memory,
             "intranet" to DashboardCard.Intranet,
             "shortcuts" to DashboardCard.Quick,

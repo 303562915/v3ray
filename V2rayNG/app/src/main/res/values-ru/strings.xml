@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">Локальный прокси и SOCKS</string>
     <string name="settings_group_connection">Подключение</string>
     <string name="settings_group_core">Ядро</string>
+    <string name="settings_group_routing">Маршрутизация</string>
     <string name="settings_group_appearance">Внешний вид</string>
     <string name="settings_group_theme">Тема</string>
     <string name="settings_group_other">Прочее</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">О приложении</string>
     <string name="menu_home">Главная</string>
     <string name="dashboard_current_node">Текущий узел</string>
+    <string name="dashboard_current_policy">Текущая политика</string>
     <string name="dashboard_no_profile">Узел не выбран</string>
     <string name="dashboard_uptime">Время работы</string>
     <string name="dashboard_outbound">Выход</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">Запустите службу, и группы появятся здесь</string>
     <string name="dashboard_groups_all">Все группы</string>
     <string name="dashboard_group_nodes">%1$d узлов</string>
-    <string name="dashboard_group_sheet_auto_hint">Балансировщик выбирает самый быстрый узел</string>
     <string name="dashboard_group_sheet_empty">В этой группе пока нет узлов</string>
     <string name="dashboard_group_unit">групп</string>
     <string name="dashboard_profile_refresh">Обновить профиль</string>

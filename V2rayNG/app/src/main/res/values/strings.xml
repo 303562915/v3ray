@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">Local proxy and SOCKS</string>
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_core">Core</string>
+    <string name="settings_group_routing">Routing</string>
     <string name="settings_group_appearance">Appearance</string>
     <string name="settings_group_theme">Theme</string>
     <string name="settings_group_other">Other</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">App info</string>
     <string name="menu_home">Home</string>
     <string name="dashboard_current_node">Current node</string>
+    <string name="dashboard_current_policy">Current policy</string>
     <string name="dashboard_no_profile">No node selected</string>
     <string name="dashboard_uptime">Uptime</string>
     <string name="dashboard_outbound">Outbound</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">Add a subscription and each region becomes a one-tap group</string>
     <string name="dashboard_groups_all">All groups</string>
     <string name="dashboard_group_nodes">%1$d nodes</string>
-    <string name="dashboard_group_sheet_auto_hint">Balancer picks the fastest member</string>
     <string name="dashboard_group_sheet_empty">This group has no nodes yet</string>
     <string name="dashboard_group_unit">groups</string>
     <string name="dashboard_profile_refresh">Refresh profile</string>

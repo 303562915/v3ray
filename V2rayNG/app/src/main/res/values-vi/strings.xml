@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">Proxy cục bộ và SOCKS</string>
     <string name="settings_group_connection">Kết nối</string>
     <string name="settings_group_core">Lõi</string>
+    <string name="settings_group_routing">Định tuyến</string>
     <string name="settings_group_appearance">Giao diện</string>
     <string name="settings_group_theme">Giao diện</string>
     <string name="settings_group_other">Khác</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">Thông tin ứng dụng</string>
     <string name="menu_home">Trang chủ</string>
     <string name="dashboard_current_node">Nút hiện tại</string>
+    <string name="dashboard_current_policy">Chính sách hiện tại</string>
     <string name="dashboard_no_profile">Chưa chọn nút</string>
     <string name="dashboard_uptime">Thời gian chạy</string>
     <string name="dashboard_outbound">Lối ra</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">Khởi động dịch vụ để các nhóm xuất hiện ở đây</string>
     <string name="dashboard_groups_all">Tất cả nhóm</string>
     <string name="dashboard_group_nodes">%1$d nút</string>
-    <string name="dashboard_group_sheet_auto_hint">Tự chọn nút nhanh nhất trong nhóm</string>
     <string name="dashboard_group_sheet_empty">Nhóm này chưa có nút nào</string>
     <string name="dashboard_group_unit">nhóm</string>
     <string name="dashboard_profile_refresh">Làm mới hồ sơ</string>

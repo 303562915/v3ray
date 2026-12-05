@@ -117,16 +117,14 @@ internal fun DashboardScreen(
         onTestAll = { onAction(MainAction.TestAllServers) },
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
         onOpenNodes = onOpenNodes,
-        onPickGroup = { entry ->
-            // A region row has no profile yet, so the tap creates the group and selects it. A stored
-            // group opens its member sheet: the first row keeps the balancer in charge, the member
-            // rows pin one node — the same two choices Bettbox offers inside a proxy group.
-            val preset = entry.preset
-            if (preset != null) {
-                onAction(MainAction.ApplyCountryPreset(preset, entry.name))
-            } else {
+        onOpenGroupSheet = {
+            // Opens on the group the exit belongs to when there is one, otherwise the first group,
+            // so the sheet never lands on an arbitrary list position.
+            val current = dashboardGroups.firstOrNull { it.id == selectedGuid }
+                ?: dashboardGroups.firstOrNull { it.preset == null }
+            if (current != null) {
                 sheetMembers = null
-                sheetGroup = entry
+                sheetGroup = current
             }
         },
         onOpenPerApp = {
@@ -241,6 +239,7 @@ internal fun DashboardScreen(
             sheetMembers = loadMembers(openGroup.id)
         }
         GroupServersSheet(
+            groups = dashboardGroups,
             group = openGroup,
             members = sheetMembers,
             selectedGuid = selectedGuid,
@@ -248,15 +247,31 @@ internal fun DashboardScreen(
                 sheetGroup = null
                 sheetMembers = null
             },
-            onSelectAuto = {
-                onAction(MainAction.SelectServer(openGroup.id))
-                sheetGroup = null
-                sheetMembers = null
+            onSelectGroup = { entry ->
+                // A region without a profile is created and selected, then the sheet closes. A stored
+                // group becomes the exit right away and the sheet switches to its members.
+                val preset = entry.preset
+                if (preset != null) {
+                    onAction(MainAction.ApplyCountryPreset(preset, entry.name))
+                    sheetGroup = null
+                    sheetMembers = null
+                } else if (entry.id != openGroup.id) {
+                    onAction(MainAction.SelectServer(entry.id))
+                    sheetMembers = null
+                    sheetGroup = entry
+                } else {
+                    onAction(MainAction.SelectServer(entry.id))
+                }
             },
             onSelectMember = { guid ->
                 onAction(MainAction.SelectServer(guid))
                 sheetGroup = null
                 sheetMembers = null
+            },
+            onOpenNodes = {
+                sheetGroup = null
+                sheetMembers = null
+                onOpenNodes()
             },
         )
     }

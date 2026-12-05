@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">الوكيل المحلي و SOCKS</string>
     <string name="settings_group_connection">الاتصال</string>
     <string name="settings_group_core">النواة</string>
+    <string name="settings_group_routing">التوجيه</string>
     <string name="settings_group_appearance">المظهر</string>
     <string name="settings_group_theme">المظهر</string>
     <string name="settings_group_other">أخرى</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">معلومات التطبيق</string>
     <string name="menu_home">الرئيسية</string>
     <string name="dashboard_current_node">العقدة الحالية</string>
+    <string name="dashboard_current_policy">السياسة الحالية</string>
     <string name="dashboard_no_profile">لم يتم اختيار عقدة</string>
     <string name="dashboard_uptime">مدة التشغيل</string>
     <string name="dashboard_outbound">الخروج</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">شغّل الخدمة لتظهر المجموعات هنا</string>
     <string name="dashboard_groups_all">كل المجموعات</string>
     <string name="dashboard_group_nodes">%1$d عقدة</string>
-    <string name="dashboard_group_sheet_auto_hint">اختيار أسرع عقدة تلقائيًا</string>
     <string name="dashboard_group_sheet_empty">لا توجد عقد في هذه المجموعة بعد</string>
     <string name="dashboard_group_unit">مجموعات</string>
     <string name="dashboard_profile_refresh">تحديث الملف</string>

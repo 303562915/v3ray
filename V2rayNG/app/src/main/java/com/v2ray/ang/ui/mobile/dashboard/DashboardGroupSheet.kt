@@ -1,6 +1,9 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,25 +43,24 @@ import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 
 /**
- * One policy group opened as a sheet over the home page, the way Bettbox opens a proxy group.
+ * The policy picker, opened from the status card the way Bettbox opens its proxy sheet.
  *
- * The first row is the group itself, which keeps the balancer in charge: it measures on its own
- * interval and keeps picking the fastest member. The rows below are that group's members — tapping
- * one pins the exit to that node, which is the same thing Bettbox does when a member is chosen
- * inside a computed group, and tapping the group row again hands control back to the balancer.
- *
- * Members arrive on demand ([members] is null until the owner has resolved them) because a group
- * can be large; nothing here is kept after the sheet closes.
+ * The chips are the policy groups: tapping one makes that group the exit, and its balancer keeps
+ * choosing the fastest member on its own interval. Below the chips are that group's members —
+ * tapping one pins the exit to that node, which is what Bettbox does when a member is chosen inside
+ * a computed group. Members are resolved on demand and dropped with the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GroupServersSheet(
+    groups: List<DashboardGroupEntry>,
     group: DashboardGroupEntry,
     members: List<DashboardGroupMember>?,
     selectedGuid: String?,
     onDismiss: () -> Unit,
-    onSelectAuto: () -> Unit,
+    onSelectGroup: (DashboardGroupEntry) -> Unit,
     onSelectMember: (String) -> Unit,
+    onOpenNodes: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -67,37 +73,72 @@ internal fun GroupServersSheet(
                 .fillMaxWidth()
                 .padding(bottom = 12.dp)
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp)
+                    .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = group.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onOpenNodes)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.dashboard_groups_all),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_expand_more_24dp),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(start = 2.dp)
+                            .size(16.dp)
+                    )
+                }
             }
 
-            SheetRow(
-                title = stringResource(R.string.policy_group_auto),
-                subtitle = stringResource(R.string.dashboard_group_sheet_auto_hint),
-                delayMillis = null,
-                selected = selectedGuid == group.id,
-                onClick = onSelectAuto,
-            )
+            if (groups.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    groups.forEach { entry ->
+                        GroupChip(
+                            entry = entry,
+                            selected = entry.id == group.id,
+                            onClick = { onSelectGroup(entry) }
+                        )
+                    }
+                }
+            }
 
             HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
 
@@ -128,9 +169,8 @@ internal fun GroupServersSheet(
                         .heightIn(max = 420.dp)
                 ) {
                     items(items = members, key = { it.guid }) { member ->
-                        SheetRow(
-                            title = member.name,
-                            subtitle = null,
+                        MemberRow(
+                            name = member.name,
                             delayMillis = member.delayMillis,
                             selected = member.guid == selectedGuid,
                             onClick = { onSelectMember(member.guid) },
@@ -142,11 +182,55 @@ internal fun GroupServersSheet(
     }
 }
 
+/** One policy group as a capsule; the selected one is filled with the accent colour. */
 @Composable
-private fun SheetRow(
-    title: String,
-    subtitle: String?,
-    delayMillis: Long?,
+private fun GroupChip(
+    entry: DashboardGroupEntry,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) colors.primary else colors.surfaceContainerHigh)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = entry.name,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.onPrimary else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (entry.nodeCount > 0) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = entry.nodeCount.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) colors.onPrimary.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        if (entry.preset != null) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add_24dp),
+                contentDescription = stringResource(R.string.dashboard_add_widget_hint),
+                tint = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MemberRow(
+    name: String,
+    delayMillis: Long,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -159,38 +243,26 @@ private fun SheetRow(
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (delayMillis != null) {
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = delayLabel(delayMillis),
-                style = MaterialTheme.typography.labelMedium,
-                color = when {
-                    delayMillis < 0L -> colorPingRed
-                    delayMillis in 1L until 600L -> colorPing
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1
-            )
-        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = delayLabel(delayMillis),
+            style = MaterialTheme.typography.labelMedium,
+            color = when {
+                delayMillis < 0L -> colorPingRed
+                delayMillis in 1L until 600L -> colorPing
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1
+        )
         if (selected) {
             Spacer(Modifier.width(6.dp))
             Icon(

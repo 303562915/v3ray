@@ -192,6 +192,7 @@
     <string name="title_local_proxy_settings">Yerli proxy və SOCKS</string>
     <string name="settings_group_connection">Bağlantı</string>
     <string name="settings_group_core">Nüvə</string>
+    <string name="settings_group_routing">Marşrutlaşdırma</string>
     <string name="settings_group_appearance">Görünüş</string>
     <string name="settings_group_theme">Mövzu</string>
     <string name="settings_group_other">Digər</string>
@@ -200,6 +201,7 @@
     <string name="settings_group_app_info">Tətbiq məlumatı</string>
     <string name="menu_home">Ana səhifə</string>
     <string name="dashboard_current_node">Cari düyün</string>
+    <string name="dashboard_current_policy">Cari siyasət</string>
     <string name="dashboard_no_profile">Düyün seçilməyib</string>
     <string name="dashboard_uptime">İşləmə müddəti</string>
     <string name="dashboard_outbound">Çıxış</string>
@@ -227,7 +229,6 @@
     <string name="dashboard_groups_empty_hint">Xidməti başladın, qruplar burada görünəcək</string>
     <string name="dashboard_groups_all">Bütün qruplar</string>
     <string name="dashboard_group_nodes">%1$d düyün</string>
-    <string name="dashboard_group_sheet_auto_hint">Ən sürətli düyün avtomatik seçilir</string>
     <string name="dashboard_group_sheet_empty">Bu qrupa hələ düyün əlavə edilməyib</string>
     <string name="dashboard_group_unit">qrup</string>
     <string name="dashboard_profile_refresh">Profili yenilə</string>
