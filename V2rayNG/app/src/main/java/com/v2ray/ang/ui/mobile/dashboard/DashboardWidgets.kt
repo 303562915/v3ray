@@ -443,9 +443,10 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
 }
 
 /**
- * FlClash's 88 dp start/stop knob. Stopped it is a circle holding a play glyph; while the tunnel is
- * up it morphs into a nine-lobed disc, turns one facet, breathes a halo, and the glyph crossfades to
- * pause — the same "the button itself is the state" reading as the reference client.
+ * FlClash's 88 dp start/stop knob: a plain filled circle, so the glyph is the only thing that
+ * changes shape when the tunnel comes up. The running state adds a breathing halo behind the disc
+ * and crossfades the glyph to pause — the same "the button itself is the state" reading as the
+ * reference client.
  */
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean) {
@@ -456,15 +457,6 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
         targetValue = if (pressed) 0.9f else 1f,
         animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
         label = "knobScale"
-    )
-    // A slight overshoot on the way up is what makes the shape change read as a press, not a repaint.
-    val morph by animateFloatAsState(
-        targetValue = if (isRunning) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = 460,
-            easing = CubicBezierEasing(0.34f, 1.46f, 0.64f, 1f)
-        ),
-        label = "knobMorph"
     )
     val halo = rememberInfiniteTransition(label = "knobHalo").animateFloat(
         initialValue = 0.10f,
@@ -495,6 +487,8 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
                     radius = size.minDimension * 0.62f
                 )
             }
+            .clip(CircleShape)
+            .background(fill)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -503,13 +497,6 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
             ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(
-            modifier = Modifier
-                .size(82.dp)
-                .graphicsLayer { rotationZ = 40f * morph }
-        ) {
-            drawPath(cookiePath(lobes = 9, progress = morph, size = size), color = fill)
-        }
         Crossfade(
             targetState = isRunning,
             animationSpec = tween(durationMillis = 200),

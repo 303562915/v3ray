@@ -354,10 +354,7 @@ class MainViewModel(
         when (event) {
             MainServiceEvent.StateRunning -> updateRunningState(true, clearTestingText = false)
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
-            MainServiceEvent.StateStartSuccess -> {
-                toastSuccess(R.string.toast_services_success)
-                updateRunningState(true)
-            }
+            MainServiceEvent.StateStartSuccess -> updateRunningState(true)
 
             is MainServiceEvent.StateStartFailure -> {
                 if (!event.message.isNullOrBlank()) {
