@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.settings
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
+import com.v2ray.ang.ui.mobile.AppPolicyActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
@@ -232,6 +235,7 @@ private fun SettingsHomeScreen(
     scrollState: ScrollState,
     embedded: Boolean
 ) {
+    val context = LocalContext.current
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -251,8 +255,95 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // The tab no longer lists options of its own: one entry opens the general settings
-            // page, where every group lives, so nothing sits behind a second index.
+            // Every group a user reaches for most sits here as its own card; the set-once
+            // knobs wait behind the general settings entry at the bottom.
+            SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_privacy_24dp),
+                    title = stringResource(R.string.title_vpn_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Vpn) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_share_24dp),
+                    title = stringResource(R.string.title_local_proxy_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.LocalProxy) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_routing_24dp),
+                    title = stringResource(R.string.title_dns_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Dns) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_qu_switch_24dp),
+                    title = stringResource(R.string.title_mode_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Mode) }
+                )
+            }
+
+            // Everything that decides where a request goes: the rules, the automatic pick, and the
+            // node list it picks from.
+            SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_routing_24dp),
+                    title = stringResource(R.string.title_route_rules),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Route) },
+                    divider = true,
+                )
+                // Per-app routing lives on its own screen; keeping the entry here saves the trip
+                // through the routing screen's overflow menu.
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_per_apps_24dp),
+                    title = stringResource(R.string.app_policy_title),
+                    showChevron = true,
+                    onClick = {
+                        context.startActivity(Intent(context, AppPolicyActivity::class.java))
+                    },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_flash_on_24dp),
+                    title = stringResource(R.string.title_policy_group),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.PolicyGroup) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_search_24dp),
+                    title = stringResource(R.string.settings_node_filter),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.NodeFilter) }
+                )
+            }
+
+            // The daily toggle: starting and stopping the engine.
+            SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_qu_switch_24dp),
+                    title = stringResource(R.string.title_kernel_control),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Kernel) }
+                )
+            }
+
+            SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_settings_24dp),
+                    title = stringResource(R.string.title_ui_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Appearance) }
+                )
+            }
+
+            // Engine internals, traffic tuning, managed mode and the system entries: set once and
+            // rarely revisited, so they stay behind one entry instead of four more rows here.
             SettingsGroupCard {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_settings_24dp),

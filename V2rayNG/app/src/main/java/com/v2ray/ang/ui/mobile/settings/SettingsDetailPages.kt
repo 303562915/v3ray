@@ -1310,86 +1310,15 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The general settings page: every group the settings tab used to list inline, plus the pages that
- * are set once and rarely revisited, in one scroll. The tab itself is only the entry to this page.
+ * The general settings page: the entries that are set once and rarely revisited — engine internals,
+ * traffic tuning, managed mode — plus the system entries. The tab itself lists what is used often.
  */
 @Composable
 fun GeneralSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
     val context = LocalContext.current
 
-    SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_privacy_24dp),
-            title = stringResource(R.string.title_vpn_settings),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Vpn) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_share_24dp),
-            title = stringResource(R.string.title_local_proxy_settings),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.LocalProxy) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_routing_24dp),
-            title = stringResource(R.string.title_dns_settings),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Dns) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_qu_switch_24dp),
-            title = stringResource(R.string.title_mode_settings),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Mode) }
-        )
-    }
-
-    SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_routing_24dp),
-            title = stringResource(R.string.title_route_rules),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Route) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_flash_on_24dp),
-            title = stringResource(R.string.title_policy_group),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.PolicyGroup) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_search_24dp),
-            title = stringResource(R.string.settings_node_filter),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.NodeFilter) }
-        )
-    }
-
-    SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_qu_switch_24dp),
-            title = stringResource(R.string.title_kernel_control),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Kernel) }
-        )
-    }
-
-    SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_settings_24dp),
-            title = stringResource(R.string.title_ui_settings),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Appearance) }
-        )
-    }
-
     // Set once and rarely revisited: the engine internals, the traffic tuning, and the panel that
-    // writes routing rules for the user. Kept in the same scroll rather than a second menu level.
+    // writes routing rules for the user.
     SettingsGroupCard(title = stringResource(R.string.settings_group_general)) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_source_code_24dp),
