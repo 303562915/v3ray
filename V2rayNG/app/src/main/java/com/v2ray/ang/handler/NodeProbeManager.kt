@@ -58,6 +58,12 @@ object NodeProbeManager {
         installProbeInbound(root, port)
 
         val startedAt = System.currentTimeMillis()
+        // Delay is the node's own reachability, measured the same way the TCP ping does: the HTTP
+        // round trip below would include two TLS handshakes through the proxy and would make every
+        // node look far slower than the list says it is.
+        val tcpDelayMillis = profile.serverPort?.toIntOrNull()?.let { port ->
+            SpeedtestManager.socketConnectTime(profile.server.orEmpty(), port, 1000)
+        } ?: -1L
         val controller = CoreNativeManager.newCoreController(QuietCoreCallback)
         try {
             controller.startLoop(root.toString(), 0)
@@ -66,7 +72,7 @@ object NodeProbeManager {
                 return null
             }
             val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
-            val delayMillis = System.currentTimeMillis() - startedAt
+            val roundTripMillis = System.currentTimeMillis() - startedAt
             val mbps = SpeedtestManager.measureDownloadMbps(port)
             return NodeProbe(
                 country = endpoint.country,
@@ -74,7 +80,7 @@ object NodeProbeManager {
                 quality = endpoint.quality?.name,
                 organization = endpoint.organization,
                 downMbps = (mbps * 10).roundToInt() / 10.0,
-                delayMillis = delayMillis,
+                delayMillis = if (tcpDelayMillis > 0L) tcpDelayMillis else roundTripMillis,
                 updatedAt = System.currentTimeMillis(),
             )
         } catch (e: Exception) {

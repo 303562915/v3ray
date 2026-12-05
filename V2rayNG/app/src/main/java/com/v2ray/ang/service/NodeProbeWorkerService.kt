@@ -38,10 +38,15 @@ class NodeProbeWorkerService(
                     if (!isActive) return@launch
                     val probe = NodeProbeManager.probe(context, guid)
                     if (probe != null) {
+                        // A probe only fills a delay nobody measured yet; a real ping result is the
+                        // number the node list shows and must not be replaced by the probe's.
+                        val storedDelay = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
+                        if (storedDelay <= 0L) {
+                            MmkvManager.encodeServerTestDelayMillis(guid, probe.delayMillis)
+                        }
                         MmkvManager.encodeServerProbe(guid, probe)
-                        MmkvManager.encodeServerTestDelayMillis(guid, probe.delayMillis)
                         if (isActive) {
-                            onEvent(RealPingEvent.Result(guid, probe.delayMillis))
+                            onEvent(RealPingEvent.Result(guid, if (storedDelay > 0L) storedDelay else probe.delayMillis))
                         }
                     }
                     if (isActive) {
