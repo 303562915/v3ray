@@ -182,7 +182,7 @@ internal fun AllGroupsNodeList(
                 // Resolved inside the item: the lazy-list content lambda is not a composable scope.
                 val label = stringResource(ui.preset.labelRes)
                 GroupHeaderCard(
-                    title = label,
+                    title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
                     isTesting = false,
                     canTest = false,

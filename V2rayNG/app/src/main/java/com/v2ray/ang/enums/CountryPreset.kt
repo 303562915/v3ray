@@ -10,43 +10,53 @@ import com.v2ray.ang.R
  * reuses an ordinary [EConfigType.POLICYGROUP] profile, so the generated xray configuration is the
  * one the manual policy-group editor already produces.
  *
+ * @param flag The region's flag, so a preset is recognised before its name is read.
  * @param labelRes Name shown on the chip.
  * @param keywords Fragments matched against a profile's remarks, case-insensitively. Short ASCII
  *   codes are word-bounded so that `de` cannot match "Denmark" and `us` cannot match "Russia".
  */
 enum class CountryPreset(
+    val flag: String,
     @StringRes val labelRes: Int,
     private val keywords: List<String>,
 ) {
     Japan(
+        "🇯🇵",
         R.string.country_preset_japan,
         listOf("日本", "japan", "jp", "东京", "東京", "tokyo", "osaka", "大阪"),
     ),
     UnitedStates(
+        "🇺🇸",
         R.string.country_preset_united_states,
         listOf("美国", "美國", "usa", "united states", "america", "us", "洛杉矶", "圣何塞", "西雅图", "seattle"),
     ),
     Singapore(
+        "🇸🇬",
         R.string.country_preset_singapore,
         listOf("新加坡", "singapore", "sg"),
     ),
     HongKong(
+        "🇭🇰",
         R.string.country_preset_hong_kong,
         listOf("香港", "hong kong", "hk"),
     ),
     Taiwan(
+        "🇹🇼",
         R.string.country_preset_taiwan,
         listOf("台湾", "台灣", "taiwan", "tw"),
     ),
     Korea(
+        "🇰🇷",
         R.string.country_preset_korea,
         listOf("韩国", "韓國", "korea", "kr", "首尔", "首爾", "seoul"),
     ),
     Germany(
+        "🇩🇪",
         R.string.country_preset_germany,
         listOf("德国", "德國", "germany", "de", "法兰克福", "frankfurt"),
     ),
     UnitedKingdom(
+        "🇬🇧",
         R.string.country_preset_united_kingdom,
         listOf("英国", "英國", "uk", "united kingdom", "britain", "london", "伦敦", "倫敦"),
     ),

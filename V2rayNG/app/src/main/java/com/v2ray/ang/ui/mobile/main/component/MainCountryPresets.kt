@@ -87,6 +87,13 @@ private fun CountryPresetChip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
+            text = item.preset.flag,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.onPrimary else colors.onSurface,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,

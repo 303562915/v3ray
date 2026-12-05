@@ -1,6 +1,11 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,18 +48,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.enums.IpQuality
@@ -118,17 +131,21 @@ private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
  * Card shell, matching FlClash's mobile card: 34 dp corners, 20 × 18 padding, content decides the
  * height. The fill is a soft top-to-bottom gradient instead of one flat swatch, and [glow] adds the
  * accent bloom the reference client shows behind a running tunnel.
+ *
+ * [flower] paints FlClash's corner rosette: a large twelve-lobed shape that bleeds past the card's
+ * edge, clipped to the card, and turns one facet plus grows a little while the tunnel is up.
  */
 @Composable
 internal fun DashboardCardShell(
     onClick: (() -> Unit)? = null,
     glow: Boolean = false,
+    flower: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val top = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
     val bottom = MaterialTheme.colorScheme.surfaceContainerLow
     val accent = MaterialTheme.colorScheme.primary
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(CARD_SHAPE)
@@ -153,12 +170,87 @@ internal fun DashboardCardShell(
                 )
             }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(
-                horizontal = DashboardMetrics.CARD_PADDING_H.dp,
-                vertical = DashboardMetrics.CARD_PADDING_V.dp
-            ),
-        content = content
+    ) {
+        if (flower) {
+            CardFlower(
+                active = glow,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 74.dp, y = (-78).dp)
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = DashboardMetrics.CARD_PADDING_H.dp,
+                    vertical = DashboardMetrics.CARD_PADDING_V.dp
+                ),
+            content = content
+        )
+    }
+}
+
+/** Size of the corner rosette; large enough that only one corner of it sits inside the card. */
+private val FLOWER_SIZE = 250.dp
+
+/**
+ * FlClash's card decoration: a twelve-lobed rosette pinned past the card's top-end corner. It rests
+ * as a plain disc in the card's own tone and, while the tunnel is up, turns half a facet
+ * (`2π / 12 / 2`) and grows 12 % while picking up 12 % of the accent colour.
+ */
+@Composable
+private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
+    val progress by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 520,
+            easing = CubicBezierEasing(0.34f, 1.42f, 0.64f, 1f)
+        ),
+        label = "cardFlower"
     )
+    val scheme = MaterialTheme.colorScheme
+    val resting = scheme.surfaceContainerHigh
+    val live = Color.alphaBlend(
+        scheme.primary.copy(alpha = 0.14f),
+        scheme.surfaceContainerLow
+    )
+    val fill = lerp(resting, live, progress)
+    Canvas(
+        modifier = modifier
+            .size(FLOWER_SIZE)
+            .graphicsLayer {
+                rotationZ = 15f * progress
+                val scale = 0.9f + 0.1f * progress
+                scaleX = scale
+                scaleY = scale
+            }
+    ) {
+        drawPath(cookiePath(lobes = 12, progress = 1f, size = size), color = fill)
+    }
+}
+
+/**
+ * A path between a circle ([progress] = 0) and a lobed disc ([progress] = 1): every second vertex
+ * is pulled in to [innerRatio] of the radius, which is the "cookie" shape Material uses for a
+ * running surface.
+ */
+private fun cookiePath(lobes: Int, progress: Float, size: Size, innerRatio: Float = 0.78f): Path {
+    val centerX = size.width / 2f
+    val centerY = size.height / 2f
+    val outer = size.minDimension * 0.47f
+    val path = Path()
+    val steps = lobes * 2
+    for (index in 0 until steps) {
+        val angle = -PI / 2 + index * PI / lobes
+        val target = if (index % 2 == 0) outer else outer * innerRatio
+        val radius = outer + (target - outer) * progress
+        val x = centerX + cos(angle).toFloat() * radius
+        val y = centerY + sin(angle).toFloat() * radius
+        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
 }
 
 /** Card title row: glyph, title, and an optional chip right after the title, as FlClash does. */
@@ -212,11 +304,12 @@ private fun Chip(
     text: String,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     dot: Boolean = false,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     Row(
         modifier = Modifier
             .clip(CHIP_SHAPE)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(container)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -316,26 +409,44 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
     }
 }
 
-/** FlClash's 88 dp start/stop knob: it presses in, and breathes a halo while the tunnel is up. */
+/**
+ * FlClash's 88 dp start/stop knob. Stopped it is a circle holding a play glyph; while the tunnel is
+ * up it morphs into a nine-lobed disc, turns one facet, breathes a halo, and the glyph crossfades to
+ * pause — the same "the button itself is the state" reading as the reference client.
+ */
 @Composable
 private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean) {
     val isDarkTheme = LocalDarkTheme.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
+        targetValue = if (pressed) 0.9f else 1f,
         animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
         label = "knobScale"
     )
+    // A slight overshoot on the way up is what makes the shape change read as a press, not a repaint.
+    val morph by animateFloatAsState(
+        targetValue = if (isRunning) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 460,
+            easing = CubicBezierEasing(0.34f, 1.46f, 0.64f, 1f)
+        ),
+        label = "knobMorph"
+    )
     val halo = rememberInfiniteTransition(label = "knobHalo").animateFloat(
-        initialValue = 0.16f,
-        targetValue = 0.4f,
+        initialValue = 0.10f,
+        targetValue = 0.32f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_800, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 2_200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "knobHaloAlpha"
     )
+    val fill = when {
+        isRunning -> colorFabActive
+        isDarkTheme -> colorFabInactiveDark
+        else -> colorFabInactiveLight
+    }
     Box(
         modifier = Modifier
             .size(88.dp)
@@ -348,15 +459,9 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
                 if (!isRunning) return@drawBehind
                 drawCircle(
                     color = colorFabActive.copy(alpha = halo.value),
-                    radius = size.minDimension * 0.64f
+                    radius = size.minDimension * 0.62f
                 )
             }
-            .clip(CircleShape)
-            .background(
-                if (isRunning) colorFabActive
-                else if (isDarkTheme) colorFabInactiveDark
-                else colorFabInactiveLight
-            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -365,33 +470,64 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(
-                if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_play_24dp
-            ),
-            contentDescription = stringResource(
-                if (isRunning) R.string.acc_stop else R.string.acc_start
-            ),
-            tint = Color.White,
-            modifier = Modifier.size(34.dp)
-        )
+        Canvas(
+            modifier = Modifier
+                .size(82.dp)
+                .graphicsLayer { rotationZ = 40f * morph }
+        ) {
+            drawPath(cookiePath(lobes = 9, progress = morph, size = size), color = fill)
+        }
+        Crossfade(
+            targetState = isRunning,
+            animationSpec = tween(durationMillis = 200),
+            label = "knobGlyph"
+        ) { running ->
+            Icon(
+                painter = painterResource(
+                    if (running) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp
+                ),
+                contentDescription = stringResource(
+                    if (running) R.string.acc_stop else R.string.acc_start
+                ),
+                tint = Color.White,
+                modifier = Modifier.size(30.dp)
+            )
+        }
     }
 }
 
-/** Status capsule: running, stopped, or probing delay. */
+/**
+ * Status capsule: running, stopped, or probing delay. FlClash tints the running capsule's own
+ * container with the ok tone, so the chip reads as a state at a glance instead of plain text.
+ */
 @Composable
 private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
-    val color = when {
+    val target = when {
+        testing -> MaterialTheme.colorScheme.onSurfaceVariant
         isRunning && delay != null && delay >= 0 -> colorPing
         isRunning -> colorFabActive
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val color by animateColorAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 260),
+        label = "statusChipColor"
+    )
+    val container by animateColorAsState(
+        targetValue = if (isRunning && !testing) {
+            colorPing.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = tween(durationMillis = 260),
+        label = "statusChipContainer"
+    )
     val text = when {
         testing -> "…"
         isRunning -> stringResource(R.string.dashboard_status_running)
         else -> stringResource(R.string.dashboard_status_stopped)
     }
-    Chip(text = text, color = color, dot = isRunning && !testing)
+    Chip(text = text, color = color, dot = isRunning && !testing, container = container)
 }
 
 @Composable
@@ -472,7 +608,7 @@ internal fun DashboardCardBody(
 
 @Composable
 private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
-    DashboardCardShell(glow = view.isRunning) {
+    DashboardCardShell(glow = view.isRunning, flower = true) {
         CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_state_title),
@@ -488,6 +624,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
             CountryBadge(
                 country = exitCountry,
+                checking = view.testing,
                 enabled = callbacks.interactive,
                 onClick = callbacks.onTestCurrent
             )
@@ -581,12 +718,19 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
 }
 
 /**
- * FlClash's exit badge: a 48 dp tile carrying the two-letter region code, tap re-probes the exit.
- * Until a region is known the tile is a skeleton, so an unknown badge never looks like a value.
+ * FlClash's exit badge: a 48 dp clover carrying the opposite flag, tap re-probes the exit. Its lobes
+ * turn a quarter while the probe runs — a clover looks the same every quarter turn, so it can stop
+ * on the next one. Until a region is known the tile is a skeleton, so an unknown badge never looks
+ * like a value.
  */
 @Composable
-private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit) {
-    val code = country?.trim()?.uppercase(Locale.ROOT)?.take(2)?.takeIf { it.length == 2 }
+private fun CountryBadge(
+    country: String?,
+    checking: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val code = remember(country) { countryCodeOf(country) }
     if (code == null) {
         SkeletonBox(
             modifier = Modifier.size(48.dp),
@@ -594,24 +738,95 @@ private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit
         )
         return
     }
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(checking) {
+        if (checking) {
+            while (true) {
+                // Keep the angle small: a probe can repeat for minutes and a growing float would
+                // eventually stop moving by a visible quarter turn.
+                turn.snapTo(turn.value % 360f)
+                turn.animateTo(
+                    targetValue = turn.value + 90f,
+                    animationSpec = tween(durationMillis = 1_500, easing = LinearEasing)
+                )
+            }
+        } else {
+            // Stop on the nearest quarter, which is where a quarter-turn-symmetric clover rests.
+            val rest = ceil(turn.value / 90f) * 90f
+            turn.animateTo(
+                targetValue = rest,
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+    val fill = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        Canvas(
+            modifier = Modifier
+                .size(48.dp)
+                .graphicsLayer { rotationZ = turn.value }
+        ) {
+            drawClover(fill)
+        }
         Text(
-            text = code,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.5.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
+            text = flagEmoji(code),
+            fontSize = 21.sp,
+            maxLines = 1,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+/** Four lobes plus a centre, which is the clover the reference badge is cut from. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawClover(color: Color) {
+    val radius = size.minDimension * 0.285f
+    val shift = size.minDimension * 0.175f
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    drawCircle(color, radius, Offset(cx - shift, cy))
+    drawCircle(color, radius, Offset(cx + shift, cy))
+    drawCircle(color, radius, Offset(cx, cy - shift))
+    drawCircle(color, radius, Offset(cx, cy + shift))
+    drawCircle(color, radius * 0.92f, Offset(cx, cy))
+}
+
+/**
+ * The two-letter region a flag needs. Endpoints answer with either an ISO code or a country name,
+ * so a name is mapped back through the platform's own locale data instead of a hand-kept table.
+ */
+private fun countryCodeOf(country: String?): String? {
+    val raw = country?.trim().orEmpty()
+    if (raw.isEmpty()) return null
+    val upper = raw.uppercase(Locale.ROOT)
+    if (upper.length == 2 && upper.all { it in 'A'..'Z' }) return upper
+    return countryNameToCode[upper.lowercase(Locale.ROOT)]
+}
+
+private val countryNameToCode: Map<String, String> by lazy {
+    val map = HashMap<String, String>(512)
+    Locale.getISOCountries().forEach { iso ->
+        map[iso.lowercase(Locale.ROOT)] = iso
+        map[Locale("", iso).displayCountry.lowercase(Locale.ROOT)] = iso
+        map[Locale("en", iso).displayCountry.lowercase(Locale.ROOT)] = iso
+    }
+    map
+}
+
+/** "JP" becomes the regional-indicator pair the system emoji font draws as a flag. */
+private fun flagEmoji(code: String): String {
+    if (code.length != 2) return code
+    val builder = StringBuilder()
+    code.uppercase(Locale.ROOT).forEach { letter ->
+        if (letter in 'A'..'Z') {
+            builder.appendCodePoint(0x1F1E6 + (letter - 'A'))
+        }
+    }
+    return builder.toString()
 }
 
 /**

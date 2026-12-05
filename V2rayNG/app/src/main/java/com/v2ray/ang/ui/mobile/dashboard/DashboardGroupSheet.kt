@@ -235,7 +235,7 @@ private fun GroupChip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = entry.name,
+            text = entry.preset?.let { "${it.flag} ${entry.name}" } ?: entry.name,
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) colors.onPrimary else colors.onSurface,
             maxLines = 1,
