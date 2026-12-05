@@ -202,6 +202,7 @@
     <string name="menu_home">Главная</string>
     <string name="dashboard_current_node">Текущий узел</string>
     <string name="dashboard_current_policy">Текущая политика</string>
+    <string name="dashboard_direct">Напрямую</string>
     <string name="dashboard_no_profile">Узел не выбран</string>
     <string name="dashboard_uptime">Время работы</string>
     <string name="dashboard_outbound">Выход</string>

@@ -42,6 +42,7 @@ import com.v2ray.ang.handler.AutoUpdateManager
 import com.v2ray.ang.handler.ManagedRegionGroups
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -289,6 +290,15 @@ class MainViewModel(
      */
     private val _dashboardGroups = MutableStateFlow<List<DashboardGroupEntry>>(emptyList())
     val dashboardGroups: StateFlow<List<DashboardGroupEntry>> = _dashboardGroups.asStateFlow()
+
+    /**
+     * Exit address read straight over the system network, used while the tunnel is off: the home
+     * page then answers "what am I on right now" with the DIRECT outbound instead of a blank line.
+     * Null once the tunnel is up, because the connection test owns the exit figures then.
+     */
+    private val _directExit = MutableStateFlow<SpeedtestManager.RemoteEndpointInfo?>(null)
+    val directExit: StateFlow<SpeedtestManager.RemoteEndpointInfo?> = _directExit.asStateFlow()
+    private var directExitJob: Job? = null
 
     /**
      * Regions the managed mode keeps as policy groups. Empty means the mode is off: the node page
@@ -968,6 +978,30 @@ class MainViewModel(
             }
 
         return groups + pendingRegions
+    }
+
+    /**
+     * Resolves the exit address for the home page while the tunnel is off. One request per call,
+     * no timer: the page asks when it becomes visible and when the badge is tapped.
+     */
+    fun refreshDirectExit() {
+        if (uiState.value.isRunning) {
+            directExitJob?.cancel()
+            _directExit.value = null
+            return
+        }
+        directExitJob?.cancel()
+        directExitJob = viewModelScope.launch(ioDispatcher) {
+            val info = try {
+                SpeedtestManager.getRemoteIPInfo(direct = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to read the direct exit address", error)
+                null
+            }
+            _directExit.value = info
+        }
     }
 
     /**

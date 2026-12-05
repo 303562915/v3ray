@@ -202,6 +202,7 @@
     <string name="menu_home">首页</string>
     <string name="dashboard_current_node">当前节点</string>
     <string name="dashboard_current_policy">当前策略</string>
+    <string name="dashboard_direct">直连</string>
     <string name="dashboard_no_profile">未选择节点</string>
     <string name="dashboard_uptime">运行时长</string>
     <string name="dashboard_outbound">出口</string>

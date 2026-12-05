@@ -91,6 +91,7 @@ fun MainScreen(
     val groups = uiState.groups
     val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
     val dashboardGroups by mainViewModel.dashboardGroups.collectAsStateWithLifecycle()
+    val directExit by mainViewModel.directExit.collectAsStateWithLifecycle()
     val managedRegions by mainViewModel.managedRegions.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
@@ -125,11 +126,14 @@ fun MainScreen(
     val subscriptionsViewModel: SubscriptionsViewModel = viewModel()
     val subscriptionsLoading by subscriptionsViewModel.isLoading.collectAsStateWithLifecycle()
 
-    LaunchedEffect(currentTab) {
+    LaunchedEffect(currentTab, isRunning) {
         when (currentTab) {
             MainTab.Subscriptions -> subscriptionsViewModel.reload()
             MainTab.Settings -> settingsViewModel.refreshSystemVpnSettingsAvailability()
-            MainTab.Nodes, MainTab.Home -> Unit
+            // With the tunnel down the home page still answers "what am I on": one DIRECT lookup,
+            // re-run when the tunnel state changes.
+            MainTab.Home -> if (!isRunning) mainViewModel.refreshDirectExit()
+            MainTab.Nodes -> Unit
         }
     }
 
@@ -448,6 +452,8 @@ fun MainScreen(
                                 selectedGuid = selectedGuid,
                                 dashboardGroups = dashboardGroups,
                                 loadMembers = mainViewModel::groupMembers,
+                                directExit = directExit,
+                                onRefreshDirectExit = mainViewModel::refreshDirectExit,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,

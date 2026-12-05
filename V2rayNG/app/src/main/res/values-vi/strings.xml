@@ -202,6 +202,7 @@
     <string name="menu_home">Trang chủ</string>
     <string name="dashboard_current_node">Nút hiện tại</string>
     <string name="dashboard_current_policy">Chính sách hiện tại</string>
+    <string name="dashboard_direct">Trực tiếp</string>
     <string name="dashboard_no_profile">Chưa chọn nút</string>
     <string name="dashboard_uptime">Thời gian chạy</string>
     <string name="dashboard_outbound">Lối ra</string>

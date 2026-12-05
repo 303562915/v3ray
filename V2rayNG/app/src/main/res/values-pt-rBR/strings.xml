@@ -198,6 +198,7 @@
     <string name="menu_home">Início</string>
     <string name="dashboard_current_node">Nó atual</string>
     <string name="dashboard_current_policy">Política atual</string>
+    <string name="dashboard_direct">Direto</string>
     <string name="dashboard_no_profile">Nenhum nó selecionado</string>
     <string name="dashboard_uptime">Tempo de execução</string>
     <string name="dashboard_outbound">Saída</string>

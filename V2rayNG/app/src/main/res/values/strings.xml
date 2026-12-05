@@ -202,6 +202,7 @@
     <string name="menu_home">Home</string>
     <string name="dashboard_current_node">Current node</string>
     <string name="dashboard_current_policy">Current policy</string>
+    <string name="dashboard_direct">Direct</string>
     <string name="dashboard_no_profile">No node selected</string>
     <string name="dashboard_uptime">Uptime</string>
     <string name="dashboard_outbound">Outbound</string>

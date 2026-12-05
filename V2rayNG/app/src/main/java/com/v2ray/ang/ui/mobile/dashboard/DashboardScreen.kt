@@ -48,6 +48,7 @@ import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -76,6 +77,9 @@ internal fun DashboardScreen(
     dashboardGroups: List<DashboardGroupEntry>,
     /** Members of one group, resolved on demand for the group sheet. */
     loadMembers: suspend (String) -> List<DashboardGroupMember>,
+    /** Exit read over the system network while the tunnel is off. */
+    directExit: SpeedtestManager.RemoteEndpointInfo?,
+    onRefreshDirectExit: () -> Unit,
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -108,12 +112,16 @@ internal fun DashboardScreen(
         profileName = profile?.remarks.orEmpty(),
         profileServer = profile?.server.orEmpty(),
         selectedGuid = selectedGuid,
+        direct = directExit,
         tick = tick,
         groups = dashboardGroups,
     )
     val callbacks = DashboardCallbacks(
         onToggle = { onAction(MainAction.ToggleService) },
-        onTestCurrent = { onAction(MainAction.TestCurrentServer) },
+        // With the tunnel down there is no delay to measure, so the badge re-reads the DIRECT exit.
+        onTestCurrent = {
+            if (isRunning) onAction(MainAction.TestCurrentServer) else onRefreshDirectExit()
+        },
         onTestAll = { onAction(MainAction.TestAllServers) },
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
         onOpenNodes = onOpenNodes,

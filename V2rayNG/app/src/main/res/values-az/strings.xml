@@ -202,6 +202,7 @@
     <string name="menu_home">Ana səhifə</string>
     <string name="dashboard_current_node">Cari düyün</string>
     <string name="dashboard_current_policy">Cari siyasət</string>
+    <string name="dashboard_direct">Birbaşa</string>
     <string name="dashboard_no_profile">Düyün seçilməyib</string>
     <string name="dashboard_uptime">İşləmə müddəti</string>
     <string name="dashboard_outbound">Çıxış</string>

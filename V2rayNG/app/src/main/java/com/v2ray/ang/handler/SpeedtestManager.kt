@@ -60,14 +60,21 @@ object SpeedtestManager {
         return -1
     }
 
-    fun getRemoteIPInfo(): RemoteEndpointInfo? {
+    /**
+     * Reads the exit address the app is currently using.
+     *
+     * @param direct When true the lookup bypasses the local proxy and goes out over the system
+     *   network, which is what the home page shows while the tunnel is off ("what am I on right
+     *   now"), and mirrors what the reference client calls the DIRECT outbound.
+     */
+    fun getRemoteIPInfo(direct: Boolean = false): RemoteEndpointInfo? {
         val url = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
             .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
 
         val proxyUsername = SettingsManager.getSocksUsername()
         val proxyPassword = SettingsManager.getSocksPassword()
-        val httpPort = SettingsManager.getHttpPort()
-        if (httpPort == 0) return null
+        val httpPort = if (direct) 0 else SettingsManager.getHttpPort()
+        if (httpPort == 0 && !direct) return null
         val content = HttpUtil.getUrlContent(
             UrlContentRequest(
                 url = url,
@@ -93,7 +100,7 @@ object SpeedtestManager {
             ipInfo.location?.country_code
         ).firstOrNull { !it.isNullOrBlank() }
 
-        val quality = ip?.let { queryIpQuality(it) }
+        val quality = ip?.let { queryIpQuality(it, direct) }
 
         // Two independent sources: the geo endpoint knows the operator, the quality endpoint knows
         // the address class. Either one is enough to label the exit.
@@ -133,9 +140,9 @@ object SpeedtestManager {
      * Any failure returns null and simply leaves the label off — this is decoration on top of the
      * delay test, never a reason to fail it.
      */
-    private fun queryIpQuality(ip: String): Pair<IpQuality, String?>? {
-        val httpPort = SettingsManager.getHttpPort()
-        if (httpPort == 0) return null
+    private fun queryIpQuality(ip: String, direct: Boolean = false): Pair<IpQuality, String?>? {
+        val httpPort = if (direct) 0 else SettingsManager.getHttpPort()
+        if (httpPort == 0 && !direct) return null
 
         return runCatching {
             val content = HttpUtil.getUrlContent(

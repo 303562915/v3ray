@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.enums.IpQuality
+import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
@@ -78,6 +79,8 @@ internal data class DashboardViewState(
     val profileServer: String,
     /** The outbound the app is currently on; a group row marks itself when its id matches. */
     val selectedGuid: String? = null,
+    /** Exit address read over the system network; the page shows this while the tunnel is off. */
+    val direct: SpeedtestManager.RemoteEndpointInfo? = null,
     val tick: DashboardTick,
     val groups: List<DashboardGroupEntry> = emptyList(),
 )
@@ -477,36 +480,68 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // While the tunnel is off the figures come from the DIRECT lookup instead, so the card
+            // always answers "what am I on" rather than going blank.
+            val exitCountry = if (view.isRunning) view.country else view.direct?.country
+            val exitIp = if (view.isRunning) view.ipAddress else view.direct?.ipAddress
+            val exitQuality = if (view.isRunning) view.ipQuality else view.direct?.quality
+            val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
             CountryBadge(
-                country = view.country,
+                country = exitCountry,
                 enabled = callbacks.interactive,
                 onClick = callbacks.onTestCurrent
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = view.ipAddress?.takeIf { it.isNotBlank() } ?: "—",
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFeatureSettings = TABULAR_FIGURES
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (exitIp.isNullOrBlank()) {
+                    // Nothing known yet is a loading state, not a dash.
+                    SkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.6f)
+                            .height(30.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                } else {
+                    Text(
+                        text = exitIp,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFeatureSettings = TABULAR_FIGURES
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    DelayLabel(view.delayMillis, view.testing)
-                    if (view.ipQuality != null) {
-                        QualityChip(view.ipQuality)
+                    if (view.isRunning) {
+                        DelayLabel(view.delayMillis, view.testing)
+                    } else {
+                        Chip(
+                            text = stringResource(R.string.dashboard_direct),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (exitQuality != null) {
+                        QualityChip(exitQuality)
                     }
                 }
-                view.ipOrganization?.takeIf { it.isNotBlank() }?.let { organization ->
+                if (exitOrganization.isNullOrBlank()) {
+                    if (!view.isRunning && view.direct == null) {
+                        Spacer(Modifier.height(4.dp))
+                        SkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth(0.42f)
+                                .height(11.dp)
+                        )
+                    }
+                } else {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = organization,
+                        text = exitOrganization,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -545,10 +580,20 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     }
 }
 
-/** FlClash's exit badge: a 48 dp tile carrying the two-letter region code, tap re-probes the IP. */
+/**
+ * FlClash's exit badge: a 48 dp tile carrying the two-letter region code, tap re-probes the exit.
+ * Until a region is known the tile is a skeleton, so an unknown badge never looks like a value.
+ */
 @Composable
 private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit) {
     val code = country?.trim()?.uppercase(Locale.ROOT)?.take(2)?.takeIf { it.length == 2 }
+    if (code == null) {
+        SkeletonBox(
+            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(16.dp)
+        )
+        return
+    }
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -557,24 +602,15 @@ private fun CountryBadge(country: String?, enabled: Boolean, onClick: () -> Unit
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (code != null) {
-            Text(
-                text = code,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_explore_24dp),
-                contentDescription = stringResource(R.string.dashboard_refresh),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        Text(
+            text = code,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.5.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 
