@@ -157,8 +157,16 @@ object SubscriptionInfoParser {
     ): SubscriptionUsageInfo? {
         val raw = text?.trim().orEmpty()
         if (raw.isEmpty()) return null
-        val body = if (looksBase64(raw)) decodeBase64(raw).ifEmpty { raw } else raw
+        // The plain text is tried first: a short body such as `expire=1893456000` is made of the
+        // base64 alphabet too, and the decoder would hand back bytes instead of the notice.
+        parseNotices(raw)?.let { return it }
+        if (!looksBase64(raw)) return null
+        val decoded = decodeBase64(raw)
+        if (decoded.isBlank() || decoded == raw) return null
+        return parseNotices(decoded)
+    }
 
+    private fun parseNotices(body: String): SubscriptionUsageInfo? {
         val remaining = sizeOf(REMAINING_SIZE.find(body))
         val used = sizeOf(USED_SIZE.find(body))
         val reportedTotal = sizeOf(TOTAL_SIZE.find(body))
