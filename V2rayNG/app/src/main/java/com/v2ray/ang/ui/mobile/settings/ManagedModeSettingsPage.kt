@@ -1,9 +1,8 @@
 package com.v2ray.ang.ui.mobile.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -29,15 +28,39 @@ import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.vm.ManagedModeViewModel
 
 /**
- * The managed mode page: the switches that decide what the app writes into the core for the user.
+ * The managed mode, as two cards the general settings page drops straight into its own scroll.
  *
- * It is laid out like the reference client's own panel — one card of service switches, then the two
- * entries that open the region and the advanced panels — because the same three questions are being
- * asked: which apps get their own outbound, which regions get a group, and what the shared knobs do.
+ * Splitting it this way keeps the grouping the reference client uses — one card of service switches,
+ * then the shared knobs — without asking for another page in between: both cards are read and
+ * changed in place, and only the two pickers that cannot fit on a row open a dialog.
  */
 @Composable
-fun ManagedModeSettingsPage(viewModel: ManagedModeViewModel) {
+fun ManagedServiceSwitchCard(viewModel: ManagedModeViewModel) {
     val services by viewModel.services.collectAsStateWithLifecycle()
+
+    SettingsGroupCard(title = stringResource(R.string.managed_mode_services)) {
+        ManagedServiceCatalog.services.forEachIndexed { index, service ->
+            SettingsSwitchItem(
+                title = service.name,
+                checked = service.id in services,
+                onCheckedChange = { enabled -> viewModel.setService(service.id, enabled) },
+                divider = index != ManagedServiceCatalog.services.lastIndex
+            )
+        }
+    }
+}
+
+/**
+ * The shared managed knobs: which regions own a policy group, where the service rules point, and
+ * whether QUIC is refused. [extraRows] lets the caller append rows of its own to the same card, so
+ * the page keeps one card for "the rest" instead of stacking another one.
+ */
+@Composable
+fun ManagedOtherCard(
+    viewModel: ManagedModeViewModel,
+    title: String = stringResource(R.string.managed_mode_other),
+    extraRows: @Composable ColumnScope.() -> Unit = {}
+) {
     val regions by viewModel.regions.collectAsStateWithLifecycle()
     val target by viewModel.target.collectAsStateWithLifecycle()
     val quicBlock by viewModel.quicBlock.collectAsStateWithLifecycle()
@@ -45,7 +68,6 @@ fun ManagedModeSettingsPage(viewModel: ManagedModeViewModel) {
 
     var showRegions by remember { mutableStateOf(false) }
     var showOther by remember { mutableStateOf(false) }
-    var showTargets by remember { mutableStateOf(false) }
     // Resolved here: the summary below needs it inside a plain lambda, which cannot compose.
     val followLabel = stringResource(R.string.managed_mode_target_follow)
     val targetSummary = stringResource(
@@ -53,42 +75,30 @@ fun ManagedModeSettingsPage(viewModel: ManagedModeViewModel) {
         target.ifBlank { followLabel }
     )
 
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.managed_mode_hint),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    SettingsGroupCard(title = title) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_explore_24dp),
+            title = stringResource(R.string.managed_regions_title),
+            subtitle = stringResource(R.string.dashboard_group_nodes, regions.size),
+            showChevron = true,
+            onClick = { showRegions = true },
+            divider = true
         )
-
-        SettingsGroupCard(title = stringResource(R.string.managed_mode_services)) {
-            ManagedServiceCatalog.services.forEachIndexed { index, service ->
-                SettingsSwitchItem(
-                    title = service.name,
-                    checked = service.id in services,
-                    onCheckedChange = { enabled -> viewModel.setService(service.id, enabled) },
-                    divider = index != ManagedServiceCatalog.services.lastIndex
-                )
-            }
-        }
-
-        SettingsGroupCard {
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_explore_24dp),
-                title = stringResource(R.string.managed_regions_title),
-                subtitle = stringResource(R.string.dashboard_group_nodes, regions.size),
-                showChevron = true,
-                onClick = { showRegions = true },
-                divider = true
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_settings_24dp),
-                title = stringResource(R.string.managed_mode_other),
-                subtitle = targetSummary,
-                showChevron = true,
-                onClick = { showOther = true }
-            )
-        }
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_settings_24dp),
+            title = stringResource(R.string.managed_mode_service_target),
+            subtitle = targetSummary,
+            showChevron = true,
+            onClick = { showOther = true },
+            divider = true
+        )
+        SettingsSwitchItem(
+            title = stringResource(R.string.managed_mode_quic_block),
+            checked = quicBlock,
+            onCheckedChange = viewModel::setQuicBlock,
+            divider = true
+        )
+        extraRows()
     }
 
     if (showRegions) {
@@ -100,24 +110,15 @@ fun ManagedModeSettingsPage(viewModel: ManagedModeViewModel) {
     }
 
     if (showOther) {
-        OtherSettingsDialog(
-            target = target,
-            quicBlock = quicBlock,
-            onTargetClick = { showTargets = true },
-            onQuicBlockChange = viewModel::setQuicBlock,
-            onDismiss = { showOther = false }
-        )
-    }
-
-    if (showTargets) {
+        // The target is the only thing the dialog still holds: QUIC moved onto the card above.
         TargetDialog(
             targets = targets,
             selected = target,
             onSelect = { tag ->
                 viewModel.setTarget(tag)
-                showTargets = false
+                showOther = false
             },
-            onDismiss = { showTargets = false }
+            onDismiss = { showOther = false }
         )
     }
 }
@@ -148,38 +149,6 @@ private fun RegionGroupDialog(
                         )
                     }
                 }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } }
-    )
-}
-
-/** The shared knobs: where the service rules point, and whether QUIC is refused. */
-@Composable
-private fun OtherSettingsDialog(
-    target: String,
-    quicBlock: Boolean,
-    onTargetClick: () -> Unit,
-    onQuicBlockChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.managed_mode_other)) },
-        text = {
-            Column {
-                SettingsMenuItem(
-                    title = stringResource(R.string.managed_mode_service_target),
-                    subtitle = target.ifBlank { stringResource(R.string.managed_mode_target_follow) },
-                    showChevron = true,
-                    onClick = onTargetClick,
-                    divider = true
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.managed_mode_quic_block),
-                    checked = quicBlock,
-                    onCheckedChange = onQuicBlockChange
-                )
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } }

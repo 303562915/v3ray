@@ -87,6 +87,7 @@ import com.v2ray.ang.ui.mobile.compose.hexLabel
 import com.v2ray.ang.ui.mobile.compose.perceivedLuminance
 import com.v2ray.ang.ui.mobile.compose.themeAccentSwatches
 import com.v2ray.ang.ui.mobile.compose.themeSeedSwatches
+import com.v2ray.ang.vm.ManagedModeViewModel
 import com.v2ray.ang.vm.SettingsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
@@ -1309,28 +1310,82 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The general settings page: the everyday engine toggle, the managed mode panel, and the log.
- * The tab itself lists only the settings that are reached for most.
+ * The general settings page: three cards, everything unfolded in place.
+ *
+ * It used to be an index of sub-pages, which meant a tap to open, a tap to change, a tap to come
+ * back. Now the kernel rows, the managed service switches and the shared knobs all live here, split
+ * into the same three groups the tab itself uses, and only the two pickers that cannot fit on a row
+ * still open a dialog.
  */
 @Composable
-fun GeneralSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
+fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
     val context = LocalContext.current
+    val managedViewModel: ManagedModeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 
-    SettingsGroupCard(title = stringResource(R.string.settings_group_general)) {
-        SettingsMenuItem(
+    // Card 1 — the core: start/stop, what happens to this window once it connects, the restore
+    // policy, and the battery whitelist that keeps the core alive after the task is swiped away.
+    SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
+        // A real switch that mirrors the live core state. The daemon only knows "toggle", so a flip
+        // sends the toggle and the switch follows isRunning instead of flipping a local copy.
+        SettingsSwitchItem(
             icon = painterResource(R.drawable.ic_qu_switch_24dp),
-            title = stringResource(R.string.title_kernel_control),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Kernel) },
+            title = stringResource(R.string.title_kernel_toggle),
+            checked = isRunning,
+            onCheckedChange = {
+                MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "")
+            },
+            divider = true,
+        )
+        var releaseUiMode by remember {
+            mutableStateOf(
+                MmkvManager.decodeSettingsString(
+                    AppConfig.PREF_RELEASE_UI_ON_CONNECT,
+                    AppConfig.RELEASE_UI_OFF
+                ) ?: AppConfig.RELEASE_UI_OFF
+            )
+        }
+        SettingsListItem(
+            title = stringResource(R.string.title_release_ui_on_connect),
+            entries = listOf(
+                stringResource(R.string.release_ui_off),
+                stringResource(R.string.release_ui_finish),
+                stringResource(R.string.release_ui_exit)
+            ),
+            values = listOf(
+                AppConfig.RELEASE_UI_OFF,
+                AppConfig.RELEASE_UI_FINISH,
+                AppConfig.RELEASE_UI_EXIT
+            ),
+            selectedValue = releaseUiMode,
+            onSelected = { mode ->
+                releaseUiMode = mode
+                MmkvManager.encodeSettings(AppConfig.PREF_RELEASE_UI_ON_CONNECT, mode)
+            },
+            divider = true,
+        )
+        var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_kernel_auto_restore),
+            checked = kernelAutoRestore,
+            onCheckedChange = { kernelAutoRestore = it },
             divider = true,
         )
         SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_flash_on_24dp),
-            title = stringResource(R.string.managed_mode_title),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Managed) },
-            divider = true,
+            icon = painterResource(R.drawable.ic_lock_24dp),
+            title = stringResource(R.string.title_battery_optimization),
+            onClick = { viewModel.openBatteryOptimizationSettings(context) }
         )
+    }
+
+    // Card 2 — the managed mode's service switches, one per app the panel can route on its own.
+    ManagedServiceSwitchCard(viewModel = managedViewModel)
+
+    // Card 3 — the shared knobs plus the log, so the page ends on two rows that only ever get
+    // opened once.
+    ManagedOtherCard(
+        viewModel = managedViewModel,
+        title = stringResource(R.string.settings_group_other)
+    ) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_logcat_24dp),
             title = stringResource(R.string.title_logcat),
@@ -1389,67 +1444,6 @@ fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
             title = stringResource(R.string.title_tuning),
             showChevron = true,
             onClick = { onPageSelected(SettingsPage.Tuning) }
-        )
-    }
-}
-
-/**
- * Kernel switch: the everyday start/stop, what this window does once it connects, the restore
- * policy, and the battery whitelist that keeps the core alive after the task is swiped away.
- */
-@Composable
-fun KernelSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
-    val context = LocalContext.current
-    SettingsGroupCard {
-        // A real switch that mirrors the live core state. The daemon only knows "toggle", so a flip
-        // sends the toggle and the switch follows isRunning instead of flipping a local copy.
-        SettingsSwitchItem(
-            icon = painterResource(R.drawable.ic_qu_switch_24dp),
-            title = stringResource(R.string.title_kernel_toggle),
-            checked = isRunning,
-            onCheckedChange = {
-                MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "")
-            },
-            divider = true,
-        )
-        var releaseUiMode by remember {
-            mutableStateOf(
-                MmkvManager.decodeSettingsString(
-                    AppConfig.PREF_RELEASE_UI_ON_CONNECT,
-                    AppConfig.RELEASE_UI_OFF
-                ) ?: AppConfig.RELEASE_UI_OFF
-            )
-        }
-        SettingsListItem(
-            title = stringResource(R.string.title_release_ui_on_connect),
-            entries = listOf(
-                stringResource(R.string.release_ui_off),
-                stringResource(R.string.release_ui_finish),
-                stringResource(R.string.release_ui_exit)
-            ),
-            values = listOf(
-                AppConfig.RELEASE_UI_OFF,
-                AppConfig.RELEASE_UI_FINISH,
-                AppConfig.RELEASE_UI_EXIT
-            ),
-            selectedValue = releaseUiMode,
-            onSelected = { mode ->
-                releaseUiMode = mode
-                MmkvManager.encodeSettings(AppConfig.PREF_RELEASE_UI_ON_CONNECT, mode)
-            },
-            divider = true,
-        )
-        var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
-        SettingsSwitchItem(
-            title = stringResource(R.string.title_kernel_auto_restore),
-            checked = kernelAutoRestore,
-            onCheckedChange = { kernelAutoRestore = it },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_lock_24dp),
-            title = stringResource(R.string.title_battery_optimization),
-            onClick = { viewModel.openBatteryOptimizationSettings(context) }
         )
     }
 }
