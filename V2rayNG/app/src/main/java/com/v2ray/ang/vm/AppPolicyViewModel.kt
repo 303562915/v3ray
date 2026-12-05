@@ -47,6 +47,19 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         restartRunningCore()
     }
 
+    /**
+     * Re-target a policy from the route map. Kept separate from the editor so the map can rewire
+     * one edge without opening a second screen.
+     */
+    fun setOutboundTag(position: Int, tag: String) {
+        val policy = SettingsManager.getAppPolicy(position) ?: return
+        if (policy.outboundTag == tag) return
+
+        SettingsManager.saveAppPolicy(position, policy.copy(outboundTag = tag))
+        reload()
+        restartRunningCore()
+    }
+
     fun move(fromPosition: Int, toPosition: Int) {
         if (fromPosition < 0 || toPosition < 0 || fromPosition == toPosition) return
         SettingsManager.moveAppPolicy(fromPosition, toPosition)

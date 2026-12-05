@@ -265,6 +265,8 @@
     <string name="title_battery_optimization">ব্যাকগ্রাউন্ডে সক্রিয় (ব্যাটারি অপ্টিমাইজেশন)</string>
     <string name="summary_battery_optimization">অ্যাপ বন্ধ করার পরেও v3ray কোর চালু রাখতে দেয়।</string>
     <string name="settings_group_advanced">উন্নত</string>
+    <string name="settings_group_general">সাধারণ</string>
+    <string name="title_general_settings">সাধারণ সেটিংস</string>
     <string name="title_kernel_toggle">কোর চালু / বন্ধ করুন</string>
     <string name="summary_kernel_toggle">কুইক সেটিংস টাইলের মতোই; দিক নির্ধারণ করে কোর প্রসেস।</string>
     <string name="title_kernel_auto_restore">সিস্টেম কোর বন্ধ করলে পুনরুদ্ধার করুন</string>

@@ -1,0 +1,436 @@
+package com.v2ray.ang.ui.mobile.compose
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
+import com.v2ray.ang.dto.entities.AppPolicyItem
+
+/**
+ * One node of the app-policy route map: a policy on the left, the outbound it resolves to on the
+ * right. The map is a projection of the stored list, so it never holds a second copy of the data.
+ */
+internal data class AppPolicyRouteNode(
+    val policyId: String,
+    val title: String,
+    val untitled: Boolean,
+    val appCount: Int,
+    val nestedCount: Int,
+    val enabled: Boolean,
+    val tag: String,
+)
+
+/** A policy without an outbound falls back to the main proxy, same as the expanded rule does. */
+internal fun AppPolicyItem.resolvedOutboundTag(): String =
+    outboundTag?.trim().takeIf { !it.isNullOrEmpty() } ?: AppConfig.TAG_PROXY
+
+internal fun buildAppPolicyRouteNodes(policies: List<AppPolicyItem>): List<AppPolicyRouteNode> =
+    policies.map { policy ->
+        AppPolicyRouteNode(
+            policyId = policy.id.orEmpty(),
+            title = policy.remarks.orEmpty(),
+            untitled = policy.remarks.isNullOrBlank(),
+            appCount = policy.packages.orEmpty().count { it.isNotBlank() },
+            nestedCount = policy.includes.orEmpty().count { it.isNotBlank() },
+            enabled = policy.enabled,
+            tag = policy.resolvedOutboundTag(),
+        )
+    }
+
+private const val MAX_ROUTE_NODES = 6
+
+/**
+ * mihomo-style routing map: every policy is a node on the left, every outbound a node on the right,
+ * and one curve joins each policy to the outbound it resolves to.
+ *
+ * Interaction is deliberately tap-only (no drag inside a scrolling list):
+ * - tap a policy node to select it, which reveals edit / re-target / enable actions;
+ * - tap an outbound node to filter the policy list below by that outbound;
+ * - both are pure UI state owned by the caller.
+ */
+@Composable
+internal fun AppPolicyRouteMapCard(
+    policies: List<AppPolicyItem>,
+    knownOutboundTags: Set<String>,
+    selectedPolicyId: String?,
+    filterTag: String?,
+    onSelectPolicy: (String?) -> Unit,
+    onFilterTag: (String?) -> Unit,
+    onEditPolicy: (String) -> Unit,
+    onSetOutbound: (String, String) -> Unit,
+    onToggleEnabled: (String, Boolean) -> Unit,
+) {
+    val nodes = remember(policies) { buildAppPolicyRouteNodes(policies) }
+    val targets = remember(nodes) { nodes.map { it.tag }.distinct() }
+    val visibleNodes = remember(nodes) { nodes.take(MAX_ROUTE_NODES) }
+    val outboundOptions = remember(knownOutboundTags) {
+        (
+            listOf(AppConfig.TAG_PROXY, AppConfig.TAG_DIRECT, AppConfig.TAG_BLOCKED) +
+                knownOutboundTags.filter { it.isNotBlank() }.sorted()
+            ).distinct()
+    }
+    val selectedNode = nodes.firstOrNull { it.policyId == selectedPolicyId }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.app_policy_route_map_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!filterTag.isNullOrBlank()) {
+                    TextButton(onClick = { onFilterTag(null) }) {
+                        Text(stringResource(R.string.app_policy_route_map_clear))
+                    }
+                }
+            }
+            Text(
+                text = stringResource(R.string.app_policy_route_map_summary),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (nodes.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.app_policy_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            } else {
+                RouteGraph(
+                    nodes = visibleNodes,
+                    targets = targets,
+                    selectedPolicyId = selectedPolicyId,
+                    filterTag = filterTag,
+                    onSelectPolicy = onSelectPolicy,
+                    onFilterTag = onFilterTag
+                )
+                if (nodes.size > visibleNodes.size) {
+                    Text(
+                        text = stringResource(
+                            R.string.app_policy_route_map_more,
+                            nodes.size - visibleNodes.size
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+
+            if (selectedNode != null) {
+                RouteSelectionActions(
+                    node = selectedNode,
+                    outboundOptions = outboundOptions,
+                    onEditPolicy = onEditPolicy,
+                    onSetOutbound = onSetOutbound,
+                    onToggleEnabled = onToggleEnabled
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteSelectionActions(
+    node: AppPolicyRouteNode,
+    outboundOptions: List<String>,
+    onEditPolicy: (String) -> Unit,
+    onSetOutbound: (String, String) -> Unit,
+    onToggleEnabled: (String, Boolean) -> Unit
+) {
+    var showMoveMenu by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        Text(
+            text = stringResource(
+                R.string.app_policy_route_map_selected,
+                node.title.ifBlank { stringResource(R.string.app_policy_route_map_untitled) }
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TextButton(onClick = { onEditPolicy(node.policyId) }) {
+                Text(stringResource(R.string.acc_edit))
+            }
+            Box {
+                TextButton(onClick = { showMoveMenu = true }) {
+                    Text(stringResource(R.string.app_policy_route_map_move))
+                }
+                DropdownMenu(
+                    expanded = showMoveMenu,
+                    onDismissRequest = { showMoveMenu = false },
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    outboundOptions.forEach { tag ->
+                        DropdownMenuItem(
+                            text = { Text(if (tag == node.tag) "$tag ✓" else tag) },
+                            onClick = {
+                                showMoveMenu = false
+                                onSetOutbound(node.policyId, tag)
+                            }
+                        )
+                    }
+                }
+            }
+            TextButton(onClick = { onToggleEnabled(node.policyId, !node.enabled) }) {
+                Text(
+                    stringResource(
+                        if (node.enabled) R.string.app_policy_route_map_disable
+                        else R.string.app_policy_route_map_enable
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteGraph(
+    nodes: List<AppPolicyRouteNode>,
+    targets: List<String>,
+    selectedPolicyId: String?,
+    filterTag: String?,
+    onSelectPolicy: (String?) -> Unit,
+    onFilterTag: (String?) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val fallbackColors = remember(colorScheme) {
+        listOf(colorScheme.secondary, colorScheme.primary, colorScheme.tertiary, colorScheme.error)
+    }
+
+    fun colorOf(tag: String): Color = when (tag) {
+        AppConfig.TAG_PROXY -> colorScheme.primary
+        AppConfig.TAG_DIRECT -> colorScheme.tertiary
+        AppConfig.TAG_BLOCKED -> colorScheme.error
+        else -> fallbackColors[Math.floorMod(tag.hashCode(), fallbackColors.size)]
+    }
+
+    val nodeHeight = 52.dp
+    val nodeGap = 10.dp
+    val targetHeight = 44.dp
+    val targetGap = 12.dp
+    val connector = 32.dp
+
+    BoxWithConstraints(modifier = Modifier
+        .fillMaxWidth()
+        .padding(top = 10.dp)) {
+        val maxWidthDp = maxWidth
+        val rightWidth = (maxWidthDp * 0.34f).coerceIn(84.dp, 148.dp)
+        val leftWidth = (maxWidthDp - rightWidth - connector).coerceAtLeast(104.dp)
+
+        val leftColumnHeight = nodeHeight * nodes.size.toFloat() +
+            nodeGap * (nodes.size - 1).coerceAtLeast(0).toFloat()
+        val rightColumnHeight = targetHeight * targets.size.toFloat() +
+            targetGap * (targets.size - 1).coerceAtLeast(0).toFloat()
+        val graphHeight = maxOf(leftColumnHeight, rightColumnHeight).coerceAtLeast(nodeHeight)
+        val rightTop = (graphHeight - rightColumnHeight) / 2f
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(graphHeight)
+        ) {
+            val focusActive = !selectedPolicyId.isNullOrBlank() || !filterTag.isNullOrBlank()
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val startX = leftWidth.toPx()
+                val endX = size.width - rightWidth.toPx()
+                val controlOffset = connector.toPx() * 0.55f
+                // One Path reused per edge keeps the draw pass allocation-free per curve.
+                val path = Path()
+
+                nodes.forEachIndexed { index, node ->
+                    val targetIndex = targets.indexOf(node.tag)
+                    if (targetIndex < 0) return@forEachIndexed
+
+                    val active = when {
+                        !selectedPolicyId.isNullOrBlank() -> node.policyId == selectedPolicyId
+                        !filterTag.isNullOrBlank() -> node.tag == filterTag
+                        else -> true
+                    }
+                    val baseAlpha = when {
+                        !active -> 0.12f
+                        focusActive -> 1f
+                        else -> 0.55f
+                    }
+                    // A disabled policy never routes, so its curve stays visible but muted.
+                    val alpha = baseAlpha * if (node.enabled) 1f else 0.35f
+                    val startY = ((nodeHeight + nodeGap) * index.toFloat() + nodeHeight / 2f).toPx()
+                    val endY = (rightTop + (targetHeight + targetGap) * targetIndex.toFloat() +
+                        targetHeight / 2f).toPx()
+
+                    path.reset()
+                    path.moveTo(startX, startY)
+                    path.cubicTo(
+                        startX + controlOffset,
+                        startY,
+                        endX - controlOffset,
+                        endY,
+                        endX,
+                        endY
+                    )
+                    drawPath(
+                        path = path,
+                        color = colorOf(node.tag).copy(alpha = alpha),
+                        style = Stroke(
+                            width = if (active && focusActive) 2.4.dp.toPx() else 1.4.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    )
+                }
+            }
+
+            nodes.forEachIndexed { index, node ->
+                val selected = node.policyId == selectedPolicyId
+                val shape = RoundedCornerShape(16.dp)
+                Column(
+                    modifier = Modifier
+                        .offset(x = 0.dp, y = (nodeHeight + nodeGap) * index.toFloat())
+                        .width(leftWidth)
+                        .height(nodeHeight)
+                        .clip(shape)
+                        .background(
+                            if (selected) colorScheme.secondaryContainer
+                            else colorScheme.surface
+                        )
+                        .border(
+                            width = if (selected) 1.4.dp else 0.6.dp,
+                            color = if (selected) colorScheme.primary else colorScheme.outlineVariant,
+                            shape = shape
+                        )
+                        .clickable { onSelectPolicy(if (selected) null else node.policyId) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = if (node.untitled) {
+                            stringResource(R.string.app_policy_route_map_untitled)
+                        } else {
+                            node.title
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (node.enabled) colorScheme.onSurface
+                        else colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                    Text(
+                        text = buildPolicySummary(node),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            targets.forEachIndexed { index, tag ->
+                val focused = tag == filterTag
+                val color = colorOf(tag)
+                Row(
+                    modifier = Modifier
+                        .offset(
+                            x = maxWidthDp - rightWidth,
+                            y = rightTop + (targetHeight + targetGap) * index.toFloat()
+                        )
+                        .width(rightWidth)
+                        .height(targetHeight)
+                        .clip(CircleShape)
+                        .background(
+                            if (focused) color.copy(alpha = 0.20f) else colorScheme.surface
+                        )
+                        .border(
+                            width = if (focused) 1.4.dp else 0.6.dp,
+                            color = if (focused) color else colorScheme.outlineVariant,
+                            shape = CircleShape
+                        )
+                        .clickable { onFilterTag(if (focused) null else tag) }
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                    )
+                    Text(
+                        text = tag,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun buildPolicySummary(node: AppPolicyRouteNode): String {
+    val apps = if (node.appCount > 0) {
+        stringResource(R.string.app_policy_summary_apps, node.appCount)
+    } else {
+        stringResource(R.string.app_policy_all_apps)
+    }
+    val base = if (node.enabled) apps else
+        stringResource(R.string.app_policy_route_map_disabled) + " · " + apps
+    return if (node.nestedCount > 0) {
+        base + " · " + stringResource(R.string.app_policy_summary_includes, node.nestedCount)
+    } else {
+        base
+    }
+}

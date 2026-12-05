@@ -265,6 +265,8 @@
     <string name="title_battery_optimization">Background keep-alive (battery optimization)</string>
     <string name="summary_battery_optimization">Let v3ray keep the core running after the app is swiped away.</string>
     <string name="settings_group_advanced">Advanced</string>
+    <string name="settings_group_general">General</string>
+    <string name="title_general_settings">General settings</string>
     <string name="title_kernel_toggle">Start or stop the core</string>
     <string name="summary_kernel_toggle">Same toggle as the quick settings tile; the core process decides the direction.</string>
     <string name="title_kernel_auto_restore">Restore the core after the system kills it</string>

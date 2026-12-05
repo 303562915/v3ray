@@ -59,6 +59,8 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
+import com.v2ray.ang.ui.mobile.AboutActivity
+import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.NodeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
@@ -1308,18 +1310,44 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * Advanced is an index: every row opens one page instead of stacking all of them here.
+ * The general settings page: every group the settings tab used to list inline, plus the pages that
+ * are set once and rarely revisited, in one scroll. The tab itself is only the entry to this page.
  */
 @Composable
-fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
-    SettingsGroupCard {
+fun GeneralSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
+    val context = LocalContext.current
+
+    SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
         SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_qu_switch_24dp),
-            title = stringResource(R.string.title_kernel_control),
+            icon = painterResource(R.drawable.ic_privacy_24dp),
+            title = stringResource(R.string.title_vpn_settings),
             showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Kernel) },
+            onClick = { onPageSelected(SettingsPage.Vpn) },
             divider = true,
         )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_share_24dp),
+            title = stringResource(R.string.title_local_proxy_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.LocalProxy) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_routing_24dp),
+            title = stringResource(R.string.title_dns_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Dns) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_qu_switch_24dp),
+            title = stringResource(R.string.title_mode_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Mode) }
+        )
+    }
+
+    SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_routing_24dp),
             title = stringResource(R.string.title_route_rules),
@@ -1335,6 +1363,42 @@ fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
             divider = true,
         )
         SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_search_24dp),
+            title = stringResource(R.string.settings_node_filter),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.NodeFilter) }
+        )
+    }
+
+    SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_qu_switch_24dp),
+            title = stringResource(R.string.title_kernel_control),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Kernel) }
+        )
+    }
+
+    SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_settings_24dp),
+            title = stringResource(R.string.title_ui_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Appearance) }
+        )
+    }
+
+    // Set once and rarely revisited: the engine internals, the traffic tuning, and the panel that
+    // writes routing rules for the user. Kept in the same scroll rather than a second menu level.
+    SettingsGroupCard(title = stringResource(R.string.settings_group_general)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_source_code_24dp),
+            title = stringResource(R.string.title_core_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Core) },
+            divider = true,
+        )
+        SettingsMenuItem(
             icon = painterResource(R.drawable.ic_edit_24dp),
             title = stringResource(R.string.title_tuning),
             showChevron = true,
@@ -1342,32 +1406,45 @@ fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
             divider = true,
         )
         SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_search_24dp),
-            title = stringResource(R.string.settings_node_filter),
+            icon = painterResource(R.drawable.ic_flash_on_24dp),
+            title = stringResource(R.string.managed_mode_title),
             showChevron = true,
-            onClick = { onPageSelected(SettingsPage.NodeFilter) }
+            onClick = { onPageSelected(SettingsPage.Managed) }
+        )
+    }
+
+    SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_logcat_24dp),
+            title = stringResource(R.string.title_logcat),
+            onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_about_24dp),
+            title = stringResource(R.string.title_about),
+            onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
         )
     }
 }
 
-/** Core start/stop, the restore policy, and what happens to this window once it connects. */
+/**
+ * Kernel switch: the everyday start/stop, what this window does once it connects, the restore
+ * policy, and the battery whitelist that keeps the core alive after the task is swiped away.
+ */
 @Composable
-fun KernelSettingsPage(viewModel: SettingsViewModel) {
+fun KernelSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
     val context = LocalContext.current
     SettingsGroupCard {
-        SettingsMenuItem(
+        // A real switch that mirrors the live core state. The daemon only knows "toggle", so a flip
+        // sends the toggle and the switch follows isRunning instead of flipping a local copy.
+        SettingsSwitchItem(
             icon = painterResource(R.drawable.ic_qu_switch_24dp),
             title = stringResource(R.string.title_kernel_toggle),
-            subtitle = stringResource(R.string.summary_kernel_toggle),
-            onClick = { MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "") },
-            divider = true,
-        )
-        var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
-        SettingsSwitchItem(
-            title = stringResource(R.string.title_kernel_auto_restore),
-            summary = stringResource(R.string.summary_kernel_auto_restore),
-            checked = kernelAutoRestore,
-            onCheckedChange = { kernelAutoRestore = it },
+            checked = isRunning,
+            onCheckedChange = {
+                MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "")
+            },
             divider = true,
         )
         var releaseUiMode by remember {
@@ -1397,10 +1474,16 @@ fun KernelSettingsPage(viewModel: SettingsViewModel) {
             },
             divider = true,
         )
+        var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_kernel_auto_restore),
+            checked = kernelAutoRestore,
+            onCheckedChange = { kernelAutoRestore = it },
+            divider = true,
+        )
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_lock_24dp),
             title = stringResource(R.string.title_battery_optimization),
-            subtitle = stringResource(R.string.summary_battery_optimization),
             onClick = { viewModel.openBatteryOptimizationSettings(context) }
         )
     }

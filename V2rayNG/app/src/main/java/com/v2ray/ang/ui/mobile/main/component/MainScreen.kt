@@ -55,7 +55,6 @@ import com.v2ray.ang.AppConfig.RELEASE_UI_FINISH
 import com.v2ray.ang.AppConfig.RELEASE_UI_OFF
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingEditActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingScreen
 import com.v2ray.ang.ui.mobile.SubEditActivity
@@ -64,7 +63,6 @@ import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
-import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
@@ -141,11 +139,9 @@ fun MainScreen(
     val searchQuery = uiState.searchQuery
     var showDelAllConfirm by remember { mutableStateOf(false) }
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
-    var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
-    var showUpdateSubDialog by remember { mutableStateOf(false) }
     var showGroupVisibility by remember { mutableStateOf(false) }
     var showNodePageSettings by remember { mutableStateOf(false) }
     var showRegionGroups by remember { mutableStateOf(false) }
@@ -161,11 +157,7 @@ fun MainScreen(
 
     // Release the UI only for the connection this window started. Binding it to "is running" made
     // every later launch quit immediately while the core stayed up, which left no way back into the
-    // settings. Off by default: the user opts in under advanced settings.
-    val releaseUiMode = remember {
-        MmkvManager.decodeSettingsString(AppConfig.PREF_RELEASE_UI_ON_CONNECT, RELEASE_UI_OFF)
-            ?: RELEASE_UI_OFF
-    }
+    // settings. Off by default: the user opts in under the kernel switch page.
     var releasePending by remember { mutableStateOf(false) }
     // A release is armed only by a connect tap made in this window, so opening the app to look at
     // the state never dismisses it.
@@ -178,10 +170,16 @@ fun MainScreen(
     LaunchedEffect(isRunning, releasePending) {
         if (!isRunning || !releasePending) return@LaunchedEffect
         releasePending = false
-        if (releaseUiMode == RELEASE_UI_OFF) return@LaunchedEffect
+        // Read the mode the moment the connection lands, not once at composition: a mode picked
+        // after this screen was built used to be ignored, so "keep interface" could still quit.
+        val mode = MmkvManager.decodeSettingsString(
+            AppConfig.PREF_RELEASE_UI_ON_CONNECT,
+            RELEASE_UI_OFF
+        ) ?: RELEASE_UI_OFF
+        if (mode == RELEASE_UI_OFF) return@LaunchedEffect
         val activity = context as? Activity ?: return@LaunchedEffect
         activity.finishAndRemoveTask()
-        if (releaseUiMode == RELEASE_UI_EXIT) {
+        if (mode == RELEASE_UI_EXIT) {
             android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
@@ -240,9 +238,6 @@ fun MainScreen(
         showDelDuplicateConfirm = showDelDuplicateConfirm,
         onDismissDelDuplicate = { showDelDuplicateConfirm = false },
         onConfirmDelDuplicate = { showDelDuplicateConfirm = false; onAction(MainAction.RemoveDuplicateServers) },
-        showDelInvalidConfirm = showDelInvalidConfirm,
-        onDismissDelInvalid = { showDelInvalidConfirm = false },
-        onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
         showRemoveConfirm = showRemoveConfirm,
         onDismissRemove = { showRemoveConfirm = null },
         onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
@@ -262,15 +257,6 @@ fun MainScreen(
     }
     if (shareQRCodeBitmap != null) {
         QRCodeDialog(bitmap = shareQRCodeBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
-    }
-
-    if (showUpdateSubDialog) {
-        SubscriptionUpdateDialog(
-            subId = uiState.selectedGroupId,
-            onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
-            onUpdated = { onAction(MainAction.RefreshGroups) },
-            onDismiss = { showUpdateSubDialog = false }
-        )
     }
 
     if (showGroupVisibility) {
@@ -361,23 +347,18 @@ fun MainScreen(
                     menuIconRes = R.drawable.ic_settings_24dp,
                     menuContentDescription = R.string.title_settings,
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
-                    onAction = onAction,
                     onMoreMenuAction = { action ->
+                        // Importing a configuration moved to the profiles tab; the actions the node
+                        // page already offers elsewhere are filtered out by MoreMenuContent.
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
                             MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
                             MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
                             MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
                             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
-                            MainMoreMenuAction.PerAppProxy -> context.startActivity(
-                                Intent(context, PerAppProxyActivity::class.java)
-                            )
                             MainMoreMenuAction.NodePageSettings -> showNodePageSettings = true
+                            else -> Unit
                         }
                     }
                 )
@@ -386,8 +367,11 @@ fun MainScreen(
                     title = { Text(stringResource(currentTab.labelRes)) },
                     actions = {
                         if (currentTab == MainTab.Subscriptions) {
-                            // Adding lives on the screen's own floating button, as in Bettbox; the
-                            // top bar keeps the bulk update only.
+                            // Importing a configuration is a profiles-page action: it adds the
+                            // configurations this list feeds, so the plus lives here rather than on
+                            // the node page, which only lists what was already imported. Creating a
+                            // new subscription stays on the floating button below.
+                            ImportMenuButton(onAction = onAction)
                             IconButton(onClick = { subscriptionsViewModel.updateSubscriptions() }) {
                                 Icon(
                                     painterResource(R.drawable.ic_restore_24dp),
@@ -560,7 +544,8 @@ fun MainScreen(
                                     onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
                                     onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
                                     onDetailVisibilityChange = { open -> tabDetailOpen = open },
-                                    embedded = true
+                                    embedded = true,
+                                    isRunning = isRunning
                                 )
                             }
                         }

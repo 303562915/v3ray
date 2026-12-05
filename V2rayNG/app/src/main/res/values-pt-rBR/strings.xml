@@ -261,6 +261,8 @@
     <string name="title_battery_optimization">Manter em segundo plano (otimização de bateria)</string>
     <string name="summary_battery_optimization">Permitir que o v3ray mantenha o núcleo ativo após fechar a interface.</string>
     <string name="settings_group_advanced">Avançado</string>
+    <string name="settings_group_general">Geral</string>
+    <string name="title_general_settings">Configurações gerais</string>
     <string name="title_kernel_toggle">Iniciar / parar o núcleo</string>
     <string name="summary_kernel_toggle">Mesmo alternador do atalho rápido; o processo do núcleo decide o sentido.</string>
     <string name="title_kernel_auto_restore">Restaurar o núcleo após o sistema encerrá-lo</string>

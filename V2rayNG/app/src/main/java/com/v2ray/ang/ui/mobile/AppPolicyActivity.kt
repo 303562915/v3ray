@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,12 +41,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
+import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteMapCard
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
+import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.AppPolicyViewModel
 import sh.calvin.reorderable.ReorderableItem
@@ -76,6 +79,7 @@ class AppPolicyActivity : BaseComponentActivity() {
                 startActivity(Intent(this, AppPolicyEditActivity::class.java).putExtra("position", position))
             },
             onEnabledChange = { position, enabled -> viewModel.setEnabled(position, enabled) },
+            onOutboundChange = { position, tag -> viewModel.setOutboundTag(position, tag) },
             onMove = { from, to -> viewModel.move(from, to) },
             onApplyRuntimeMode = { viewModel.applyRuntimeMode() }
         )
@@ -91,10 +95,18 @@ fun AppPolicyScreen(
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
     onEnabledChange: (Int, Boolean) -> Unit,
+    onOutboundChange: (Int, String) -> Unit,
     onMove: (Int, Int) -> Unit,
     onApplyRuntimeMode: () -> Unit
 ) {
     val lazyListState = rememberLazyListState()
+    var selectedPolicyId by remember { mutableStateOf<String?>(null) }
+    var filterTag by remember { mutableStateOf<String?>(null) }
+    val visiblePolicies = if (filterTag.isNullOrBlank()) {
+        policies
+    } else {
+        policies.filter { it.resolvedOutboundTag() == filterTag }
+    }
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // The list starts with non-policy content, so map stable keys back to policy indices.
         val fromIndex = policies.indexOfFirst { it.id == from.key }
@@ -141,6 +153,30 @@ fun AppPolicyScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
+            if (policies.isNotEmpty()) {
+                item(key = "route_map") {
+                    AppPolicyRouteMapCard(
+                        policies = policies,
+                        knownOutboundTags = knownOutboundTags,
+                        selectedPolicyId = selectedPolicyId,
+                        filterTag = filterTag,
+                        onSelectPolicy = { selectedPolicyId = it },
+                        onFilterTag = { filterTag = it },
+                        onEditPolicy = { id ->
+                            val index = policies.indexOfFirst { it.id == id }
+                            if (index >= 0) onEditClick(index)
+                        },
+                        onSetOutbound = { id, tag ->
+                            val index = policies.indexOfFirst { it.id == id }
+                            if (index >= 0) onOutboundChange(index, tag)
+                        },
+                        onToggleEnabled = { id, enabled ->
+                            val index = policies.indexOfFirst { it.id == id }
+                            if (index >= 0) onEnabledChange(index, enabled)
+                        }
+                    )
+                }
+            }
             if (policies.isEmpty()) {
                 item(key = "empty") {
                     Column(
@@ -162,10 +198,22 @@ fun AppPolicyScreen(
                 }
             }
 
+            if (visiblePolicies.isEmpty() && policies.isNotEmpty()) {
+                item(key = "filter_empty") {
+                    Text(
+                        text = stringResource(R.string.app_policy_route_map_no_match),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
+                    )
+                }
+            }
+
             itemsIndexed(
-                items = policies,
+                items = visiblePolicies,
                 key = { _, policy -> policy.id }
-            ) { index, policy ->
+            ) { _, policy ->
+                val policyIndex = policies.indexOfFirst { it.id == policy.id }
                 ReorderableItem(reorderableState, key = policy.id) { isDragging ->
                     ReorderableListItem(
                         scope = this,
@@ -175,8 +223,10 @@ fun AppPolicyScreen(
                             policy = policy,
                             outboundKnown = policy.outboundTag.isNullOrBlank() ||
                                 policy.outboundTag in knownOutboundTags,
-                            onEdit = { onEditClick(index) },
-                            onEnabledChange = { enabled -> onEnabledChange(index, enabled) }
+                            onEdit = { if (policyIndex >= 0) onEditClick(policyIndex) },
+                            onEnabledChange = { enabled ->
+                                if (policyIndex >= 0) onEnabledChange(policyIndex, enabled)
+                            }
                         )
                     }
                     ItemDivider()

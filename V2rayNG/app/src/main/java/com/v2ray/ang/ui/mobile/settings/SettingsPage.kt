@@ -1,6 +1,5 @@
 package com.v2ray.ang.ui.mobile.settings
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -11,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.scrollTo
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,10 +40,6 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
-import com.v2ray.ang.ui.mobile.AboutActivity
-import com.v2ray.ang.ui.mobile.BackupActivity
-import com.v2ray.ang.ui.mobile.CheckUpdateActivity
-import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
@@ -71,13 +67,13 @@ enum class SettingsPage(
     Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp),
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
     Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
-    Advanced(R.string.title_advanced_settings, R.drawable.ic_edit_24dp),
     Managed(R.string.managed_mode_title, R.drawable.ic_flash_on_24dp),
     Kernel(R.string.title_kernel_control, R.drawable.ic_qu_switch_24dp),
     Route(R.string.title_route_rules, R.drawable.ic_routing_24dp),
     PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
     Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
     NodeFilter(R.string.settings_node_filter, R.drawable.ic_search_24dp),
+    General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
 }
 
 /**
@@ -96,7 +92,9 @@ fun SettingsScreen(
     onSystemVpnSettingsClicked: () -> Unit,
     /** Fires while a section is pushed over the list, so the host can hide what it floats. */
     onDetailVisibilityChange: (Boolean) -> Unit = {},
-    embedded: Boolean = false
+    embedded: Boolean = false,
+    /** Live core state, so the kernel switch reflects it instead of a local copy. */
+    isRunning: Boolean = false
 ) {
     // -1 is the entry list; any other value indexes [SettingsPage].
     var pageIndex by rememberSaveable { mutableIntStateOf(NO_PAGE) }
@@ -104,7 +102,14 @@ fun SettingsScreen(
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
 
-    LaunchedEffect(page) { onDetailVisibilityChange(page != null) }
+    // The entry list keeps one scroll state across section pushes, and it is reset to the top on
+    // the way back: re-creating the list halfway down reads as the page sliding down by itself.
+    val homeScrollState = rememberScrollState()
+
+    LaunchedEffect(page) {
+        onDetailVisibilityChange(page != null)
+        if (page == null) homeScrollState.scrollTo(0)
+    }
     DisposableEffect(Unit) { onDispose { onDetailVisibilityChange(false) } }
 
     AnimatedContent(
@@ -124,6 +129,7 @@ fun SettingsScreen(
             SettingsHomeScreen(
                 onBackClick = onBackClick,
                 onPageSelected = { pageIndex = it.ordinal },
+                scrollState = homeScrollState,
                 embedded = embedded
             )
         } else {
@@ -137,6 +143,7 @@ fun SettingsScreen(
                 onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
                 onPageSelected = { pageIndex = it.ordinal },
                 embedded = embedded,
+                isRunning = isRunning,
                 onBack = { pageIndex = NO_PAGE }
             )
         }
@@ -164,6 +171,7 @@ private fun SettingsSectionScreen(
     onSystemVpnSettingsClicked: () -> Unit,
     onPageSelected: (SettingsPage) -> Unit,
     embedded: Boolean,
+    isRunning: Boolean,
     onBack: () -> Unit
 ) {
     Scaffold(
@@ -198,19 +206,18 @@ private fun SettingsSectionScreen(
 
                 SettingsPage.Core -> CoreSettingsPage()
                 SettingsPage.Appearance -> AppearanceSettingsPage()
-                SettingsPage.Advanced -> AdvancedSettingsPage(onPageSelected = onPageSelected)
                 SettingsPage.Managed -> ManagedModeSettingsPage(
                     viewModel = androidx.lifecycle.viewmodel.compose.viewModel()
                 )
-                SettingsPage.Kernel -> KernelSettingsPage(viewModel = viewModel)
+                SettingsPage.Kernel -> KernelSettingsPage(viewModel = viewModel, isRunning = isRunning)
                 SettingsPage.Route -> RouteSettingsPage()
                 SettingsPage.PolicyGroup -> PolicyGroupDetectionPage(viewModel = viewModel)
                 SettingsPage.Tuning -> TuningSettingsPage(
                     systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                     onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
                 )
-
                 SettingsPage.NodeFilter -> NodeFilterSettingsPage()
+                SettingsPage.General -> GeneralSettingsPage(onPageSelected = onPageSelected)
             }
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
@@ -223,10 +230,9 @@ private fun SettingsSectionScreen(
 private fun SettingsHomeScreen(
     onBackClick: () -> Unit,
     onPageSelected: (SettingsPage) -> Unit,
+    scrollState: ScrollState,
     embedded: Boolean
 ) {
-    val context = LocalContext.current
-    val scrollState = rememberScrollState()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -246,82 +252,14 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // Every group is one card, the way the reference apps stack their settings rows.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_privacy_24dp),
-                    title = stringResource(R.string.title_vpn_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Vpn) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_share_24dp),
-                    title = stringResource(R.string.title_local_proxy_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.LocalProxy) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_routing_24dp),
-                    title = stringResource(R.string.title_dns_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Dns) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_qu_switch_24dp),
-                    title = stringResource(R.string.title_mode_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Mode) }
-                )
-            }
-
-            SettingsGroupCard(title = stringResource(R.string.settings_group_theme)) {
+            // The tab no longer lists options of its own: one entry opens the general settings
+            // page, where every group lives, so nothing sits behind a second index.
+            SettingsGroupCard {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_settings_24dp),
-                    title = stringResource(R.string.title_ui_settings),
+                    title = stringResource(R.string.title_general_settings),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Appearance) }
-                )
-            }
-
-            SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_flash_on_24dp),
-                    title = stringResource(R.string.managed_mode_title),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Managed) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_logcat_24dp),
-                    title = stringResource(R.string.title_logcat),
-                    onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_about_24dp),
-                    title = stringResource(R.string.title_about),
-                    onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
-                )
-            }
-
-            // Set once and forgotten: the core knobs and the deep settings share one card at the
-            // bottom instead of each claiming a group of its own.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_advanced)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_source_code_24dp),
-                    title = stringResource(R.string.title_core_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Core) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_edit_24dp),
-                    title = stringResource(R.string.title_advanced_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Advanced) }
+                    onClick = { onPageSelected(SettingsPage.General) }
                 )
             }
 

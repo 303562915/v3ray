@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.main
 
 import com.v2ray.ang.ui.mobile.main.component.MainMoreMenuAction
 import com.v2ray.ang.ui.mobile.main.component.ServerMenuAction
+import com.v2ray.ang.ui.mobile.main.component.nodeMenuHiddenActions
 import com.v2ray.ang.ui.mobile.main.component.serverMenuActions
 import com.v2ray.ang.ui.tv.main.tvMoreMenuActions
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,6 +20,22 @@ class MainImportMenuTest {
                 MainMoreMenuAction.NodePageSettings,
             ),
             MainMoreMenuAction.entries - tvMoreMenuActions.toSet(),
+        )
+    }
+
+    @Test
+    fun nodeMenuHidesActionsTheNodePageAlreadyOffers() {
+        assertEquals(
+            listOf(
+                MainMoreMenuAction.RestartService,
+                MainMoreMenuAction.DeleteAll,
+                MainMoreMenuAction.DeleteDuplicate,
+                MainMoreMenuAction.ExportAll,
+                MainMoreMenuAction.SortByTestResults,
+                MainMoreMenuAction.TestAllRealPing,
+                MainMoreMenuAction.NodePageSettings,
+            ),
+            MainMoreMenuAction.entries.filter { it !in nodeMenuHiddenActions },
         )
     }
 

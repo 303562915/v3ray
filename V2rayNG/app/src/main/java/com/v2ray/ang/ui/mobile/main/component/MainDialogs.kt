@@ -26,9 +26,6 @@ fun MainDialogs(
     showDelDuplicateConfirm: Boolean,
     onDismissDelDuplicate: () -> Unit,
     onConfirmDelDuplicate: () -> Unit,
-    showDelInvalidConfirm: Boolean,
-    onDismissDelInvalid: () -> Unit,
-    onConfirmDelInvalid: () -> Unit,
     showRemoveConfirm: ServerDeleteTarget?,
     onDismissRemove: () -> Unit,
     onConfirmRemove: (String) -> Unit,
@@ -47,13 +44,8 @@ fun MainDialogs(
             onDismiss = onDismissDelDuplicate
         )
     }
-    if (showDelInvalidConfirm) {
-        DeleteConfirmDialog(
-            message = stringResource(R.string.confirm_delete_invalid_profiles),
-            onConfirm = onConfirmDelInvalid,
-            onDismiss = onDismissDelInvalid
-        )
-    }
+    // Invalid nodes are pruned by the subscription update and by the core test service, so there
+    // is no menu entry left that would ask for this confirmation.
     showRemoveConfirm?.let { target ->
         DeleteConfirmDialog(
             message = stringResource(R.string.confirm_delete_profile),

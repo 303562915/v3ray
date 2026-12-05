@@ -265,6 +265,8 @@
     <string name="title_battery_optimization">Giữ chạy nền (tối ưu pin)</string>
     <string name="summary_battery_optimization">Cho phép v3ray tiếp tục chạy nhân sau khi vuốt bỏ giao diện.</string>
     <string name="settings_group_advanced">Nâng cao</string>
+    <string name="settings_group_general">Chung</string>
+    <string name="title_general_settings">Cài đặt chung</string>
     <string name="title_kernel_toggle">Khởi động / dừng nhân</string>
     <string name="summary_kernel_toggle">Cùng một lệnh chuyển đổi như ô tiện ích; tiến trình nhân tự quyết định chiều.</string>
     <string name="title_kernel_auto_restore">Tự khôi phục nhân sau khi bị hệ thống kết thúc</string>
