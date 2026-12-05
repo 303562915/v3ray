@@ -1310,17 +1310,12 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The general settings page: three cards, everything unfolded in place.
- *
- * It used to be an index of sub-pages, which meant a tap to open, a tap to change, a tap to come
- * back. Now the kernel rows, the managed service switches and the shared knobs all live here, split
- * into the same three groups the tab itself uses, and only the two pickers that cannot fit on a row
- * still open a dialog.
+ * The general settings page: the core card and the log, both unfolded in place so nothing needs a
+ * second page in between.
  */
 @Composable
 fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
     val context = LocalContext.current
-    val managedViewModel: ManagedModeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 
     // Card 1 — the core: start/stop, what happens to this window once it connects, the restore
     // policy, and the battery whitelist that keeps the core alive after the task is swiped away.
@@ -1377,15 +1372,8 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
         )
     }
 
-    // Card 2 — the managed mode's service switches, one per app the panel can route on its own.
-    ManagedServiceSwitchCard(viewModel = managedViewModel)
-
-    // Card 3 — the shared knobs plus the log, so the page ends on two rows that only ever get
-    // opened once.
-    ManagedOtherCard(
-        viewModel = managedViewModel,
-        title = stringResource(R.string.settings_group_other)
-    ) {
+    // Card 2 — the log, the one row here that opens another screen rather than a picker.
+    SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_logcat_24dp),
             title = stringResource(R.string.title_logcat),
@@ -1394,7 +1382,7 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
     }
 }
 
-/** The network page: how the traffic leaves the phone. */
+/** The network page: how the traffic leaves the phone, plus the engine knobs behind it. */
 @Composable
 fun NetworkSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
     SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
@@ -1426,11 +1414,9 @@ fun NetworkSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
             onClick = { onPageSelected(SettingsPage.Mode) }
         )
     }
-}
 
-/** The advanced page: the engine internals and the traffic tuning, set once and rarely revisited. */
-@Composable
-fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
+    // The engine internals and the traffic tuning are network settings too: they change how packets
+    // leave the phone, so they live on this page instead of a separate "advanced" one.
     SettingsGroupCard(title = stringResource(R.string.settings_group_advanced)) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_source_code_24dp),
@@ -1446,6 +1432,19 @@ fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
             onClick = { onPageSelected(SettingsPage.Tuning) }
         )
     }
+}
+
+/**
+ * The managed mode: every service switch plus the knobs that decide where those rules point.
+ *
+ * It is its own page rather than a row on the general page because the service list is long and the
+ * two pickers below it each need a dialog; keeping them together groups one feature in one place.
+ */
+@Composable
+fun ManagedSettingsPage() {
+    val viewModel: ManagedModeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    ManagedServiceSwitchCard(viewModel = viewModel)
+    ManagedOtherCard(viewModel = viewModel)
 }
 
 /** Split tunnelling rules and the bundled asset lists they can reference. */

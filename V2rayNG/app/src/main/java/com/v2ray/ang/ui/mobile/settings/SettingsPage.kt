@@ -76,7 +76,7 @@ enum class SettingsPage(
     NodeFilter(R.string.settings_node_filter, R.drawable.ic_search_24dp),
     General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
     Network(R.string.title_network_settings, R.drawable.ic_routing_24dp),
-    Advanced(R.string.title_advanced_settings, R.drawable.ic_edit_24dp),
+    Managed(R.string.managed_mode_title, R.drawable.ic_flash_on_24dp),
 }
 
 /**
@@ -221,7 +221,7 @@ private fun SettingsSectionScreen(
                     isRunning = isRunning
                 )
                 SettingsPage.Network -> NetworkSettingsPage(onPageSelected = onPageSelected)
-                SettingsPage.Advanced -> AdvancedSettingsPage(onPageSelected = onPageSelected)
+                SettingsPage.Managed -> ManagedSettingsPage()
             }
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
@@ -279,6 +279,13 @@ private fun SettingsHomeScreen(
                 )
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_flash_on_24dp),
+                    title = stringResource(R.string.managed_mode_title),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Managed) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_flash_on_24dp),
                     title = stringResource(R.string.title_policy_group),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.PolicyGroup) },
@@ -302,8 +309,8 @@ private fun SettingsHomeScreen(
                 )
             }
 
-            // Everything else is one tap away: the three grouped pages, then the about page, which
-            // is kept here because it carries the update checker.
+            // Everything else is one tap away: the two grouped pages, then the about page, which is
+            // kept here because it carries the update checker.
             SettingsGroupCard {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_routing_24dp),
@@ -317,13 +324,6 @@ private fun SettingsHomeScreen(
                     title = stringResource(R.string.title_general_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.General) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_edit_24dp),
-                    title = stringResource(R.string.title_advanced_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Advanced) },
                     divider = true,
                 )
                 SettingsMenuItem(
