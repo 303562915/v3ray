@@ -124,7 +124,9 @@ fun AboutScreen(
                 var autoCheckHours by remember {
                     mutableStateOf(
                         MmkvManager.decodeSettingsInt(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
-                            .takeIf { it > 0 } ?: 24
+                            // Only the offered steps mean anything: a value outside them (a stored 30,
+                            // or 0 behind a re-enabled switch) reads as the default below.
+                            .takeIf { it == 6 || it == 12 || it == 24 } ?: 24
                     )
                 }
                 SettingsSwitchItem(
@@ -134,11 +136,11 @@ fun AboutScreen(
                     onCheckedChange = { enabled ->
                         autoUpdate = enabled
                         MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, enabled)
-                        // 0 behind an on switch would mean "never", which reads as broken; turning
-                        // it on re-arms a meaningful interval instead.
-                        if (enabled &&
-                            MmkvManager.decodeSettingsInt(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24) <= 0
-                        ) {
+                        // A stale value behind an on switch would mean the picker cannot show what it
+                        // stores; turning it on re-arms one of the offered steps instead.
+                        val storedHours =
+                            MmkvManager.decodeSettingsInt(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
+                        if (enabled && !(storedHours == 6 || storedHours == 12 || storedHours == 24)) {
                             autoCheckHours = 24
                             MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
                         }

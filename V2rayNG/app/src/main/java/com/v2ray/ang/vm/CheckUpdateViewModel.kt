@@ -94,8 +94,10 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
      * unless "confirm before installing" is on, in which case the dialog waits for the tap.
      */
     fun checkForUpdates(autoInstall: Boolean = false) {
-        // One check at a time: the auto pass and a tap can land together.
-        if (isLoading.value) return
+        // One check at a time, and not while a download is in flight: a check landing during a
+        // download would reset the progress state and let the old download's callbacks fight the new
+        // one for the dialog.
+        if (isLoading.value || _downloadState.value.isBusy) return
         refreshInstallAccess()
         launchLoading {
             try {
@@ -226,6 +228,10 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
             when (installResult.outcome) {
                 AppUpdateManager.InstallOutcome.INSTALLED_SILENTLY -> {
                     toastSuccess(R.string.update_install_shizuku_done)
+                    // The version that was just installed must not stay on the about row as a
+                    // "new version available" until the next check rewrites it.
+                    MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, "")
+                    _availableVersion.value = ""
                 }
 
                 AppUpdateManager.InstallOutcome.SHIZUKU_PERMISSION_REQUIRED -> {
