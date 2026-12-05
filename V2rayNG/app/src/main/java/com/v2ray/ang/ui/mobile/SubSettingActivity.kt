@@ -156,7 +156,9 @@ fun SubSettingScreen(
      * clear them; as its own activity there is nothing underneath it.
      */
     fabBottomInset: Dp = 0.dp,
-    embedded: Boolean = false
+    embedded: Boolean = false,
+    /** Fired after the enabled switch flips, so the host can rebuild the nodes tab's groups. */
+    onGroupsChanged: () -> Unit = {}
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
     val usageOutcomes by viewModel.usageOutcomes.collectAsStateWithLifecycle()
@@ -343,6 +345,7 @@ fun SubSettingScreen(
                                         val updated = subCache.subscription.copy()
                                         updated.enabled = checked
                                         viewModel.update(subCache.guid, updated)
+                                        onGroupsChanged()
                                     },
                                     onMenu = {
                                         menuTarget = SubscriptionMenuTarget(

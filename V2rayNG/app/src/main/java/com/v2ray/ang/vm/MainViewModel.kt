@@ -1682,13 +1682,23 @@ class MainViewModel(
                 }
             )
         }
-        result += MmkvManager.decodeSubscriptions()
+        // A disabled subscription keeps its imported profiles in storage but stops showing as a
+        // group, so the nodes tab reflects the on/off switch on the subscriptions page.
+        result += MmkvManager.decodeSubscriptions().filter { it.subscription.enabled }
         return result
     }
 
     private fun getServerGuidList(groupId: String): List<String> =
         if (groupId.isEmpty()) {
-            MmkvManager.decodeAllServerList()
+            // The "all" group mirrors the enabled subscriptions only: a disabled subscription's
+            // nodes stay in storage but are hidden until the switch is turned back on.
+            val enabledIds = MmkvManager.decodeSubscriptions()
+                .filter { it.subscription.enabled }
+                .mapTo(HashSet()) { it.guid }
+            val all = mutableListOf<String>()
+            all += MmkvManager.decodeServerList(AppConfig.DEFAULT_SUBSCRIPTION_ID)
+            enabledIds.forEach { all += MmkvManager.decodeServerList(it) }
+            all
         } else {
             MmkvManager.decodeServerList(groupId)
         }

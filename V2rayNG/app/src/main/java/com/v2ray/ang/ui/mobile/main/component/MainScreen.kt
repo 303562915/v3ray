@@ -532,7 +532,8 @@ fun MainScreen(
                                     // The host draws the floating bars over this screen, so its add button
                                     // has to sit above them rather than behind the glass.
                                     fabBottomInset = navBarHeight,
-                                    embedded = true
+                                    embedded = true,
+                                    onGroupsChanged = { onAction(MainAction.RefreshGroups) }
                                 )
                             }
                         }
