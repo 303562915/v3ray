@@ -23,14 +23,27 @@ LOCAL INSTRUCTIONS - START
 
 - 发布版本由 tag 决定：`git tag v2.4.5 && git push origin v2.4.5`。
 - CI 把 tag 去掉前缀 `v` 注入 `-PAPP_VERSION_NAME`，`versionCode = 100000 + GITHUB_RUN_NUMBER`（`V2rayNG/app/build.gradle.kts` 的 `defaultConfig` 支持这两个属性）。
-- `versionName` 必须是纯数字点分（如 `2.4.5`）。App 内 `UpdateCheckerManager.compareVersions()` 直接 `toInt()` 解析，出现字母或后缀会崩溃。
+- `versionName` 必须是纯数字点分（如 `2.4.5`）。`UpdateCheckerManager.normalizeVersion()` 只认 `^\d+(\.\d+)*$`，带后缀的 tag（`dev`、`2.4.10-rc1`）会被忽略而不是解析崩溃。
 - 禁止移动、重写或强推已发布 tag。
 
 ## 4. App 内更新通道
 
-- 更新检查：`AppConfig.APP_API_URL` = `https://api.github.com/repos/303562915/v3ray/releases`。
+两个通道，两个来源，顺序固定：**图床 → GitHub**。
+
+| 通道 | 谁写 | 客户端怎么读 |
+|---|---|---|
+| 开发版（滚动） | `push master` → `build.yml` 发 prerelease `dev` + 图床同步 + 生成 `update.json` | 先读清单（图床 `v3ray/update.json` → gh-pages 镜像），版本按 `versionCode` 比较；「检查预发布版本」开关控制是否走这条 |
+| 稳定版 | 推 `v*` tag → 签名 release | `releases/latest` 的资产直链（不走图床：dev 清单复用同一 versionName，喂给稳定版会装错包） |
+
+- 更新检查：`AppConfig.APP_API_URL` = `https://api.github.com/repos/303562915/v3ray/releases`；
+  清单地址是 `AppConfig.APP_UPDATE_MANIFEST_URL`（图床）与 `APP_UPDATE_MANIFEST_MIRROR_URL`（gh-pages raw）。
 - 下载安装：`handler/AppUpdateManager.kt` 下载 release APK 到 `cacheDir/update/`，经 `${applicationId}.cache` FileProvider 交给系统安装器；需要 `REQUEST_INSTALL_PACKAGES` 权限（已在 Manifest 声明）。
-- release 资产名必须形如 `v3ray_<version>_<abi>.apk`，且**必须包含 ABI 名**（`arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`）或 `universal`；`UpdateCheckerManager.getDownloadUrl()` 依赖文件名匹配，改名会导致更新下载 404。
+- **多源切换**：`UpdateCheckerManager` 返回有序 `downloadUrls`（`dto/UpdateRoute.kt`），`UpdateSourceProbe` 用 `Range: bytes=0-0` 探一次（直连 → 本地代理），把可用的源排到最前；下载中某源失败就换下一个，**不跨源续传**。
+- 图床是自建 `cloudflare-imgbed`（`AppConfig.APP_IMAGEBED_BASE`，目录 `v3ray`）：读免鉴权，上传由 CI 用 `IMAGEBED_TOKEN` secret 完成；`IMAGEBED_BASE` / `IMAGEBED_UPLOAD_URL` 可用仓库 Variables 覆盖。
+- release 资产名必须形如 `v3ray_<version>_<abi>.apk`，且**必须包含 ABI 名**（`arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`）或 `universal`；改名会导致更新下载 404。
+- 下载页：`site/index.html` + `site/update.json` 部署到 `gh-pages`，地址 `https://303562915.github.io/v3ray/`（Pages 已用 `gh api -X POST repos/303562915/v3ray/pages` 开启，源 = `gh-pages` 分支根目录）。
+- `IMAGEBED_TOKEN` secret 已配置（与 unicanta 同一图床实例、同一匿名上传 token）；`Mirror to image bed` 已在 run `47088028749` 验证通过，图床对象可直链读取。
+- **图床只留当前 dev 一套**：`Mirror to image bed` 跳过 tag 构建（稳定版只走 release 资产），`Prune old image bed builds` 每次构建后用 `POST /api/delete`（表单 `uid` + `id=<folder>/<name>`，幂等，`existed:false` 不算失败）删掉前 6 个 run 号的同名对象。图床没有匿名列举接口（`/api/list` 需管理登录），**只能按自己给的命名删**，所以不要给图床对象另起名，否则清不掉。2026-12-04 手动清过一轮 run 1–127，共 303 个对象（约 9 GB）。
 - 切换分发渠道只改三个常量：`AppConfig.APP_REPO_OWNER`、`APP_REPO_NAME`、`APP_REPO_BRANCH`。
 
 ## 5. 签名
@@ -53,13 +66,37 @@ LOCAL INSTRUCTIONS - START
 
 ## 8. 参考项目与 UI 方法（新会话先读这一节）
 
-本项目的界面目标是对齐 FlClash 的移动端观感。参考源码保留在工作区同级目录：
+本项目的界面目标是 FlClash 的观感 + Bettbox 的页面结构。参考源码分两处（**都只读**：禁止改、禁止提交、禁止在里面跑构建）：
 
-| 项目 | 本地路径 | 用途 |
-|---|---|---|
-| FlClash | `../FlClash` | 布局、导航结构、主题配置结构 |
-| prism_ui | `../prism_ui` | FlClash 的 Flutter 组件库（上游是私有 submodule，需单独 clone） |
-| haze | `../haze-src` | Compose 背景模糊库源码，核对 API 用 |
+| 项目 | 本地路径 | 上游 | 当前快照 | 用途 |
+|---|---|---|---|---|
+| FlClash | `../refs/FlClash` | `chen08209/FlClash` | `main` @`deba70d`（v0.9.5） | 布局、导航 dock、主题配置结构、玻璃参数 |
+| Bettbox | `../refs/Bettbox` | `appshubcc/Bettbox` | `main` @`84fa281`（浅克隆） | 代理页/配置页结构、分组条、底栏（`google_bottom_nav_bar.dart`）、图标选择 |
+| unicanta | `G:\trae\unicanta`（**工作区外，不进 refs**） | `303562915/unicanta` | `master` @`5ef21162` | **纯 Kotlin/Compose 的现成实现**：卡片、设置行、页面顶栏、屏幕导航、主题。比 Flutter 代码更可直接照抄 |
+
+> unicanta 是同一个作者的 Canta fork（Compose Multiplatform：`composeApp` + `androidApp` + `desktopApp` + `webApp` + `server`），已在本地，**不要复制进工作区、也不要动它**，直接按绝对路径读。
+
+关键文件索引（按要抄的东西查）：
+
+| 要抄什么 | 去哪看 |
+|---|---|
+| 底栏胶囊 + 玻璃（FlClash） | `refs/FlClash/lib/pages/home.dart`、`refs/FlClash/lib/views/navigation.dart` |
+| 底栏 tab 顺序与图标（Bettbox） | `refs/Bettbox/lib/common/navigation.dart`（`Icons.home` / `Icons.explore` / `Icons.folder_shared`）、`refs/Bettbox/lib/widgets/google_bottom_nav_bar.dart` |
+| 代理页（节点列表） | `refs/Bettbox/lib/views/proxies/proxies.dart`、`proxies/card.dart`、`proxies/list.dart`、`proxies/tab.dart` |
+| 配置页（订阅列表） | `refs/Bettbox/lib/views/profiles/profiles.dart`（卡片 / 用量条 / FAB / 空态） |
+| 分组条 | `refs/Bettbox/lib/widgets/group_tab_bar.dart` |
+| **Compose 现成写法**（卡片 / 设置行 / 顶栏） | `unicanta\composeApp\src\commonMain\kotlin\io\github\samolego\canta\ui\component\{AppCards,SettingsItem,ScreenTopBar}.kt` |
+| Compose 主题 / 屏幕导航 | `unicanta\...\ui\fl\FlTheme.kt`、`unicanta\...\ui\navigation\Screen.kt` |
+| 主题色板 | `refs/FlClash/lib/common/theme.dart`、本项目 `.../ui/mobile/compose/ThemeSeed.kt` |
+
+更新参考源码（只拉取，不改动）：
+
+```powershell
+$env:HTTP_PROXY='http://127.0.0.1:3067'; $env:HTTPS_PROXY='http://127.0.0.1:3067'
+git -C G:\trae\v3ray\refs\FlClash  pull --ff-only
+git -C G:\trae\v3ray\refs\Bettbox  pull --ff-only   # 浅克隆，必要时 --unshallow
+# unicanta 在 G:\trae\unicanta，属于另一个工作区，本仓库不去更新它
+```
 
 ### 从 FlClash 抄过来的数值
 
@@ -69,10 +106,21 @@ LOCAL INSTRUCTIONS - START
 | 左右边距 | `_edgeMargin = 21` | 21dp | `NAV_EDGE_MARGIN` |
 | 图标 | `_iconSize = 28` | 26dp（Android 上更稳） | `NAV_ICON_SIZE` |
 | 标签字号 | `_labelSize = 10` | 10sp | `NavItem` |
-| 背景模糊 | `blur: 12` | 12dp | `NAV_GLASS_BLUR` / `GLASS_BLUR` |
+| 背景模糊 | `blur: 12` | **20dp**（Android RenderEffect 掉对比度快，加厚才看得出高斯） | `NAV_GLASS_BLUR` |
 | 玻璃底色 | alpha 0.55（亮）/ 0.62（暗） | 同值 | `glassStyle` |
 | 发光细边 | `hairlineWidth: 0.67` | 0.7dp | `NAV_HAIRLINE` |
 | 强调色板 | `defaultPrimaryColors` | 8 色 | `ThemeSeed.kt` |
+
+### 从 Bettbox 抄过来的结构
+
+| 元素 | Bettbox | 本项目落点 |
+|---|---|---|
+| tab 顺序 | dashboard → proxies → profiles → tools | `MainTab`：Home → Nodes → Subscriptions → Settings |
+| tab 名称/图标 | Proxies / Profiles；explore、folder_shared、home | `tab_proxies` / `tab_profiles` 字符串键 + `ic_explore_24dp` / `ic_folder_shared_24dp` / `ic_home_24dp` |
+| 代理卡片 | 20dp 圆角、名称 + 类型 + 延迟、长按菜单 | `MainServerPager.ServerListItem`（单 `⋮` = 更多菜单） |
+| 分组头卡 | 组名 + 节点数 + 测速按钮 | `MainServerPager.GroupHeaderCard` |
+| 配置卡片 | 首字母块 + 名称 + 用量条 + 溢出菜单 | `SubSettingActivity.SubscriptionCard` |
+| 添加入口 | FAB | `SubSettingActivity` 的 `floatingActionButton` |
 
 代码落点：
 
@@ -83,12 +131,12 @@ LOCAL INSTRUCTIONS - START
 
 ### UI 实现方法（改界面前必须遵守）
 
-1. **玻璃效果**：悬浮容器用带 `hazeBlur(input = HazeInput.Sources(state), style)` 的层，同时**内容层必须挂 `.hazeSource(state)`**。没有 source 的页面，玻璃层只剩底色。
-2. **可内嵌页面**：新页面要能当 tab 用时，加 `embedded: Boolean = false` 参数；内嵌时通过 `AppTopBar(visible = false)` 隐藏自带顶栏，由宿主提供顶栏。
+1. **玻璃效果**：用的是 `io.github.kyant0:backdrop`（`libs.versions.toml` 的 `backdrop` / `kyant-shapes`），不是 haze。宿主用 `rememberLayerBackdrop()` 记录页面，内容层挂 `.layerBackdrop(backdrop)`，悬浮层用 `Modifier.drawBackdrop(backdrop, shape = { Capsule() }, effects = { vibrancy(); blur(px); lens(px, px) }, ...)`。**没有 `layerBackdrop` 的内容层，玻璃只剩底色**。仅 API 31+ 是真模糊。
+2. **可内嵌页面**：新页面要能当 tab 用时，加 `embedded: Boolean = false` 参数；内嵌时通过 `AppTopBar(visible = false)` 隐藏自带顶栏，由宿主提供顶栏。宿主悬浮元素（FAB 等）与底栏重叠时，用 `fabBottomInset` 之类参数把宿主实测高度传进去。
 3. **颜色**：只用 `MaterialTheme.colorScheme`，不写死色值（`colorPing` 这类语义色除外）。
-4. **尺寸**：图标 24–28dp，底部标签 10sp，卡片圆角 ≥ 18dp，悬浮元素圆角用全圆胶囊。
+4. **尺寸**：图标 24–28dp，底部标签 10sp，卡片圆角 ≥ 18dp（对齐 Bettbox 用 20dp），悬浮元素圆角用全圆胶囊。
 5. **动效从简**：不做 FlClash 的 lens 放大、jelly 挤压、hover 磁吸——那是 2000 行 Flutter 自绘，Android 上收益不匹配。
-6. **不复制 Flutter 实现**：FlClash 的 `navigation_dock.dart`、`liquid_glass.dart` 只能用来取参数，不能逐行翻译。
+6. **不复制 Flutter 实现**：FlClash 的 `navigation.dart`、Bettbox 的 `proxies/*.dart`、`profiles.dart` 只能用来取结构与数值，不能逐行翻译；要照抄 Kotlin/Compose 写法时优先看 `G:\trae\unicanta` 的 `ui/component` 与 `ui/fl`。
 
 ## 9. 已有的定制功能（不要重复实现）
 
@@ -102,18 +150,33 @@ LOCAL INSTRUCTIONS - START
 
 | Tab | 主内容 | 顶栏入口 | 二级页面 |
 |---|---|---|---|
-| 节点 | 连接状态条 + 分组 tab + 节点列表 | 搜索；`+` 导入（二维码/剪贴板/文件/各协议/策略组/代理链）；`⋮` 批量操作（测速/排序/删除/定位/更新订阅/**分应用代理**） | 节点编辑器、代理链、分组管理、AppPicker |
-| 订阅 | 订阅列表（可拖拽排序） | `+` 新建订阅；更新全部 | SubEdit、订阅设置 |
+| 节点 | 连接状态条 + 分组 tab + 节点列表 | 搜索；定位；`⋮` 批量操作（重启服务 / 全部删除 / 删除重复 / 导出全部 / 按测速排序 / 真连接测速 / 节点页设置） | 节点编辑器、代理链、分组管理、AppPicker |
+| 订阅 | 订阅列表（可拖拽排序） | **`+` 导入**（二维码/剪贴板/文件/各协议/策略组/代理链）；更新全部；FAB 新建订阅 | SubEdit、订阅设置 |
 | 路由 | 路由规则列表（可拖拽、域名策略） | `+` 新建规则；`⋮` 剪贴板导入导出、**用户资产**、**分应用代理** | RoutingEdit、UserAsset、UserAssetUrl |
 | 设置 | 全部配置项（UI/主题/语言/VPN/DNS/核心/MUX/分片/观测器/高级/模式/root） | — | 更多分组：备份恢复、日志、检查更新、关于 |
 
+- 节点页顶栏标题直接用 tab 名「代理」（原来复用 `title_server`＝「配置项」，读着像配置页的名字）；左侧不再放设置入口，顶栏只剩搜索、定位、`⋮`，设置统一从底栏进。
+
 TV 端（`ui/tv/`）是独立界面，不受此表约束。
+
+### 9.1 内存硬约束（新增功能的前置条件）
+
+**任何新功能 / 改动都不得抬高 App 进程的内存占用。这是加功能的先决条件，不是优化项。**
+
+1. **基线零增量**：功能落地后，`com.v2ray.ang` 进程的常驻内存（PSS、Java heap、native heap）不得比改动前更高。判断口径是「稳定态基线」，不是启动瞬间。
+2. **禁止长期常驻占用**：不得新增常驻后台的轮询、定时器、心跳、长连接监听、隐藏 WebView、无上限缓存、全局静态持有（`Context`、集合、Bitmap、大对象）。功能做完必须释放干净，不用时内存要回落。
+3. **允许短时间峰值**：测速、批量更新订阅、批量导入、解析大配置、生成二维码这类瞬时高占用可以，但必须满足：
+   - 有明确结束点，操作完成或取消后立刻释放（取消协程 scope、关流、清 Bitmap / 缓存、置空引用）；
+   - 有上限（并发数、批大小、缓存条数、解码尺寸），不做无边界 `map` / `collect` / 一次性读入整份数据；
+   - 不在主线程持有大对象，不靠 GC 兜底。
+4. **实现选择顺序**：能复用现有状态/缓存的不新建；能流式处理的不全量加载；能懒加载的不预加载；能 `WeakReference` / 生命周期作用域绑定的不做全局静态。
+5. **验收**：交付说明里必须能回答「这个功能在空闲态占多少、峰值多少、什么时候释放」。答不出来视为未完成。
 
 ## 10. 已知问题与下一步（接手时从这里继续）
 
 已知问题：
 
-1. 玻璃只在 **API 31+** 是真实背景模糊，低版本 Haze 自动降级为半透明色块。
+1. 玻璃只在 **API 31+** 是真实背景模糊（RenderEffect），低版本 `backdrop` 自动降级为半透明色块。
 2. **TV 端**（`ui/tv/`）未适配新底栏和主题色，仍是旧界面。
 3. 导航栏选中态是静态淡色胶囊，没有 FlClash 的滑动跟随动画。
 4. 路由 tab 内嵌后，预设规则/二维码导入只在独立 `RoutingSettingActivity` 里；tab 内只有剪贴板导入导出。
@@ -127,6 +190,81 @@ TV 端（`ui/tv/`）是独立界面，不受此表约束。
 2. **仪表盘首页**：连接大按钮 + 当前出口国家（`IPAPIInfo` 已可解析）+ 延迟，替代现在的连接条。
 3. **流量看板**：`CoreServiceManager.queryAllOutboundTrafficStats()` 已经能取每个出站的实时上下行，目前只喂给通知栏。
 4. **TV 端适配**底栏与主题。
+
+## 11. 交付节奏（用户明确要求）
+
+- **每次改完代码都要推到 `origin master` 让 GitHub Actions 跑**，不要等用户再问；本机只做编辑与静态检查（见第 2 节，禁止本地 assemble/bundle/publish/install）。
+- 推完要跟到 CI 出结果，失败就修到绿再交付。
+- **每次交付必须报这次构建落在哪个开发版**：`dev` 构建的 `versionName = 检出基线 + "." + GITHUB_RUN_NUMBER`（例：`2.4.4.61`），`versionCode = 100000 + GITHUB_RUN_NUMBER`（例：`100061`）。交付说明固定写三项：提交号、run id、`versionName / versionCode`，并说明它出现在 `dev` 预发布与图床 `v3ray/update.json`（客户端开「检查预发布版本」后可见）。同一 `dev` 预发布只保留最新一版资产，后一次推送会覆盖前一次的版本号。
+- 需要出可安装版本时打 tag：`git tag v<纯数字点分版本>` + `git push origin <tag>`，CI 自动建 release；下一个版本号取现有最大 tag +0.0.1。
+
+## 12. 工作区通用流程（在 `../AGENTS.md`）
+
+跨仓库的作业方式写在**工作区总纲** `../AGENTS.md`，进入本目录干活前按需查阅，本文件与之冲突时以本文件为准：
+
+| 需要什么 | 去哪一节 |
+|---|---|
+| 铁律：构建只在 Actions、不补工具链 | `../AGENTS.md` §0 |
+| 标准推进：`git status → add → commit → push → 报提交号` | §2 |
+| 取 run / 取 APK（`gh run list/watch/download`） | §3 |
+| 编译失败只读 `--log-failed`、不本地重建环境 | §4 |
+| 提交前自检清单（locale 11 份、workflow yml、包名、versionName） | §5 |
+| 发版节奏（日常推 master / 正式版 tag / 一天最多一个正式版） | §6 |
+| 用户快捷词与语音转写还原、猜错即登记词表 | §7 |
+| 多会话台账 `session-tasks/`、验收四条件、事件驱动汇报 | §8 |
+| 依赖告警分级与 2 次 CI 试错上限 | §9 |
+| 应用内更新排查（检查/下载/安装分段） | §10 |
+| 图床镜像与更新分发（顺序、清单、回读校验、默认图床） | §11 |
+
+## 13. 本轮定制台账：改了什么、在哪里、怎么用
+
+> 2026-12-03 ～ 04 这批改动的定位索引。接手时先看这一节，再动代码。
+
+### 13.1 设置页结构（当前形态）
+
+```
+设置 tab（2026-12-05：主页只留高频 + 三个入口 + 关于）
+├── 分流与选路   分流规则 · 分应用代理 · 自动选节点 · 节点过滤
+├── 外观         界面设置
+├── 网络设置 →   NetworkSettingsPage：VPN 与隧道 · 本地代理 · DNS · 运行模式
+├── 通用设置 →   GeneralSettingsPage：内核开关 · 托管模式 · 日志
+├── 高级设置 →   AdvancedSettingsPage：内核设置 Core · 连接调优 Tuning
+└── 关于         （留主页；因为关于页里带「检查更新」）
+```
+
+- 原则：主页只放**高频**（分流、外观）和三个入口，外加「关于」（更新入口在里面）；其余按用途归位——网络连接类进「网络设置」，日常但低频的进「通用设置」，深层内核/调优进「高级设置」。`SettingsPage` 枚举新增 `Network`、`Advanced`，`General` 保留；新增键 `title_general_settings` / `title_network_settings` / `settings_group_general`（11 个 locale 已同步）。
+- 返回时首页滚动归零：`SettingsScreen` 持有 `homeScrollState`，`LaunchedEffect(page)` 在 page 回到 null 时 `scrollTo(0)`；这样点进二级页再退出，列表不会停在中途（之前会被读成「页面自己往下滑」）。
+- `SettingsPage` 枚举是页面注册表（`ui/mobile/settings/SettingsPage.kt`）：新增一页 = 加枚举项 + 在 `SettingsSectionScreen` 的 `when` 里加分支 + 在主页或三个二级索引页加一行。`SettingsSectionScreen` 带 `onPageSelected`，供二级页跳到下一级。
+- 中文设置说明已全部压成一行（31 条），只有 zh-rCN / zh-rTW 改过，其它语言保留原状。
+
+### 13.2 连接与内核行为
+
+| 功能 | 开关位置 | 实现 |
+|---|---|---|
+| 连接后释放界面（保留/关闭任务/结束进程） | 内核 → 内核开关 | `PREF_RELEASE_UI_ON_CONNECT`；**只在本窗口点了连接后释放一次**，重开 App 不会退出（`MainScreen` 的 `releasePending` + `dispatchAction`） |
+| 启动 / 停止内核 | 内核 → 内核开关 | 与磁贴同一条 `MSG_STATE_TOGGLE`，由 daemon 判断方向（`CoreServiceManager`） |
+| 被系统结束后自动恢复内核 | 内核 → 内核开关 | `PREF_KERNEL_AUTO_RESTORE`；关 = 三个服务返回 `START_NOT_STICKY` |
+| 后台保活（电池优化） | 内核 → 内核开关 | 跳 `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` |
+| 快捷磁贴 | 通知栏 | `QSTileService.onClick` 只发 toggle，不再读 `qsTile.state`（避免状态滞后把「关」变成「开」） |
+| 服务不随任务移除停止 | Manifest | 三个核心服务都有 `android:stopWithTask="false"` |
+
+### 13.3 节点加密告警
+
+Xray 26.x 移除了 `allowInsecure`，任何残留都会让配置解析失败。处理链：
+`handler/InsecureCertPinner.kt`（按 GUID 现抓指纹写 `pinnedCA256`，2.5 s 上限）→ `CoreConfigManager.getV2rayConfig` 顶部调用 → `V2rayNG...V2rayConfig` 不再输出 `allowInsecure`。UI 侧告警由 `core/InsecureNodeWarning.kt` + `PREF_IGNORE_INSECURE_NODE_WARNING` 控制。
+
+### 13.4 构建与版本
+
+- dev 构建的 `versionName` = 检出基线 + `.` + `GITHUB_RUN_NUMBER`（例 `2.4.4.106`），`versionCode = 100000 + run`。老 dev 资产会在发布前被删掉，只保留最新一套。
+- `AngApplication` 不再在 `onCreate` 初始化 WorkManager（改为 `Configuration.Provider` 惰性初始化，`SubscriptionUpdater` 里兜底），这是省内存的主要一手。
+
+### 13.5 踩过的坑（别重复）
+
+1. **不要用行号批量改 Kotlin**：文件常被其它会话重排，行号一偏就把结构改坏（本轮两次）。要改就 `read` 后用精确文本 `edit`，或直接 `git checkout -- <file>` 重来。
+2. **`git checkout -- <file>` 是安全网**：包名、缩进、换行（工作区是 LF）不对时先恢复再重做。
+3. **改字符串必须 11 个 locale 同时加 key**，否则资源合并报错；只润色中文时只动 zh-rCN / zh-rTW。
+4. **`title_advanced` = 「进阶设置」**，是上游旧译名；新入口统一用 `title_advanced_settings`（高级设置），别混用。
+5. 磁贴/服务类改动无法本地验证，必须真机确认「划掉任务后 VPN 是否存活」。
 
 LOCAL INSTRUCTIONS - END
 
