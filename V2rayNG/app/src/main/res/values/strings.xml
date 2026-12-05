@@ -868,6 +868,7 @@
     <string name="shizuku_state_missing">Shizuku not installed · updates use the system installer</string>
     <string name="shizuku_state_disabled">Off · updates use the system installer</string>
     <string name="title_rare_settings">Rarely changed</string>
+    <string name="settings_builtin_split">Built-in split routing</string>
     <string name="settings_node_filter">Node filter</string>
     <string name="settings_node_filter_summary">Drops fake entries such as traffic, expiry and website notices when a subscription is parsed</string>
     <string name="settings_node_filter_rules">Rules</string>

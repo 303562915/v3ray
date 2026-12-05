@@ -820,6 +820,7 @@
     <string name="shizuku_state_missing">Chưa cài Shizuku · dùng trình cài đặt hệ thống</string>
     <string name="shizuku_state_disabled">Đã tắt · dùng trình cài đặt hệ thống</string>
     <string name="title_rare_settings">Cài đặt ít dùng</string>
+    <string name="settings_builtin_split">Chia tách tích hợp</string>
     <string name="settings_node_filter">Lọc node</string>
     <string name="settings_node_filter_summary">Khi phân tích gói thuê bao, bỏ các mục giả như lưu lượng còn lại, ngày hết hạn, trang web</string>
     <string name="settings_node_filter_rules">Quy tắc lọc</string>

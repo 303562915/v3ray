@@ -1445,14 +1445,21 @@ fun NetworkSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
 @Composable
 fun ManagedSettingsPage() {
     val viewModel: ManagedModeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    ManagedOtherCard(viewModel = viewModel)
+    // Titled with the feature name rather than "other settings": on the combined page it is one of
+    // the two halves the entry names, not the left-over card of a screen of its own.
+    ManagedOtherCard(
+        viewModel = viewModel,
+        title = stringResource(R.string.managed_mode_title)
+    )
 }
 
 /** Split tunnelling rules and the bundled asset lists they can reference. */
 @Composable
 fun RouteSettingsPage() {
     val context = LocalContext.current
-    SettingsGroupCard {
+    // The card is labelled with the group name, not the first row's: the row below already says
+    // "routing rules", and a card titled with it would read as a field of its own.
+    SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_routing_24dp),
             title = stringResource(R.string.title_route_rules),
@@ -1467,6 +1474,19 @@ fun RouteSettingsPage() {
             onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
         )
     }
+}
+
+/**
+ * Routing seen as one page: the rule list the user edits, and the managed mode whose service
+ * switches generate part of that same list.
+ *
+ * They used to be two entries in the settings card, which split one routing table across two
+ * screens that only differ by whether a rule is written by hand or by a service switch.
+ */
+@Composable
+fun BuiltinSplitSettingsPage() {
+    RouteSettingsPage()
+    ManagedSettingsPage()
 }
 
 /** Everything that only ever gets tuned once: reuse, splitting and the diagnostic knobs. */

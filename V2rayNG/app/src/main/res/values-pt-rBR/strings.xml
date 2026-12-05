@@ -805,6 +805,7 @@
     <string name="shizuku_state_missing">Shizuku não instalado · instalador do sistema</string>
     <string name="shizuku_state_disabled">Desativado · instalador do sistema</string>
     <string name="title_rare_settings">Ajustes raros</string>
+    <string name="settings_builtin_split">Divisão integrada</string>
     <string name="settings_node_filter">Filtro de nós</string>
     <string name="settings_node_filter_summary">Descarta entradas falsas — tráfego, validade e site — quando a assinatura é analisada</string>
     <string name="settings_node_filter_rules">Regras</string>

@@ -826,6 +826,7 @@
     <string name="shizuku_state_missing">Shizuku не установлен · системный установщик</string>
     <string name="shizuku_state_disabled">Выключено · системный установщик</string>
     <string name="title_rare_settings">Редко меняемые</string>
+    <string name="settings_builtin_split">Встроенное разделение</string>
     <string name="settings_node_filter">Фильтр узлов</string>
     <string name="settings_node_filter_summary">При разборе подписки отбрасывать ложные записи: остаток трафика, срок действия, адрес сайта</string>
     <string name="settings_node_filter_rules">Правила</string>

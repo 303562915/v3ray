@@ -71,12 +71,11 @@ enum class SettingsPage(
     Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp),
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
     Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
-    Route(R.string.title_route_rules, R.drawable.ic_routing_24dp),
+    BuiltinSplit(R.string.settings_builtin_split, R.drawable.ic_routing_24dp),
     PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
     Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
     General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
     Network(R.string.title_network_settings, R.drawable.ic_routing_24dp),
-    Managed(R.string.managed_mode_title, R.drawable.ic_flash_on_24dp),
 }
 
 /**
@@ -209,7 +208,7 @@ private fun SettingsSectionScreen(
 
                 SettingsPage.Core -> CoreSettingsPage()
                 SettingsPage.Appearance -> AppearanceSettingsPage()
-                SettingsPage.Route -> RouteSettingsPage()
+                SettingsPage.BuiltinSplit -> BuiltinSplitSettingsPage()
                 SettingsPage.PolicyGroup -> PolicyGroupDetectionPage(viewModel = viewModel)
                 SettingsPage.Tuning -> TuningSettingsPage(
                     systemVpnSettingsAvailable = systemVpnSettingsAvailable,
@@ -220,7 +219,6 @@ private fun SettingsSectionScreen(
                     isRunning = isRunning
                 )
                 SettingsPage.Network -> NetworkSettingsPage(onPageSelected = onPageSelected)
-                SettingsPage.Managed -> ManagedSettingsPage()
             }
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
@@ -256,13 +254,16 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // Routing is the group that is reached for most, so it stays on the tab itself.
+            // Routing is the group that is reached for most, so it stays on the tab itself. The
+            // rule list and the managed mode that fills it in are one feature seen from two sides
+            // — what the rules say, and where the built-in service rules point — so they share one
+            // page instead of two entries that only differ by which half of it you need.
             SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_routing_24dp),
-                    title = stringResource(R.string.title_route_rules),
+                    title = stringResource(R.string.settings_builtin_split),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Route) },
+                    onClick = { onPageSelected(SettingsPage.BuiltinSplit) },
                     divider = true,
                 )
                 // Per-app routing lives on its own screen; keeping the entry here saves the trip
@@ -286,13 +287,6 @@ private fun SettingsHomeScreen(
                     onClick = {
                         context.startActivity(Intent(context, PerAppProxyActivity::class.java))
                     },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_flash_on_24dp),
-                    title = stringResource(R.string.managed_mode_title),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Managed) },
                     divider = true,
                 )
                 SettingsMenuItem(

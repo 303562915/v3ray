@@ -824,6 +824,7 @@
     <string name="shizuku_state_missing">Shizuku quraşdırılmayıb · sistem quraşdırıcısı</string>
     <string name="shizuku_state_disabled">Söndürülüb · sistem quraşdırıcısı</string>
     <string name="title_rare_settings">Az dəyişdirilən</string>
+    <string name="settings_builtin_split">Built-in split routing</string>
     <string name="settings_node_filter">Node filter</string>
     <string name="settings_node_filter_summary">Drops fake entries such as traffic, expiry and website notices when a subscription is parsed</string>
     <string name="settings_node_filter_rules">Rules</string>

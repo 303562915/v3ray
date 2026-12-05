@@ -865,6 +865,7 @@
     <string name="shizuku_state_missing">没装 Shizuku · 更新走系统安装器</string>
     <string name="shizuku_state_disabled">已关闭 · 更新走系统安装器</string>
     <string name="title_rare_settings">不常用设置</string>
+    <string name="settings_builtin_split">内置托管分流</string>
     <string name="settings_node_filter">节点过滤</string>
     <string name="settings_node_filter_summary">更新订阅时按正则剔除「剩余流量 / 到期 / 官网」这类假节点，命中的条目不写入节点列表</string>
     <string name="settings_node_filter_rules">过滤规则</string>

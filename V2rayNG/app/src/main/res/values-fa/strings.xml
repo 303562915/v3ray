@@ -822,6 +822,7 @@
     <string name="shizuku_state_missing">Shizuku نصب نیست · نصب‌کننده سیستم</string>
     <string name="shizuku_state_disabled">خاموش · نصب‌کننده سیستم</string>
     <string name="title_rare_settings">تنظیمات کم‌کاربرد</string>
+    <string name="settings_builtin_split">Built-in split routing</string>
     <string name="settings_node_filter">Node filter</string>
     <string name="settings_node_filter_summary">Drops fake entries such as traffic, expiry and website notices when a subscription is parsed</string>
     <string name="settings_node_filter_rules">Rules</string>
