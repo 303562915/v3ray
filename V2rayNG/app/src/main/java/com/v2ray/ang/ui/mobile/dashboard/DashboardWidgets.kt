@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -211,10 +212,7 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     )
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
-    val live = Color.alphaBlend(
-        scheme.primary.copy(alpha = 0.14f),
-        scheme.surfaceContainerLow
-    )
+    val live = scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.surfaceContainerLow)
     val fill = lerp(resting, live, progress)
     Canvas(
         modifier = modifier
