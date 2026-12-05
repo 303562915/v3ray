@@ -15,19 +15,13 @@ import java.io.File
 /**
  * Startup auto-update, off by default ([AppConfig.PREF_AUTO_UPDATE]).
  *
- * One check runs per launch when the switch is on and the chosen interval has elapsed
- * ([AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS]): a newer build is downloaded and then either installed
- * right away, or — when [AppConfig.PREF_CONFIRM_INSTALL] is on — held for the user's go-ahead. It is
- * a single pass, not a poll, so it costs nothing once the check is over — the memory budget forbids
- * a background loop, and a build published while the app stays open is only picked up on the next
- * launch.
+ * One check runs per launch when the switch is on: a newer build is downloaded and then either
+ * installed right away, or — when [AppConfig.PREF_CONFIRM_INSTALL] is on — held for the user's
+ * go-ahead. It is a single pass, not a poll, so it costs nothing once the check is over — the
+ * memory budget forbids a background loop, and a build published while the app stays open is only
+ * picked up on the next launch.
  */
 object AutoUpdateManager {
-
-    /** Daily, which is roughly how often this fork publishes. */
-    private const val DEFAULT_INTERVAL_HOURS = 24
-
-    private const val HOUR_MILLIS = 3_600_000L
 
     /** A package that finished downloading and is waiting for the user to tap "install". */
     data class Ready(val version: String, val apkFile: File)
@@ -42,19 +36,6 @@ object AutoUpdateManager {
 
     suspend fun checkAndInstall(context: Context): Outcome {
         if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false)) return Outcome.None
-
-        // The interval is what makes this a background check rather than a per-launch request: a
-        // phone that is opened ten times a day asked the release page ten times. 0 turns it off
-        // even when the switch is on, so "enabled" and "how often" stay separate answers.
-        val intervalHours = MmkvManager.decodeSettingsInt(
-            AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS,
-            DEFAULT_INTERVAL_HOURS
-        )
-        if (intervalHours <= 0) return Outcome.None
-        val now = System.currentTimeMillis()
-        val lastCheck = MmkvManager.decodeSettingsLong(AppConfig.PREF_LAST_AUTO_CHECK_AT, 0L)
-        if (now - lastCheck in 0 until intervalHours * HOUR_MILLIS) return Outcome.None
-        MmkvManager.encodeSettings(AppConfig.PREF_LAST_AUTO_CHECK_AT, now)
 
         val includePreRelease =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)

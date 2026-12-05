@@ -116,18 +116,10 @@ fun AboutScreen(
                     onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
                     divider = true,
                 )
-                // One switch and one interval, not two rows writing the same preference: the switch
-                // says whether any check happens, the interval says how often.
+                // One switch, no interval: auto-update means "check whenever the app starts or this
+                // page opens", and the check itself is a single pass, not a background poll.
                 var autoUpdate by remember {
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false))
-                }
-                var autoCheckHours by remember {
-                    mutableStateOf(
-                        MmkvManager.decodeSettingsInt(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
-                            // Only the offered steps mean anything: a value outside them (a stored 30,
-                            // or 0 behind a re-enabled switch) reads as the default below.
-                            .takeIf { it == 6 || it == 12 || it == 24 } ?: 24
-                    )
                 }
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_update),
@@ -136,38 +128,12 @@ fun AboutScreen(
                     onCheckedChange = { enabled ->
                         autoUpdate = enabled
                         MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, enabled)
-                        // A stale value behind an on switch would mean the picker cannot show what it
-                        // stores; turning it on re-arms one of the offered steps instead.
-                        val storedHours =
-                            MmkvManager.decodeSettingsInt(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
-                        if (enabled && !(storedHours == 6 || storedHours == 12 || storedHours == 24)) {
-                            autoCheckHours = 24
-                            MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
-                        }
                         // Turning it on acts now: the switch is the answer to "check when I open
                         // this page", so waiting for the next visit would look like it did nothing.
                         if (enabled) updateViewModel.autoUpdateCheck(force = true)
                     },
                     divider = true,
                 )
-                if (autoUpdate) {
-                    SettingsListItem(
-                        title = stringResource(R.string.title_auto_check_update),
-                        entries = listOf(
-                            stringResource(R.string.auto_check_6h),
-                            stringResource(R.string.auto_check_12h),
-                            stringResource(R.string.auto_check_daily)
-                        ),
-                        values = listOf("6", "12", "24"),
-                        selectedValue = autoCheckHours.toString(),
-                        onSelected = { value ->
-                            val hours = value.toIntOrNull() ?: 24
-                            autoCheckHours = hours
-                            MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, hours)
-                        },
-                        divider = true,
-                    )
-                }
                 // One choice instead of a switch: the phone may hold root, Shizuku or neither,
                 // and the user is the one who knows which channel it should use.
                 var installRoute by remember {
