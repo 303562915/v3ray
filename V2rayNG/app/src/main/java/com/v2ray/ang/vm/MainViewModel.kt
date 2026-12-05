@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -291,6 +292,36 @@ class MainViewModel(
      */
     private val _dashboardGroups = MutableStateFlow<List<DashboardGroupEntry>>(emptyList())
     val dashboardGroups: StateFlow<List<DashboardGroupEntry>> = _dashboardGroups.asStateFlow()
+
+    /**
+     * One policy-group card of the node page: the rows are the nodes the group balances right now.
+     *
+     * A policy group is a strategy of its own, so the node page gives it a card instead of leaving it
+     * as a row inside some subscription card: a group saved into a bucket that has no subscription
+     * card (the default subscription, or a device with no subscription at all) used to be invisible
+     * on the page even though the home card still listed it.
+     */
+    data class PolicyGroupNodeCard(
+        val guid: String,
+        val remarks: String,
+        val rows: List<ServerRowUiModel>,
+    )
+
+    /**
+     * Every stored policy group as a card of its own, with its members. [_policyGroupNodeCardsBase]
+     * holds the unfiltered members; [policyGroupNodeCards] applies the page's search keyword on top
+     * of them, the way the subscription cards filter their own rows, so a rebuild is not needed per
+     * keystroke.
+     */
+    private val _policyGroupNodeCardsBase = MutableStateFlow<List<PolicyGroupNodeCard>>(emptyList())
+    private val _searchQuery = MutableStateFlow(uiState.value.searchQuery)
+    val policyGroupNodeCards: StateFlow<List<PolicyGroupNodeCard>> =
+        combine(_policyGroupNodeCardsBase, _searchQuery) { cards, keyword ->
+            if (keyword.isEmpty()) cards
+            else cards.map { card ->
+                card.copy(rows = card.rows.filter { row -> matchesKeyword(row.profile, keyword) })
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), emptyList())
 
     /**
      * Exit address read straight over the system network, used while the tunnel is off: the home
@@ -735,18 +766,24 @@ class MainViewModel(
 
     private fun applyKeywordFilter(servers: List<ServersCache>, keyword: String): List<ServersCache> {
         if (keyword.isEmpty()) return servers
+        return servers.filter { cache -> matchesKeyword(cache.profile, keyword) }
+    }
+
+    /**
+     * The keyword match both the subscription cards' rows and the policy-group cards' rows use: a
+     * row survives when its remarks, description, address or type name carries the query. An
+     * invalid pattern keeps every row, the way the subscription cards treat it.
+     */
+    private fun matchesKeyword(profile: ProfileItem, keyword: String): Boolean {
         val regex = try {
             Regex(keyword, RegexOption.IGNORE_CASE)
         } catch (_: PatternSyntaxException) {
-            return servers
+            return true
         }
-        return servers.filter { cache ->
-            val profile = cache.profile
-            profile.remarks.matchesPattern(regex, keyword) ||
-                    profile.description.orEmpty().matchesPattern(regex, keyword) ||
-                    profile.server.orEmpty().matchesPattern(regex, keyword) ||
-                    profile.configType.name.matchesPattern(regex, keyword)
-        }
+        return profile.remarks.matchesPattern(regex, keyword) ||
+                profile.description.orEmpty().matchesPattern(regex, keyword) ||
+                profile.server.orEmpty().matchesPattern(regex, keyword) ||
+                profile.configType.name.matchesPattern(regex, keyword)
     }
 
     private fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
@@ -873,15 +910,24 @@ class MainViewModel(
 
     // ---------- Country presets ----------
     /**
-     * Recomputes the region chips and the home page's group card in one pass: how many profiles
-     * each region has, which existing policy group already balances it, and what every stored
-     * policy group currently resolves to. Runs off the main thread because it decodes every profile.
+     * Recomputes the region chips, the home page's group card and the node page's policy-group cards
+     * in one pass: how many profiles each region has, which existing policy group already balances
+     * it, and what every stored policy group currently resolves to. Runs off the main thread because
+     * it decodes every profile once and feeds all three surfaces from that single read.
      */
     private fun refreshCountryPresets() {
         countryPresetJob?.cancel()
         countryPresetJob = viewModelScope.launch(defaultDispatcher) {
+            val profiles = try {
+                withContext(ioDispatcher) { decodeAllProfiles() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to decode the profiles", error)
+                emptyList()
+            }
             val presets = try {
-                withContext(ioDispatcher) { buildCountryPresets() }
+                buildCountryPresets(profiles)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -890,7 +936,7 @@ class MainViewModel(
             }
             _countryPresets.value = presets
             val groups = try {
-                withContext(ioDispatcher) { buildDashboardGroups(presets) }
+                buildDashboardGroups(presets, profiles)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -898,8 +944,23 @@ class MainViewModel(
                 emptyList()
             }
             _dashboardGroups.value = groups
+            val policyGroupCards = try {
+                buildPolicyGroupNodeCards(profiles)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to build the policy group cards", error)
+                emptyList()
+            }
+            _policyGroupNodeCardsBase.value = policyGroupCards
         }
     }
+
+    /** Every stored profile as (guid, profile); the unit all three derived lists work on. */
+    private fun decodeAllProfiles(): List<Pair<String, ProfileItem>> =
+        MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+        }
 
     /**
      * The home card's rows: every stored policy group with the number of profiles it balances right
@@ -909,10 +970,10 @@ class MainViewModel(
      * config uses (subscription scope + remarks regex + probe conditions), so the count cannot drift
      * from what the balancer gets.
      */
-    private fun buildDashboardGroups(presets: List<CountryPresetUi>): List<DashboardGroupEntry> {
-        val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
-            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
-        }
+    private fun buildDashboardGroups(
+        presets: List<CountryPresetUi>,
+        profiles: List<Pair<String, ProfileItem>>,
+    ): List<DashboardGroupEntry> {
         val policyGroups = profiles.filter { (_, profile) ->
             profile.configType == EConfigType.POLICYGROUP
         }
@@ -949,6 +1010,39 @@ class MainViewModel(
 
         return groups + pendingRegions
     }
+
+    /**
+     * The policy groups as cards of their own on the node page, in stored order.
+     *
+     * A policy group is a strategy, not an entry of some subscription card. Its members come from
+     * [PolicyGroupMembers] — the same resolution the generated core config uses, so the rows a card
+     * shows are the nodes the balancer would actually get, and the card is drawn whether or not the
+     * group's bucket has a subscription card behind it.
+     */
+    private fun buildPolicyGroupNodeCards(profiles: List<Pair<String, ProfileItem>>): List<PolicyGroupNodeCard> =
+        profiles
+            .filter { (_, profile) -> profile.configType == EConfigType.POLICYGROUP }
+            .map { (guid, group) ->
+                val members = PolicyGroupMembers.resolve(group, profiles)
+                    .filter { (_, member) ->
+                        !member.configType.isComplexType() && member.server.isNotNullEmpty()
+                    }
+                PolicyGroupNodeCard(
+                    guid = guid,
+                    remarks = group.remarks,
+                    rows = members.map { (memberGuid, member) ->
+                        buildServerRowUiModel(
+                            server = ServersCache(
+                                guid = memberGuid,
+                                profile = member.copy(),
+                                testDelayMillis =
+                                    MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L,
+                            ),
+                            subscriptionRemarks = "",
+                        )
+                    },
+                )
+            }
 
     /**
      * Resolves the exit address for the home page while the tunnel is off. One request per call,
@@ -997,10 +1091,7 @@ class MainViewModel(
         }
     }
 
-    private fun buildCountryPresets(): List<CountryPresetUi> {
-        val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
-            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
-        }
+    private fun buildCountryPresets(profiles: List<Pair<String, ProfileItem>>): List<CountryPresetUi> {
         val policyGroups = profiles.filter { (_, profile) ->
             profile.configType == EConfigType.POLICYGROUP
         }
@@ -1421,6 +1512,9 @@ class MainViewModel(
         if (keyword == uiState.value.searchQuery) return
         savedStateHandle[SEARCH_QUERY_KEY] = keyword
         _uiState.update { it.copy(searchQuery = keyword) }
+        // The policy-group cards filter their own rows off this flow, so the keyword is tracked here
+        // instead of being re-read from the UI state when the cards are rebuilt.
+        _searchQuery.value = keyword
         filterJob?.cancel()
         filterJob = viewModelScope.launch(defaultDispatcher) {
             delay(300)

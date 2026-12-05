@@ -36,6 +36,7 @@ import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.CountryPreset
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
@@ -66,6 +67,12 @@ internal fun AllGroupsNodeList(
      * because the policies behind it are generated on demand rather than stored as a group.
      */
     presetGroups: List<CountryPresetUi>,
+    /**
+     * The policy groups as cards of their own, drawn after the subscription cards: a strategy group
+     * is not an entry of a subscription card, so it gets the same card and the same grid as a group
+     * and is listed whether or not its bucket has a subscription card behind it.
+     */
+    policyGroups: List<MainViewModel.PolicyGroupNodeCard>,
     mainViewModel: MainViewModel,
     selectedGuid: String?,
     locateTarget: LocateTarget?,
@@ -120,11 +127,13 @@ internal fun AllGroupsNodeList(
     }
 
     // The rows each group actually renders: the hidden ones are filtered out before anything counts
-    // them, so the header's pill always matches what is on screen.
+    // them, so the header's pill always matches what is on screen. A policy group has its own card
+    // further down, so its row is dropped here instead of being listed twice.
     val groupRows = visibleGroups.map { group ->
         val state = groupStates.firstOrNull { it.first.id == group.id }?.second
             ?: ServerGroupUiState()
         group to filterNodeRows(state.rows, hiddenServerGuids, showHiddenServers)
+            .filter { it.profile.configType != EConfigType.POLICYGROUP }
     }
 
     // Region cards are a filter over the rows the groups already loaded, so a card costs no second
@@ -248,6 +257,48 @@ internal fun AllGroupsNodeList(
                 // taller card so a long remark never leaves a ragged edge.
                 val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
                 items(items = rowPairs, key = { pair -> "${group.id}:${pair.first().guid}" }) { pair ->
+                    NodeCardRow(
+                        row = pair,
+                        selectedGuid = selectedGuid,
+                        actions = actions,
+                        cardDensity = cardDensity,
+                        onMoreServer = onMoreServer
+                    )
+                }
+            }
+        }
+
+        // Policy groups are strategies of their own: each one is a card after the subscription
+        // cards, with the same header and the same grid and the nodes it balances underneath. A
+        // group whose bucket has no subscription card — the default subscription, or a device with
+        // no subscription at all — is therefore still listed here instead of being invisible.
+        policyGroups.forEach { card ->
+            val collapsed = card.guid in collapsedGroupIds
+            val rows = filterNodeRows(card.rows, hiddenServerGuids, showHiddenServers)
+            val selectedInGroup = rows.any { it.guid == selectedGuid }
+            item(key = GROUP_HEADER_ITEM_KEY_PREFIX + card.guid) {
+                NodeGroupHeader(
+                    title = card.remarks,
+                    nodeCount = rows.size,
+                    isTesting = false,
+                    canTest = false,
+                    collapsed = collapsed,
+                    isCurrent = selectedInGroup,
+                    // Tapping the name selects the strategy as the current exit, the same result the
+                    // row menu's select would give on the group's own card.
+                    onSelectGroup = { onSelectServer(card.guid) },
+                    selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    // The bulk test always targets the subscription group the page has selected, so a
+                    // policy card offers no test button and no locate jump of its own.
+                    showLocate = false,
+                    onLocate = {},
+                    onTestToggle = {},
+                    onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) }
+                )
+            }
+            if (!collapsed) {
+                val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
+                items(items = rowPairs, key = { pair -> "${card.guid}:${pair.first().guid}" }) { pair ->
                     NodeCardRow(
                         row = pair,
                         selectedGuid = selectedGuid,

@@ -94,6 +94,7 @@ fun MainScreen(
     val groups = uiState.groups
     val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
     val dashboardGroups by mainViewModel.dashboardGroups.collectAsStateWithLifecycle()
+    val policyGroupNodeCards by mainViewModel.policyGroupNodeCards.collectAsStateWithLifecycle()
     val directExit by mainViewModel.directExit.collectAsStateWithLifecycle()
     val managedRegions by mainViewModel.managedRegions.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
@@ -477,7 +478,10 @@ fun MainScreen(
                         }
 
                         MainTab.Nodes -> {
-                            if (groups.isNotEmpty()) {
+                            // The page lists subscription cards and, below them, the policy groups as
+                            // cards of their own: with no subscription at all the page still renders
+                            // the strategies the user built.
+                            if (groups.isNotEmpty() || policyGroupNodeCards.isNotEmpty()) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -494,6 +498,7 @@ fun MainScreen(
                                     AllGroupsNodeList(
                                         groups = groups,
                                         presetGroups = countryPresets,
+                                        policyGroups = policyGroupNodeCards,
                                         mainViewModel = mainViewModel,
                                         selectedGuid = selectedGuid,
                                         locateTarget = uiState.locateTarget,
