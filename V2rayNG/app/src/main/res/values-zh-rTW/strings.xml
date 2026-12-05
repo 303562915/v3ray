@@ -538,6 +538,7 @@
     <string name="toast_invalid_observatory_sampling">取樣數量無效。請使用正數。</string>
 
     <string name="update_check_for_update">檢查更新</string>
+    <string name="title_download_page">下載頁</string>
     <string name="update_already_latest_version">目前已是最新版本</string>
     <string name="update_new_version_found">發現新版本：%s</string>
     <string name="update_now">立即更新</string>

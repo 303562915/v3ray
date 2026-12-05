@@ -544,6 +544,7 @@
     <string name="toast_invalid_observatory_sampling">Недопустимый размер выборки. Используйте положительное число.</string>
 
     <string name="update_check_for_update">Проверить обновление</string>
+    <string name="title_download_page">Страница загрузки</string>
     <string name="update_already_latest_version">Установлена последняя версия</string>
     <string name="update_new_version_found">Найдена новая версия: %s</string>
     <string name="update_now">Обновить</string>

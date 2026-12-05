@@ -540,6 +540,7 @@
     <string name="toast_invalid_observatory_sampling">অবৈধ স্যাম্পলিং। একটি ধনাত্মক সংখ্যা ব্যবহার করুন।</string>
 
     <string name="update_check_for_update">আপডেট পরীক্ষা করুন</string>
+    <string name="title_download_page">ডাউনলোড পৃষ্ঠা</string>
     <string name="update_already_latest_version">ইতিমধ্যে সর্বশেষ সংস্করণ ব্যবহার করছেন</string>
     <string name="update_new_version_found">নতুন সংস্করণ পাওয়া গেছে: %s</string>
     <string name="update_now">এখনই আপডেট করুন</string>

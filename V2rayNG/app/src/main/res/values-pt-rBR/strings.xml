@@ -527,6 +527,7 @@
     <string name="toast_invalid_observatory_sampling">Amostragem inválida. Use um número positivo.</string>
 
     <string name="update_check_for_update">Verificar atualização</string>
+    <string name="title_download_page">Página de download</string>
     <string name="update_already_latest_version">Você já está na versão mais recente</string>
     <string name="update_new_version_found">Nova versão encontrada: %s</string>
     <string name="update_now">Atualizar agora</string>

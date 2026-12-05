@@ -226,6 +226,9 @@ object AppConfig {
     const val APP_URL = "$GITHUB_URL/$APP_REPO_OWNER/$APP_REPO_NAME"
     const val APP_API_URL = "https://api.github.com/repos/$APP_REPO_OWNER/$APP_REPO_NAME/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"
+
+    /** The gh-pages download page that reads the same update manifest the app does. */
+    const val APP_DOWNLOAD_PAGE_URL = "https://$APP_REPO_OWNER.github.io/$APP_REPO_NAME/"
     const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
     const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/$APP_REPO_OWNER/$APP_REPO_NAME/$APP_REPO_BRANCH/CR.md"
 

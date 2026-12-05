@@ -538,6 +538,7 @@
     <string name="toast_invalid_observatory_sampling">Lấy mẫu không hợp lệ. Dùng một số dương.</string>
 
     <string name="update_check_for_update">Kiểm tra bản cập nhật</string>
+    <string name="title_download_page">Trang tải xuống</string>
     <string name="update_already_latest_version">Đã dùng phiên bản mới nhất</string>
     <string name="update_new_version_found">Đã tìm thấy phiên bản mới: %s</string>
     <string name="update_now">Cập nhật ngay</string>

@@ -540,6 +540,7 @@
     <string name="toast_invalid_observatory_sampling">نمووه گیری نا موئتبر هڌ. شوماره ای موسبت ن و کار بگیرین.</string>
 
     <string name="update_check_for_update">واجۊری سی ورۊ رسۊوی</string>
+    <string name="title_download_page">صفحه دانلود</string>
     <string name="update_already_latest_version">سکو نوسخه دیندایی پۊرنیڌه هڌ</string>
     <string name="update_new_version_found">نوسخه نۊ ن جوست: %s</string>
     <string name="update_now">سکو ورۊ رسۊوی کۊنین</string>

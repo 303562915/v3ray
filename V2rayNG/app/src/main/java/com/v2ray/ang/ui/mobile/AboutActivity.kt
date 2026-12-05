@@ -93,6 +93,12 @@ fun AboutScreen(
                     onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
                     divider = true,
                 )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_cloud_download_24dp),
+                    title = stringResource(R.string.title_download_page),
+                    onClick = { viewModel.openDownloadPageUrl(context) },
+                    divider = true,
+                )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_shizuku_install),
                     summary = stringResource(R.string.summary_pref_shizuku_install),

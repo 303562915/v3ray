@@ -548,6 +548,7 @@
     <string name="toast_invalid_observatory_sampling">عدد العينات غير صالح. استخدم رقمًا موجبًا.</string>
 
     <string name="update_check_for_update">التحقق من وجود تحديث</string>
+    <string name="title_download_page">صفحة التنزيل</string>
     <string name="update_already_latest_version">أنت تستخدم أحدث إصدار بالفعل</string>
     <string name="update_new_version_found">عُثر على إصدار جديد: %s</string>
     <string name="update_now">التحديث الآن</string>
