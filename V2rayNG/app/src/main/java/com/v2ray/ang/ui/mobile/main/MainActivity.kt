@@ -89,6 +89,7 @@ open class MainActivity : HelperBaseComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mainViewModel.onAction(MainAction.Initialize)
+        mainViewModel.checkAutoUpdate()
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
     }

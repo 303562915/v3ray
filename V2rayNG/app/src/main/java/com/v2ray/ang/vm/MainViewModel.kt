@@ -37,6 +37,7 @@ import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.AutoUpdateManager
 import com.v2ray.ang.handler.ManagedRegionGroups
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
@@ -74,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
@@ -670,6 +672,44 @@ class MainViewModel(
             LogUtil.e(AppConfig.TAG, "Failed to seed built-in policy groups", error)
         }
         return seeded
+    }
+
+    /** A package the auto-update downloaded and is holding until the user taps "install". */
+    data class PendingAutoUpdate(val version: String, val apkFile: File)
+
+    private val _pendingAutoUpdate = MutableStateFlow<PendingAutoUpdate?>(null)
+    val pendingAutoUpdate: StateFlow<PendingAutoUpdate?> = _pendingAutoUpdate.asStateFlow()
+
+    /**
+     * Startup auto-update, off by default ([AppConfig.PREF_AUTO_UPDATE]). Runs once per launch and
+     * only when the switch is on: a single check that downloads a newer build, then installs it or —
+     * with "confirm before installing" on — holds it for [confirmAutoUpdate]. No background poll, so
+     * the memory budget is untouched once this coroutine finishes.
+     */
+    fun checkAutoUpdate() {
+        viewModelScope.launch(ioDispatcher) {
+            when (val outcome = AutoUpdateManager.checkAndInstall(app)) {
+                is AutoUpdateManager.Outcome.Confirm ->
+                    _pendingAutoUpdate.value =
+                        PendingAutoUpdate(outcome.ready.version, outcome.ready.apkFile)
+
+                else -> Unit
+            }
+        }
+    }
+
+    /** The user tapped "install" on the auto-update confirm dialog. */
+    fun confirmAutoUpdate() {
+        val pending = _pendingAutoUpdate.value ?: return
+        _pendingAutoUpdate.value = null
+        viewModelScope.launch(ioDispatcher) {
+            AutoUpdateManager.install(app, pending.apkFile)
+        }
+    }
+
+    /** The user dismissed the auto-update confirm dialog; the package is left for the next launch. */
+    fun dismissAutoUpdate() {
+        _pendingAutoUpdate.value = null
     }
 
     fun refreshUiSettings() {

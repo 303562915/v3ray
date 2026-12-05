@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,6 +105,7 @@ fun MainScreen(
     val nodesStickyHeader by mainViewModel.nodesStickyHeader.collectAsStateWithLifecycle()
     val hiddenServerGuids by mainViewModel.hiddenServerGuids.collectAsStateWithLifecycle()
     val showHiddenServers by mainViewModel.showHiddenServers.collectAsStateWithLifecycle()
+    val pendingAutoUpdate by mainViewModel.pendingAutoUpdate.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     // Recording the page into a graphics layer is only worth its memory when the glass bars can
@@ -311,6 +314,28 @@ fun MainScreen(
                 showGroupVisibility = true
             },
             onDismiss = { showNodePageSettings = false }
+        )
+    }
+
+    // The auto-update downloaded a package and "confirm before installing" is on: the dialog waits
+    // for the one tap that turns a silent download into an install the user asked for.
+    if (pendingAutoUpdate != null) {
+        val pending = pendingAutoUpdate!!
+        AlertDialog(
+            onDismissRequest = { mainViewModel.dismissAutoUpdate() },
+            title = { Text(stringResource(R.string.update_new_version_found, pending.version)) },
+            text = { Text(stringResource(R.string.update_auto_install_confirm)) },
+            confirmButton = {
+                TextButton(onClick = { mainViewModel.confirmAutoUpdate() }) {
+                    Text(stringResource(R.string.update_now))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mainViewModel.dismissAutoUpdate() }) {
+                    Text(stringResource(R.string.update_later))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 

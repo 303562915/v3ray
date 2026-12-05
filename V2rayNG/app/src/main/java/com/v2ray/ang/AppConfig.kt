@@ -163,6 +163,9 @@ object AppConfig {
 
     /** Whether the app checks for and installs a newer build on its own once per launch. */
     const val PREF_AUTO_UPDATE = "pref_auto_update"
+
+    /** With auto-update on, hold a downloaded package until the user taps "install". */
+    const val PREF_CONFIRM_INSTALL = "pref_confirm_install"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"

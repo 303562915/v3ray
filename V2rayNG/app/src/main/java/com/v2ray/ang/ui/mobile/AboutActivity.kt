@@ -38,6 +38,7 @@ import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
+import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.vm.AboutViewModel
 
@@ -126,6 +127,31 @@ fun AboutScreen(
                     onSelected = { route ->
                         installRoute = route
                         MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, route)
+                    }
+                )
+                var autoUpdate by remember {
+                    mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false))
+                }
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_update),
+                    summary = stringResource(R.string.summary_pref_auto_update),
+                    checked = autoUpdate,
+                    onCheckedChange = { enabled ->
+                        autoUpdate = enabled
+                        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, enabled)
+                    },
+                    divider = true
+                )
+                var confirmInstall by remember {
+                    mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
+                }
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_confirm_install),
+                    summary = stringResource(R.string.summary_pref_confirm_install),
+                    checked = confirmInstall,
+                    onCheckedChange = { enabled ->
+                        confirmInstall = enabled
+                        MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
                     }
                 )
             }
