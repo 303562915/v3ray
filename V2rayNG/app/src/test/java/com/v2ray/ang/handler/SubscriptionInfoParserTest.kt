@@ -172,6 +172,20 @@ class SubscriptionInfoParserTest {
     }
 
     @Test
+    fun readsNoticesFromPercentEncodedNodeRemarks() {
+        // A notice published as a node remark: the "#" fragment is percent-encoded in a v2ray
+        // profile, so a plain scan of the decoded body sees "%E5%89%A9..." and misses it.
+        val plain = listOf(
+            "vmess://eyJhZGQiOiJhIn0=#%E5%89%A9%E4%BD%99%E6%B5%81%E9%87%8F%EF%BC%9A512%20GB",
+            "套餐到期：2026-03-01",
+        ).joinToString("\n")
+        val encoded = Base64.getEncoder().encodeToString(plain.toByteArray(Charsets.UTF_8))
+        val info = fromText(encoded)!!
+        assertEquals(512L shl 30, info.remaining)
+        assertTrue(info.expire > 0L)
+    }
+
+    @Test
     fun workingNodeWithoutANoticeGivesNull() {
         assertNull(fromText(""))
         assertNull(fromText("vmess://eyJhZGQiOiJhIn0="))

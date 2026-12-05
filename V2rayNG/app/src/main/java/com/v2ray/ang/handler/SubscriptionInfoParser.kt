@@ -163,8 +163,30 @@ object SubscriptionInfoParser {
         if (!looksBase64(raw)) return null
         val decoded = decodeBase64(raw)
         if (decoded.isBlank() || decoded == raw) return null
-        return parseNotices(decoded)
+        // Notices can also live inside a node's percent-encoded remark, not only on their own
+        // line. Decoding the fragments is a superset of the plain scan: lines without a '#'
+        // pass through unchanged, while "#%E5%89%A9%E4%BD%99..." becomes "#剩余流量...".
+        return parseNotices(decodeFragments(decoded))
     }
+
+    /**
+     * URL-decodes the `#...` remark of every line so a notice an airport stores inside a node
+     * remark is still readable — a v2ray subscription stores remarks percent-encoded. `+` is kept
+     * literal the same way [subscriptionTitle] keeps it, instead of turning into a space.
+     */
+    private fun decodeFragments(body: String): String =
+        body.lineSequence().joinToString("\n") { line ->
+            val hash = line.indexOf('#')
+            if (hash < 0 || hash == line.lastIndex) {
+                line
+            } else {
+                val fragment = line.substring(hash + 1)
+                val decoded = runCatching {
+                    URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8")
+                }.getOrDefault(fragment)
+                line.substring(0, hash + 1) + decoded
+            }
+        }
 
     private fun parseNotices(body: String): SubscriptionUsageInfo? {
         val remaining = sizeOf(REMAINING_SIZE.find(body))
