@@ -223,8 +223,6 @@
     <string name="dashboard_groups_empty_hint">Inicie o serviço para os grupos aparecerem aqui</string>
     <string name="dashboard_groups_all">Todos os grupos</string>
     <string name="dashboard_group_nodes">%1$d nós</string>
-    <string name="dashboard_group_sheet_empty">Ainda não há nós</string>
-    <string name="dashboard_group_sheet_filtered">Filtrado pela busca atual</string>
     <string name="dashboard_group_unit">grupos</string>
     <string name="dashboard_profile_refresh">Atualizar perfil</string>
     <string name="dashboard_updated_at">Atualizado há %1$s</string>

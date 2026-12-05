@@ -223,12 +223,10 @@
     <string name="dashboard_state_title">状态</string>
     <string name="dashboard_profile_title">配置</string>
     <string name="dashboard_groups_title">策略组</string>
-    <string name="dashboard_groups_empty_title">还没有代理组</string>
-    <string name="dashboard_groups_empty_hint">启动服务后，代理组会显示在这里</string>
+    <string name="dashboard_groups_empty_title">还没有策略组</string>
+    <string name="dashboard_groups_empty_hint">添加订阅后，日本、美国等地区会出现在这里，点一下就能切换</string>
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 个节点</string>
-    <string name="dashboard_group_sheet_empty">暂无节点</string>
-    <string name="dashboard_group_sheet_filtered">已按当前搜索词过滤</string>
     <string name="dashboard_group_unit">个</string>
     <string name="dashboard_profile_refresh">刷新配置</string>
     <string name="dashboard_updated_at">更新于 %1$s 前</string>

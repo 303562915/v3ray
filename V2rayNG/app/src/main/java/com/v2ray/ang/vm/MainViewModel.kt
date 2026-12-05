@@ -17,6 +17,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -279,6 +280,14 @@ class MainViewModel(
     val countryPresets: StateFlow<List<CountryPresetUi>> = _countryPresets.asStateFlow()
 
     /**
+     * Rows of the home page's policy-group card: every stored policy group plus the regions that
+     * have nodes but no group yet. Computed from the same pass as [countryPresets], so a
+     * subscription update is reflected without a second decode of every profile.
+     */
+    private val _dashboardGroups = MutableStateFlow<List<DashboardGroupEntry>>(emptyList())
+    val dashboardGroups: StateFlow<List<DashboardGroupEntry>> = _dashboardGroups.asStateFlow()
+
+    /**
      * Regions the managed mode keeps as policy groups. Empty means the mode is off: the node page
      * then lists whatever regions the profiles happen to name, and nothing is generated.
      */
@@ -533,26 +542,6 @@ class MainViewModel(
 
     internal fun serverGroupState(groupId: String): StateFlow<ServerGroupUiState> =
         mutableServerGroupState(groupId).asStateFlow()
-
-    /**
-     * Loads one group's rows for a reader that is not the node page — the home page's group sheet.
-     * A group that already has rows (the node page's preload covers most of them) is left alone, so
-     * opening the sheet normally costs one read of an existing flow instead of another decode.
-     */
-    fun ensureGroupServers(groupId: String) {
-        // A blank id is the "all groups" entry, so only an id the group list does not know is refused.
-        if (_uiState.value.groups.none { it.id == groupId }) return
-        if (mutableServerGroupState(groupId).value.servers.isNotEmpty()) return
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                updateGroupUi(groupId, loadGroup(groupId))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to load group for the home sheet: $groupId", error)
-            }
-        }
-    }
 
     private fun mutableServerGroupState(groupId: String): MutableStateFlow<ServerGroupUiState> =
         groupUiFlows.computeIfAbsent(groupId) { MutableStateFlow(ServerGroupUiState()) }
@@ -861,8 +850,9 @@ class MainViewModel(
 
     // ---------- Country presets ----------
     /**
-     * Recomputes the region chips: how many profiles each region has, and which existing policy
-     * group already balances it. Runs off the main thread because it decodes every profile.
+     * Recomputes the region chips and the home page's group card in one pass: how many profiles
+     * each region has, which existing policy group already balances it, and what every stored
+     * policy group currently resolves to. Runs off the main thread because it decodes every profile.
      */
     private fun refreshCountryPresets() {
         countryPresetJob?.cancel()
@@ -876,7 +866,67 @@ class MainViewModel(
                 emptyList()
             }
             _countryPresets.value = presets
+            val groups = try {
+                withContext(ioDispatcher) { buildDashboardGroups(presets) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to build the home group card", error)
+                emptyList()
+            }
+            _dashboardGroups.value = groups
         }
+    }
+
+    /**
+     * The home card's rows: every stored policy group with the number of profiles it balances right
+     * now, followed by the regions that have nodes but were never turned into a group.
+     *
+     * A group's members are resolved exactly the way the generated xray config resolves them
+     * (subscription scope + remarks regex), so the count cannot drift from what the balancer gets.
+     */
+    private fun buildDashboardGroups(presets: List<CountryPresetUi>): List<DashboardGroupEntry> {
+        val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+        }
+        val policyGroups = profiles.filter { (_, profile) ->
+            profile.configType == EConfigType.POLICYGROUP
+        }
+        val nodes = profiles.filter { (_, profile) ->
+            !profile.configType.isComplexType() && profile.server.isNotNullEmpty()
+        }
+
+        val groups = policyGroups.map { (guid, group) ->
+            val regex = group.policyGroupFilter?.takeIf { it.isNotBlank() }?.let { filter ->
+                runCatching { Regex(filter) }.getOrNull()
+            }
+            val subscriptionId = group.policyGroupSubscriptionId
+            val members = nodes.count { (_, node) ->
+                (subscriptionId.isNullOrBlank() || node.subscriptionId == subscriptionId) &&
+                    (regex == null || regex.containsMatchIn(node.remarks))
+            }
+            DashboardGroupEntry(
+                id = guid,
+                name = group.remarks,
+                nodeCount = members,
+            )
+        }
+
+        // A region whose group already exists is already listed by its own row, so only the
+        // remaining ones become "create on tap" rows.
+        val builtFilters = policyGroups.mapNotNull { (_, profile) -> profile.policyGroupFilter }.toSet()
+        val pendingRegions = presets
+            .filter { it.policyGroupGuid == null && it.preset.filter !in builtFilters }
+            .map { preset ->
+                DashboardGroupEntry(
+                    id = DashboardGroupEntry.PRESET_ID_PREFIX + preset.preset.name,
+                    name = getString(preset.preset.labelRes),
+                    nodeCount = preset.nodeCount,
+                    preset = preset.preset,
+                )
+            }
+
+        return groups + pendingRegions
     }
 
     private fun buildCountryPresets(): List<CountryPresetUi> {

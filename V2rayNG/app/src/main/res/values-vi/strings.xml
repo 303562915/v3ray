@@ -227,8 +227,6 @@
     <string name="dashboard_groups_empty_hint">Khởi động dịch vụ để các nhóm xuất hiện ở đây</string>
     <string name="dashboard_groups_all">Tất cả nhóm</string>
     <string name="dashboard_group_nodes">%1$d nút</string>
-    <string name="dashboard_group_sheet_empty">Chưa có nút nào</string>
-    <string name="dashboard_group_sheet_filtered">Đã lọc theo từ khóa tìm kiếm hiện tại</string>
     <string name="dashboard_group_unit">nhóm</string>
     <string name="dashboard_profile_refresh">Làm mới hồ sơ</string>
     <string name="dashboard_updated_at">Cập nhật %1$s trước</string>

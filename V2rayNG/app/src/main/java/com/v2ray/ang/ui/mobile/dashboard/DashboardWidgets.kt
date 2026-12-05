@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
@@ -62,14 +63,6 @@ import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import java.util.Locale
-
-/** One policy group as the home page shows it: what it is called, how big it is, is it selected. */
-internal data class DashboardGroup(
-    val id: String,
-    val name: String,
-    val nodeCount: Int,
-    val selected: Boolean,
-)
 
 /** Everything a card needs to draw itself, sampled once per tick. */
 internal data class DashboardViewState(
@@ -83,8 +76,10 @@ internal data class DashboardViewState(
     val ipOrganization: String?,
     val profileName: String,
     val profileServer: String,
+    /** The outbound the app is currently on; a group row marks itself when its id matches. */
+    val selectedGuid: String? = null,
     val tick: DashboardTick,
-    val groups: List<DashboardGroup> = emptyList(),
+    val groups: List<DashboardGroupEntry> = emptyList(),
 )
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
@@ -95,8 +90,8 @@ internal data class DashboardCallbacks(
     val onUpdateSubscriptions: () -> Unit,
     /** Leaves for the nodes tab; the group card's "all" chip is the shortcut into it. */
     val onOpenNodes: () -> Unit,
-    /** Opens the group's node sheet in place, the way Bettbox switches inside the home page. */
-    val onOpenGroup: (String) -> Unit,
+    /** Switches the exit to a policy group, or creates the group a region row stands for. */
+    val onPickGroup: (DashboardGroupEntry) -> Unit,
     val onOpenPerApp: () -> Unit,
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
@@ -117,7 +112,7 @@ private const val SPEED_TILE_ASPECT = 1.45f
 private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
 
 /** How many policy groups the home card lists before its "all groups" entry takes over. */
-private const val GROUP_ROWS = 4
+private const val GROUP_ROWS = 6
 
 /**
  * Card shell, matching FlClash's mobile card: 34 dp corners, 20 × 18 padding, content decides the
@@ -754,8 +749,12 @@ private fun SpeedTile(
 }
 
 /**
- * Policy groups, the way Bettbox's home card reads: one row per group, the selected one marked and
- * showing the node it is on, and a tap opens that group's node sheet in place.
+ * Policy groups as the home page's switch: one row per group, the current exit marked, and a tap
+ * makes that group the exit — the balancer inside keeps choosing the best member by itself, which
+ * is what Bettbox's url-test group does with its health-check interval.
+ *
+ * A row that names a region without a group yet is created on tap, so "pick Japan" works on a
+ * subscription that never had a group built for it.
  *
  * The subscription card is gone on purpose — a subscription is what groups are made of, so the
  * home page talks about groups only.
@@ -802,10 +801,9 @@ private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             view.groups.take(GROUP_ROWS).forEach { group ->
                 GroupRow(
                     group = group,
-                    // The live row answers "which node is on" the way Bettbox's node pill does.
-                    currentNode = view.profileName.takeIf { group.selected },
+                    selected = group.id == view.selectedGuid,
                     enabled = callbacks.interactive,
-                    onClick = { callbacks.onOpenGroup(group.id) }
+                    onClick = { callbacks.onPickGroup(group) }
                 )
             }
         } else {
@@ -826,12 +824,11 @@ private fun GroupsCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
 
 @Composable
 private fun GroupRow(
-    group: DashboardGroup,
-    currentNode: String?,
+    group: DashboardGroupEntry,
+    selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val selected = group.selected
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -863,22 +860,29 @@ private fun GroupRow(
             Text(
                 text = group.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = currentNode?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.dashboard_group_nodes, group.nodeCount),
+                text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected && !currentNode.isNullOrBlank()) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (selected) {
-            Icon(
+        when {
+            // A region row has no profile yet: the plus says the tap will create the group.
+            group.preset != null -> Icon(
+                painter = painterResource(R.drawable.ic_add_24dp),
+                contentDescription = stringResource(R.string.dashboard_add_widget_hint),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+
+            selected -> Icon(
                 painter = painterResource(R.drawable.ic_action_done),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,

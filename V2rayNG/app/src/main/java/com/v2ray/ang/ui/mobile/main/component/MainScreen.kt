@@ -88,6 +88,7 @@ fun MainScreen(
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val groups = uiState.groups
     val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
+    val dashboardGroups by mainViewModel.dashboardGroups.collectAsStateWithLifecycle()
     val managedRegions by mainViewModel.managedRegions.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
@@ -420,10 +421,7 @@ fun MainScreen(
                                 status = uiState.status,
                                 displayText = displayText,
                                 selectedGuid = selectedGuid,
-                                groups = groups,
-                                selectedGroupId = uiState.selectedGroupId,
-                                serversOfGroup = mainViewModel::serverGroupState,
-                                onEnsureGroup = mainViewModel::ensureGroupServers,
+                                dashboardGroups = dashboardGroups,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,

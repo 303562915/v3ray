@@ -227,8 +227,6 @@
     <string name="dashboard_groups_empty_hint">سرویس را اجرا کنید تا گروه‌ها اینجا نمایش داده شوند</string>
     <string name="dashboard_groups_all">همه گروه‌ها</string>
     <string name="dashboard_group_nodes">%1$d گره</string>
-    <string name="dashboard_group_sheet_empty">هنوز گره‌ای نیست</string>
-    <string name="dashboard_group_sheet_filtered">بر اساس جستجوی فعلی فیلتر شده</string>
     <string name="dashboard_group_unit">گروه</string>
     <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>
     <string name="dashboard_updated_at">%1$s پیش به‌روز شد</string>

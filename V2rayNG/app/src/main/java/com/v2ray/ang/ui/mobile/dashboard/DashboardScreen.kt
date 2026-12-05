@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,19 +43,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
-import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
-import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -77,12 +71,8 @@ internal fun DashboardScreen(
     status: MainStatus,
     displayText: String,
     selectedGuid: String?,
-    groups: List<GroupMapItem>,
-    selectedGroupId: String,
-    /** Rows of one group, for the in-place node sheet; the owner decides how they are cached. */
-    serversOfGroup: (String) -> StateFlow<ServerGroupUiState>,
-    /** Asks the owner to load a group whose rows the sheet is about to show. */
-    onEnsureGroup: (String) -> Unit,
+    /** Stored policy groups plus the regions that can still become one. */
+    dashboardGroups: List<DashboardGroupEntry>,
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -92,35 +82,12 @@ internal fun DashboardScreen(
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
     var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
-    // The group whose nodes the sheet is showing; null means no sheet. Bettbox switches nodes from
-    // the home page itself, so a tap on a group row never navigates away.
-    var sheetGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val tick = rememberDashboardTick(isRunning, traffic)
 
     val profile = remember(selectedGuid) {
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
     }
     val test = (status as? MainStatus.ConnectionTest)?.result
-
-    // Group sizes are read once per group list change, not on the one-second beat.
-    val groupRows by produceState(
-        initialValue = groups.map { DashboardGroup(it.id, it.remarks, 0, it.id == selectedGroupId) },
-        groups,
-        selectedGroupId
-    ) {
-        value = withContext(Dispatchers.IO) {
-            groups.map { group ->
-                DashboardGroup(
-                    id = group.id,
-                    name = group.remarks,
-                    // A blank id is the "all groups" pseudo entry, and its size is the whole list.
-                    nodeCount = if (group.id.isBlank()) MmkvManager.decodeAllServerList().size
-                    else MmkvManager.decodeServerList(group.id).size,
-                    selected = group.id == selectedGroupId,
-                )
-            }
-        }
-    }
 
     val view = DashboardViewState(
         isRunning = isRunning,
@@ -133,8 +100,9 @@ internal fun DashboardScreen(
         ipOrganization = test?.ipOrganization,
         profileName = profile?.remarks.orEmpty(),
         profileServer = profile?.server.orEmpty(),
+        selectedGuid = selectedGuid,
         tick = tick,
-        groups = groupRows,
+        groups = dashboardGroups,
     )
     val callbacks = DashboardCallbacks(
         onToggle = { onAction(MainAction.ToggleService) },
@@ -142,11 +110,16 @@ internal fun DashboardScreen(
         onTestAll = { onAction(MainAction.TestAllServers) },
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
         onOpenNodes = onOpenNodes,
-        onOpenGroup = { groupId ->
-            // Opening a group is also selecting it: the sheet's test button and the nodes tab then
-            // both talk about the group the user just tapped, exactly as before but without a jump.
-            onAction(MainAction.SelectGroup(groupId))
-            sheetGroupId = groupId
+        onPickGroup = { entry ->
+            // A stored group is an outbound of its own: selecting it switches the exit and the
+            // balancer inside keeps choosing the best member on its own. A region row has no
+            // profile yet, so it creates the group first and selects it in the same tap.
+            val preset = entry.preset
+            if (preset != null) {
+                onAction(MainAction.ApplyCountryPreset(preset, entry.name))
+            } else {
+                onAction(MainAction.SelectServer(entry.id))
+            }
         },
         onOpenPerApp = {
             context.startActivity(
@@ -252,34 +225,6 @@ internal fun DashboardScreen(
                 }
             }
         }
-    }
-
-    val sheetId = sheetGroupId
-    if (sheetId != null) {
-        // The view model hands out a fresh wrapper per call, so the flow is pinned to the group id;
-        // otherwise every recomposition (each test tick) would restart the collection.
-        val groupFlow = remember(sheetId) { serversOfGroup(sheetId) }
-        val groupState by groupFlow.collectAsStateWithLifecycle()
-        LaunchedEffect(sheetId) { onEnsureGroup(sheetId) }
-        GroupServersSheet(
-            groupName = groups.firstOrNull { it.id == sheetId }?.remarks.orEmpty(),
-            state = groupState,
-            selectedGuid = selectedGuid,
-            isTesting = status is MainStatus.Testing,
-            // Nothing to test while the rows are still loading, and a test with no rows is silent.
-            canTest = groupState.rows.isNotEmpty(),
-            onDismiss = { sheetGroupId = null },
-            onSelect = { guid ->
-                onAction(MainAction.SelectServer(guid))
-                sheetGroupId = null
-            },
-            onToggleTest = {
-                onAction(
-                    if (status is MainStatus.Testing) MainAction.CancelTesting
-                    else MainAction.TestAllServers
-                )
-            }
-        )
     }
 }
 
