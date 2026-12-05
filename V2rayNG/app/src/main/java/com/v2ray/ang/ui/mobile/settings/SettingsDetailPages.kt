@@ -1,8 +1,6 @@
 package com.v2ray.ang.ui.mobile.settings
 
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -60,7 +58,6 @@ import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.LogcatActivity
-import com.v2ray.ang.ui.mobile.NodeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.ColorPickerDialog
@@ -1479,39 +1476,4 @@ fun TuningSettingsPage(
         systemVpnSettingsAvailable = systemVpnSettingsAvailable,
         onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
     )
-}
-
-/** The filter that keeps advertisement and expired nodes out of the list. */
-@Composable
-fun NodeFilterSettingsPage() {
-    val context = LocalContext.current
-    SettingsGroupCard(title = stringResource(R.string.settings_node_filter)) {
-        var nodeFilterEnabled by rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
-        var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
-        // 设置页是 tab 内嵌页，被规则页压住时不销毁也不重组，`remember` 不会再读一次；
-        // 所以经 launcher 打开，回来时从 MMKV 重读，摘要才不会停在旧的条数。
-        val nodeFilterRulesLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.StartActivityForResult()
-        ) {
-            nodeFilterRules = MmkvManager.readNodeFilterRules()
-        }
-
-        SettingsSwitchItem(
-            title = stringResource(R.string.settings_node_filter),
-            summary = stringResource(R.string.settings_node_filter_summary),
-            checked = nodeFilterEnabled,
-            onCheckedChange = { nodeFilterEnabled = it },
-            divider = true,
-        )
-        SettingsMenuItem(
-            title = stringResource(R.string.settings_node_filter_rules),
-            subtitle = stringResource(
-                R.string.settings_node_filter_rules_count,
-                nodeFilterRules.count { it.enabled },
-                nodeFilterRules.size
-            ),
-            showChevron = true,
-            onClick = { nodeFilterRulesLauncher.launch(Intent(context, NodeFilterActivity::class.java)) }
-        )
-    }
 }

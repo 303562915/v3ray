@@ -2,6 +2,8 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import android.app.Activity
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,7 +57,9 @@ import com.v2ray.ang.AppConfig.RELEASE_UI_FINISH
 import com.v2ray.ang.AppConfig.RELEASE_UI_OFF
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.ui.mobile.NodeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingEditActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingScreen
 import com.v2ray.ang.ui.mobile.SubEditActivity
@@ -153,6 +157,17 @@ fun MainScreen(
     var showGroupVisibility by remember { mutableStateOf(false) }
     var showNodePageSettings by remember { mutableStateOf(false) }
     var showRegionGroups by remember { mutableStateOf(false) }
+
+    // The subscription filter decides which entries survive a parse, so it belongs to the node
+    // page's own panel instead of a screen under the settings tab. This screen stays composed
+    // while the rules activity is open, so the count is re-read on the way back.
+    val nodeFilterEnabled = rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
+    var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
+    val nodeFilterRulesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        nodeFilterRules = MmkvManager.readNodeFilterRules()
+    }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -289,10 +304,18 @@ fun MainScreen(
             cardDensity = nodesCardDensity,
             stickyHeader = nodesStickyHeader,
             showHiddenServers = showHiddenServers,
+            nodeFilterEnabled = nodeFilterEnabled.value,
+            nodeFilterActiveCount = nodeFilterRules.count { it.enabled },
+            nodeFilterTotal = nodeFilterRules.size,
             regionCount = managedRegions.size,
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
             onShowHiddenServersChange = { enabled -> mainViewModel.setShowHiddenServers(enabled) },
+            onNodeFilterChange = { enabled -> nodeFilterEnabled.value = enabled },
+            onOpenNodeFilterRules = {
+                showNodePageSettings = false
+                nodeFilterRulesLauncher.launch(Intent(context, NodeFilterActivity::class.java))
+            },
             onOpenRegions = {
                 showNodePageSettings = false
                 showRegionGroups = true

@@ -74,7 +74,6 @@ enum class SettingsPage(
     Route(R.string.title_route_rules, R.drawable.ic_routing_24dp),
     PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
     Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
-    NodeFilter(R.string.settings_node_filter, R.drawable.ic_search_24dp),
     General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
     Network(R.string.title_network_settings, R.drawable.ic_routing_24dp),
     Managed(R.string.managed_mode_title, R.drawable.ic_flash_on_24dp),
@@ -216,7 +215,6 @@ private fun SettingsSectionScreen(
                     systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                     onSystemVpnSettingsClicked = onSystemVpnSettingsClicked
                 )
-                SettingsPage.NodeFilter -> NodeFilterSettingsPage()
                 SettingsPage.General -> GeneralSettingsPage(
                     viewModel = viewModel,
                     isRunning = isRunning
@@ -301,14 +299,7 @@ private fun SettingsHomeScreen(
                     icon = painterResource(R.drawable.ic_flash_on_24dp),
                     title = stringResource(R.string.title_policy_group),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.PolicyGroup) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_search_24dp),
-                    title = stringResource(R.string.settings_node_filter),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.NodeFilter) }
+                    onClick = { onPageSelected(SettingsPage.PolicyGroup) }
                 )
             }
 

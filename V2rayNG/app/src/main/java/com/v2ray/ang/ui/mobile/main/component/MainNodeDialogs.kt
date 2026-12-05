@@ -38,8 +38,8 @@ import com.v2ray.ang.enums.CountryPreset
 
 /**
  * Every switch that shapes the node page, in one panel: how tall a server card is, whether the
- * group card is pinned, whether the servers the user hid come back, and the way into the group
- * visibility list.
+ * group card is pinned, whether the servers the user hid come back, whether the subscription filter
+ * drops fake entries, and the way into the group visibility list.
  *
  * The layout itself is no longer a choice: the page always stacks the group cards and shows their
  * proxies as a two-column grid, so the two entries that used to switch between a tab bar and that
@@ -50,10 +50,15 @@ internal fun NodePageSettingsDialog(
     cardDensity: String,
     stickyHeader: Boolean,
     showHiddenServers: Boolean,
+    nodeFilterEnabled: Boolean,
+    nodeFilterActiveCount: Int,
+    nodeFilterTotal: Int,
     regionCount: Int,
     onCardDensityChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
     onShowHiddenServersChange: (Boolean) -> Unit,
+    onNodeFilterChange: (Boolean) -> Unit,
+    onOpenNodeFilterRules: () -> Unit,
     onOpenRegions: () -> Unit,
     onCollapseAll: () -> Unit,
     onExpandAll: () -> Unit,
@@ -95,6 +100,20 @@ internal fun NodePageSettingsDialog(
                     labelRes = R.string.nodes_show_hidden,
                     checked = showHiddenServers,
                     onCheckedChange = onShowHiddenServersChange
+                )
+                // The node filter decides which entries a subscription parse keeps, which is the
+                // same question as the two switches above: what this page lists. It used to sit on
+                // its own settings screen, one tab away from the list it shapes.
+                SwitchRow(
+                    labelRes = R.string.settings_node_filter,
+                    checked = nodeFilterEnabled,
+                    onCheckedChange = onNodeFilterChange,
+                    summaryRes = R.string.settings_node_filter_summary
+                )
+                NavRow(
+                    titleRes = R.string.settings_node_filter_rules,
+                    trailing = "$nodeFilterActiveCount/$nodeFilterTotal",
+                    onClick = onOpenNodeFilterRules
                 )
                 Spacer(Modifier.height(6.dp))
                 // The managed mode's switches live on their own panel: eight regions is already
@@ -163,7 +182,8 @@ private fun OptionRow(
 private fun SwitchRow(
     @StringRes labelRes: Int,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    @StringRes summaryRes: Int? = null
 ) {
     Row(
         modifier = Modifier
@@ -172,13 +192,21 @@ private fun SwitchRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = stringResource(labelRes),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(labelRes),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (summaryRes != null) {
+                Text(
+                    text = stringResource(summaryRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
