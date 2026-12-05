@@ -253,6 +253,7 @@ private fun MainMoreMenuAction.dispatch(onAction: (MainAction) -> Unit, onBulkDe
         MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
         MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
         MainMoreMenuAction.ProbeAllNodes -> onAction(MainAction.ProbeAllServers)
+        MainMoreMenuAction.NewPolicyGroup -> onAction(MainAction.CreatePolicyGroup)
         MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
     }
 }

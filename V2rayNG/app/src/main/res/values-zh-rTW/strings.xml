@@ -572,7 +572,7 @@
     <string name="policy_group_template_residential">家寬專用</string>
     <string name="policy_group_template_gaming">遊戲低延遲</string>
     <string name="title_probe_all_nodes">一次檢測全部節點</string>
-
+    <string name="menu_item_new_policy_group">新建策略組</string>
     <string name="server_proxy_chain_members">代理鏈成員</string>
     <string name="server_proxy_chain_pick_members">點此選擇成員</string>
     <string name="server_proxy_chain_member_unselected">請選擇成員</string>
@@ -792,7 +792,7 @@
     </string-array>
     <!-- Bottom navigation labels -->
     <string name="menu_nodes">節點</string>
-    <string name="tab_proxies">代理</string>
+    <string name="tab_proxies">策略</string>
     <string name="tab_profiles">設定檔</string>
     <string name="title_more_entry_points">更多</string>
     <!-- Self-hosted in-app update flow -->
@@ -880,7 +880,7 @@
     <string name="settings_node_filter_rule_invalid">正規表示式無效：%1$s</string>
     <string name="settings_node_filter_delete">刪除</string>
     <string name="settings_node_filter_empty">還沒有規則</string>
-    <string name="nodes_page_settings">代理頁設定</string>
+    <string name="nodes_page_settings">策略頁設定</string>
     <string name="nodes_view_tab">分組檢視</string>
     <string name="nodes_card_density">卡片密度</string>
     <string name="nodes_density_loose">寬鬆</string>

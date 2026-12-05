@@ -574,7 +574,7 @@
     <string name="policy_group_template_residential">Residential</string>
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
-
+    <string name="menu_item_new_policy_group">New policy group</string>
     <string name="server_proxy_chain_members">Proxy chain members</string>
     <string name="server_proxy_chain_pick_members">Tap here to pick a member</string>
     <string name="server_proxy_chain_member_unselected">Select a member</string>

@@ -610,6 +610,7 @@ class MainViewModel(
             is MainAction.ImportManually,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
+            MainAction.CreatePolicyGroup,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }

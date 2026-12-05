@@ -79,6 +79,14 @@ sealed interface MainAction {
     data class MoveServer(val groupId: String, val fromGuid: String, val toGuid: String) : MainAction
     /** Selects the region's policy group, creating it from [preset] when it does not exist yet. */
     data class ApplyCountryPreset(val preset: CountryPreset, val remarks: String) : MainAction
+
+    /**
+     * Opens the policy-group editor on a blank group.
+     *
+     * Lives on the node page because that is where a group is used: the profiles tab is the import
+     * surface, and reaching "new group" through "import" was the only way before.
+     */
+    data object CreatePolicyGroup : MainAction
     data object Exit : MainAction
 }
 

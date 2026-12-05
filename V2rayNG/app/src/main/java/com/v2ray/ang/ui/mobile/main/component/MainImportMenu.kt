@@ -61,6 +61,7 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     TestAll(R.string.title_ping_all_server),
     TestAllRealPing(R.string.title_real_ping_all_server),
     ProbeAllNodes(R.string.title_probe_all_nodes),
+    NewPolicyGroup(R.string.menu_item_new_policy_group),
     UpdateSubscriptions(R.string.title_sub_update),
     PerAppProxy(R.string.per_app_proxy_settings),
     // The node page's layout, density and group filters live in one panel now; the two old entries

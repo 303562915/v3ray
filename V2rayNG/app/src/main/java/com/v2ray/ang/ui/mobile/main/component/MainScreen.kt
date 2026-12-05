@@ -386,6 +386,7 @@ fun MainScreen(
                             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
                             MainMoreMenuAction.ProbeAllNodes -> onAction(MainAction.ProbeAllServers)
+                            MainMoreMenuAction.NewPolicyGroup -> onAction(MainAction.CreatePolicyGroup)
                             MainMoreMenuAction.NodePageSettings -> showNodePageSettings = true
                             else -> Unit
                         }

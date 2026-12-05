@@ -129,6 +129,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainAction.ImportQRcode -> importQRcode()
             MainAction.ImportConfigLocal -> importConfigLocal()
             is MainAction.ImportManually -> importManually(action.type)
+            MainAction.CreatePolicyGroup -> importManually(EConfigType.POLICYGROUP.value)
             MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
             MainAction.Exit -> {
