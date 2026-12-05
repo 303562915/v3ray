@@ -1,7 +1,5 @@
 package com.v2ray.ang.ui.mobile.main.component
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -37,10 +35,7 @@ fun MainTopBar(
     onSearchQueryChange: (String) -> Unit,
     onSearchClose: () -> Unit,
     onSearchToggle: (Boolean) -> Unit,
-    onMenuClick: () -> Unit,
     onMoreMenuAction: (MainMoreMenuAction) -> Unit,
-    @DrawableRes menuIconRes: Int = R.drawable.ic_menu_24dp,
-    @StringRes menuContentDescription: Int = R.string.acc_open_menu,
     // The locate shortcut sits beside the search icon; a caller that has nothing to locate (an
     // empty list, another tab) leaves it out by passing null.
     onLocateClick: (() -> Unit)? = null
@@ -52,7 +47,9 @@ fun MainTopBar(
     val maxMenuHeight = LocalConfiguration.current.screenHeightDp.dp - statusBarHeight - navBarHeight - 20.dp
 
     AppTopBar(
-        title = stringResource(R.string.title_server),
+        // The title follows the tab that hosts this page. It used to say 配置项, which read as a
+        // second name for the profiles tab; the list below is the proxy page.
+        title = stringResource(R.string.tab_proxies),
         onBackClick = {},
         isLoading = isLoading,
         isSearchActive = showSearch,
@@ -60,14 +57,12 @@ fun MainTopBar(
         onSearchQueryChange = onSearchQueryChange,
         onSearchClose = onSearchClose,
         searchPlaceholder = stringResource(R.string.menu_item_search),
+        // No settings shortcut here: the four tabs are always on screen below. Only search keeps a
+        // control in this slot, so an empty bar does not show a back arrow that goes nowhere.
         navigationIcon = {
             if (showSearch) {
                 IconButton(onClick = onSearchClose) {
                     Icon(painterResource(R.drawable.ic_arrow_back_24dp), contentDescription = stringResource(R.string.acc_back))
-                }
-            } else {
-                IconButton(onClick = onMenuClick) {
-                    Icon(painterResource(menuIconRes), contentDescription = stringResource(menuContentDescription))
                 }
             }
         },
