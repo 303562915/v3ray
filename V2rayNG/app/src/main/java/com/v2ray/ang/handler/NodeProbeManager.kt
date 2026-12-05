@@ -7,6 +7,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.entities.NodeProbe
+import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -44,6 +45,10 @@ object NodeProbeManager {
      */
     fun probe(context: Context, guid: String): NodeProbe? {
         if (guid.isBlank()) return null
+        // A group or a chain is not a node: there is no single exit to describe, and its profile
+        // carries no server of its own.
+        val profile = MmkvManager.decodeServerConfig(guid) ?: return null
+        if (profile.configType.isComplexType() || profile.server.isNullOrEmpty()) return null
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) return null
         val root = JsonUtil.parseString(configResult.content) ?: return null
