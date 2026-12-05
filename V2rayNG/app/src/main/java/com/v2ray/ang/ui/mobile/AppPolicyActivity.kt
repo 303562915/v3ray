@@ -40,19 +40,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteMapCard
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
+import com.v2ray.ang.ui.mobile.compose.ManagedServicesSection
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.AppPolicyViewModel
+import com.v2ray.ang.vm.ManagedModeViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -71,11 +75,16 @@ class AppPolicyActivity : BaseComponentActivity() {
         val runtimeReady by viewModel.runtimeReady.collectAsStateWithLifecycle()
         val knownOutboundTags by viewModel.knownOutboundTags.collectAsStateWithLifecycle()
         val appIcons by viewModel.appIcons.collectAsStateWithLifecycle()
+        val targetStatus by viewModel.targetStatus.collectAsStateWithLifecycle()
+        // The managed mode's service switches live on this page too: routing a domain and routing a
+        // package are the same picture, so both are read and changed in one place.
+        val managedViewModel: ManagedModeViewModel = viewModel()
 
         // Only the packages the map can show are resolved, and the view model cancels the previous
         // load when the list changes.
         LaunchedEffect(policies) {
             viewModel.loadAppIcons(policies.flatMap { it.packages.orEmpty() })
+            viewModel.refreshTargetStatus(policies.map { it.resolvedOutboundTag() })
         }
 
         AppPolicyScreen(
@@ -83,6 +92,8 @@ class AppPolicyActivity : BaseComponentActivity() {
             runtimeReady = runtimeReady,
             knownOutboundTags = knownOutboundTags,
             appIcons = appIcons,
+            targetStatus = targetStatus,
+            managedViewModel = managedViewModel,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
             onEditClick = { position ->
@@ -102,6 +113,8 @@ fun AppPolicyScreen(
     runtimeReady: Boolean,
     knownOutboundTags: Set<String>,
     appIcons: Map<String, ImageBitmap>,
+    targetStatus: Map<String, RouteTargetStatus>,
+    managedViewModel: ManagedModeViewModel,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
@@ -164,12 +177,16 @@ fun AppPolicyScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
+            item(key = "managed_services") {
+                ManagedServicesSection(viewModel = managedViewModel)
+            }
             if (policies.isNotEmpty()) {
                 item(key = "route_map") {
                     AppPolicyRouteMapCard(
                         policies = policies,
                         knownOutboundTags = knownOutboundTags,
                         appIcons = appIcons,
+                        targetStatus = targetStatus,
                         selectedPolicyId = selectedPolicyId,
                         filterTag = filterTag,
                         onSelectPolicy = { selectedPolicyId = it },

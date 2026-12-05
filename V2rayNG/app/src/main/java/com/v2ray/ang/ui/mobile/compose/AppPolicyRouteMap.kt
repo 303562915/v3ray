@@ -1,5 +1,11 @@
 package com.v2ray.ang.ui.mobile.compose
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -45,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
 
 /**
@@ -101,6 +109,7 @@ internal fun AppPolicyRouteMapCard(
     policies: List<AppPolicyItem>,
     knownOutboundTags: Set<String>,
     appIcons: Map<String, ImageBitmap>,
+    targetStatus: Map<String, RouteTargetStatus>,
     selectedPolicyId: String?,
     filterTag: String?,
     onSelectPolicy: (String?) -> Unit,
@@ -158,6 +167,7 @@ internal fun AppPolicyRouteMapCard(
                     nodes = visibleNodes,
                     targets = targets,
                     appIcons = appIcons,
+                    targetStatus = targetStatus,
                     selectedPolicyId = selectedPolicyId,
                     filterTag = filterTag,
                     onSelectPolicy = onSelectPolicy,
@@ -252,6 +262,7 @@ private fun RouteGraph(
     nodes: List<AppPolicyRouteNode>,
     targets: List<String>,
     appIcons: Map<String, ImageBitmap>,
+    targetStatus: Map<String, RouteTargetStatus>,
     selectedPolicyId: String?,
     filterTag: String?,
     onSelectPolicy: (String?) -> Unit,
@@ -271,9 +282,22 @@ private fun RouteGraph(
 
     val nodeHeight = 52.dp
     val nodeGap = 10.dp
-    val targetHeight = 44.dp
-    val targetGap = 12.dp
+    val targetHeight = 56.dp
+    val targetGap = 10.dp
     val connector = 32.dp
+
+    // One clock drives every edge; each edge starts at its own phase so the flow reads as traffic
+    // leaving several apps rather than one synchronized pulse.
+    val flowTransition = rememberInfiniteTransition(label = "routeFlow")
+    val flowPhase by flowTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "routeFlowPhase"
+    )
 
     BoxWithConstraints(modifier = Modifier
         .fillMaxWidth()
@@ -341,6 +365,18 @@ private fun RouteGraph(
                             cap = StrokeCap.Round
                         )
                     )
+
+                    // A packet running along the edge: it only travels toward the outbound, so the
+                    // direction of the route reads without a legend.
+                    val travel = (flowPhase + index * 0.17f) % 1f
+                    drawCircle(
+                        color = colorOf(node.tag).copy(alpha = if (active) 0.95f else 0.2f),
+                        radius = 2.2.dp.toPx(),
+                        center = Offset(
+                            cubicAt(startX, startX + controlOffset, endX - controlOffset, endX, travel),
+                            cubicAt(startY, startY, endY, endY, travel)
+                        )
+                    )
                 }
             }
 
@@ -389,7 +425,11 @@ private fun RouteGraph(
             targets.forEachIndexed { index, tag ->
                 val focused = tag == filterTag
                 val color = colorOf(tag)
-                Row(
+                val status = targetStatus[tag]
+                val nodeName = status?.nodeName?.takeIf { it.isNotBlank() && it != tag }
+                val delayMillis = status?.delayMillis ?: 0L
+                val chipShape = RoundedCornerShape(16.dp)
+                Column(
                     modifier = Modifier
                         .offset(
                             x = maxWidthDp - rightWidth,
@@ -397,33 +437,64 @@ private fun RouteGraph(
                         )
                         .width(rightWidth)
                         .height(targetHeight)
-                        .clip(CircleShape)
+                        .clip(chipShape)
                         .background(
                             if (focused) color.copy(alpha = 0.20f) else colorScheme.surface
                         )
                         .border(
                             width = if (focused) 1.4.dp else 0.6.dp,
                             color = if (focused) color else colorScheme.outlineVariant,
-                            shape = CircleShape
+                            shape = chipShape
                         )
                         .clickable { onFilterTag(if (focused) null else tag) }
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(color)
-                    )
-                    Text(
-                        text = tag,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                        )
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (nodeName != null || delayMillis > 0L) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (nodeName != null) {
+                                Text(
+                                    text = nodeName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                            if (delayMillis > 0L) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.server_test_delay_value,
+                                        delayMillis
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorPing,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -481,4 +552,10 @@ private fun AppIconRow(
             )
         }
     }
+}
+
+/** Point on the cubic curve the edges are drawn with, at [t] in 0..1. */
+private fun cubicAt(p0: Float, p1: Float, p2: Float, p3: Float, t: Float): Float {
+    val u = 1f - t
+    return u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3
 }

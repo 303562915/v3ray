@@ -1443,7 +1443,6 @@ fun NetworkSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
 @Composable
 fun ManagedSettingsPage() {
     val viewModel: ManagedModeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    ManagedServiceSwitchCard(viewModel = viewModel)
     ManagedOtherCard(viewModel = viewModel)
 }
 

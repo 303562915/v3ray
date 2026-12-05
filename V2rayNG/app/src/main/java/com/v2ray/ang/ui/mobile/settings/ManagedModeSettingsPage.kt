@@ -21,39 +21,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.CountryPreset
-import com.v2ray.ang.handler.ManagedServiceCatalog
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.vm.ManagedModeViewModel
 
 /**
- * The managed mode, as two cards the general settings page drops straight into its own scroll.
+ * The region switches: which countries own a policy group, and whether QUIC is refused.
  *
- * Splitting it this way keeps the grouping the reference client uses — one card of service switches,
- * then the shared knobs — without asking for another page in between: both cards are read and
- * changed in place, and only the two pickers that cannot fit on a row open a dialog.
- */
-@Composable
-fun ManagedServiceSwitchCard(viewModel: ManagedModeViewModel) {
-    val services by viewModel.services.collectAsStateWithLifecycle()
-
-    SettingsGroupCard(title = stringResource(R.string.managed_mode_services)) {
-        ManagedServiceCatalog.services.forEachIndexed { index, service ->
-            SettingsSwitchItem(
-                title = service.name,
-                checked = service.id in services,
-                onCheckedChange = { enabled -> viewModel.setService(service.id, enabled) },
-                divider = index != ManagedServiceCatalog.services.lastIndex
-            )
-        }
-    }
-}
-
-/**
- * The shared managed knobs: which regions own a policy group, where the service rules point, and
- * whether QUIC is refused. [extraRows] lets the caller append rows of its own to the same card, so
- * the page keeps one card for "the rest" instead of stacking another one.
+ * The service switches and the outbound they point at live on the app-policy page, next to the
+ * per-app routes — both answer "which traffic leaves through what", so they are read together.
  */
 @Composable
 fun ManagedOtherCard(
@@ -62,18 +39,9 @@ fun ManagedOtherCard(
     extraRows: @Composable ColumnScope.() -> Unit = {}
 ) {
     val regions by viewModel.regions.collectAsStateWithLifecycle()
-    val target by viewModel.target.collectAsStateWithLifecycle()
     val quicBlock by viewModel.quicBlock.collectAsStateWithLifecycle()
-    val targets by viewModel.targets.collectAsStateWithLifecycle()
 
     var showRegions by remember { mutableStateOf(false) }
-    var showOther by remember { mutableStateOf(false) }
-    // Resolved here: the summary below needs it inside a plain lambda, which cannot compose.
-    val followLabel = stringResource(R.string.managed_mode_target_follow)
-    val targetSummary = stringResource(
-        R.string.managed_mode_target_summary,
-        target.ifBlank { followLabel }
-    )
 
     SettingsGroupCard(title = title) {
         SettingsMenuItem(
@@ -82,14 +50,6 @@ fun ManagedOtherCard(
             subtitle = stringResource(R.string.dashboard_group_nodes, regions.size),
             showChevron = true,
             onClick = { showRegions = true },
-            divider = true
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_settings_24dp),
-            title = stringResource(R.string.managed_mode_service_target),
-            subtitle = targetSummary,
-            showChevron = true,
-            onClick = { showOther = true },
             divider = true
         )
         SettingsSwitchItem(
@@ -106,19 +66,6 @@ fun ManagedOtherCard(
             enabled = regions,
             onToggle = { preset, enabled -> viewModel.setRegion(preset, enabled) },
             onDismiss = { showRegions = false }
-        )
-    }
-
-    if (showOther) {
-        // The target is the only thing the dialog still holds: QUIC moved onto the card above.
-        TargetDialog(
-            targets = targets,
-            selected = target,
-            onSelect = { tag ->
-                viewModel.setTarget(tag)
-                showOther = false
-            },
-            onDismiss = { showOther = false }
         )
     }
 }
@@ -148,42 +95,6 @@ private fun RegionGroupDialog(
                             onCheckedChange = { on -> onToggle(preset, on) }
                         )
                     }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } }
-    )
-}
-
-/** The outbound picker: the built-in `proxy` first, then every node and policy group by name. */
-@Composable
-private fun TargetDialog(
-    targets: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val followLabel = stringResource(R.string.managed_mode_target_follow)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.managed_mode_service_target)) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                item(key = "follow") {
-                    SettingsMenuItem(
-                        title = followLabel,
-                        subtitle = selected.takeIf { it.isNotBlank() },
-                        showChevron = selected.isBlank(),
-                        onClick = { onSelect("") },
-                        divider = true
-                    )
-                }
-                items(items = targets, key = { it }) { tag ->
-                    SettingsMenuItem(
-                        title = tag,
-                        showChevron = tag == selected,
-                        onClick = { onSelect(tag) }
-                    )
                 }
             }
         },

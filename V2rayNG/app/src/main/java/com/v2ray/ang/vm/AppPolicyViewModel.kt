@@ -8,7 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
+import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +99,72 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         _runtimeReady.value = SettingsManager.canUseAppPolicies()
         _knownOutboundTags.value =
             (SettingsManager.getProfileRemarks() + AppConfig.BUILTIN_OUTBOUND_TAGS).toSet()
+    }
+
+    /** What each outbound of the route map resolves to right now. */
+    private val _targetStatus = MutableStateFlow<Map<String, RouteTargetStatus>>(emptyMap())
+    val targetStatus: StateFlow<Map<String, RouteTargetStatus>> = _targetStatus.asStateFlow()
+
+    private var statusJob: Job? = null
+
+    /**
+     * Resolves the node behind every outbound shown on the map, so a group can display the member
+     * the balancer would pick and that member's last measured delay.
+     *
+     * A policy group stores no selected member — the core picks at runtime — so the fastest member
+     * with a measured delay stands in for it. Work runs on IO and the previous pass is cancelled.
+     */
+    fun refreshTargetStatus(tags: Collection<String>) {
+        val wanted = tags.filter { it.isNotBlank() }.distinct()
+        if (wanted.isEmpty()) {
+            _targetStatus.value = emptyMap()
+            return
+        }
+
+        statusJob?.cancel()
+        statusJob = viewModelScope.launch {
+            val resolved = withContext(Dispatchers.IO) {
+                val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+                    MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+                }
+                val byRemarks = profiles.associateBy({ it.second.remarks }, { it })
+                wanted.associateWith { tag -> resolveTarget(tag, profiles, byRemarks) }
+            }
+            _targetStatus.value = resolved
+        }
+    }
+
+    private fun resolveTarget(
+        tag: String,
+        profiles: List<Pair<String, ProfileItem>>,
+        byRemarks: Map<String, Pair<String, ProfileItem>>,
+    ): RouteTargetStatus {
+        if (tag in AppConfig.BUILTIN_OUTBOUND_TAGS) return RouteTargetStatus()
+        val entry = byRemarks[tag] ?: return RouteTargetStatus()
+        val (guid, profile) = entry
+        if (profile.configType != EConfigType.POLICYGROUP) {
+            return RouteTargetStatus(
+                nodeName = tag,
+                delayMillis = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis,
+            )
+        }
+        // Same member resolution the generated config uses: subscription scope plus remarks regex.
+        val regex = profile.policyGroupFilter?.takeIf { it.isNotBlank() }?.let { filter ->
+            runCatching { Regex(filter) }.getOrNull()
+        }
+        val subscriptionId = profile.policyGroupSubscriptionId
+        val members = profiles.mapNotNull { (memberGuid, member) ->
+            if (member.configType.isComplexType() || member.server.isNullOrEmpty()) return@mapNotNull null
+            if (!subscriptionId.isNullOrBlank() && member.subscriptionId != subscriptionId) {
+                return@mapNotNull null
+            }
+            val name = member.remarks
+            if (regex != null && !regex.containsMatchIn(name)) return@mapNotNull null
+            name to (MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L)
+        }
+        val best = members.filter { it.second > 0L }.minByOrNull { it.second }
+            ?: return RouteTargetStatus()
+        return RouteTargetStatus(nodeName = best.first, delayMillis = best.second)
     }
 
     fun setEnabled(position: Int, enabled: Boolean) {
