@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -256,6 +257,7 @@ private fun cookiePath(lobes: Int, progress: Float, size: Size, innerRatio: Floa
 private fun CardHeader(
     iconRes: Int,
     title: String,
+    titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     inline: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
@@ -269,7 +271,7 @@ private fun CardHeader(
         Spacer(Modifier.width(8.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
+            style = titleStyle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -303,6 +305,7 @@ private fun Chip(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     dot: Boolean = false,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    fontWeight: FontWeight = FontWeight.Medium,
 ) {
     Row(
         modifier = Modifier
@@ -317,7 +320,7 @@ private fun Chip(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = fontWeight),
             color = color,
             maxLines = 1
         )
@@ -525,7 +528,13 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
         isRunning -> stringResource(R.string.dashboard_status_running)
         else -> stringResource(R.string.dashboard_status_stopped)
     }
-    Chip(text = text, color = color, dot = isRunning && !testing, container = container)
+    Chip(
+        text = text,
+        color = color,
+        dot = isRunning && !testing,
+        container = container,
+        fontWeight = FontWeight.SemiBold
+    )
 }
 
 @Composable
@@ -543,7 +552,7 @@ private fun DelayLabel(delay: Long?, testing: Boolean) {
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
         color = color,
         maxLines = 1
     )
@@ -610,6 +619,9 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
         CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_state_title),
+            titleStyle = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold
+            ),
             inline = { StatusChip(view.isRunning, view.testing, view.delayMillis) }
         )
         Spacer(Modifier.height(12.dp))
@@ -640,6 +652,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     Text(
                         text = exitIp,
                         style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.6).sp,
                             fontFeatureSettings = TABULAR_FIGURES
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
@@ -657,7 +671,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     } else {
                         Chip(
                             text = stringResource(R.string.dashboard_direct),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     if (exitQuality != null) {
@@ -862,7 +877,7 @@ private fun QualityChip(quality: IpQuality) {
         Spacer(Modifier.width(5.dp))
         Text(
             text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = color,
             maxLines = 1
         )
