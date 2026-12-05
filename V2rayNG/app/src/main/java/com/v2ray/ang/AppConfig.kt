@@ -121,6 +121,15 @@ object AppConfig {
     const val INSTALL_ROUTE_AUTO = "auto"
     const val INSTALL_ROUTE_SHIZUKU = "shizuku"
     const val INSTALL_ROUTE_ROOT = "root"
+
+    /** Hours between automatic update checks; 0 turns the background check off. */
+    const val PREF_AUTO_CHECK_UPDATE_HOURS = "pref_auto_check_update_hours"
+
+    /** When the last automatic check ran, so a relaunch inside the window does not ask again. */
+    const val PREF_LAST_AUTO_CHECK_AT = "pref_last_auto_check_at"
+
+    /** Version the last automatic check found, empty when there was nothing newer. */
+    const val PREF_UPDATE_AVAILABLE = "pref_update_available"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"
     const val PREF_PREFER_IPV6 = "pref_prefer_ipv6"
     const val PREF_PROXY_SHARING = "pref_proxy_sharing_enabled"

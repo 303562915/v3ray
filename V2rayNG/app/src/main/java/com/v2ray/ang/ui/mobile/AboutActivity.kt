@@ -87,10 +87,43 @@ fun AboutScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             SettingsGroupCard(title = stringResource(R.string.settings_group_update)) {
+                // What the last automatic check found, so the row answers "is there anything" before
+                // it is tapped instead of only after.
+                val availableVersion = MmkvManager
+                    .decodeSettingsString(AppConfig.PREF_UPDATE_AVAILABLE, "")
+                    .orEmpty()
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_check_update_24dp),
                     title = stringResource(R.string.update_check_for_update),
+                    subtitle = availableVersion
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { stringResource(R.string.summary_update_available, it) },
                     onClick = { context.startActivity(Intent(context, CheckUpdateActivity::class.java)) },
+                    divider = true,
+                )
+                var autoCheckHours by remember {
+                    mutableStateOf(
+                        MmkvManager.decodeSettingsInt(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, 24)
+                    )
+                }
+                SettingsListItem(
+                    title = stringResource(R.string.title_auto_check_update),
+                    entries = listOf(
+                        stringResource(R.string.auto_check_off),
+                        stringResource(R.string.auto_check_6h),
+                        stringResource(R.string.auto_check_12h),
+                        stringResource(R.string.auto_check_daily)
+                    ),
+                    values = listOf("0", "6", "12", "24"),
+                    selectedValue = autoCheckHours.toString(),
+                    onSelected = { value ->
+                        val hours = value.toIntOrNull() ?: 0
+                        autoCheckHours = hours
+                        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE_HOURS, hours)
+                        // The switch and the interval are the same question: 0 means the background
+                        // check never runs, and any other value turns it on.
+                        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, hours > 0)
+                    },
                     divider = true,
                 )
                 SettingsMenuItem(
