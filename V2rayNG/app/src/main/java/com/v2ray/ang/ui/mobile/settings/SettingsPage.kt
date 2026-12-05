@@ -43,6 +43,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.AppPolicyActivity
+import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
@@ -274,6 +275,18 @@ private fun SettingsHomeScreen(
                     showChevron = true,
                     onClick = {
                         context.startActivity(Intent(context, AppPolicyActivity::class.java))
+                    },
+                    divider = true,
+                )
+                // The per-app VPN filter (which apps go through the tunnel at all) is a different
+                // switch from the app policies above, and it used to only live on the dashboard
+                // shortcut. It belongs next to the policy row.
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_checklist_24dp),
+                    title = stringResource(R.string.per_app_proxy_settings),
+                    showChevron = true,
+                    onClick = {
+                        context.startActivity(Intent(context, PerAppProxyActivity::class.java))
                     },
                     divider = true,
                 )
