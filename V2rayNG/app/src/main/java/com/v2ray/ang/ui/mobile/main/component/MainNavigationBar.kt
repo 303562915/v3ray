@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +102,8 @@ import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.LocalTextScale
 import com.v2ray.ang.ui.mobile.compose.colorOf
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
@@ -363,6 +366,9 @@ fun MainNavigationBar(
     val swell = remember { Animatable(0f) }
     val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    // 拖动时镜头要追的目标（格）。不再每次移动就 launch 一个动画：那样每帧都会取消上一条，
+    // `lens.velocity` 被反复打断，jelly 从它算出来的加速度来回跳，画面上就是"按住左右滑会抽风"。
+    var followTarget by remember { mutableStateOf<Float?>(null) }
     // 手指拖出两端之后多出来的那几像素：整条按方向拉长并跟着走（prism_ui 的 `_PressTransform`）。
     var pullX by remember { mutableStateOf(0f) }
     // 触摸光晕：按下时在手指出扩散一圈柔光。两层各一个 Animatable：一层亮度、一层扩散半径。
@@ -390,6 +396,15 @@ fun MainNavigationBar(
         if (pressedIndex == null) {
             moveLens(selectedIndex.toFloat())
         }
+    }
+
+    // 拖动时镜头追手指：一条协程拿最新的目标值，不用每次 move 都起一个新动画。
+    LaunchedEffect(lens) {
+        snapshotFlow { followTarget }
+            .distinctUntilChanged()
+            .collectLatest { target ->
+                if (target != null) lens.animateTo(target, NAV_FOLLOW_SPRING)
+            }
     }
 
     // 果冻：镜头移动时按速度拉伸、减速压扁（即时 snap），停稳后用软弹簧回弹抖两下。
@@ -536,6 +551,7 @@ fun MainNavigationBar(
                                 // behind; clear them so the dock comes back at rest.
                                 pressedIndex = null
                                 pullX = 0f
+                                followTarget = null
                                 swell.snapTo(0f)
                                 lift.snapTo(0f)
                                 glow.snapTo(0f)
@@ -596,7 +612,7 @@ fun MainNavigationBar(
                                         val rawX = change.position.x - inner
                                         val position = dockPositionAt(rawX, layout, lastIndex)
                                         // 镜头用 `_followSpring` 追手指，不是硬贴上去。
-                                        scope.launch { lens.animateTo(position, NAV_FOLLOW_SPRING) }
+                                        followTarget = position
                                         glowAt = change.position - Offset(inner, inner)
                                         // 越出两端多出来的那几像素：整条跟着走一点，松手归零。
                                         val firstCentre = layout.inset + layout.pitch / 2f
@@ -604,7 +620,9 @@ fun MainNavigationBar(
                                             layout.inset + (tabs.size - 0.5f) * layout.pitch
                                         pullX = rawX - rawX.coerceIn(firstCentre, lastCentre)
                                         val moved = dockIndexAt(position, lastIndex)
-                                        if (moved != index) {
+                                        // 换格要等手指真的进到新槽位里面 0.15 格：边界上来回抖时
+                                        // 索引、着色和触感会跟着一起抖，那也是在"抽风"。
+                                        if (moved != index && abs(position - moved) < 0.35f) {
                                             index = moved
                                             pressedIndex = moved
                                             // The reference dock ticks like a segmented control on
@@ -619,6 +637,7 @@ fun MainNavigationBar(
 
                                 // UIKit keeps the lens lifted until it has arrived.
                                 pullX = 0f
+                                followTarget = null
                                 // 松手：光淡掉，同时往外散一圈。
                                 scope.launch { glow.animateTo(0f, NAV_GLOW_OUT) }
                                 scope.launch { glowSpread.animateTo(1f, NAV_GLOW_OUT) }
@@ -677,6 +696,7 @@ fun MainNavigationBar(
                         lens = lens,
                         lift = lift,
                         jelly = jelly,
+                        pressed = pressedIndex != null,
                         liquidGlass = liquidGlass,
                         backdrop = if (backdropAvailable) backdrop else null,
                         glow = glowValue,
@@ -715,6 +735,8 @@ private fun DockContents(
     liquidGlass: LiquidGlass,
     /** 背后那一层的句柄：选中块抬起时自己也是一片玻璃，要有它才能在边缘做折射。 */
     backdrop: LayerBackdrop?,
+    /** 按住时 jelly 只许小幅：追手指的弹簧被打断时 `lens.velocity` 会跳，宽度跟着来回变就是抽风。 */
+    pressed: Boolean,
     /** 触摸光晕的亮度（0..1，平方后当强度）、扩散（0..1）和落点。 */
     glow: Float,
     glowSpread: Float,
@@ -785,7 +807,7 @@ private fun DockContents(
     // 内容放大 [NAV_LENS_MAGNIFY]。
     val liftValue = lift.value
     val lensPosition = lens.value
-    val jellyValue = jelly.value
+    val jellyValue = if (pressed) jelly.value.coerceIn(-0.08f, 0.08f) else jelly.value
     val liftFade = 1f - liftValue.coerceIn(0f, 1f)
     // 静止时就是那块淡色 platter；抬起来之后它淡掉，交给下面那一片玻璃。
     val lensFill = lensGlass.copy(alpha = lensGlass.alpha * liftFade)
@@ -839,7 +861,11 @@ private fun DockContents(
                         )
                         return@drawBehind
                     }
-                    val currentStretch = jelly.value
+                    val currentStretch = if (pressed) {
+                        jelly.value.coerceIn(-0.08f, 0.08f)
+                    } else {
+                        jelly.value
+                    }
                     val currentGrow = growth * lift.value
                     val width = ((layout.lens + currentGrow) * (1f + currentStretch))
                         .coerceAtMost(size.width)
@@ -891,17 +917,28 @@ private fun DockContents(
 
         // 选中块的那一片玻璃：跟整条底栏一样采样背后的页面，边缘按镜头半径弯折。只在抬起时
         // 出现——静止时它是那块 platter，抬起来才换成一片真的玻璃。
-        if (lensed && backdrop != null) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
-                    .size(
-                        with(density) { lensWidth.toDp() },
-                        with(density) { lensHeight.toDp() }
-                    )
+        //
+        // 这个 Modifier 必须 remember：每帧重建一个新元素会让采样层反复失效、重新录一遍页面，
+        // 按住左右滑的时候那就是肉眼可见的抖。抬起值走 State，画的时候才读。
+        val liftState = rememberUpdatedState(liftValue)
+        val lensGlassShape = remember(lensRadiusPercent) {
+            RoundedCornerShape(percent = lensRadiusPercent)
+        }
+        val lensGlassModifier = remember(
+            backdrop,
+            lensGlassShape,
+            floating,
+            lensGlass,
+            lensHighlight,
+            lensEdge
+        ) {
+            if (backdrop == null) {
+                null
+            } else {
+                Modifier
                     .drawBackdrop(
                         backdrop = backdrop,
-                        shape = { RoundedCornerShape(percent = lensRadiusPercent) },
+                        shape = { lensGlassShape },
                         effects = {
                             vibrancy()
                             // 弯折半径跟着块高走：边缘那一圈像放大镜，把底下的页面推一下。
@@ -911,7 +948,7 @@ private fun DockContents(
                         shadow = null,
                         onDrawSurface = {
                             // 玻璃自己几乎不留色：抬起时那点 platter 已经淡掉了。
-                            drawRect(lensGlass.copy(alpha = 0.14f * liftValue))
+                            drawRect(lensGlass.copy(alpha = 0.14f * liftState.value))
                         }
                     )
                     .drawWithContent {
@@ -939,6 +976,17 @@ private fun DockContents(
                             )
                         }
                     }
+            }
+        }
+        if (lensed && lensGlassModifier != null) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
+                    .size(
+                        with(density) { lensWidth.toDp() },
+                        with(density) { lensHeight.toDp() }
+                    )
+                    .then(lensGlassModifier)
             )
         }
 
