@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,8 +101,8 @@ import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.LocalTextScale
 import com.v2ray.ang.ui.mobile.compose.colorOf
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
@@ -187,8 +186,14 @@ private val NAV_LIFT_SPRING = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 private val NAV_PRESS_SPRING = spring<Float>(dampingRatio = 0.593f, stiffness = 311f)
 private val NAV_JELLY_SPRING = spring<Float>(dampingRatio = 0.4f, stiffness = 100f)
 
-/** 镜头追手指用的弹簧（prism_ui 的 `_followSpring`）：1024/0.9，比贴合慢一点点。 */
-private val NAV_FOLLOW_SPRING = spring<Float>(dampingRatio = 0.9f, stiffness = 1024f)
+/** 整条能跟着指针走多远：prism_ui 的 `_pullLimit = 7 / 32`，乘条高约 13dp。 */
+private const val NAV_PULL_LIMIT = 7f / 32f
+
+/**
+ * 拖出去的整条跟指针用的弹簧（prism_ui 的 `_trackSpring`，120 ms 无回弹）。
+ * 直接拿指针值画的话，手指每一次微抖都会 1:1 变成整条底栏的平移。
+ */
+private val NAV_PULL_TRACK_SPRING = spring<Float>(dampingRatio = 1f, stiffness = 632f)
 
 private val NAV_GLOW_IN = tween<Float>(durationMillis = 100)
 private val NAV_GLOW_OUT = tween<Float>(durationMillis = 500)
@@ -366,11 +371,21 @@ fun MainNavigationBar(
     val swell = remember { Animatable(0f) }
     val jelly = remember { Animatable(0f) }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
-    // 拖动时镜头要追的目标（格）。不再每次移动就 launch 一个动画：那样每帧都会取消上一条，
-    // `lens.velocity` 被反复打断，jelly 从它算出来的加速度来回跳，画面上就是"按住左右滑会抽风"。
-    var followTarget by remember { mutableStateOf<Float?>(null) }
-    // 手指拖出两端之后多出来的那几像素：整条按方向拉长并跟着走（prism_ui 的 `_PressTransform`）。
-    var pullX by remember { mutableStateOf(0f) }
+    // 手指是否正压着底栏并开始拖动。只给下面的采样循环读，故意不进组合状态：
+    // 它每帧都在变，没必要为它重组整条底栏。
+    val dragFlag = remember { booleanArrayOf(false) }
+    // 拖动中把镜头挪到手指下。`awaitEachGesture` 的 block 是 restricted 的 suspend 作用域，
+    // 调不了 `Animatable.snapTo`，只能交给外面这个 scope；每次只留最新一个任务，松手前取消，
+    // 免得残留任务在落位动画开始之后又把镜头拽回手指最后压着的位置。
+    val followJob = remember { arrayOfNulls<Job>(1) }
+    // 手指拖出底栏矩形之后多出来的那几像素：整条按方向拉长并跟着走（prism_ui 的 `_PressTransform`）。
+    // 目标值来自指针，绘制值走 [NAV_PULL_TRACK_SPRING]：直接画指针值的话，手指每一次微抖都会
+    // 1:1 变成整条底栏的平移。
+    var pullTarget by remember { mutableStateOf(0f) }
+    val pullMotion = remember { Animatable(0f) }
+    LaunchedEffect(pullTarget) {
+        pullMotion.animateTo(pullTarget, NAV_PULL_TRACK_SPRING)
+    }
     // 触摸光晕：按下时在手指出扩散一圈柔光。两层各一个 Animatable：一层亮度、一层扩散半径。
     val glow = remember { Animatable(0f) }
     val glowSpread = remember { Animatable(0f) }
@@ -398,34 +413,51 @@ fun MainNavigationBar(
         }
     }
 
-    // 拖动时镜头追手指：一条协程拿最新的目标值，不用每次 move 都起一个新动画。
-    LaunchedEffect(lens) {
-        snapshotFlow { followTarget }
-            .distinctUntilChanged()
-            .collectLatest { target ->
-                if (target != null) lens.animateTo(target, NAV_FOLLOW_SPRING)
-            }
-    }
-
     // 果冻：镜头移动时按速度拉伸、减速压扁（即时 snap），停稳后用软弹簧回弹抖两下。
+    // 两处不能每帧硬算：
+    //  · 拖动中镜头由手指直接 snap 过去，位置的跳变不是"速度"，再拿它做差分就是把噪声
+    //    放大成块的高宽抖动（那一段果冻保持 0，松手后的 TravelSpring 照常有果冻）；
+    //  · 镜头不动时这个循环不该继续向 FrameClock 要帧——底栏一直挂在屏上，常转等于整机
+    //    永远跑满帧。静止时就 delay 一下，等动画真的开始再来。
     LaunchedEffect(lens) {
         var prevVelocity = 0f
         var prevNanos = 0L
         var wasMoving = false
         while (true) {
+            if (dragFlag[0]) {
+                if (jelly.value != 0f) jelly.snapTo(0f)
+                wasMoving = false
+                prevVelocity = 0f
+                prevNanos = 0L
+                delay(16)
+                continue
+            }
+            if (!lens.isRunning) {
+                if (wasMoving) {
+                    wasMoving = false
+                    jelly.animateTo(0f, NAV_JELLY_SPRING)
+                }
+                prevVelocity = 0f
+                prevNanos = 0L
+                delay(16)
+                continue
+            }
             val nanos = withFrameNanos { it }
             val velocity = lens.velocity
             val dt = if (prevNanos == 0L) 0f else (nanos - prevNanos) / 1e9f
-            val acceleration = if (dt > 0f) (velocity - prevVelocity) / dt else 0f
+            // 限幅：动画被取消/重启的瞬间差分会出现噪声量级的大数，不夹住就会把果冻
+            // 一帧顶到饱和（±20% 拉伸 / ±15% 压扁）。
+            val acceleration = if (dt > 0f) {
+                ((velocity - prevVelocity) / dt).coerceIn(-NAV_JELLY_BRAKE * 8f, NAV_JELLY_BRAKE * 8f)
+            } else {
+                0f
+            }
             prevVelocity = velocity
             prevNanos = nanos
             val target = jellyTarget(velocity, acceleration)
             if (abs(target) > 0.0005f) {
                 jelly.snapTo(target)
                 wasMoving = true
-            } else if (wasMoving) {
-                wasMoving = false
-                jelly.animateTo(0f, NAV_JELLY_SPRING)
             }
         }
     }
@@ -442,7 +474,7 @@ fun MainNavigationBar(
             (NAV_MAX_ITEM_EXTENT * tabs.size + NAV_PADDING.value * 4f).dp
         }
         // 在组合阶段读一次：`graphicsLayer` 的 block 里读 State 不会让图层更新。
-        val pull = pullX
+        val pull = pullMotion.value
         Box(
             modifier = Modifier
                 .padding(
@@ -550,8 +582,10 @@ fun MainNavigationBar(
                                 // A press cut short by the dock leaving leaves its swell and lift
                                 // behind; clear them so the dock comes back at rest.
                                 pressedIndex = null
-                                pullX = 0f
-                                followTarget = null
+                                pullTarget = 0f
+                                dragFlag[0] = false
+                                followJob[0]?.cancel()
+                                followJob[0] = null
                                 swell.snapTo(0f)
                                 lift.snapTo(0f)
                                 glow.snapTo(0f)
@@ -570,7 +604,7 @@ fun MainNavigationBar(
                                     lastIndex
                                 )
                                 pressedIndex = index
-                                pullX = 0f
+                                pullTarget = 0f
                                 // 光晕落在手指处（坐标要减去条内的 4dp 内边距）。
                                 glowAt = down.position - Offset(inner, inner)
                                 scope.launch {
@@ -604,6 +638,7 @@ fun MainNavigationBar(
                                         abs(change.position.x - down.position.x) >= viewConfiguration.touchSlop
                                     ) {
                                         dragging = true
+                                        dragFlag[0] = true
                                     }
                                     if (dragging) {
                                         // The lens rides the finger, so the slot it covers is the
@@ -611,14 +646,21 @@ fun MainNavigationBar(
                                         velocityTracker.addPosition(change.uptimeMillis, change.position)
                                         val rawX = change.position.x - inner
                                         val position = dockPositionAt(rawX, layout, lastIndex)
-                                        // 镜头用 `_followSpring` 追手指，不是硬贴上去。
-                                        followTarget = position
+                                        // 镜头直接贴到手指的位置：一帧到位，不会因为被下一次 move
+                                        // 取消而反复重启弹簧（1024 的刚度本来就是同一时间尺度）。
+                                        followJob[0]?.cancel()
+                                        followJob[0] = scope.launch { lens.snapTo(position) }
                                         glowAt = change.position - Offset(inner, inner)
-                                        // 越出两端多出来的那几像素：整条跟着走一点，松手归零。
-                                        val firstCentre = layout.inset + layout.pitch / 2f
-                                        val lastCentre =
-                                            layout.inset + (tabs.size - 0.5f) * layout.pitch
-                                        pullX = rawX - rawX.coerceIn(firstCentre, lastCentre)
+                                        // 与 prism_ui 一致：只有指针**越过底栏矩形**才算拉出去
+                                        // （`dx - dx.clamp(0, width)`），并以橡皮筋封顶在条高的
+                                        // 7/32（约 13dp）。以前用首尾槽中心当边界又不封顶，拖到两侧
+                                        // 再往外走时整条会被无限拉出去并随手指微抖来回跳。
+                                        val barWidth = (size.width - inner * 2).coerceAtLeast(1f)
+                                        val overshoot = rawX - rawX.coerceIn(0f, barWidth)
+                                        pullTarget = rubberBand(
+                                            overshoot,
+                                            (size.height * NAV_PULL_LIMIT).coerceAtLeast(1f)
+                                        )
                                         val moved = dockIndexAt(position, lastIndex)
                                         // 换格要等手指真的进到新槽位里面 0.15 格：边界上来回抖时
                                         // 索引、着色和触感会跟着一起抖，那也是在"抽风"。
@@ -635,29 +677,37 @@ fun MainNavigationBar(
                                     }
                                 }
 
+                                // 松手（或指针被系统收走）之后果冻才重新接管。
+                                dragFlag[0] = false
+                                // 先断掉还在排队的跟手任务，再让下面的落位动画接管。
+                                followJob[0]?.cancel()
+                                followJob[0] = null
                                 // UIKit keeps the lens lifted until it has arrived.
-                                pullX = 0f
-                                followTarget = null
+                                pullTarget = 0f
                                 // 松手：光淡掉，同时往外散一圈。
                                 scope.launch { glow.animateTo(0f, NAV_GLOW_OUT) }
                                 scope.launch { glowSpread.animateTo(1f, NAV_GLOW_OUT) }
                                 val pressed = pressedIndex
                                 pressedIndex = null
-                                // 快速滑动松手：lens 带着惯性落到相邻项（最多一格）。
-                                val released: Int? = if (dragging && pressed != null) {
-                                    val lead = velocityTracker.calculateVelocity().x /
-                                        layout.pitch * NAV_FLING_PROJECTION
-                                    (pressed + lead).roundToInt()
-                                        .coerceIn(pressed - 1, pressed + 1)
-                                        .coerceIn(0, lastIndex)
-                                } else {
-                                    pressed
+                                // 快速滑动松手：lens 带着惯性落到相邻项（最多一格），而不是停在
+                                // 手指最后压住的那一格。
+                                // 指针被系统收走时（`committed = false`，例如滑到屏幕边缘触发了
+                                // 返回手势）不算松手：镜头回到当前选中项，也不提交选择。
+                                val released: Int? = when {
+                                    !committed -> null
+                                    dragging && pressed != null -> {
+                                        val lead = velocityTracker.calculateVelocity().x /
+                                            layout.pitch * NAV_FLING_PROJECTION
+                                        (pressed + lead).roundToInt()
+                                            .coerceIn(pressed - 1, pressed + 1)
+                                            .coerceIn(0, lastIndex)
+                                    }
+                                    else -> pressed
                                 }
                                 if (!plainSelection) scope.launch { swell.animateTo(0f, NAV_PRESS_SPRING) }
                                 scope.launch {
-                                    if (released != null) {
-                                        moveLens(released.toFloat())
-                                    }
+                                    // 取消时回当前选中项。
+                                    moveLens((released ?: currentSelected).toFloat())
                                     // 快速点击也得先抬到顶点再落下，不能半途缩回。
                                     if (!plainSelection) {
                                         if (lift.value < 0.975f) {
@@ -824,8 +874,10 @@ private fun DockContents(
         val lensWidth = ((layout.lens + grow) * (1f + stretch)).coerceAtMost(areaWidth)
         val lensHeight = ((areaHeight + grow) * (1f - stretch * NAV_JELLY_ASPECT))
             .coerceAtMost(areaHeight)
-        val lensLeft = (layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f)
-            .coerceIn(0f, (areaWidth - lensWidth).coerceAtLeast(0f))
+        // 位置不再夹在绘制区内：`lensRect` 只按 `centerAt(position)` 算，到两端（以及抬起
+        // 膨胀 8dp）时允许露出条外，由下面那层 `clipToBounds` 裁掉。以前这里 coerceIn 住，
+        // 镜头在两端会先钉住不动而整条还在被拉——两截速度不一样，看起来就是"抖"。
+        val lensLeft = layout.inset + (lensPosition + 0.5f) * layout.pitch - lensWidth / 2f
         val lensTop = ((areaHeight - lensHeight) / 2f).coerceAtLeast(0f)
         val lensCorner = if (floating) {
             minOf(lensWidth, lensHeight) / 2f
