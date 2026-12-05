@@ -664,6 +664,7 @@
     <string name="sub_info_open_page">Abrir página da assinatura</string>
     <string name="sub_info_traffic" translatable="false">%1$s / %2$s</string>
     <string name="sub_info_unlimited">Ilimitado</string>
+    <string name="sub_info_remaining">Restam %1$s</string>
 
     <!-- Theme accents, pure black, glass bar and Shizuku install -->
     <string name="title_pref_theme_color">Accent color</string>

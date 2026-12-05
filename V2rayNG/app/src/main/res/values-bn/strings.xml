@@ -676,6 +676,7 @@
     <string name="sub_info_open_support">সাপোর্ট লিঙ্ক খুলুন</string>
     <string name="sub_info_open_page">সাবস্ক্রিপশন তথ্যের পাতা খুলুন</string>
     <string name="sub_info_unlimited">সীমাহীন</string>
+    <string name="sub_info_remaining">বাকি %1$s</string>
 
     <string name="action_exit">প্রস্থান</string>
     <string name="action_back">ফিরে যান</string>

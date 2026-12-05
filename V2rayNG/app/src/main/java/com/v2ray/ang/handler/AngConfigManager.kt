@@ -580,8 +580,11 @@ object AngConfigManager {
             val count = parseConfigViaSub(configText, it.guid, false)
             if (count > 0) {
                 it.subscription.lastUpdated = System.currentTimeMillis()
-                // Replaced on every successful update so the box disappears if the panel stops sending the headers.
+                // Replaced on every successful update so the box disappears if the panel stops
+                // sending the headers. Panels that send none put the same numbers in the profile
+                // body as notice nodes ("剩余流量：..."), so the body is the fallback.
                 it.subscription.usageInfo = usageInfo
+                    ?: SubscriptionInfoParser.parseFromProfileText(configText)
                 // The URL fragment wins over the panel title: it is what the user pasted and expects
                 // to see. Only an automatically generated name is refreshed; a user-edited one stays.
                 if (it.subscription.remarksAuto != false) {

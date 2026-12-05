@@ -676,6 +676,7 @@
     <string name="sub_info_open_support">باز کردن لینک پشتیبانی</string>
     <string name="sub_info_open_page">باز کردن صفحه اطلاعات اشتراک</string>
     <string name="sub_info_unlimited">نامحدود</string>
+    <string name="sub_info_remaining">باقی %1$s</string>
 
     <string name="action_exit">خروج</string>
     <string name="action_back">بازگشت</string>

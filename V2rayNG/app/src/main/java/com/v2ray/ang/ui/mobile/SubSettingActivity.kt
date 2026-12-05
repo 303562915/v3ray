@@ -5,8 +5,6 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,9 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.extension.toTrafficString
-import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
-import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -110,13 +106,6 @@ private enum class SubscriptionSubtitleKind { Quota, Note, NoteError, Url }
 class SubSettingActivity : BaseComponentActivity() {
     private val viewModel: SubscriptionsViewModel by viewModels()
 
-    /**
-     * Group id of the subscription the app is currently using. The subscriptions screen only reads
-     * and rewrites the cache entry the nodes tab keeps in `AppConfig.CACHE_SUBSCRIPTION_ID`, then
-     * asks the host to rebuild its group tabs.
-     */
-    private val activeGroupId = mutableStateOf("")
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }
@@ -136,25 +125,13 @@ class SubSettingActivity : BaseComponentActivity() {
             },
             onRemoveSub = { subId -> removeSub(subId) },
             onShareQRCode = viewModel::shareQRCode,
-            onShareClipboard = { url -> viewModel.shareClipboard(url) },
-            selectedGroupId = activeGroupId.value,
-            onApplyGroup = { groupId -> applyGroup(groupId) }
+            onShareClipboard = { url -> viewModel.shareClipboard(url) }
         )
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.reload()
-        activeGroupId.value = MmkvManager
-            .decodeSettingsString(AppConfig.CACHE_SUBSCRIPTION_ID, "")
-            .orEmpty()
-    }
-
-    private fun applyGroup(groupId: String) {
-        if (groupId.isEmpty()) return
-        activeGroupId.value = groupId
-        MmkvManager.encodeSettings(AppConfig.CACHE_SUBSCRIPTION_ID, groupId)
-        SettingsChangeManager.makeSetupGroupTab()
     }
 
     private fun removeSub(subId: String) {
@@ -174,10 +151,6 @@ fun SubSettingScreen(
     onRemoveSub: (String) -> Unit,
     onShareQRCode: (String) -> Unit,
     onShareClipboard: (String) -> Unit,
-    /** Group id of the profile the app is currently using, marked as the active card. */
-    selectedGroupId: String = "",
-    /** Applies a profile, the same switch the proxy tab's group tabs perform. */
-    onApplyGroup: (String) -> Unit = {},
     /**
      * Height of the floating bars the host draws over this screen. As a tab, the add button has to
      * clear them; as its own activity there is nothing underneath it.
@@ -238,22 +211,11 @@ fun SubSettingScreen(
             }
         }
     ) { innerPadding ->
-        val activeName = subscriptions
-            .firstOrNull { it.guid == selectedGroupId }
-            ?.subscription
-            ?.remarks
-            .orEmpty()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (activeName.isNotEmpty()) {
-                CurrentProfileHeader(
-                    name = activeName,
-                    onSelect = { onApplyGroup(selectedGroupId) }
-                )
-            }
             if (subscriptions.isEmpty()) {
                 EmptySubscriptionsState(
                     onAddClick = onAddClick,
@@ -276,17 +238,30 @@ fun SubSettingScreen(
                         key = { _, item -> item.guid }
                     ) { _, subCache ->
                         val usageInfo = subCache.subscription.usageInfo
+                        // Three shapes reach here: headers (used + total), notice nodes with both
+                        // numbers, and notice nodes that only say what is left — the last one is
+                        // what subconverter-style airports publish, so it gets its own line.
                         val usageText = usageInfo?.let { info ->
-                            val totalText = if (info.total > 0L) {
-                                info.total.toTrafficString()
-                            } else {
-                                stringResource(R.string.sub_info_unlimited)
+                            when {
+                                info.total > 0L -> stringResource(
+                                    R.string.sub_info_traffic,
+                                    info.used.toTrafficString(),
+                                    info.total.toTrafficString()
+                                )
+
+                                info.remaining > 0L -> stringResource(
+                                    R.string.sub_info_remaining,
+                                    info.remaining.toTrafficString()
+                                )
+
+                                info.used > 0L -> stringResource(
+                                    R.string.sub_info_traffic,
+                                    info.used.toTrafficString(),
+                                    stringResource(R.string.sub_info_unlimited)
+                                )
+
+                                else -> null
                             }
-                            stringResource(
-                                R.string.sub_info_traffic,
-                                info.used.toTrafficString(),
-                                totalText
-                            )
                         }
                         val usageRatio = usageInfo
                             ?.takeIf { it.total > 0L }
@@ -321,6 +296,13 @@ fun SubSettingScreen(
                             !usageText.isNullOrEmpty() -> {
                                 subtitleText = usageText
                                 subtitleKind = SubscriptionSubtitleKind.Quota
+                            }
+
+                            // Expiry without numbers: the card has something to report, so it
+                            // prints no source url and no "still reading" note either.
+                            usageInfo != null -> {
+                                subtitleText = null
+                                subtitleKind = SubscriptionSubtitleKind.Url
                             }
 
                             outcome == UsageOutcome.Reading -> {
@@ -362,8 +344,6 @@ fun SubSettingScreen(
                                     updatedText = updatedText,
                                     expireText = expireText,
                                     expired = expired,
-                                    isActive = subCache.guid == selectedGroupId,
-                                    onSelect = { onApplyGroup(subCache.guid) },
                                     onEnabledChange = { checked ->
                                         val updated = subCache.subscription.copy()
                                         updated.enabled = checked
@@ -499,42 +479,6 @@ private fun ProfileInitialTile(text: String) {
     }
 }
 
-/**
- * The block above the list that names the profile currently in use. Hidden by the caller when no
- * profile is selected, so an empty selection never leaves an empty strip behind the top bar.
- */
-@Composable
-private fun CurrentProfileHeader(name: String, onSelect: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SUB_CARD_MARGIN, vertical = SUB_CARD_MARGIN)
-            .clip(SUB_CARD_SHAPE)
-            .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.55f), SUB_CARD_SHAPE)
-            .clickable(onClick = onSelect)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.dashboard_current_node),
-            style = MaterialTheme.typography.labelMedium,
-            color = accent
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ProfileInitialTile(text = name)
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
 /** What the screen shows instead of the list when no subscription exists yet. */
 @Composable
 private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -565,10 +509,12 @@ private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier =
 }
 
 /**
- * One profile as a Bettbox-style card: an initial tile, the name and source url, the on/off switch,
- * an overflow menu holding update/share/edit/delete, the traffic bar when the provider reports a
- * quota, and the last update time. Tapping the card applies it, which is why the active profile is
- * the only one tinted and outlined.
+ * One profile as a Bettbox-style card: an initial tile, the name, the on/off switch, an overflow
+ * menu holding update/share/edit/delete, the traffic bar when the provider reports a quota, and the
+ * last update time together with the expiry date.
+ *
+ * The card is not a selector: which subscription the app uses is decided on the nodes tab's group
+ * bar, where the node list it controls actually lives. This page only reports and configures.
  */
 @Composable
 private fun SubscriptionCard(
@@ -580,8 +526,6 @@ private fun SubscriptionCard(
     updatedText: String,
     expireText: String,
     expired: Boolean,
-    isActive: Boolean,
-    onSelect: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
     onMenu: () -> Unit,
 ) {
@@ -591,21 +535,7 @@ private fun SubscriptionCard(
             .fillMaxWidth()
             .padding(horizontal = SUB_CARD_MARGIN, vertical = SUB_CARD_GAP)
             .clip(SUB_CARD_SHAPE)
-            .background(
-                if (isActive) {
-                    accent.copy(alpha = 0.14f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                }
-            )
-            .then(
-                if (isActive) {
-                    Modifier.border(1.dp, accent.copy(alpha = 0.55f), SUB_CARD_SHAPE)
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(onClick = onSelect)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

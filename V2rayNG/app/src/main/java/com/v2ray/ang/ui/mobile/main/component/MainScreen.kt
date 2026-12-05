@@ -503,8 +503,6 @@ fun MainScreen(
                                     onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
                                     onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
                                     onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
-                                    selectedGroupId = uiState.selectedGroupId,
-                                    onApplyGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
                                     // The host draws the floating bars over this screen, so its add button
                                     // has to sit above them rather than behind the glass.
                                     fabBottomInset = navBarHeight,

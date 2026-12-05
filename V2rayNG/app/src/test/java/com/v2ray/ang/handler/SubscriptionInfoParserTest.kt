@@ -126,4 +126,63 @@ class SubscriptionInfoParserTest {
         assertNull(SubscriptionInfoParser.subscriptionTitle("https://p.example/sub#   "))
         assertNull(SubscriptionInfoParser.subscriptionTitle("not a url#"))
     }
+
+    // ---- notice nodes: the fallback for panels that send no Subscription-Userinfo ----
+
+    private fun fromText(text: String) = SubscriptionInfoParser.parseFromProfileText(text, decode)
+
+    @Test
+    fun readsRemainingTotalAndExpiryFromNoticeNodes() {
+        val body = listOf(
+            "vmess://eyJhZGQiOiJhIn0=",
+            // 剩余 + 总 gives the used number by subtraction.
+            "剩余流量：512 GB",
+            "总流量：1024 GB",
+            "套餐到期：2026-03-01",
+        ).joinToString("\n")
+        val info = fromText(body)!!
+        assertEquals(1024L shl 30, info.total)
+        assertEquals(512L shl 30, info.used)
+        assertTrue(info.expire > 0L)
+    }
+
+    @Test
+    fun readsUsedAndRemainingIntoATotal() {
+        val body = "已用流量：100.5 MB" + "\n" + "剩余流量：1.5 GB"
+        val info = fromText(body)!!
+        assertEquals((100.5 * (1 shl 20)).toLong() + (1.5 * (1 shl 30)).toLong(), info.total)
+        assertEquals((100.5 * (1 shl 20)).toLong(), info.used)
+    }
+
+    @Test
+    fun readsEpochExpiry() {
+        val info = fromText("expire=1893456000")!!
+        assertEquals(1893456000L, info.expire)
+        assertEquals(0L, info.total)
+    }
+
+    @Test
+    fun decodesABase64BodyBeforeScanning() {
+        val plain = "剩余流量：10 GB"
+        val encoded = Base64.getEncoder().encodeToString(plain.toByteArray(Charsets.UTF_8))
+        val info = fromText(encoded)!!
+        // Only the remaining quota was published, so it is the only number reported.
+        assertEquals(0L, info.total)
+        assertEquals(10L shl 30, info.remaining)
+    }
+
+    @Test
+    fun workingNodeWithoutANoticeGivesNull() {
+        assertNull(fromText(""))
+        assertNull(fromText("vmess://eyJhZGQiOiJhIn0="))
+        assertNull(fromText("香港 01 大流量 5 倍"))
+        // A reset countdown is a notice, but not a number this card can print.
+        assertNull(fromText("距离下次重置剩余：12 天"))
+    }
+
+    @Test
+    fun rejectsImpossibleDates() {
+        val info = fromText("到期时间：2026-13-45")
+        assertNull(info)
+    }
 }

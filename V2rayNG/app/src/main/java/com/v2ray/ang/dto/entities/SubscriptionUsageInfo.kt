@@ -14,6 +14,11 @@ data class SubscriptionUsageInfo(
     val download: Long = 0,
     /** Traffic quota in bytes; 0 means unlimited or not provided. */
     val total: Long = 0,
+    /**
+     * Bytes still available, as notice nodes publish it ("剩余流量：512 GB"). 0 means the panel did
+     * not report it; it is the only number some airports give, so the card prints it on its own.
+     */
+    val remaining: Long = 0,
     /** Expiry as Unix epoch seconds; 0 means no expiry or not provided. */
     val expire: Long = 0,
     /** Decoded `Profile-Title` header. */

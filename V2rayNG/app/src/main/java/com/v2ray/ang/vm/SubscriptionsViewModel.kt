@@ -179,8 +179,8 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
      * user agent and then with a browser one, because panels commonly publish the account headers
      * to a browser and send a bare profile to a client.
      *
-     * @return success with the parsed info (null when the panel sent no account headers at all), or
-     * failure when no route produced a response.
+     * @return success with the parsed info (null when the panel sent neither account headers nor a
+     * notice node), or failure when no route produced a response.
      */
     private fun readUsageInfo(guid: String, subscription: SubscriptionItem): Result<SubscriptionUsageInfo?> {
         val httpPort = SettingsManager.getHttpPort()
@@ -188,6 +188,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         val proxyPassword = SettingsManager.getSocksPassword()
         var lastError: Throwable? = null
         var answered: HttpHeaderSnapshot? = null
+        var answeredPort = DIRECT_CONNECTION
 
         for (port in intArrayOf(httpPort, DIRECT_CONNECTION)) {
             for ((label, userAgent) in userAgentAttempts(subscription.userAgent)) {
@@ -218,14 +219,56 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
                         "names=${snapshot.headers.names().sorted().joinToString(",")}"
                 )
                 if (snapshot.accountInfo != null) return Result.success(parseUsageInfo(snapshot))
-                if (answered == null) answered = snapshot
+                if (answered == null) {
+                    answered = snapshot
+                    answeredPort = port
+                }
             }
         }
-        val fallback = answered
-        return if (fallback != null) {
-            Result.success(parseUsageInfo(fallback))
-        } else {
-            Result.failure(lastError ?: IOException("no response"))
+        val fallback = answered ?: return Result.failure(lastError ?: IOException("no response"))
+        val headerInfo = parseUsageInfo(fallback)
+        if (headerInfo != null && (headerInfo.total > 0L || headerInfo.used > 0L || headerInfo.expire > 0L)) {
+            return Result.success(headerInfo)
+        }
+        // No account numbers on any hop: they may still be inside the profile body as the notice
+        // nodes airports ship ("剩余流量：...", "套餐到期：..."). The body is read only in this case,
+        // because the headers-only path exists to keep a big subscription from being pulled on
+        // every visit to the list.
+        val bodyInfo = readUsageFromBody(guid, subscription, answeredPort, proxyUsername, proxyPassword)
+        return Result.success(bodyInfo ?: headerInfo)
+    }
+
+    /**
+     * Reads the account numbers out of the profile body, for panels that publish them as notice
+     * nodes instead of headers.
+     *
+     * @return null when the body holds no notice, so the card keeps reporting the panel sent none.
+     */
+    private fun readUsageFromBody(
+        guid: String,
+        subscription: SubscriptionItem,
+        httpPort: Int,
+        proxyUsername: String?,
+        proxyPassword: String?,
+    ): SubscriptionUsageInfo? {
+        return try {
+            val body = HttpUtil.getUrlContentWithUserAgent(
+                UrlContentRequest(
+                    url = HttpUtil.toIdnUrl(subscription.url),
+                    userAgent = subscription.userAgent,
+                    requestHeaders = subscription.requestHeaders,
+                    timeout = USAGE_BODY_TIMEOUT_MS,
+                    httpPort = httpPort,
+                    proxyUsername = proxyUsername,
+                    proxyPassword = proxyPassword
+                )
+            )
+            val info = SubscriptionInfoParser.parseFromProfileText(body.takeIf { it.isNotEmpty() })
+            LogUtil.i(AppConfig.TAG, "usage body $guid: bytes=${body.length} parsed=${info != null}")
+            info
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "usage body $guid failed", e)
+            null
         }
     }
 
@@ -272,6 +315,9 @@ private const val USAGE_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
 
 /** Headers-only requests are cheap, but a panel that never answers must not hold the list open. */
 private const val USAGE_REFRESH_TIMEOUT_MS = 8000
+
+/** Reading the body for notice nodes downloads a whole profile, so it gets the update timeout. */
+private const val USAGE_BODY_TIMEOUT_MS = 15000
 
 /** The port value that tells [HttpUtil] to open no local proxy at all. */
 private const val DIRECT_CONNECTION = 0
