@@ -154,7 +154,7 @@ object CoreConfigContextBuilder {
             val serverList = MmkvManager.decodeAllServerList()
             // Parsed once for the whole group: the criteria is the same for every candidate.
             val criteria = PolicyGroupCriteria.fromJson(entry.profile.policyGroupCriteria)
-            return serverList
+            val candidates = serverList
                 .asSequence()
                 .mapNotNull { id -> MmkvManager.decodeServerConfig(id)?.let { ProfileEntry(id, it) } }
                 .filter {
@@ -177,13 +177,37 @@ object CoreConfigContextBuilder {
                         }
                     }
                 }
-                // Probe conditions are separate from the remarks regex and AND with it: a node that
-                // was never probed simply does not satisfy a line-type or speed condition.
-                .filter { criteria == null || criteria.matches(it.profile.remarks, MmkvManager.decodeServerProbe(it.guid), MmkvManager.decodeServerAffiliationInfo(it.guid)?.testDelayMillis ?: 0L) }
+                .toList()
+            // Probe conditions are separate from the remarks regex and AND with it: a node that was
+            // never probed simply does not satisfy a line-type or speed condition.
+            val matched = if (criteria == null) {
+                candidates
+            } else {
+                candidates.filter {
+                    criteria.matches(
+                        remarks = it.profile.remarks,
+                        probe = MmkvManager.decodeServerProbe(it.guid),
+                        delayMillis = MmkvManager.decodeServerAffiliationInfo(it.guid)?.testDelayMillis ?: 0L,
+                    )
+                }
+            }
+            // A group whose conditions exclude everything (typical right after it is created, before
+            // the nodes were probed) would otherwise generate a balancer with no member, which the
+            // core cannot route through. Keeping the unfiltered candidates keeps the tunnel usable;
+            // the group simply behaves as unfiltered until enough nodes are probed.
+            val resolved = if (matched.isEmpty() && criteria != null) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "Policy group '${entry.profile.remarks}' conditions matched no probed node; using its unfiltered members"
+                )
+                candidates
+            } else {
+                matched
+            }
+            return resolved
                 .filter { it.profile.server.isNotNullEmpty() }
                 .filter { Utils.isPureIpAddress(it.profile.server!!) || Utils.isValidUrl(it.profile.server!!) }
                 .filter { !it.profile.configType.isComplexType() }
-                .toList()
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to resolve policy group profiles for '${entry.profile.remarks}'", e)
             return listOf(entry)
