@@ -467,8 +467,10 @@ fun MainNavigationBar(
                 .clip(barShape)
                 // 液态玻璃的底：背后那层页面先模一遍（vibrancy 提饱和、blur 打高斯、lens 在
                 // 边缘折射），再压一层半透明底色。没有 handle 或者玻璃关掉时退回纯底色。
+                // 只有悬浮胶囊采样：停靠时它是一整条贴底的导航栏，全宽 + 方角的 backdrop 是最
+                // 少验证的一条路径（参考实现在停靠这条路上就踩过闪退）。
                 .then(
-                    if (backdropAvailable && backdrop != null) {
+                    if (backdropAvailable && floating && backdrop != null) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { barShape },
