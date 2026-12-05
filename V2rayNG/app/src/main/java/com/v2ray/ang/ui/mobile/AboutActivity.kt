@@ -113,7 +113,7 @@ fun AboutScreen(
                     divider = true,
                 )
                 SettingsSwitchItem(
-                    icon = painterResource(R.drawable.ic_source_code_24dp),
+                    icon = painterResource(R.drawable.ic_explore_24dp),
                     title = stringResource(R.string.update_check_pre_release),
                     checked = checkPreRelease,
                     onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
@@ -125,6 +125,7 @@ fun AboutScreen(
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false))
                 }
                 SettingsSwitchItem(
+                    icon = painterResource(R.drawable.ic_refresh_24dp),
                     title = stringResource(R.string.title_pref_auto_update),
                     checked = autoUpdate,
                     onCheckedChange = { enabled ->
@@ -147,6 +148,7 @@ fun AboutScreen(
                     )
                 }
                 SettingsListItem(
+                    icon = painterResource(R.drawable.ic_system_update_24dp),
                     title = stringResource(R.string.title_silent_install_route),
                     entries = listOf(
                         stringResource(R.string.install_route_off),
@@ -171,6 +173,7 @@ fun AboutScreen(
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
                 }
                 SettingsSwitchItem(
+                    icon = painterResource(R.drawable.ic_action_done),
                     title = stringResource(R.string.title_pref_confirm_install),
                     checked = confirmInstall,
                     onCheckedChange = { enabled ->
@@ -209,7 +212,7 @@ fun AboutScreen(
                     onToggle = { boardExpanded = !boardExpanded }
                 )
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_promotion_24dp),
+                    icon = painterResource(R.drawable.ic_qr_code_24dp),
                     title = stringResource(R.string.title_sponsor_code),
                     onClick = { showSponsorCode = true }
                 )

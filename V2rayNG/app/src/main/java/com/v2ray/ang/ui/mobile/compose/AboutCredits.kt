@@ -81,7 +81,7 @@ fun ContributionBoard(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_checklist_24dp),
+            painter = painterResource(R.drawable.ic_leaderboard_24dp),
             contentDescription = null,
             modifier = Modifier.size(LeadingIcon),
             tint = MaterialTheme.colorScheme.primary
