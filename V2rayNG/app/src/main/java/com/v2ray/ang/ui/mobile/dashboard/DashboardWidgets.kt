@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -1310,8 +1311,10 @@ private fun TopologyGraph(
     ) {
         val density = LocalDensity.current
         val connector = 26.dp
-        val rightWidth = (maxWidth * 0.32f).coerceIn(70.dp, 112.dp)
-        val leftWidth = (maxWidth - rightWidth - connector).coerceAtLeast(96.dp)
+        // Read once: inside the Box the BoxScope's own width shadows the constraint scope's.
+        val graphWidth = maxWidth
+        val rightWidth = (graphWidth * 0.32f).coerceIn(70.dp, 112.dp)
+        val leftWidth = (graphWidth - rightWidth - connector).coerceAtLeast(96.dp)
         val row = TOPOLOGY_NODE_HEIGHT + TOPOLOGY_NODE_GAP
         val rowPx = with(density) { row.toPx() }
         val leftHeight = row * nodes.size.toFloat() - TOPOLOGY_NODE_GAP
@@ -1432,7 +1435,7 @@ private fun TopologyGraph(
                         null
                     },
                     modifier = Modifier
-                        .offset(x = maxWidth - rightWidth, y = rightTop + row * index.toFloat())
+                        .offset(x = graphWidth - rightWidth, y = rightTop + row * index.toFloat())
                         .width(rightWidth)
                         .height(TOPOLOGY_NODE_HEIGHT)
                 )
