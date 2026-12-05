@@ -1018,10 +1018,19 @@ class MainViewModel(
      * [PolicyGroupMembers] — the same resolution the generated core config uses, so the rows a card
      * shows are the nodes the balancer would actually get, and the card is drawn whether or not the
      * group's bucket has a subscription card behind it.
+     *
+     * A managed region group is left out: [CountryPreset] already draws that region as a card with
+     * its flag, and the group behind it is the same strategy, so listing both would show 日本 twice
+     * — once with a flag and once without. Regions whose switch is off have no card up there, and
+     * their groups are deleted by the sync, so the two never both apply.
      */
-    private fun buildPolicyGroupNodeCards(profiles: List<Pair<String, ProfileItem>>): List<PolicyGroupNodeCard> =
-        profiles
-            .filter { (_, profile) -> profile.configType == EConfigType.POLICYGROUP }
+    private fun buildPolicyGroupNodeCards(profiles: List<Pair<String, ProfileItem>>): List<PolicyGroupNodeCard> {
+        val regionFilters = _managedRegions.value.mapTo(HashSet()) { it.filter }
+        return profiles
+            .filter { (_, profile) ->
+                profile.configType == EConfigType.POLICYGROUP &&
+                        (profile.policyGroupFilter.isNullOrBlank() || profile.policyGroupFilter !in regionFilters)
+            }
             .map { (guid, group) ->
                 val members = PolicyGroupMembers.resolve(group, profiles)
                     .filter { (_, member) ->
@@ -1043,6 +1052,7 @@ class MainViewModel(
                     },
                 )
             }
+    }
 
     /**
      * Resolves the exit address for the home page while the tunnel is off. One request per call,
