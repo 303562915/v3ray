@@ -43,12 +43,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -95,6 +100,10 @@ internal fun DashboardScreen(
     // Both live only while the sheet is up, so a large group costs nothing afterwards.
     var sheetGroup by remember { mutableStateOf<DashboardGroupEntry?>(null) }
     var sheetMembers by remember { mutableStateOf<List<DashboardGroupMember>?>(null) }
+    // The routing sketch the topology card draws. It is re-read whenever the page comes back to the
+    // front — the policy page behind that card is where the list changes — never polled.
+    var topology by remember { mutableStateOf(loadTopologyNodes()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { topology = loadTopologyNodes() }
     val tick = rememberDashboardTick(isRunning, traffic)
 
     val profile = remember(selectedGuid) {
@@ -117,6 +126,7 @@ internal fun DashboardScreen(
         direct = directExit,
         tick = tick,
         groups = dashboardGroups,
+        topology = topology,
     )
     val callbacks = DashboardCallbacks(
         onToggle = { onAction(MainAction.ToggleService) },
@@ -143,6 +153,14 @@ internal fun DashboardScreen(
                 android.content.Intent(
                     context,
                     com.v2ray.ang.ui.mobile.PerAppProxyActivity::class.java
+                )
+            )
+        },
+        onOpenAppPolicies = {
+            context.startActivity(
+                android.content.Intent(
+                    context,
+                    com.v2ray.ang.ui.mobile.AppPolicyActivity::class.java
                 )
             )
         },
@@ -417,3 +435,12 @@ private fun AddSection(
 
 /** Quiet period before a rearranged card list is written to the settings store. */
 private const val LAYOUT_SAVE_DEBOUNCE_MS = 400L
+
+/**
+ * The stored routing policies as map nodes. The list is small and the decode is bounded by it, so
+ * one read on resume is cheaper than keeping a second copy warm; a broken store must not take the
+ * home page down with it, hence the fallback to an empty sketch.
+ */
+private fun loadTopologyNodes(): List<AppPolicyRouteNode> =
+    runCatching { buildAppPolicyRouteNodes(SettingsManager.getAppPolicies()) }
+        .getOrDefault(emptyList())

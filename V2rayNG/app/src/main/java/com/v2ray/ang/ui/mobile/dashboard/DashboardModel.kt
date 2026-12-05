@@ -12,6 +12,7 @@ import com.v2ray.ang.handler.MmkvManager
  */
 internal enum class DashboardCard(val key: String, val titleRes: Int) {
     Status("status", R.string.dashboard_state_title),
+    Topology("topology", R.string.dashboard_topology_title),
     Speed("speed", R.string.dashboard_speed_title),
     Memory("memory", R.string.dashboard_memory_title),
     Intranet("intranet", R.string.dashboard_intranet_title),
@@ -24,11 +25,15 @@ internal enum class DashboardCard(val key: String, val titleRes: Int) {
         fun fromKey(key: String): DashboardCard? = entries.firstOrNull { it.key == key }
 
         /**
-         * Order a fresh install opens with: status, memory and the shortcut row. The policy-group
-         * picker is not a card of its own — the status card carries it as one tappable line, which
-         * is how Bettbox keeps the dashboard to a single "what am I on" surface.
+         * Order a fresh install opens with: the status card and the routing map under it. Memory
+         * and the shortcut row ship off the page: both are read occasionally at best, and the
+         * shortcut row only duplicates what the tabs already offer.
+         *
+         * The policy-group picker is not a card of its own — the status card carries it as one
+         * tappable line, which is how Bettbox keeps the dashboard to a single "what am I on"
+         * surface.
          */
-        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Memory, Quick)
+        val DEFAULT_ORDER: List<DashboardCard> = listOf(Status, Topology)
     }
 }
 
@@ -43,16 +48,19 @@ internal object DashboardLayoutStore {
     /**
      * Owned here so this feature never fights other settings keys.
      *
-     * Bumped when the shipped default changed to status/group/memory/shortcuts. The v2 key is read
-     * next, so a page someone arranged themselves under the previous build is kept exactly as it
-     * is and only an untouched default (or a fresh install) picks up the new order.
+     * Bumped when the shipped default changed to status/topology. Each older key is read next, so a
+     * page someone arranged themselves under a previous build is kept exactly as it is and only an
+     * untouched default (or a fresh install) picks up the new order.
      */
-    private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout_v3"
+    private const val PREF_DASHBOARD_LAYOUT = "pref_dashboard_layout_v4"
 
     /** The previous key; read once so this bump never rewrites a personalised page. */
+    private const val PREF_DASHBOARD_LAYOUT_V3 = "pref_dashboard_layout_v3"
+
+    /** The key before that, still read for installs that skipped a release. */
     private const val PREF_DASHBOARD_LAYOUT_V2 = "pref_dashboard_layout_v2"
 
-    /** The order v2 shipped. An install still on it has not arranged anything, so it may upgrade. */
+    /** The order v3 (and v2) shipped. An install still on it has not arranged anything. */
     private val LEGACY_DEFAULT_ORDER =
         listOf(DashboardCard.Status, DashboardCard.Memory, DashboardCard.Quick)
 
@@ -61,11 +69,12 @@ internal object DashboardLayoutStore {
         if (!current.isNullOrBlank()) {
             return withRequired(decode(current)).also { save(it) }
         }
-        val previous = MmkvManager.decodeSettingsString(PREF_DASHBOARD_LAYOUT_V2)
-        if (!previous.isNullOrBlank()) {
+        // Saving happens on every load, so the previous keys always exist — comparing one with the
+        // default it shipped is what separates "never touched it" from "arranged my own page".
+        for (key in listOf(PREF_DASHBOARD_LAYOUT_V3, PREF_DASHBOARD_LAYOUT_V2)) {
+            val previous = MmkvManager.decodeSettingsString(key)
+            if (previous.isNullOrBlank()) continue
             val decoded = withRequired(decode(previous))
-            // Saving happens on every load, so the v2 key always exists — comparing it with the v2
-            // default is what separates "never touched it" from "arranged my own page".
             val upgraded = if (decoded == LEGACY_DEFAULT_ORDER) DashboardCard.DEFAULT_ORDER else decoded
             return withRequired(upgraded).also { save(it) }
         }

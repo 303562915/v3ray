@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,10 +69,12 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
@@ -98,6 +101,8 @@ internal data class DashboardViewState(
     val direct: SpeedtestManager.RemoteEndpointInfo? = null,
     val tick: DashboardTick,
     val groups: List<DashboardGroupEntry> = emptyList(),
+    /** Stored app policies, read once whenever the page comes back to the front. */
+    val topology: List<AppPolicyRouteNode> = emptyList(),
 )
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
@@ -111,6 +116,8 @@ internal data class DashboardCallbacks(
     /** Opens the policy picker sheet from the status card's choice cell. */
     val onOpenGroupSheet: () -> Unit,
     val onOpenPerApp: () -> Unit,
+    /** Opens the routing-policy page; the topology card is its dashboard entry. */
+    val onOpenAppPolicies: () -> Unit,
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
 )
@@ -606,6 +613,7 @@ internal fun DashboardCardBody(
 ) {
     when (card) {
         DashboardCard.Status -> StatusCard(view, callbacks)
+        DashboardCard.Topology -> TopologyCard(view, callbacks)
         DashboardCard.Speed -> SpeedCard(view)
         DashboardCard.Memory -> MemoryCard(view)
         DashboardCard.Intranet -> IntranetCard(view)
@@ -1191,6 +1199,191 @@ private fun QuickCard(callbacks: DashboardCallbacks) {
                 }
             }
         }
+    }
+}
+
+/** A node of the dashboard's routing sketch; the policy page draws the full map. */
+private val TOPOLOGY_NODE_HEIGHT = 44.dp
+private val TOPOLOGY_NODE_GAP = 8.dp
+private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
+
+/** The dashboard only sketches the first few policies; tapping through shows every one. */
+private const val MAX_HOME_TOPOLOGY_NODES = 4
+
+/**
+ * The routing map as a dashboard card: policies on the left, the outbound each one resolves to on
+ * the right. Reading the map is what most people open the home page for, so the whole card is one
+ * tap into the page that edits it.
+ *
+ * No app icons and no exit probe are read here: the sketch must stay cheap, and the page behind it
+ * resolves both on demand.
+ */
+@Composable
+private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    val nodes = view.topology
+    DashboardCardShell(
+        onClick = if (callbacks.interactive) callbacks.onOpenAppPolicies else null
+    ) {
+        CardHeader(
+            iconRes = R.drawable.ic_share_24dp,
+            title = stringResource(R.string.dashboard_topology_title),
+            titleStyle = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold
+            )
+        )
+        Spacer(Modifier.height(10.dp))
+        if (nodes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.dashboard_topology_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            TopologyGraph(nodes.take(MAX_HOME_TOPOLOGY_NODES))
+        }
+    }
+}
+
+@Composable
+private fun TopologyGraph(nodes: List<AppPolicyRouteNode>) {
+    val scheme = MaterialTheme.colorScheme
+    val tags = remember(nodes) { nodes.map { it.tag }.distinct() }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+    ) {
+        val connector = 26.dp
+        val rightWidth = (maxWidth * 0.32f).coerceIn(70.dp, 112.dp)
+        val leftWidth = (maxWidth - rightWidth - connector).coerceAtLeast(96.dp)
+        val row = TOPOLOGY_NODE_HEIGHT + TOPOLOGY_NODE_GAP
+        val leftHeight = row * nodes.size.toFloat() - TOPOLOGY_NODE_GAP
+        val rightHeight = row * tags.size.toFloat() - TOPOLOGY_NODE_GAP
+        val graphHeight = maxOf(leftHeight, rightHeight)
+        val rightTop = (graphHeight - rightHeight) / 2f
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(graphHeight)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val startX = leftWidth.toPx()
+                val endX = size.width - rightWidth.toPx()
+                val control = connector.toPx() * 0.5f
+                // One path reused per edge keeps the draw pass allocation-free.
+                val path = Path()
+                nodes.forEachIndexed { index, node ->
+                    val targetIndex = tags.indexOf(node.tag)
+                    if (targetIndex < 0) return@forEachIndexed
+                    val startY = (row * index.toFloat() + TOPOLOGY_NODE_HEIGHT / 2f).toPx()
+                    val endY = (rightTop + row * targetIndex.toFloat() +
+                        TOPOLOGY_NODE_HEIGHT / 2f).toPx()
+                    path.reset()
+                    path.moveTo(startX, startY)
+                    path.cubicTo(startX + control, startY, endX - control, endY, endX, endY)
+                    drawPath(
+                        path = path,
+                        color = topologyColor(node.tag, scheme)
+                            .copy(alpha = if (node.enabled) 0.65f else 0.25f),
+                        style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+            }
+            nodes.forEachIndexed { index, node ->
+                TopologyPolicyBox(
+                    node = node,
+                    modifier = Modifier
+                        .offset(y = row * index.toFloat())
+                        .width(leftWidth)
+                        .height(TOPOLOGY_NODE_HEIGHT)
+                )
+            }
+            tags.forEachIndexed { index, tag ->
+                TopologyTargetBox(
+                    tag = tag,
+                    color = topologyColor(tag, scheme),
+                    modifier = Modifier
+                        .offset(x = maxWidth - rightWidth, y = rightTop + row * index.toFloat())
+                        .width(rightWidth)
+                        .height(TOPOLOGY_NODE_HEIGHT)
+                )
+            }
+        }
+    }
+}
+
+/** One outbound keeps the colour it has on the policy page, so the two maps read the same. */
+private fun topologyColor(tag: String, scheme: ColorScheme): Color = when (tag) {
+    AppConfig.TAG_PROXY -> scheme.primary
+    AppConfig.TAG_DIRECT -> scheme.tertiary
+    AppConfig.TAG_BLOCKED -> scheme.error
+    else -> listOf(scheme.secondary, scheme.primary, scheme.tertiary, scheme.error)[
+        Math.floorMod(tag.hashCode(), 4)
+    ]
+}
+
+@Composable
+private fun TopologyPolicyBox(node: AppPolicyRouteNode, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(TOPOLOGY_NODE_SHAPE)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = if (node.untitled) {
+                stringResource(R.string.app_policy_route_map_untitled)
+            } else {
+                node.title
+            },
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (node.enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            }
+        )
+        Text(
+            text = if (node.appCount > 0) {
+                stringResource(R.string.dashboard_topology_apps, node.appCount)
+            } else {
+                stringResource(R.string.app_policy_all_apps)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun TopologyTargetBox(tag: String, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(TOPOLOGY_NODE_SHAPE)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = tag,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

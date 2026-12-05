@@ -258,6 +258,9 @@
     <string name="dashboard_timeout">Timeout</string>
     <string name="dashboard_status_running">Running</string>
     <string name="dashboard_status_stopped">Not connected</string>
+    <string name="dashboard_topology_title">Routing map</string>
+    <string name="dashboard_topology_apps">%1$d apps</string>
+    <string name="dashboard_topology_empty">No routing policies yet - tap to add one</string>
     <string name="title_release_ui_on_connect">Release the UI after connecting</string>
     <string name="release_ui_off">Keep the window</string>
     <string name="release_ui_finish">Finish the task</string>

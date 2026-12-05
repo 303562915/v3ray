@@ -258,6 +258,9 @@
     <string name="dashboard_timeout">逾時</string>
     <string name="dashboard_status_running">執行中</string>
     <string name="dashboard_status_stopped">未連線</string>
+    <string name="dashboard_topology_title">路由拓撲</string>
+    <string name="dashboard_topology_apps">%1$d 個應用</string>
+    <string name="dashboard_topology_empty">還沒有路由策略，點這裡去設定</string>
     <string name="title_release_ui_on_connect">連線後釋放介面</string>
     <string name="release_ui_off">保留介面</string>
     <string name="release_ui_finish">關閉任務</string>

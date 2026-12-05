@@ -258,6 +258,9 @@
     <string name="dashboard_timeout">Vaxt bitdi</string>
     <string name="dashboard_status_running">İşləyir</string>
     <string name="dashboard_status_stopped">Qoşulmayıb</string>
+    <string name="dashboard_topology_title">Marşrut xəritəsi</string>
+    <string name="dashboard_topology_apps">%1$d tətbiq</string>
+    <string name="dashboard_topology_empty">Hələ marşrut siyasəti yoxdur - əlavə etmək üçün toxunun</string>
     <string name="title_release_ui_on_connect">Qoşulduqdan sonra interfeysi azad et</string>
     <string name="release_ui_off">İnterfeysi saxla</string>
     <string name="release_ui_finish">Tapşırığı bağla</string>

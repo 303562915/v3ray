@@ -258,6 +258,9 @@
     <string name="dashboard_timeout">Таймаут</string>
     <string name="dashboard_status_running">Работает</string>
     <string name="dashboard_status_stopped">Не подключено</string>
+    <string name="dashboard_topology_title">Карта маршрутов</string>
+    <string name="dashboard_topology_apps">Приложений: %1$d</string>
+    <string name="dashboard_topology_empty">Политик маршрутизации нет - нажмите, чтобы добавить</string>
     <string name="title_release_ui_on_connect">Освобождать интерфейс после подключения</string>
     <string name="release_ui_off">Оставить интерфейс</string>
     <string name="release_ui_finish">Закрыть задачу</string>

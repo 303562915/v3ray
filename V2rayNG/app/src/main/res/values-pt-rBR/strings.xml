@@ -254,6 +254,9 @@
     <string name="dashboard_timeout">Tempo esgotado</string>
     <string name="dashboard_status_running">Em execução</string>
     <string name="dashboard_status_stopped">Desconectado</string>
+    <string name="dashboard_topology_title">Mapa de rotas</string>
+    <string name="dashboard_topology_apps">%1$d apps</string>
+    <string name="dashboard_topology_empty">Nenhuma política de rota ainda - toque para adicionar</string>
     <string name="title_release_ui_on_connect">Liberar a interface após conectar</string>
     <string name="release_ui_off">Manter a interface</string>
     <string name="release_ui_finish">Fechar a tarefa</string>

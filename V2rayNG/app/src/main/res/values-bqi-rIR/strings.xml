@@ -258,6 +258,9 @@
     <string name="dashboard_timeout">تموم زمان</string>
     <string name="dashboard_status_running">در حال اجرا</string>
     <string name="dashboard_status_stopped">وصل نوابیڌه</string>
+    <string name="dashboard_topology_title">نقشه مسیریابی</string>
+    <string name="dashboard_topology_apps">%1$d برنامه</string>
+    <string name="dashboard_topology_empty">هنوز سیاست مسیریابی نیس - واسه اضافه کردن بزن</string>
     <string name="title_release_ui_on_connect">آزاد کردن رابط پس از وصل</string>
     <string name="release_ui_off">نگه‌داشتن رابط</string>
     <string name="release_ui_finish">بستن وظیفه</string>
