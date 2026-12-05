@@ -37,7 +37,7 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.vm.AboutViewModel
 
@@ -69,7 +69,6 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     var showOssDialog by remember { mutableStateOf(false) }
-    val silentInstall = MmkvManager.rememberMmkvBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -99,11 +98,35 @@ fun AboutScreen(
                     onClick = { viewModel.openDownloadPageUrl(context) },
                     divider = true,
                 )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_shizuku_install),
-                    summary = stringResource(R.string.summary_pref_shizuku_install),
-                    checked = silentInstall.value,
-                    onCheckedChange = { silentInstall.value = it }
+                // One choice instead of a switch: the phone may hold root, Shizuku or neither,
+                // and the user is the one who knows which channel it should use.
+                var installRoute by remember {
+                    mutableStateOf(
+                        MmkvManager.decodeSettingsString(
+                            AppConfig.PREF_SILENT_INSTALL_ROUTE,
+                            AppConfig.INSTALL_ROUTE_AUTO
+                        ) ?: AppConfig.INSTALL_ROUTE_AUTO
+                    )
+                }
+                SettingsListItem(
+                    title = stringResource(R.string.title_silent_install_route),
+                    entries = listOf(
+                        stringResource(R.string.install_route_off),
+                        stringResource(R.string.install_route_auto),
+                        stringResource(R.string.install_route_shizuku),
+                        stringResource(R.string.install_route_root)
+                    ),
+                    values = listOf(
+                        AppConfig.INSTALL_ROUTE_OFF,
+                        AppConfig.INSTALL_ROUTE_AUTO,
+                        AppConfig.INSTALL_ROUTE_SHIZUKU,
+                        AppConfig.INSTALL_ROUTE_ROOT
+                    ),
+                    selectedValue = installRoute,
+                    onSelected = { route ->
+                        installRoute = route
+                        MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, route)
+                    }
                 )
             }
 

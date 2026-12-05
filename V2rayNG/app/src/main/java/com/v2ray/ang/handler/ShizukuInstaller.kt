@@ -284,6 +284,15 @@ object ShizukuInstaller {
         val expectedBytes = file.length()
         val attempts = linkedMapOf<String, String>()
 
+        // `auto` walks both privileged routes; an explicit choice limits the walk to that one, so
+        // a phone with both root and Shizuku installed does not get an su prompt the user did not ask for.
+        val route = MmkvManager.decodeSettingsString(
+            AppConfig.PREF_SILENT_INSTALL_ROUTE,
+            AppConfig.INSTALL_ROUTE_AUTO
+        ) ?: AppConfig.INSTALL_ROUTE_AUTO
+        val allowShizuku = route != AppConfig.INSTALL_ROUTE_ROOT
+        val allowRoot = route != AppConfig.INSTALL_ROUTE_SHIZUKU
+
         suspend fun attempt(channel: String, block: suspend () -> String?): Boolean {
             val failure = try {
                 block()
@@ -302,7 +311,9 @@ object ShizukuInstaller {
 
         // Shizuku 不在运行、或本应用没被授权：三条静默通道一条都不试。硬试只会每条都回同一句
         // `requires permission`，白等三次超时；运行时不在了就该交给 root / 系统安装器。
-        if (!isAvailable() || !hasPermission()) {
+        if (!allowShizuku) {
+            attempts["Shizuku"] = "设置里选的是 root 通道，跳过"
+        } else if (!isAvailable() || !hasPermission()) {
             attempts["Shizuku"] = if (!isAvailable()) "没在运行：改用下面的通道" else "没被授权：改用下面的通道"
             LogUtil.w(AppConfig.TAG, "Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -359,9 +370,13 @@ object ShizukuInstaller {
         //「这台手机没有 su」不算一条失败尝试，只算这条路没得走：把它塞进 attempts 会让报告多一行
         // 与本次失败无关的内容。
         val rootSkipped: String
-        if (!rootMayBeAvailable(context)) {
+        if (!allowRoot) {
+            rootSkipped = "root：设置里选的是 Shizuku 通道，跳过"
+        } else if (!rootMayBeAvailable(context)) {
             rootSkipped = "root：这台手机没有 su"
-        } else if (!attempts.values.any { looksLikeAccessProblem(it) }) {
+        } else if (route != AppConfig.INSTALL_ROUTE_ROOT &&
+            !attempts.values.any { looksLikeAccessProblem(it) }
+        ) {
             rootSkipped = "root：没试：上面的失败不是权限或路径问题"
         } else if (attempt("root") { installAsRoot(file, onStage) }) {
             return@withContext succeeded(attempts, "root", file)

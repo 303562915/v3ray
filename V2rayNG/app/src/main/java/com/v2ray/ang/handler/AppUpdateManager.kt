@@ -210,9 +210,14 @@ object AppUpdateManager {
     ): InstallResult {
         if (!apkFile.exists() || apkFile.length() <= 0L) return InstallResult(InstallOutcome.FAILED, "安装包不见了")
 
-        val useShizuku = MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_SHIZUKU_INSTALL, true)
+        // The chosen channel decides whether the silent path runs at all; `auto` keeps the old
+        // behaviour of trying Shizuku first and falling back to root.
+        val installRoute = MmkvManager.decodeSettingsString(
+            AppConfig.PREF_SILENT_INSTALL_ROUTE,
+            AppConfig.INSTALL_ROUTE_AUTO
+        ) ?: AppConfig.INSTALL_ROUTE_AUTO
         var silentReport = ""
-        if (useShizuku) {
+        if (installRoute != AppConfig.INSTALL_ROUTE_OFF) {
             // Authorization is asked for here, but the attempt goes ahead either way: inside
             // `install` an unavailable or unauthorized Shizuku only skips its own channels, so the
             // root route still gets its turn instead of the whole silent path being abandoned.

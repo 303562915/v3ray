@@ -692,6 +692,11 @@
     <string name="title_pref_glass_bottom_bar">Glass bottom bar</string>
     <string name="summary_pref_glass_bottom_bar">Blur the content behind the bottom bar for a frosted-glass look</string>
     <string name="title_pref_shizuku_install">Install updates silently with Shizuku</string>
+    <string name="title_silent_install_route">Silent install channel</string>
+    <string name="install_route_off">Off</string>
+    <string name="install_route_auto">Automatic</string>
+    <string name="install_route_shizuku">Shizuku</string>
+    <string name="install_route_root">Root</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>

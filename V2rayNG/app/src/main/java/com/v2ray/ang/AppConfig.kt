@@ -114,6 +114,13 @@ object AppConfig {
     /** The multiplier stored by [PREF_TEXT_SCALE_ENABLED]; 1.0 is the system size. */
     const val PREF_TEXT_SCALE_VALUE = "pref_text_scale_value"
     const val PREF_USE_SHIZUKU_INSTALL = "pref_use_shizuku_install"
+
+    /** Which channel may install updates silently: off, auto, shizuku, root. */
+    const val PREF_SILENT_INSTALL_ROUTE = "pref_silent_install_route"
+    const val INSTALL_ROUTE_OFF = "off"
+    const val INSTALL_ROUTE_AUTO = "auto"
+    const val INSTALL_ROUTE_SHIZUKU = "shizuku"
+    const val INSTALL_ROUTE_ROOT = "root"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"
     const val PREF_PREFER_IPV6 = "pref_prefer_ipv6"
     const val PREF_PROXY_SHARING = "pref_proxy_sharing_enabled"
@@ -153,6 +160,9 @@ object AppConfig {
     /** When the system kills the core process, let Android bring the service back. */
     const val PREF_KERNEL_AUTO_RESTORE = "pref_kernel_auto_restore"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
+
+    /** Whether the app checks for and installs a newer build on its own once per launch. */
+    const val PREF_AUTO_UPDATE = "pref_auto_update"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"
