@@ -5,11 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,10 +62,12 @@ internal fun GroupServersSheet(
     group: DashboardGroupEntry,
     members: List<DashboardGroupMember>?,
     selectedGuid: String?,
+    refreshing: Boolean,
     onDismiss: () -> Unit,
     onSelectGroup: (DashboardGroupEntry) -> Unit,
     onSelectMember: (String) -> Unit,
     onOpenNodes: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -97,6 +101,23 @@ internal fun GroupServersSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
+                }
+                // Pulls the subscriptions again; the groups (and their members) are rebuilt from
+                // the refreshed profiles, so one tap after a provider update is enough.
+                IconButton(onClick = onRefresh, enabled = !refreshing) {
+                    if (refreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_refresh_24dp),
+                            contentDescription = stringResource(R.string.dashboard_update_subscriptions),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier
@@ -149,7 +170,8 @@ internal fun GroupServersSheet(
                 members == null -> Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .height(MEMBER_AREA_HEIGHT),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(
@@ -159,18 +181,24 @@ internal fun GroupServersSheet(
                     )
                 }
 
-                members.isEmpty() -> Text(
-                    text = stringResource(R.string.dashboard_group_sheet_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-                )
+                members.isEmpty() -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(MEMBER_AREA_HEIGHT),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.dashboard_group_sheet_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(MIN_MEMBER_CARD_WIDTH),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp),
+                        .height(MEMBER_AREA_HEIGHT),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -236,6 +264,9 @@ private fun GroupChip(
 
 /** Narrowest a member card may get; the grid then fits as many columns as the sheet allows. */
 private val MIN_MEMBER_CARD_WIDTH = 158.dp
+
+/** Fixed height of the member area, so the sheet never resizes with how many nodes a group has. */
+private val MEMBER_AREA_HEIGHT = 300.dp
 
 /**
  * Bettbox's proxy card, in Compose: the name takes up to two lines, the delay sits on the second

@@ -80,6 +80,8 @@ internal fun DashboardScreen(
     /** Exit read over the system network while the tunnel is off. */
     directExit: SpeedtestManager.RemoteEndpointInfo?,
     onRefreshDirectExit: () -> Unit,
+    /** True while a subscription update runs, so the sheet's refresh button can show progress. */
+    refreshing: Boolean,
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -252,6 +254,7 @@ internal fun DashboardScreen(
             group = openGroup,
             members = sheetMembers,
             selectedGuid = selectedGuid,
+            refreshing = refreshing,
             onDismiss = {
                 sheetGroup = null
                 sheetMembers = null
@@ -281,6 +284,11 @@ internal fun DashboardScreen(
                 sheetGroup = null
                 sheetMembers = null
                 onOpenNodes()
+            },
+            onRefresh = {
+                // Re-pulls every subscription; the groups and their members are rebuilt from the
+                // refreshed profiles, so this is the "update the policy groups" button.
+                onAction(MainAction.UpdateSubscriptions)
             },
         )
     }

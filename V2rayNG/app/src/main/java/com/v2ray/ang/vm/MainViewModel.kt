@@ -965,6 +965,9 @@ class MainViewModel(
                 memberGuids = members.map { it.first },
             )
         }
+            // A group that currently balances nothing is not a choice: the sheet lists what can be
+            // switched to, so an empty one is dropped instead of shown as a dead row.
+            .filter { it.nodeCount > 0 }
 
         // A region whose group already exists is already listed by its own row, so only the
         // remaining ones become "create on tap" rows.

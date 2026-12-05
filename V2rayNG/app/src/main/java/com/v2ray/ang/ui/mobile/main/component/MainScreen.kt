@@ -343,9 +343,6 @@ fun MainScreen(
                         showSearch = false
                     },
                     onSearchToggle = { show: Boolean -> showSearch = show },
-                    onMenuClick = { selectedTab = MainTab.Settings.ordinal },
-                    menuIconRes = R.drawable.ic_settings_24dp,
-                    menuContentDescription = R.string.title_settings,
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     onMoreMenuAction = { action ->
                         // Importing a configuration moved to the profiles tab; the actions the node
@@ -438,6 +435,7 @@ fun MainScreen(
                                 loadMembers = mainViewModel::groupMembers,
                                 directExit = directExit,
                                 onRefreshDirectExit = mainViewModel::refreshDirectExit,
+                                refreshing = isLoading,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
