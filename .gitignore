@@ -70,3 +70,6 @@ V2rayNG/app/google-services.json
 # Ignore OS-specific files
 Thumbs.db
 .DS_Store
+
+# Ignore local scratch files: temp scripts, CI logs, dumps. Nothing here is shipped.
+_tmp_*
