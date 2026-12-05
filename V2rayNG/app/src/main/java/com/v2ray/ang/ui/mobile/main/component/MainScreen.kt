@@ -447,6 +447,7 @@ fun MainScreen(
                                 displayText = displayText,
                                 selectedGuid = selectedGuid,
                                 dashboardGroups = dashboardGroups,
+                                loadMembers = mainViewModel::groupMembers,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,

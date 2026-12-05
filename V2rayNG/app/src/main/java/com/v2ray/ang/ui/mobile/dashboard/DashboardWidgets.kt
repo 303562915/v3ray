@@ -888,6 +888,16 @@ private fun GroupRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
+
+            // Otherwise the chevron says the row opens the member sheet, like a Bettbox group card.
+            else -> Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = stringResource(R.string.dashboard_groups_title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(18.dp)
+                    .rotate(-90f)
+            )
         }
     }
 }

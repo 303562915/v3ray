@@ -227,6 +227,8 @@
     <string name="dashboard_groups_empty_hint">新增訂閱後，日本、美國等地區會出現在這裡，點一下就能切換</string>
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 個節點</string>
+    <string name="dashboard_group_sheet_auto_hint">組內按測速自動擇優</string>
+    <string name="dashboard_group_sheet_empty">這個策略組還沒有節點</string>
     <string name="dashboard_group_unit">個</string>
     <string name="dashboard_profile_refresh">重新整理設定</string>
     <string name="dashboard_updated_at">更新於 %1$s 前</string>

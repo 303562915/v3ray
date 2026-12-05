@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
+import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
@@ -73,6 +74,8 @@ internal fun DashboardScreen(
     selectedGuid: String?,
     /** Stored policy groups plus the regions that can still become one. */
     dashboardGroups: List<DashboardGroupEntry>,
+    /** Members of one group, resolved on demand for the group sheet. */
+    loadMembers: suspend (String) -> List<DashboardGroupMember>,
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -82,6 +85,10 @@ internal fun DashboardScreen(
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
     var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
+    // The group whose members the sheet lists, plus the members once they have been resolved.
+    // Both live only while the sheet is up, so a large group costs nothing afterwards.
+    var sheetGroup by remember { mutableStateOf<DashboardGroupEntry?>(null) }
+    var sheetMembers by remember { mutableStateOf<List<DashboardGroupMember>?>(null) }
     val tick = rememberDashboardTick(isRunning, traffic)
 
     val profile = remember(selectedGuid) {
@@ -111,14 +118,15 @@ internal fun DashboardScreen(
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
         onOpenNodes = onOpenNodes,
         onPickGroup = { entry ->
-            // A stored group is an outbound of its own: selecting it switches the exit and the
-            // balancer inside keeps choosing the best member on its own. A region row has no
-            // profile yet, so it creates the group first and selects it in the same tap.
+            // A region row has no profile yet, so the tap creates the group and selects it. A stored
+            // group opens its member sheet: the first row keeps the balancer in charge, the member
+            // rows pin one node — the same two choices Bettbox offers inside a proxy group.
             val preset = entry.preset
             if (preset != null) {
                 onAction(MainAction.ApplyCountryPreset(preset, entry.name))
             } else {
-                onAction(MainAction.SelectServer(entry.id))
+                sheetMembers = null
+                sheetGroup = entry
             }
         },
         onOpenPerApp = {
@@ -225,6 +233,32 @@ internal fun DashboardScreen(
                 }
             }
         }
+    }
+
+    val openGroup = sheetGroup
+    if (openGroup != null) {
+        LaunchedEffect(openGroup.id) {
+            sheetMembers = loadMembers(openGroup.id)
+        }
+        GroupServersSheet(
+            group = openGroup,
+            members = sheetMembers,
+            selectedGuid = selectedGuid,
+            onDismiss = {
+                sheetGroup = null
+                sheetMembers = null
+            },
+            onSelectAuto = {
+                onAction(MainAction.SelectServer(openGroup.id))
+                sheetGroup = null
+                sheetMembers = null
+            },
+            onSelectMember = { guid ->
+                onAction(MainAction.SelectServer(guid))
+                sheetGroup = null
+                sheetMembers = null
+            },
+        )
     }
 }
 

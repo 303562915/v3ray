@@ -18,6 +18,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.DashboardGroupEntry
+import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -967,6 +968,33 @@ class MainViewModel(
             }
 
         return groups + pendingRegions
+    }
+
+    /**
+     * The members a policy group would receive, resolved the same way the generated config
+     * resolves them (subscription scope + remarks regex).
+     *
+     * Loaded on demand when the home sheet opens rather than kept in state: the list is only ever
+     * read while that sheet is on screen, so it must not live in memory afterwards.
+     */
+    suspend fun groupMembers(groupGuid: String): List<DashboardGroupMember> = withContext(ioDispatcher) {
+        val group = MmkvManager.decodeServerConfig(groupGuid)
+        if (group == null || group.configType != EConfigType.POLICYGROUP) return@withContext emptyList()
+        val regex = group.policyGroupFilter?.takeIf { it.isNotBlank() }?.let { filter ->
+            runCatching { Regex(filter) }.getOrNull()
+        }
+        val subscriptionId = group.policyGroupSubscriptionId
+        MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            val profile = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
+            if (profile.configType.isComplexType() || profile.server.isNullOrEmpty()) return@mapNotNull null
+            if (!subscriptionId.isNullOrBlank() && profile.subscriptionId != subscriptionId) return@mapNotNull null
+            if (regex != null && !regex.containsMatchIn(profile.remarks)) return@mapNotNull null
+            DashboardGroupMember(
+                guid = guid,
+                name = profile.remarks,
+                delayMillis = decodeAffiliationInfo(guid)?.testDelayMillis ?: 0L,
+            )
+        }
     }
 
     private fun buildCountryPresets(): List<CountryPresetUi> {
