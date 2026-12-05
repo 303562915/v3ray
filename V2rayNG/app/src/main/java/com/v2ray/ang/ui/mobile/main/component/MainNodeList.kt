@@ -149,15 +149,36 @@ internal fun AllGroupsNodeList(
         if (foldedRegions[ui.preset.name] != false) 1 else 1 + nodes.chunked(NODE_GRID_COLUMNS).size
     }
 
+    // The rows of each policy card, resolved once here: the locate effect and the list both read the
+    // same snapshot, so a jump can never land on a card the list draws differently.
+    val policyRows = policyGroups.map { card ->
+        card to filterNodeRows(card.rows, hiddenServerGuids, showHiddenServers)
+    }
+
     // The first visit opens the page with every group folded, the way the reference client shows
     // its proxy list; from then on the stored fold set is the user's own and is left alone.
     LaunchedEffect(visibleGroups) {
         if (visibleGroups.isNotEmpty()) mainViewModel.applyDefaultGroupCollapse()
     }
 
-    LaunchedEffect(locateTarget, groupRows, regionItemCount) {
+    LaunchedEffect(locateTarget, policyRows, groupRows, regionItemCount) {
         val target = locateTarget ?: return@LaunchedEffect
         var index = regionItemCount
+        // Policy cards come first, so a strategy the page just created is found before the node
+        // cards and its GUID is the card key.
+        for ((card, rows) in policyRows) {
+            val collapsed = card.guid in collapsedGroupIds
+            if (card.guid == target.groupId) {
+                if (collapsed) mainViewModel.setGroupCollapsed(card.guid, false)
+                val rowIndex = rows.indexOfFirst { it.guid == target.serverGuid }
+                listState.animateScrollToItem(
+                    if (rowIndex >= 0) index + 1 + rowIndex / NODE_GRID_COLUMNS else index
+                )
+                onLocateHandled()
+                return@LaunchedEffect
+            }
+            index += if (collapsed) 1 else 1 + rows.chunked(NODE_GRID_COLUMNS).size
+        }
         for ((group, rows) in groupRows) {
             val collapsed = group.id in collapsedGroupIds
             if (group.id == target.groupId) {
@@ -217,6 +238,48 @@ internal fun AllGroupsNodeList(
             }
         }
 
+        // Policy groups are strategies of their own: each one is a card of its own, with the same
+        // header and the same grid and the nodes it balances underneath. They sit above the node
+        // cards because a strategy is what the user picks first, and because a group whose bucket
+        // has no subscription card — the default subscription, or a device with no subscription at
+        // all — has to be listed here instead of being invisible.
+        policyRows.forEach { (card, rows) ->
+            val collapsed = card.guid in collapsedGroupIds
+            val selectedInGroup = rows.any { it.guid == selectedGuid }
+            item(key = GROUP_HEADER_ITEM_KEY_PREFIX + card.guid) {
+                NodeGroupHeader(
+                    title = card.remarks,
+                    nodeCount = rows.size,
+                    isTesting = false,
+                    canTest = false,
+                    collapsed = collapsed,
+                    isCurrent = selectedInGroup,
+                    // Tapping the name selects the strategy as the current exit, the same result the
+                    // row menu's select would give on the group's own card.
+                    onSelectGroup = { onSelectServer(card.guid) },
+                    selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    // The bulk test always targets the subscription group the page has selected, so a
+                    // policy card offers no test button and no locate jump of its own.
+                    showLocate = false,
+                    onLocate = {},
+                    onTestToggle = {},
+                    onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) }
+                )
+            }
+            if (!collapsed) {
+                val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
+                items(items = rowPairs, key = { pair -> "${card.guid}:${pair.first().guid}" }) { pair ->
+                    NodeCardRow(
+                        row = pair,
+                        selectedGuid = selectedGuid,
+                        actions = actions,
+                        cardDensity = cardDensity,
+                        onMoreServer = onMoreServer
+                    )
+                }
+            }
+        }
+
         groupRows.forEach { (group, rows) ->
             val collapsed = group.id in collapsedGroupIds
             val isSelectedGroup = group.id == uiState.selectedGroupId
@@ -257,48 +320,6 @@ internal fun AllGroupsNodeList(
                 // taller card so a long remark never leaves a ragged edge.
                 val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
                 items(items = rowPairs, key = { pair -> "${group.id}:${pair.first().guid}" }) { pair ->
-                    NodeCardRow(
-                        row = pair,
-                        selectedGuid = selectedGuid,
-                        actions = actions,
-                        cardDensity = cardDensity,
-                        onMoreServer = onMoreServer
-                    )
-                }
-            }
-        }
-
-        // Policy groups are strategies of their own: each one is a card after the subscription
-        // cards, with the same header and the same grid and the nodes it balances underneath. A
-        // group whose bucket has no subscription card — the default subscription, or a device with
-        // no subscription at all — is therefore still listed here instead of being invisible.
-        policyGroups.forEach { card ->
-            val collapsed = card.guid in collapsedGroupIds
-            val rows = filterNodeRows(card.rows, hiddenServerGuids, showHiddenServers)
-            val selectedInGroup = rows.any { it.guid == selectedGuid }
-            item(key = GROUP_HEADER_ITEM_KEY_PREFIX + card.guid) {
-                NodeGroupHeader(
-                    title = card.remarks,
-                    nodeCount = rows.size,
-                    isTesting = false,
-                    canTest = false,
-                    collapsed = collapsed,
-                    isCurrent = selectedInGroup,
-                    // Tapping the name selects the strategy as the current exit, the same result the
-                    // row menu's select would give on the group's own card.
-                    onSelectGroup = { onSelectServer(card.guid) },
-                    selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
-                    // The bulk test always targets the subscription group the page has selected, so a
-                    // policy card offers no test button and no locate jump of its own.
-                    showLocate = false,
-                    onLocate = {},
-                    onTestToggle = {},
-                    onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) }
-                )
-            }
-            if (!collapsed) {
-                val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
-                items(items = rowPairs, key = { pair -> "${card.guid}:${pair.first().guid}" }) { pair ->
                     NodeCardRow(
                         row = pair,
                         selectedGuid = selectedGuid,

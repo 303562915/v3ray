@@ -872,6 +872,10 @@ class MainViewModel(
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
 
+                // Built before the early return below: a policy group is a card of its own, so the
+                // strategies have to be listed even when no subscription card exists at all.
+                refreshCountryPresets()
+
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
                     return@launch
@@ -879,7 +883,6 @@ class MainViewModel(
 
                 val selectedServers = loadGroup(selectedGroup, forceRefresh)
                 updateGroupUi(selectedGroup, selectedServers)
-                refreshCountryPresets()
 
                 if (!initialPageReady.isCompleted) {
                     initialPageReady.complete(Unit)
@@ -1487,6 +1490,13 @@ class MainViewModel(
      */
     fun revealSavedProfileGroup(guid: String) {
         val profile = MmkvManager.decodeServerConfig(guid) ?: return
+        // A policy group is not a row of a subscription card any more: it is a card of its own, so
+        // the jump targets that card instead of a list that no longer contains the group.
+        if (profile.configType == EConfigType.POLICYGROUP) {
+            refreshCountryPresets()
+            _uiState.update { it.copy(locateTarget = LocateTarget(guid, guid)) }
+            return
+        }
         val groupId = profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
         val target = uiState.value.groups.firstOrNull { it.id == groupId }?.id ?: return
         subscriptionIdChanged(target)
