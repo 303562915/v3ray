@@ -792,7 +792,7 @@
     </string-array>
     <!-- Bottom navigation labels -->
     <string name="menu_nodes">節點</string>
-    <string name="tab_proxies">策略</string>
+    <string name="tab_proxies">策略組</string>
     <string name="tab_profiles">設定檔</string>
     <string name="title_more_entry_points">更多</string>
     <!-- Self-hosted in-app update flow -->
@@ -880,7 +880,7 @@
     <string name="settings_node_filter_rule_invalid">正規表示式無效：%1$s</string>
     <string name="settings_node_filter_delete">刪除</string>
     <string name="settings_node_filter_empty">還沒有規則</string>
-    <string name="nodes_page_settings">策略頁設定</string>
+    <string name="nodes_page_settings">策略組頁設定</string>
     <string name="nodes_view_tab">分組檢視</string>
     <string name="nodes_card_density">卡片密度</string>
     <string name="nodes_density_loose">寬鬆</string>

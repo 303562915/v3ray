@@ -1380,8 +1380,32 @@ class MainViewModel(
         }
     }
 
-    fun reloadAllGroups(groupIds: List<String>) {
-        reloadJob?.cancel()
+    /**
+     * Opens the group tab that now holds [guid] and reloads it.
+     *
+     * A profile is visible only inside its own group tab, and the tab the user was looking at when
+     * the editor opened is not necessarily the one the saved profile belongs to. Without this the
+     * save appears to do nothing: the list on screen simply does not contain the new row.
+     */
+    fun revealSavedProfileGroup(guid: String) {
+        val profile = MmkvManager.decodeServerConfig(guid) ?: return
+        val groupId = profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+        val target = uiState.value.groups.firstOrNull { it.id == groupId }?.id ?: return
+        subscriptionIdChanged(target)
+        // The cache may predate the save, so the switch alone would show the old list.
+        selectedGroupLoadJob?.cancel()
+        selectedGroupLoadJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                updateGroupUi(target, loadGroup(target, forceRefresh = true))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to reveal the saved profile group: $target", error)
+            }
+        }
+    }
+
+    fun reloadAllGroups(groupIds: List<String>) {        reloadJob?.cancel()
         reloadJob = viewModelScope.launch(preloadDispatcher) {
             val selected = uiState.value.selectedGroupId
             val order = buildList {

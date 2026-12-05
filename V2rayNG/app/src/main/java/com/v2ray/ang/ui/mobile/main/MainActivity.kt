@@ -73,6 +73,12 @@ open class MainActivity : HelperBaseComponentActivity() {
             val selectedProfileSaved = action == ProfileEditorResult.ACTION_SAVED &&
                     data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
             mainViewModel.onAction(MainAction.RefreshGroups)
+            // Saving a profile can put it in another group tab (a new policy group inherits the tab
+            // it was created from), so jump to that tab instead of leaving the user on a list that
+            // does not contain what they just saved.
+            if (action == ProfileEditorResult.ACTION_SAVED) {
+                data.getStringExtra(ProfileEditorResult.EXTRA_GUID)?.let(mainViewModel::revealSavedProfileGroup)
+            }
             if (restartService || selectedProfileSaved) LauncherManager.restartService(this)
         }
 
@@ -216,7 +222,12 @@ open class MainActivity : HelperBaseComponentActivity() {
                 putExtra("createConfigType", createConfigType)
             }
         }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            // A profile belongs to one group tab, so it is only visible in that tab. When no tab is
+            // selected (the "all" view) the first real subscription is used, so a newly created
+            // profile always has a home the user can be switched to.
+            val targetGroupId = mainViewModel.uiState.value.selectedGroupId
+                .ifBlank { mainViewModel.uiState.value.groups.firstOrNull()?.id.orEmpty() }
+            putExtra("subscriptionId", targetGroupId)
         }
         profileEditorLauncher.launch(intent)
     }
