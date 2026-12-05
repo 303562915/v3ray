@@ -17,6 +17,8 @@ data class DashboardGroupEntry(
     val name: String,
     val nodeCount: Int,
     val preset: CountryPreset? = null,
+    /** Members' GUIDs, so a caller can tell whether the current exit belongs to this group. */
+    val memberGuids: List<String> = emptyList(),
 ) {
     companion object {
         /** Prefix of the transient id an uncreated region row carries; never a profile GUID. */

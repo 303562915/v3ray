@@ -952,14 +952,17 @@ class MainViewModel(
                 runCatching { Regex(filter) }.getOrNull()
             }
             val subscriptionId = group.policyGroupSubscriptionId
-            val members = nodes.count { (_, node) ->
+            val members = nodes.filter { (_, node) ->
                 (subscriptionId.isNullOrBlank() || node.subscriptionId == subscriptionId) &&
                     (regex == null || regex.containsMatchIn(node.remarks))
             }
             DashboardGroupEntry(
                 id = guid,
                 name = group.remarks,
-                nodeCount = members,
+                nodeCount = members.size,
+                // Kept so the sheet can open on the group that holds the current exit, even when
+                // that exit is one pinned member rather than the group itself.
+                memberGuids = members.map { it.first },
             )
         }
 

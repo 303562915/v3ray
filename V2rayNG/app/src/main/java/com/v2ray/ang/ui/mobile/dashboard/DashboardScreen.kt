@@ -126,9 +126,10 @@ internal fun DashboardScreen(
         onUpdateSubscriptions = { onAction(MainAction.UpdateSubscriptions) },
         onOpenNodes = onOpenNodes,
         onOpenGroupSheet = {
-            // Opens on the group the exit belongs to when there is one, otherwise the first group,
-            // so the sheet never lands on an arbitrary list position.
+            // Opens on the group the exit belongs to — the group itself, or the group holding a
+            // pinned member — otherwise the first group, so the sheet never lands arbitrarily.
             val current = dashboardGroups.firstOrNull { it.id == selectedGuid }
+                ?: dashboardGroups.firstOrNull { selectedGuid != null && selectedGuid in it.memberGuids }
                 ?: dashboardGroups.firstOrNull { it.preset == null }
             if (current != null) {
                 sheetMembers = null

@@ -1,10 +1,12 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,8 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -163,13 +166,17 @@ internal fun GroupServersSheet(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                 )
 
-                else -> LazyColumn(
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(MIN_MEMBER_CARD_WIDTH),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(items = members, key = { it.guid }) { member ->
-                        MemberRow(
+                        MemberCard(
                             name = member.name,
                             delayMillis = member.delayMillis,
                             selected = member.guid == selectedGuid,
@@ -227,50 +234,65 @@ private fun GroupChip(
     }
 }
 
+/** Narrowest a member card may get; the grid then fits as many columns as the sheet allows. */
+private val MIN_MEMBER_CARD_WIDTH = 158.dp
+
+/**
+ * Bettbox's proxy card, in Compose: the name takes up to two lines, the delay sits on the second
+ * row, and the chosen card is filled with a tinted accent plus a hairline instead of a bare tick.
+ */
 @Composable
-private fun MemberRow(
+private fun MemberCard(
     name: String,
     delayMillis: Long,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 74.dp)
+            .clip(shape)
+            .background(
+                if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHigh
+            )
+            .then(
+                if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = 0.5f), shape)
+                else Modifier
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) colors.primary else colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = delayLabel(delayMillis),
-            style = MaterialTheme.typography.labelMedium,
-            color = when {
-                delayMillis < 0L -> colorPingRed
-                delayMillis in 1L until 600L -> colorPing
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1
-        )
-        if (selected) {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                painter = painterResource(R.drawable.ic_action_done),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = delayLabel(delayMillis),
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    delayMillis < 0L -> colorPingRed
+                    delayMillis in 1L until 600L -> colorPing
+                    else -> colors.onSurfaceVariant
+                },
+                maxLines = 1
             )
+            if (selected) {
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    painter = painterResource(R.drawable.ic_action_done),
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
