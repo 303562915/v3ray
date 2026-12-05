@@ -1,22 +1,14 @@
 package com.v2ray.ang.ui.mobile
 
 import android.content.Intent
-import android.os.Bundle
-import android.webkit.WebView
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,21 +19,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.ContributionCreditsParser
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.ContributionBoard
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.SponsorCodeDialog
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
+import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.AboutViewModel
 import com.v2ray.ang.vm.CheckUpdateViewModel
 
@@ -49,10 +43,6 @@ class AboutActivity : BaseComponentActivity() {
 
     private val viewModel: AboutViewModel by viewModels()
     private val updateViewModel: CheckUpdateViewModel by viewModels()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
 
     @Composable
     override fun ScreenContent() {
@@ -75,7 +65,12 @@ fun AboutScreen(
     onTranslatorsClick: () -> Unit
 ) {
     val context = LocalContext.current
-    var showOssDialog by remember { mutableStateOf(false) }
+    var showSponsorCode by remember { mutableStateOf(false) }
+    var boardExpanded by remember { mutableStateOf(false) }
+    // 榜是静态数据（`assets/contributors.json`），进来读一次就够；收起再展开不重读。
+    val credits = remember {
+        ContributionCreditsParser.parse(Utils.readTextFromAssets(context, "contributors.json"))
+    }
 
     val availableVersion by updateViewModel.availableVersion.collectAsStateWithLifecycle()
     val checkPreRelease by updateViewModel.checkPreRelease.collectAsStateWithLifecycle()
@@ -193,41 +188,25 @@ fun AboutScreen(
                 )
             }
 
+            // 应用信息只回答"这个包是谁做的"：翻译的人（另有名单页）、贡献榜、赞助方式。
+            // 源码、开源许可、反馈、群、隐私那几行都去掉了——它们是"去哪里找上游"，不是这个包的作者。
             SettingsGroupCard(title = stringResource(R.string.settings_group_app_info)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_source_code_24dp),
-                    title = stringResource(R.string.title_source_code),
-                    onClick = { viewModel.openSourceCodeUrl(context) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.license_24px),
-                    title = stringResource(R.string.title_oss_license),
-                    onClick = { showOssDialog = true },
-                    divider = true,
-                )
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_translate_24dp),
                     title = stringResource(R.string.title_translators),
                     onClick = onTranslatorsClick,
                     divider = true,
                 )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_feedback_24dp),
-                    title = stringResource(R.string.title_pref_feedback),
-                    onClick = { viewModel.openIssuesUrl(context) },
-                    divider = true,
+                ContributionBoard(
+                    credits = credits,
+                    expanded = boardExpanded,
+                    onToggle = { boardExpanded = !boardExpanded }
                 )
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_telegram_24dp),
-                    title = stringResource(R.string.title_tg_channel),
-                    onClick = { viewModel.openTelegramChannelUrl(context) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_privacy_24dp),
-                    title = stringResource(R.string.title_privacy_policy),
-                    onClick = { viewModel.openPrivacyPolicyUrl(context) }
+                    icon = painterResource(R.drawable.ic_promotion_24dp),
+                    title = stringResource(R.string.title_sponsor_code),
+                    subtitle = stringResource(R.string.summary_sponsor_code),
+                    onClick = { showSponsorCode = true }
                 )
             }
 
@@ -238,29 +217,7 @@ fun AboutScreen(
 
     UpdateDialog(viewModel = updateViewModel)
 
-    if (showOssDialog) {
-        AlertDialog(
-            onDismissRequest = { showOssDialog = false },
-            title = { Text(stringResource(R.string.title_oss_license)) },
-            text = {
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            loadUrl("file:///android_asset/open_source_licenses.html")
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 300.dp)
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showOssDialog = false }) {
-                    Text(stringResource(R.string.action_ok))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.padding(bottom = 60.dp)
-        )
+    if (showSponsorCode) {
+        SponsorCodeDialog(onDismiss = { showSponsorCode = false })
     }
 }
