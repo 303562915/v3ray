@@ -10,6 +10,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
+import com.v2ray.ang.dto.entities.PolicyGroupCriteria
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
@@ -148,19 +149,25 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
                 delayMillis = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis,
             )
         }
-        // Same member resolution the generated config uses: subscription scope plus remarks regex.
+        // Same member resolution the generated config uses: subscription scope, remarks regex and
+        // the probe conditions. A member the group would not accept must not be shown as its exit.
         val regex = profile.policyGroupFilter?.takeIf { it.isNotBlank() }?.let { filter ->
             runCatching { Regex(filter) }.getOrNull()
         }
+        val criteria = PolicyGroupCriteria.fromJson(profile.policyGroupCriteria)
         val subscriptionId = profile.policyGroupSubscriptionId
         val members = profiles.mapNotNull { (memberGuid, member) ->
             if (member.configType.isComplexType() || member.server.isNullOrEmpty()) return@mapNotNull null
             if (!subscriptionId.isNullOrBlank() && member.subscriptionId != subscriptionId) {
                 return@mapNotNull null
             }
+            val delayMillis = MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L
+            if (criteria != null && !criteria.matches(member.remarks, MmkvManager.decodeServerProbe(memberGuid), delayMillis)) {
+                return@mapNotNull null
+            }
             val name = member.remarks
             if (regex != null && !regex.containsMatchIn(name)) return@mapNotNull null
-            name to (MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L)
+            name to delayMillis
         }
         val best = members.filter { it.second > 0L }.minByOrNull { it.second }
             ?: return RouteTargetStatus()

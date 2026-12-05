@@ -33,6 +33,7 @@ class MainImportMenuTest {
                 MainMoreMenuAction.ExportAll,
                 MainMoreMenuAction.SortByTestResults,
                 MainMoreMenuAction.TestAllRealPing,
+                MainMoreMenuAction.ProbeAllNodes,
                 MainMoreMenuAction.NodePageSettings,
             ),
             MainMoreMenuAction.entries.filter { it !in nodeMenuHiddenActions },

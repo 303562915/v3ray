@@ -77,6 +77,8 @@ data class ProfileItem(
     var policyGroupType: String? = null,
     var policyGroupSubscriptionId: String? = null,
     var policyGroupFilter: String? = null,
+    /** Serialized [PolicyGroupCriteria]; null for groups that only filter on remarks. */
+    var policyGroupCriteria: String? = null,
     var policyGroupTestOutbounds: Boolean? = null,
     var policyGroupFallbackTag: String? = null,
     @Deprecated("Use proxyChainProfileList")

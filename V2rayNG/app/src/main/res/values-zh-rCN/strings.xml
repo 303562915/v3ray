@@ -555,6 +555,16 @@
     <string name="title_policy_group_subscription_filter">备注正则筛选</string>
     <string name="title_policy_group_test_outbounds">测试出站 (outbounds)</string>
     <string name="title_policy_group_fallback">备用出站 (outbound，可选)</string>
+    <string name="title_policy_group_criteria">体检筛选条件</string>
+    <string name="summary_policy_group_criteria">只在已体检的节点里按线路类型、下行速度、地区和延迟筛选；未体检的节点不参与这些条件。</string>
+    <string name="title_policy_group_line_types">线路类型</string>
+    <string name="title_policy_group_min_mbps">最低下行速度</string>
+    <string name="title_policy_group_max_delay">延迟上限</string>
+    <string name="title_policy_group_countries">地区</string>
+    <string name="policy_group_template_streaming">流媒体</string>
+    <string name="policy_group_template_residential">家宽专用</string>
+    <string name="policy_group_template_gaming">游戏低延迟</string>
+    <string name="title_probe_all_nodes">一次体检全部节点</string>
 
     <string name="server_proxy_chain_members">代理链成员</string>
     <string name="server_proxy_chain_pick_members">点此选择成员</string>
@@ -631,6 +641,41 @@
         <item>最低负载 (leastLoad)</item>
         <item>随机选择 (random)</item>
         <item>轮询 (roundRobin)</item>
+    </string-array>
+
+    <string-array name="line_type_entries">
+        <item>家宽</item>
+        <item>机房 IDC</item>
+        <item>移动网络</item>
+        <item>代理/VPN</item>
+    </string-array>
+    <string-array name="policy_group_mbps_entries">
+        <item>不限</item>
+        <item>≥ 5 Mbps</item>
+        <item>≥ 10 Mbps</item>
+        <item>≥ 20 Mbps</item>
+        <item>≥ 50 Mbps</item>
+        <item>≥ 100 Mbps</item>
+    </string-array>
+    <string-array name="policy_group_mbps_values">
+        <item>0</item>
+        <item>5</item>
+        <item>10</item>
+        <item>20</item>
+        <item>50</item>
+        <item>100</item>
+    </string-array>
+    <string-array name="policy_group_delay_entries">
+        <item>不限</item>
+        <item>≤ 100 ms</item>
+        <item>≤ 200 ms</item>
+        <item>≤ 300 ms</item>
+    </string-array>
+    <string-array name="policy_group_delay_values">
+        <item>0</item>
+        <item>100</item>
+        <item>200</item>
+        <item>300</item>
     </string-array>
 
     <string name="backup_location_local">本地</string>

@@ -29,7 +29,7 @@ class CoreTestService : Service() {
     }
 
     // manage active batch workers so each batch is independent and cancellable
-    private val activeWorkers = ConcurrentHashMap<RealPingWorkerService, String>()
+    private val activeWorkers = ConcurrentHashMap<ServerTestWorker, String>()
     private val cancelAction by lazy {
         val intent = Intent(this, CoreTestService::class.java).putExtra(
             "content",
@@ -118,17 +118,26 @@ class CoreTestService : Service() {
         }
 
         if (guidsList.isNotEmpty()) {
-            lateinit var worker: RealPingWorkerService
-            worker = RealPingWorkerService(
-                context = this,
-                guids = guidsList,
-                onlyTcp = message.onlyTcp,
-                onEvent = { event ->
-                    if (activeWorkers.containsKey(worker)) {
-                        handleWorkerEvent(event, message, requestId) { activeWorkers.remove(worker) }
-                    }
+            lateinit var worker: ServerTestWorker
+            val onEvent: (RealPingEvent) -> Unit = { event ->
+                if (activeWorkers.containsKey(worker)) {
+                    handleWorkerEvent(event, message, requestId) { activeWorkers.remove(worker) }
                 }
-            )
+            }
+            worker = if (message.probe) {
+                NodeProbeWorkerService(
+                    context = this,
+                    guids = guidsList,
+                    onEvent = onEvent,
+                )
+            } else {
+                RealPingWorkerService(
+                    context = this,
+                    guids = guidsList,
+                    onlyTcp = message.onlyTcp,
+                    onEvent = onEvent,
+                )
+            }
             activeWorkers[worker] = requestId
             worker.start()
         } else {

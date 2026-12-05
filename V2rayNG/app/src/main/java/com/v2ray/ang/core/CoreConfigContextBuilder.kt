@@ -3,6 +3,7 @@ package com.v2ray.ang.core
 import android.content.Context
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.CoreConfigContext
+import com.v2ray.ang.dto.entities.PolicyGroupCriteria
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
@@ -151,6 +152,8 @@ object CoreConfigContextBuilder {
     private fun resolvePolicyGroupEntries(entry: ProfileEntry): List<ProfileEntry> {
         try {
             val serverList = MmkvManager.decodeAllServerList()
+            // Parsed once for the whole group: the criteria is the same for every candidate.
+            val criteria = PolicyGroupCriteria.fromJson(entry.profile.policyGroupCriteria)
             return serverList
                 .asSequence()
                 .mapNotNull { id -> MmkvManager.decodeServerConfig(id)?.let { ProfileEntry(id, it) } }
@@ -174,6 +177,9 @@ object CoreConfigContextBuilder {
                         }
                     }
                 }
+                // Probe conditions are separate from the remarks regex and AND with it: a node that
+                // was never probed simply does not satisfy a line-type or speed condition.
+                .filter { criteria == null || criteria.matches(it.profile.remarks, MmkvManager.decodeServerProbe(it.guid), MmkvManager.decodeServerAffiliationInfo(it.guid)?.testDelayMillis ?: 0L) }
                 .filter { it.profile.server.isNotNullEmpty() }
                 .filter { Utils.isPureIpAddress(it.profile.server!!) || Utils.isValidUrl(it.profile.server!!) }
                 .filter { !it.profile.configType.isComplexType() }

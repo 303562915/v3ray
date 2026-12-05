@@ -1,0 +1,126 @@
+package com.v2ray.ang.handler
+
+import android.content.Context
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.CoreConfigManager
+import com.v2ray.ang.core.CoreNativeManager
+import com.v2ray.ang.dto.entities.NodeProbe
+import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.Utils
+import libv2ray.CoreCallbackHandler
+import java.net.InetSocketAddress
+import java.net.Socket
+import kotlin.math.roundToInt
+
+/**
+ * Probes one node on its own: what exit it presents, whether that exit is a residential line or a
+ * datacenter one, and how fast the line actually is.
+ *
+ * Why it needs its own core run: the delay test only answers "how long does a request take", and
+ * the configured local proxy carries the *currently selected* node, so neither can describe a node
+ * that is not connected. The probe therefore takes the node's own single-outbound configuration,
+ * swaps in a throwaway loopback HTTP inbound, runs it in this process, sends two requests through
+ * it, and shuts it down again — the same native entry points the delay test already uses, so no
+ * core change is involved.
+ *
+ * A probe is expensive on purpose-limited resources: it runs one core instance and downloads a
+ * bounded payload. Callers must run it off the main thread and one node at a time per process.
+ */
+object NodeProbeManager {
+
+    private const val PROBE_INBOUND_TAG = "probe-inbound"
+    private const val PORT_WAIT_TIMEOUT_MS = 5_000L
+    private const val PORT_POLL_INTERVAL_MS = 100L
+    private const val PORT_CONNECT_TIMEOUT_MS = 200
+
+    /**
+     * Probes [guid] and returns what was measured.
+     *
+     * @return null when the node cannot even be reached: a profile that never answered must stay
+     *   "not probed" rather than enter a group claiming a measurement it does not have.
+     */
+    fun probe(context: Context, guid: String): NodeProbe? {
+        if (guid.isBlank()) return null
+        val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
+        if (!configResult.status) return null
+        val root = JsonUtil.parseString(configResult.content) ?: return null
+
+        val port = Utils.findRandomFreePort()
+        if (port <= 0) return null
+        installProbeInbound(root, port)
+
+        val startedAt = System.currentTimeMillis()
+        val controller = CoreNativeManager.newCoreController(QuietCoreCallback)
+        try {
+            controller.startLoop(root.toString(), 0)
+            if (!awaitPort(port)) {
+                LogUtil.w(AppConfig.TAG, "Node probe inbound never became ready for profile $guid")
+                return null
+            }
+            val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
+            val delayMillis = System.currentTimeMillis() - startedAt
+            val mbps = SpeedtestManager.measureDownloadMbps(port)
+            return NodeProbe(
+                country = endpoint.country,
+                ip = endpoint.ipAddress,
+                quality = endpoint.quality?.name,
+                organization = endpoint.organization,
+                downMbps = (mbps * 10).roundToInt() / 10.0,
+                delayMillis = delayMillis,
+                updatedAt = System.currentTimeMillis(),
+            )
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Node probe failed for profile $guid", e)
+            return null
+        } finally {
+            // The throwaway core owns its inbound port and native state; nothing may survive it.
+            runCatching { controller.stopLoop() }
+        }
+    }
+
+    /**
+     * Replaces the configuration's inbound and drops the sections that reference tags this probe
+     * did not build, so what starts here is exactly one loopback HTTP inbound over one outbound.
+     */
+    private fun installProbeInbound(root: JsonObject, port: Int) {
+        val inbound = JsonObject().apply {
+            addProperty("tag", PROBE_INBOUND_TAG)
+            addProperty("listen", AppConfig.LOOPBACK)
+            addProperty("port", port)
+            addProperty("protocol", "http")
+            add("settings", JsonObject())
+        }
+        root.add("inbounds", JsonArray().apply { add(inbound) })
+        root.remove("routing")
+        root.remove("observatory")
+        root.remove("burstObservatory")
+        root.remove("balancers")
+        root.remove("reverse")
+    }
+
+    /** Waits for the inbound to accept connections; the core reports readiness asynchronously. */
+    private fun awaitPort(port: Int): Boolean {
+        val deadline = System.currentTimeMillis() + PORT_WAIT_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                Socket().use { it.connect(InetSocketAddress(AppConfig.LOOPBACK, port), PORT_CONNECT_TIMEOUT_MS) }
+                return true
+            } catch (_: Exception) {
+                Thread.sleep(PORT_POLL_INTERVAL_MS)
+            }
+        }
+        return false
+    }
+
+    /** The probe owns no logging surface; core status lines would only add noise to the log page. */
+    private object QuietCoreCallback : CoreCallbackHandler {
+        override fun startup(): Long = 0
+
+        override fun shutdown(): Long = 0
+
+        override fun onEmitStatus(l: Long, s: String?): Long = 0
+    }
+}

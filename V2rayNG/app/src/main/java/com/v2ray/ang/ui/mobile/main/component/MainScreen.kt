@@ -385,6 +385,7 @@ fun MainScreen(
                             MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
                             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+                            MainMoreMenuAction.ProbeAllNodes -> onAction(MainAction.ProbeAllServers)
                             MainMoreMenuAction.NodePageSettings -> showNodePageSettings = true
                             else -> Unit
                         }

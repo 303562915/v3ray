@@ -555,6 +555,16 @@
     <string name="title_policy_group_subscription_filter">備註正規表示式篩選</string>
     <string name="title_policy_group_test_outbounds">測試出站 (outbounds)</string>
     <string name="title_policy_group_fallback">備用出站 (outbound，選填)</string>
+    <string name="title_policy_group_criteria">檢測篩選條件</string>
+    <string name="summary_policy_group_criteria">只在已檢測的節點裡依線路類型、下行速度、地區與延遲篩選；未檢測的節點不參與這些條件。</string>
+    <string name="title_policy_group_line_types">線路類型</string>
+    <string name="title_policy_group_min_mbps">最低下行速度</string>
+    <string name="title_policy_group_max_delay">延遲上限</string>
+    <string name="title_policy_group_countries">地區</string>
+    <string name="policy_group_template_streaming">串流媒體</string>
+    <string name="policy_group_template_residential">家寬專用</string>
+    <string name="policy_group_template_gaming">遊戲低延遲</string>
+    <string name="title_probe_all_nodes">一次檢測全部節點</string>
 
     <string name="server_proxy_chain_members">代理鏈成員</string>
     <string name="server_proxy_chain_pick_members">點此選擇成員</string>
@@ -631,6 +641,41 @@
         <item>最低負載 (leastLoad)</item>
         <item>隨機選擇 (random)</item>
         <item>輪詢 (roundRobin)</item>
+    </string-array>
+
+    <string-array name="line_type_entries">
+        <item>家寬</item>
+        <item>機房 IDC</item>
+        <item>行動網路</item>
+        <item>代理/VPN</item>
+    </string-array>
+    <string-array name="policy_group_mbps_entries">
+        <item>不限</item>
+        <item>≥ 5 Mbps</item>
+        <item>≥ 10 Mbps</item>
+        <item>≥ 20 Mbps</item>
+        <item>≥ 50 Mbps</item>
+        <item>≥ 100 Mbps</item>
+    </string-array>
+    <string-array name="policy_group_mbps_values">
+        <item>0</item>
+        <item>5</item>
+        <item>10</item>
+        <item>20</item>
+        <item>50</item>
+        <item>100</item>
+    </string-array>
+    <string-array name="policy_group_delay_entries">
+        <item>不限</item>
+        <item>≤ 100 ms</item>
+        <item>≤ 200 ms</item>
+        <item>≤ 300 ms</item>
+    </string-array>
+    <string-array name="policy_group_delay_values">
+        <item>0</item>
+        <item>100</item>
+        <item>200</item>
+        <item>300</item>
     </string-array>
 
     <string name="backup_location_local">本機</string>

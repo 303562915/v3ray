@@ -299,6 +299,14 @@ object AppConfig {
      */
     const val IP_QUALITY_API_URL = "https://api.ipapi.is/?q="
 
+    /**
+     * Payload a standalone node probe downloads to measure the line's downstream.
+     *
+     * A fixed-size object rather than a speed-test protocol: the probe only needs bytes, and one
+     * request keeps the measurement to a single connection instead of a multi-stream average.
+     */
+    const val PROBE_SPEED_URL = "https://speed.cloudflare.com/__down?bytes=20000000"
+
     /** DNS server addresses. */
     const val DNS_PROXY = "https://cloudflare-dns.com/dns-query"
     const val DNS_DIRECT = "223.5.5.5"

@@ -569,6 +569,7 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            MainAction.ProbeAllServers -> probeAllServers()
             MainAction.CancelTesting -> cancelAllPing()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
@@ -1547,8 +1548,41 @@ class MainViewModel(
         }
     }
 
-    private fun cancelPendingTestResults() {
-        testResultFlushJob?.cancel()
+    /**
+     * Probes every node of the current group once.
+     *
+     * The probe answers what a policy group filters on — exit country, residential vs datacenter,
+     * and the line's actual downstream — which no remark and no delay test can supply. It is an
+     * explicit, cancellable, foreground batch because each node costs a real connection and a
+     * bounded download; nothing here runs in the background afterwards.
+     *
+     * Old delays stay visible while the batch runs: a probe replaces them one node at a time, so
+     * clearing them first would only blank the list for minutes.
+     */
+    fun probeAllServers() {
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val servers = currentServers()
+        if (servers.isEmpty()) return
+        val request = testRequests.beginBulk(groupId)
+        val message = TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START,
+            subscriptionId = groupId,
+            serverGuids = servers.map { it.guid },
+            probe = true,
+        )
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                status = MainStatus.Testing
+            )
+        }
+        viewModelScope.launch(ioDispatcher) {
+            sendMsg2TestService(message, request.id)
+        }
+    }
+
+    private fun cancelPendingTestResults() {        testResultFlushJob?.cancel()
         testResultFlushJob = null
         pendingTestResults.clear()
     }

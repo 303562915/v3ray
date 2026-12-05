@@ -1,7 +1,10 @@
 package com.v2ray.ang.ui.mobile.server
 
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,12 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,9 +46,12 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.BUILTIN_OUTBOUND_TAGS
 import com.v2ray.ang.AppConfig.TAG_PROXY
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.entities.PolicyGroupCriteria
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BalancerStrategyType
+import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastSuccess
@@ -73,6 +81,7 @@ class ServerGroupActivity : BaseComponentActivity() {
 
     private lateinit var initialRemarks: String
     private lateinit var initialFilter: String
+    private lateinit var initialCriteria: String
     private var initialType: Int = 0
     private var initialSubIndex: Int = 0
     private var initialTestOutbounds: Boolean = false
@@ -96,6 +105,7 @@ class ServerGroupActivity : BaseComponentActivity() {
 
         initialRemarks = config?.remarks ?: ""
         initialFilter = config?.policyGroupFilter ?: ""
+        initialCriteria = config?.policyGroupCriteria ?: ""
         initialType = config?.policyGroupType?.toIntOrNull()
             ?: MmkvManager.decodeSettingsString(AppConfig.PREF_POLICY_GROUP_DEFAULT_TYPE)
                 ?.toIntOrNull()
@@ -119,14 +129,15 @@ class ServerGroupActivity : BaseComponentActivity() {
             subDisplay = subDisplay,
             initialRemarks = initialRemarks,
             initialFilter = initialFilter,
+            initialCriteria = initialCriteria,
             initialType = initialType,
             initialSubIndex = initialSubIndex,
             initialTestOutbounds = initialTestOutbounds,
             initialFallbackTag = initialFallbackTag,
             fallbackSuggestions = fallbackSuggestions,
             onBackClick = { finish() },
-            onSave = { remarks, filter, typeIdx, subIdx, testOutbounds, fallbackTag ->
-                saveServer(remarks, filter, typeIdx, subIdx, testOutbounds, fallbackTag)
+            onSave = { remarks, filter, criteria, typeIdx, subIdx, testOutbounds, fallbackTag ->
+                saveServer(remarks, filter, criteria, typeIdx, subIdx, testOutbounds, fallbackTag)
             },
             onDelete = { deleteServer() }
         )
@@ -135,6 +146,7 @@ class ServerGroupActivity : BaseComponentActivity() {
     private fun saveServer(
         remarks: String,
         filter: String,
+        criteria: String,
         typeIdx: Int,
         subIdx: Int,
         testOutbounds: Boolean,
@@ -150,6 +162,7 @@ class ServerGroupActivity : BaseComponentActivity() {
 
         config.remarks = remarks.trim()
         config.policyGroupFilter = filter.trim()
+        config.policyGroupCriteria = criteria.trim().takeIf { it.isNotEmpty() }
         config.policyGroupType = typeIdx.toString()
         config.policyGroupSubscriptionId =
             subIds.getOrNull(subIdx)
@@ -174,6 +187,10 @@ class ServerGroupActivity : BaseComponentActivity() {
             append(subDisplay.getOrNull(subIdx).orEmpty())
             append(" - ")
             append(config.policyGroupFilter)
+            PolicyGroupCriteria.fromJson(config.policyGroupCriteria)?.let { parsed ->
+                append(" - ")
+                append(parsed.describe())
+            }
         }
 
         val savedGuid = MmkvManager.encodeServerConfig(
@@ -239,20 +256,27 @@ fun ServerGroupScreen(
     subDisplay: List<String>,
     initialRemarks: String,
     initialFilter: String,
+    initialCriteria: String,
     initialType: Int,
     initialSubIndex: Int,
     initialTestOutbounds: Boolean,
     initialFallbackTag: String,
     fallbackSuggestions: List<String>,
     onBackClick: () -> Unit,
-    onSave: (String, String, Int, Int, Boolean, String) -> Boolean,
+    onSave: (String, String, String, Int, Int, Boolean, String) -> Boolean,
     onDelete: () -> Unit
 ) {
     val typeEntries = stringArrayResource(R.array.policy_group_type).toList()
+    val mbpsEntries = stringArrayResource(R.array.policy_group_mbps_entries).toList()
+    val mbpsValues = stringArrayResource(R.array.policy_group_mbps_values).map { it.toIntOrNull() ?: 0 }
+    val delayEntries = stringArrayResource(R.array.policy_group_delay_entries).toList()
+    val delayValues = stringArrayResource(R.array.policy_group_delay_values).map { it.toIntOrNull() ?: 0 }
+    val lineTypeLabels = stringArrayResource(R.array.line_type_entries).toList()
 
     var remarks by rememberSaveable { mutableStateOf(initialRemarks) }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
+    var criteriaJson by rememberSaveable { mutableStateOf(initialCriteria) }
     var typeValue by rememberSaveable { mutableStateOf(typeEntries.getOrNull(initialType).orEmpty()) }
     var subValue by rememberSaveable { mutableStateOf(subDisplay.getOrNull(initialSubIndex).orEmpty()) }
     var testOutbounds by rememberSaveable { mutableStateOf(initialTestOutbounds) }
@@ -262,6 +286,15 @@ fun ServerGroupScreen(
     val showDelete = editGuid.isNotEmpty() && !isRunning
     val selectedType = typeEntries.indexOf(typeValue).coerceAtLeast(0).toString()
     val supportsObservatory = BalancerStrategyType.from(selectedType).supportsObservatory
+
+    // The criteria lives in one string so a rotation keeps it without a custom saver.
+    val criteria = PolicyGroupCriteria.fromJson(criteriaJson) ?: PolicyGroupCriteria()
+    fun updateCriteria(block: (PolicyGroupCriteria) -> PolicyGroupCriteria) {
+        val next = block(criteria)
+        criteriaJson = if (next.isEmpty()) "" else next.toJson()
+    }
+    val selectedMbpsIndex = mbpsValues.indexOf(criteria.minMbps).coerceAtLeast(0)
+    val selectedDelayIndex = delayValues.indexOf(criteria.maxDelayMs).coerceAtLeast(0)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -283,7 +316,7 @@ fun ServerGroupScreen(
                         if (!hasError) {
                             val typeIdx = typeEntries.indexOf(typeValue).coerceAtLeast(0)
                             val subIdx = subDisplay.indexOf(subValue).coerceAtLeast(0)
-                            onSave(remarks, filter, typeIdx, subIdx, testOutbounds, fallbackTag)
+                            onSave(remarks, filter, criteriaJson, typeIdx, subIdx, testOutbounds, fallbackTag)
                         }
                     }) {
                         Icon(painterResource(R.drawable.ic_fab_check), contentDescription = stringResource(R.string.acc_save))
@@ -320,6 +353,29 @@ fun ServerGroupScreen(
                 onValueChange = { subValue = it }
             )
             FormTextField(stringResource(R.string.title_policy_group_subscription_filter), filter, { filter = it })
+            PolicyGroupCriteriaSection(
+                criteria = criteria,
+                lineTypeLabels = lineTypeLabels,
+                mbpsEntries = mbpsEntries,
+                selectedMbpsIndex = selectedMbpsIndex,
+                delayEntries = delayEntries,
+                selectedDelayIndex = selectedDelayIndex,
+                onToggleLineType = { name ->
+                    updateCriteria { current -> current.copy(lineTypes = current.lineTypes.toggled(name)) }
+                },
+                onToggleCountry = { name ->
+                    updateCriteria { current -> current.copy(countries = current.countries.toggled(name)) }
+                },
+                onSelectMbps = { index ->
+                    updateCriteria { it.copy(minMbps = mbpsValues.getOrElse(index) { 0 }) }
+                },
+                onSelectDelay = { index ->
+                    updateCriteria { it.copy(maxDelayMs = delayValues.getOrElse(index) { 0 }) }
+                },
+                onApplyTemplate = { template ->
+                    updateCriteria { template.applyTo(it) }
+                },
+            )
             if (supportsObservatory) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_policy_group_test_outbounds),
@@ -394,5 +450,135 @@ fun ServerGroupScreen(
             },
             onDismiss = { showFallbackDialog = false }
         )
+    }
+}
+
+/** Chip order of the line-type row; the stored value is the [IpQuality] name. */
+private val LINE_TYPE_CRITERIA = listOf(
+    IpQuality.Residential,
+    IpQuality.Datacenter,
+    IpQuality.Mobile,
+    IpQuality.Proxy,
+)
+
+/**
+ * One-tap combinations of the conditions, mirroring what the groups are actually used for: a
+ * streaming group needs throughput and nothing else, a "residential only" group needs the line
+ * type that some services demand, and a gaming group cares about delay above all.
+ */
+private enum class PolicyGroupTemplate(@StringRes val labelRes: Int) {
+    Streaming(R.string.policy_group_template_streaming),
+    Residential(R.string.policy_group_template_residential),
+    Gaming(R.string.policy_group_template_gaming),
+    ;
+
+    fun applyTo(criteria: PolicyGroupCriteria): PolicyGroupCriteria = when (this) {
+        Streaming -> criteria.copy(minMbps = 20, maxDelayMs = 0)
+        Residential -> criteria.copy(
+            lineTypes = listOf(IpQuality.Residential.name),
+            minMbps = 5,
+            maxDelayMs = 0,
+        )
+
+        Gaming -> criteria.copy(maxDelayMs = 100)
+    }
+}
+
+private fun List<String>.toggled(value: String): List<String> =
+    if (contains(value)) filterNot { it == value } else this + value
+
+/**
+ * The probe conditions of a policy group.
+ *
+ * A condition only ever selects nodes that were probed: the section therefore says so, and leaves
+ * the remarks regex above as the way to filter nodes nobody has measured.
+ */
+@Composable
+private fun PolicyGroupCriteriaSection(
+    criteria: PolicyGroupCriteria,
+    lineTypeLabels: List<String>,
+    mbpsEntries: List<String>,
+    selectedMbpsIndex: Int,
+    delayEntries: List<String>,
+    selectedDelayIndex: Int,
+    onToggleLineType: (String) -> Unit,
+    onToggleCountry: (String) -> Unit,
+    onSelectMbps: (Int) -> Unit,
+    onSelectDelay: (Int) -> Unit,
+    onApplyTemplate: (PolicyGroupTemplate) -> Unit,
+) {
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val summaryStyle = MaterialTheme.typography.bodySmall
+    val summaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(stringResource(R.string.title_policy_group_criteria), style = titleStyle)
+        Text(
+            stringResource(R.string.summary_policy_group_criteria),
+            style = summaryStyle,
+            color = summaryColor
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            PolicyGroupTemplate.entries.forEach { template ->
+                TextButton(onClick = { onApplyTemplate(template) }) {
+                    Text(stringResource(template.labelRes))
+                }
+            }
+        }
+
+        Text(stringResource(R.string.title_policy_group_line_types), style = titleStyle)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LINE_TYPE_CRITERIA.forEachIndexed { index, quality ->
+                FilterChip(
+                    selected = criteria.lineTypes.contains(quality.name),
+                    onClick = { onToggleLineType(quality.name) },
+                    label = { Text(lineTypeLabels.getOrElse(index) { quality.name }) }
+                )
+            }
+        }
+
+        FormDropdownField(
+            label = stringResource(R.string.title_policy_group_min_mbps),
+            value = mbpsEntries.getOrElse(selectedMbpsIndex) { mbpsEntries.firstOrNull().orEmpty() },
+            options = mbpsEntries,
+            onValueChange = { label -> onSelectMbps(mbpsEntries.indexOf(label).coerceAtLeast(0)) }
+        )
+        FormDropdownField(
+            label = stringResource(R.string.title_policy_group_max_delay),
+            value = delayEntries.getOrElse(selectedDelayIndex) { delayEntries.firstOrNull().orEmpty() },
+            options = delayEntries,
+            onValueChange = { label -> onSelectDelay(delayEntries.indexOf(label).coerceAtLeast(0)) }
+        )
+
+        Text(stringResource(R.string.title_policy_group_countries), style = titleStyle)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CountryPreset.entries.forEach { preset ->
+                FilterChip(
+                    selected = criteria.countries.contains(preset.name),
+                    onClick = { onToggleCountry(preset.name) },
+                    label = { Text("${preset.flag} ${stringResource(preset.labelRes)}") }
+                )
+            }
+        }
     }
 }

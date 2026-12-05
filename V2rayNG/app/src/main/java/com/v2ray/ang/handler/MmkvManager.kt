@@ -24,6 +24,7 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
+import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
@@ -502,6 +503,26 @@ object MmkvManager {
         }
         val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
         aff.testDelayMillis = testResult
+        serverAffStorage.encode(guid, JsonUtil.toJson(aff))
+    }
+
+    /**
+     * Reads the standalone probe result of a profile, if it was ever probed.
+     */
+    fun decodeServerProbe(guid: String): NodeProbe? {
+        if (guid.isBlank()) return null
+        return decodeServerAffiliationInfo(guid)?.probe
+    }
+
+    /**
+     * Stores (or clears, when [probe] is null) the standalone probe result of a profile.
+     *
+     * Lives in the same per-GUID record as the delay so a removed profile loses both together.
+     */
+    fun encodeServerProbe(guid: String, probe: NodeProbe?) {
+        if (guid.isBlank()) return
+        val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
+        aff.probe = probe
         serverAffStorage.encode(guid, JsonUtil.toJson(aff))
     }
 

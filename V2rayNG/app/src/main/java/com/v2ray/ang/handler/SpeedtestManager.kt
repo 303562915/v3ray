@@ -4,14 +4,19 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.IPAPIInfo
 import com.v2ray.ang.dto.IPQualityInfo
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.Socket
 import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 
 object SpeedtestManager {
 
@@ -66,14 +71,20 @@ object SpeedtestManager {
      * @param direct When true the lookup bypasses the local proxy and goes out over the system
      *   network, which is what the home page shows while the tunnel is off ("what am I on right
      *   now"), and mirrors what the reference client calls the DIRECT outbound.
+     * @param httpPortOverride Reads through this local port instead of the configured one. A node
+     *   probe runs its own throwaway inbound, so the answer describes that node's exit rather than
+     *   whatever the tunnel currently uses.
      */
-    fun getRemoteIPInfo(direct: Boolean = false): RemoteEndpointInfo? {
+    fun getRemoteIPInfo(
+        direct: Boolean = false,
+        httpPortOverride: Int? = null,
+    ): RemoteEndpointInfo? {
         val url = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
             .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
 
         val proxyUsername = SettingsManager.getSocksUsername()
         val proxyPassword = SettingsManager.getSocksPassword()
-        val httpPort = if (direct) 0 else SettingsManager.getHttpPort()
+        val httpPort = httpPortOverride ?: if (direct) 0 else SettingsManager.getHttpPort()
         if (httpPort == 0 && !direct) return null
         val content = HttpUtil.getUrlContent(
             UrlContentRequest(
@@ -99,8 +110,10 @@ object SpeedtestManager {
             ipInfo.countryCode,
             ipInfo.location?.country_code
         ).firstOrNull { !it.isNullOrBlank() }
+            // ip.sb answers with the ISO code; some mirrors put the full name there instead.
+            ?.let { code -> CountryPreset.fromIsoCode(code)?.isoCode ?: code }
 
-        val quality = ip?.let { queryIpQuality(it, direct) }
+        val quality = ip?.let { queryIpQuality(it, httpPort) }
 
         // Two independent sources: the geo endpoint knows the operator, the quality endpoint knows
         // the address class. Either one is enough to label the exit.
@@ -140,9 +153,8 @@ object SpeedtestManager {
      * Any failure returns null and simply leaves the label off — this is decoration on top of the
      * delay test, never a reason to fail it.
      */
-    private fun queryIpQuality(ip: String, direct: Boolean = false): Pair<IpQuality, String?>? {
-        val httpPort = if (direct) 0 else SettingsManager.getHttpPort()
-        if (httpPort == 0 && !direct) return null
+    private fun queryIpQuality(ip: String, httpPort: Int): Pair<IpQuality, String?>? {
+        if (httpPort == 0) return null
 
         return runCatching {
             val content = HttpUtil.getUrlContent(
@@ -169,4 +181,61 @@ object SpeedtestManager {
             quality to (info.company?.name?.takeIf { it.isNotBlank() } ?: info.asn?.org)
         }.getOrNull()
     }
+
+    /**
+     * Downloads [url] through a local proxy port and reports the achieved downstream in Mbit/s.
+     *
+     * One connection, a fixed time budget and a byte cap: a probe must cost a bounded amount of
+     * traffic and must end even when the line is faster than the budget allows. The first bytes
+     * count from the moment the request starts, so a slow handshake reduces the result — that is
+     * the honest number for "can this node stream".
+     *
+     * @return 0 when the request failed or no byte arrived.
+     */
+    fun measureDownloadMbps(
+        httpPort: Int,
+        url: String = AppConfig.PROBE_SPEED_URL,
+        budgetMs: Long = PROBE_SPEED_BUDGET_MS,
+        maxBytes: Long = PROBE_SPEED_MAX_BYTES,
+    ): Double {
+        if (httpPort == 0) return 0.0
+        val client = OkHttpClient.Builder()
+            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(AppConfig.LOOPBACK, httpPort)))
+            .connectTimeout(budgetMs, TimeUnit.MILLISECONDS)
+            .readTimeout(budgetMs, TimeUnit.MILLISECONDS)
+            .followRedirects(true)
+            .build()
+
+        var read = 0L
+        val start = System.nanoTime()
+        try {
+            val request = Request.Builder()
+                .url(url)
+                .get()
+                .header("Connection", "close")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return 0.0
+                response.body.byteStream().use { stream ->
+                    val buffer = ByteArray(PROBE_SPEED_BUFFER_BYTES)
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count <= 0) break
+                        read += count
+                        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+                        if (elapsedMs >= budgetMs || read >= maxBytes) break
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Node probe speed run failed: ${e.message}")
+        }
+        val seconds = (System.nanoTime() - start) / 1_000_000_000.0
+        if (read <= 0L || seconds <= 0.0) return 0.0
+        return read * 8.0 / seconds / 1_000_000
+    }
+
+    private const val PROBE_SPEED_BUDGET_MS = 5_000L
+    private const val PROBE_SPEED_MAX_BYTES = 8L * 1024 * 1024
+    private const val PROBE_SPEED_BUFFER_BYTES = 16 * 1024
 }
