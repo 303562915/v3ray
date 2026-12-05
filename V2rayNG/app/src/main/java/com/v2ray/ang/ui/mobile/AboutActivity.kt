@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.ContributionCredit
 import com.v2ray.ang.dto.ContributionCreditsParser
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.TranslatorsActivity
@@ -38,6 +41,8 @@ import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.AboutViewModel
 import com.v2ray.ang.vm.CheckUpdateViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class AboutActivity : BaseComponentActivity() {
 
@@ -66,10 +71,13 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     var showSponsorCode by remember { mutableStateOf(false) }
-    var boardExpanded by remember { mutableStateOf(false) }
+    var boardExpanded by rememberSaveable { mutableStateOf(false) }
     // 榜是静态数据（`assets/contributors.json`），进来读一次就够；收起再展开不重读。
-    val credits = remember {
-        ContributionCreditsParser.parse(Utils.readTextFromAssets(context, "contributors.json"))
+    // 读盘放在 IO 线程：这是这一页唯一的磁盘访问，不该落在组合的主线程上。
+    val credits by produceState(initialValue = emptyList<ContributionCredit>()) {
+        value = withContext(Dispatchers.IO) {
+            ContributionCreditsParser.parse(Utils.readTextFromAssets(context, "contributors.json"))
+        }
     }
 
     val availableVersion by updateViewModel.availableVersion.collectAsStateWithLifecycle()
