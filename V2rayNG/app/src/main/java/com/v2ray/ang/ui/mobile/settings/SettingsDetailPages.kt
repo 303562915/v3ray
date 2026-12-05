@@ -49,13 +49,13 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
-import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -1317,14 +1317,19 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
     // Card 1 — the core: start/stop, what happens to this window once it connects, the restore
     // policy, and the battery whitelist that keeps the core alive after the task is swiped away.
     SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
-        // A real switch that mirrors the live core state. The daemon only knows "toggle", so a flip
-        // sends the toggle and the switch follows isRunning instead of flipping a local copy.
+        // A real switch that mirrors the live core state. A flip follows isRunning instead of
+        // flipping a local copy; with the core stopped the daemon receiver does not exist, so the
+        // "start" side has to launch the service directly instead of broadcasting a toggle.
         SettingsSwitchItem(
             icon = painterResource(R.drawable.ic_qu_switch_24dp),
             title = stringResource(R.string.title_kernel_toggle),
             checked = isRunning,
             onCheckedChange = {
-                MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_TOGGLE, "")
+                if (isRunning) {
+                    LauncherManager.stopService(context)
+                } else {
+                    LauncherManager.startService(context)
+                }
             },
             divider = true,
         )

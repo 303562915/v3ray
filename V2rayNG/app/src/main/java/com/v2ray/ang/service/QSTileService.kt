@@ -81,6 +81,16 @@ class QSTileService : TileService() {
         super.onClick()
         // The daemon owns the real running state; the tile copy can lag a broadcast behind, and a
         // stale state used to turn a "stop" tap into another start.
+        // With the core stopped the daemon has no receiver registered for the service broadcast, so
+        // a toggle from a cold tile was dropped and the tap did nothing. Start the core from here.
+        if (!CoreServiceManager.isRunning()) {
+            if (LauncherManager.startServiceFromToggle(applicationContext)) {
+                setState(Tile.STATE_ACTIVE)
+            } else {
+                setState(Tile.STATE_INACTIVE)
+            }
+            return
+        }
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_STATE_TOGGLE, "")
     }
 
