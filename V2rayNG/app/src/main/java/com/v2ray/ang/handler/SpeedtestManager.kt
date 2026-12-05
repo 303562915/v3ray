@@ -4,7 +4,6 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.IPAPIInfo
 import com.v2ray.ang.dto.IPQualityInfo
 import com.v2ray.ang.dto.UrlContentRequest
-import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -110,8 +109,6 @@ object SpeedtestManager {
             ipInfo.countryCode,
             ipInfo.location?.country_code
         ).firstOrNull { !it.isNullOrBlank() }
-            // ip.sb answers with the ISO code; some mirrors put the full name there instead.
-            ?.let { code -> CountryPreset.fromIsoCode(code)?.isoCode ?: code }
 
         val quality = ip?.let { queryIpQuality(it, httpPort) }
 

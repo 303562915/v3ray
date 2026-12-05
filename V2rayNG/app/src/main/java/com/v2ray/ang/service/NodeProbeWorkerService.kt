@@ -36,8 +36,13 @@ class NodeProbeWorkerService(
             try {
                 guids.forEachIndexed { index, guid ->
                     if (!isActive) return@launch
-                    val probe = NodeProbeManager.probe(context, guid)
+                    // A probe that throws (allocation, port, native start) must not take the batch
+                    // process down with it: one node failing is one node fewer, not a dead run.
+                    val probe = runCatching { NodeProbeManager.probe(context, guid) }.getOrNull()
                     if (probe != null) {
+                        // Cancelled while this probe was running: the batch owner already answered
+                        // the cancel and the UI has been reset, so nothing may be written now.
+                        if (!isActive) return@launch
                         // A probe only fills a delay nobody measured yet; a real ping result is the
                         // number the node list shows and must not be replaced by the probe's.
                         val storedDelay = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L

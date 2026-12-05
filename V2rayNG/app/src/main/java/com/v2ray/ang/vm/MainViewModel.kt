@@ -41,6 +41,7 @@ import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AutoUpdateManager
 import com.v2ray.ang.handler.ManagedRegionGroups
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.PolicyGroupMembers
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.handler.SubscriptionUpdater
@@ -906,8 +907,9 @@ class MainViewModel(
      * The home card's rows: every stored policy group with the number of profiles it balances right
      * now, followed by the regions that have nodes but were never turned into a group.
      *
-     * A group's members are resolved exactly the way the generated xray config resolves them
-     * (subscription scope + remarks regex), so the count cannot drift from what the balancer gets.
+     * A group's members are resolved through [PolicyGroupMembers], the same call the generated xray
+     * config uses (subscription scope + remarks regex + probe conditions), so the count cannot drift
+     * from what the balancer gets.
      */
     private fun buildDashboardGroups(presets: List<CountryPresetUi>): List<DashboardGroupEntry> {
         val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
@@ -916,19 +918,10 @@ class MainViewModel(
         val policyGroups = profiles.filter { (_, profile) ->
             profile.configType == EConfigType.POLICYGROUP
         }
-        val nodes = profiles.filter { (_, profile) ->
-            !profile.configType.isComplexType() && profile.server.isNotNullEmpty()
-        }
 
         val groups = policyGroups.map { (guid, group) ->
-            val regex = group.policyGroupFilter?.takeIf { it.isNotBlank() }?.let { filter ->
-                runCatching { Regex(filter) }.getOrNull()
-            }
-            val subscriptionId = group.policyGroupSubscriptionId
-            val members = nodes.filter { (_, node) ->
-                (subscriptionId.isNullOrBlank() || node.subscriptionId == subscriptionId) &&
-                    (regex == null || regex.containsMatchIn(node.remarks))
-            }
+            val members = PolicyGroupMembers.resolve(group, profiles)
+                .filter { (_, node) -> !node.configType.isComplexType() && node.server.isNotNullEmpty() }
             DashboardGroupEntry(
                 id = guid,
                 name = group.remarks,
@@ -984,8 +977,8 @@ class MainViewModel(
     }
 
     /**
-     * The members a policy group would receive, resolved the same way the generated config
-     * resolves them (subscription scope + remarks regex).
+     * The members a policy group would receive, resolved through [PolicyGroupMembers] — the same
+     * call the generated config uses, probe conditions included.
      *
      * Loaded on demand when the home sheet opens rather than kept in state: the list is only ever
      * read while that sheet is on screen, so it must not live in memory afterwards.
@@ -993,15 +986,11 @@ class MainViewModel(
     suspend fun groupMembers(groupGuid: String): List<DashboardGroupMember> = withContext(ioDispatcher) {
         val group = MmkvManager.decodeServerConfig(groupGuid)
         if (group == null || group.configType != EConfigType.POLICYGROUP) return@withContext emptyList()
-        val regex = group.policyGroupFilter?.takeIf { it.isNotBlank() }?.let { filter ->
-            runCatching { Regex(filter) }.getOrNull()
+        val all = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
         }
-        val subscriptionId = group.policyGroupSubscriptionId
-        MmkvManager.decodeAllServerList().mapNotNull { guid ->
-            val profile = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
+        PolicyGroupMembers.resolve(group, all).mapNotNull { (guid, profile) ->
             if (profile.configType.isComplexType() || profile.server.isNullOrEmpty()) return@mapNotNull null
-            if (!subscriptionId.isNullOrBlank() && profile.subscriptionId != subscriptionId) return@mapNotNull null
-            if (regex != null && !regex.containsMatchIn(profile.remarks)) return@mapNotNull null
             DashboardGroupMember(
                 guid = guid,
                 name = profile.remarks,

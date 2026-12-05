@@ -79,6 +79,14 @@ object MmkvManager {
     private val profileFullStorage by lazy { MMKV.mmkvWithID(ID_PROFILE_FULL_CONFIG, MMKV.MULTI_PROCESS_MODE) }
     private val serverRawStorage by lazy { MMKV.mmkvWithID(ID_SERVER_RAW, MMKV.MULTI_PROCESS_MODE) }
     private val serverAffStorage by lazy { MMKV.mmkvWithID(ID_SERVER_AFF, MMKV.MULTI_PROCESS_MODE) }
+
+    /**
+     * Serializes the read-modify-write of one profile's affiliation record (delay and probe).
+     *
+     * The record holds two independently produced values, so a writer that keeps the other value by
+     * re-encoding the record must not interleave with another writer doing the same.
+     */
+    private val affiliationWriteLock = Any()
     private val subStorage by lazy { MMKV.mmkvWithID(ID_SUB, MMKV.MULTI_PROCESS_MODE) }
     private val assetStorage by lazy { MMKV.mmkvWithID(ID_ASSET, MMKV.MULTI_PROCESS_MODE) }
     private val settingsStorage by lazy { MMKV.mmkvWithID(ID_SETTING, MMKV.MULTI_PROCESS_MODE) }
@@ -494,6 +502,9 @@ object MmkvManager {
     /**
      * Encodes the server test delay in milliseconds.
      *
+     * Synchronized with [encodeServerProbe]: both are read-modify-write on the same per-GUID record,
+     * so a probe finishing while a delay test writes would otherwise drop one of the two updates.
+     *
      * @param guid The server GUID.
      * @param testResult The test delay in milliseconds.
      */
@@ -501,9 +512,11 @@ object MmkvManager {
         if (guid.isBlank()) {
             return
         }
-        val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
-        aff.testDelayMillis = testResult
-        serverAffStorage.encode(guid, JsonUtil.toJson(aff))
+        synchronized(affiliationWriteLock) {
+            val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
+            aff.testDelayMillis = testResult
+            serverAffStorage.encode(guid, JsonUtil.toJson(aff))
+        }
     }
 
     /**
@@ -517,13 +530,16 @@ object MmkvManager {
     /**
      * Stores (or clears, when [probe] is null) the standalone probe result of a profile.
      *
-     * Lives in the same per-GUID record as the delay so a removed profile loses both together.
+     * Lives in the same per-GUID record as the delay so a removed profile loses both together, and
+     * shares [affiliationWriteLock] with [encodeServerTestDelayMillis] so neither write is lost.
      */
     fun encodeServerProbe(guid: String, probe: NodeProbe?) {
         if (guid.isBlank()) return
-        val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
-        aff.probe = probe
-        serverAffStorage.encode(guid, JsonUtil.toJson(aff))
+        synchronized(affiliationWriteLock) {
+            val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
+            aff.probe = probe
+            serverAffStorage.encode(guid, JsonUtil.toJson(aff))
+        }
     }
 
     /**

@@ -892,4 +892,15 @@
     <string name="managed_mode_service_target">Service outbound</string>
     <string name="managed_mode_target_follow">Follow the current selection</string>
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
+    <!-- Policy group probe conditions -->
+    <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
+    <string name="title_policy_group_line_types">Line type</string>
+    <string name="title_policy_group_min_mbps">Minimum downstream</string>
+    <string name="title_policy_group_max_delay">Maximum delay</string>
+    <string name="title_policy_group_countries">Region</string>
+    <string name="policy_group_template_streaming">Streaming</string>
+    <string name="policy_group_template_residential">Residential</string>
+    <string name="policy_group_template_gaming">Gaming</string>
+    <string name="title_probe_all_nodes">Probe all nodes</string>
 </resources>

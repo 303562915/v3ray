@@ -9,8 +9,9 @@ package com.v2ray.ang.dto.entities
  * server address says nothing about the exit, and a delay test says nothing about throughput.
  *
  * Stored next to [ServerAffiliationInfo] per profile GUID and dropped with the profile, so it never
- * outlives the node it describes. [updatedAt] lets the UI mark a stale measurement instead of
- * pretending an old number still holds.
+ * outlives the node it describes. [updatedAt] records when the numbers were taken; the group
+ * conditions only use them as-is, because a group that silently ignored an old measurement would be
+ * less predictable than one that keeps it until the node is probed again.
  */
 data class NodeProbe(
     /** ISO 3166-1 alpha-2 code of the exit country, as the geo endpoint reports it. */

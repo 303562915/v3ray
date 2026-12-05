@@ -10,8 +10,10 @@ import com.v2ray.ang.util.JsonUtil
  * Every list is a whitelist: an empty list means "do not constrain on this". All filled conditions
  * are ANDed, which is what the editor shows: region AND line type AND speed AND delay.
  *
- * A condition that needs a measurement never matches an unmeasured node. That is deliberate — a
- * group called "residential, 20 Mbit/s" must not quietly contain nodes nobody ever probed.
+ * A condition that needs a measurement never matches an unmeasured node, so a group called
+ * "residential, 20 Mbit/s" cannot quietly contain nodes nobody ever probed. Region is the single
+ * exception: when no exit country was measured, the node name is the only evidence left and is used
+ * instead — which the editor says in one line, because a node labelled 日本 is still a Japanese node.
  */
 data class PolicyGroupCriteria(
     /** [CountryPreset] names, matched by exit country code, or by remark when the probe has none. */

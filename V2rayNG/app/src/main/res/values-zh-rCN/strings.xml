@@ -565,7 +565,7 @@
     <string name="title_policy_group_test_outbounds">测试出站 (outbounds)</string>
     <string name="title_policy_group_fallback">备用出站 (outbound，可选)</string>
     <string name="title_policy_group_criteria">体检筛选条件</string>
-    <string name="summary_policy_group_criteria">只在已体检的节点里按线路类型、下行速度、地区和延迟筛选；未体检的节点不参与这些条件。</string>
+    <string name="summary_policy_group_criteria">地区按体检得到的出口国家判断，取不到国家时按节点备注匹配；线路类型和速度条件只认已体检的节点。</string>
     <string name="title_policy_group_line_types">线路类型</string>
     <string name="title_policy_group_min_mbps">最低下行速度</string>
     <string name="title_policy_group_max_delay">延迟上限</string>
