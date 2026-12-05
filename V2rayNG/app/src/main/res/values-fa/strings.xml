@@ -876,8 +876,13 @@
     <string name="liquid_glass_unsupported">این دستگاه قدیمی‌تر از اندروید ۱۲ است، بنابراین نوار به‌جای تاری واقعی یک رنگ نیمه‌شفاف می‌کشد.</string>
     <string name="policy_group_auto">Auto select</string>
     <string name="sub_info_updated">Updated %1$s</string>
-    <string name="sub_info_expire">Expire %1$s</string>
-    <string name="sub_info_expired">Expired %1$s</string>
+    <string name="sub_info_expire">%1$d روز مانده</string>
+    <string name="sub_info_expired">%1$d روز گذشته</string>
+    <string name="sub_info_expire_today">امروز تمام می‌شود</string>
+    <string name="sub_info_just_now">همین حالا</string>
+    <string name="sub_info_minutes_ago">%1$d دقیقه پیش</string>
+    <string name="sub_info_hours_ago">%1$d ساعت پیش</string>
+    <string name="sub_info_days_ago">%1$d روز پیش</string>
     <string name="sub_info_no_expire">No expiry</string>
     <string name="sub_info_reading">Reading usage…</string>
     <string name="sub_info_no_headers">Provider sends no usage</string>

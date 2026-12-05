@@ -876,8 +876,13 @@
     <string name="liquid_glass_unsupported">ای دستگاه کهنه‌تر از اندروید ۱۲ ایس، پس شیر یه جای بلور واقعی یه رنگ نیمه‌شفاف میکشه.</string>
     <string name="policy_group_auto">Auto select</string>
     <string name="sub_info_updated">Updated %1$s</string>
-    <string name="sub_info_expire">Expire %1$s</string>
-    <string name="sub_info_expired">Expired %1$s</string>
+    <string name="sub_info_expire">Expire in %1$d d</string>
+    <string name="sub_info_expired">Expired %1$d d ago</string>
+    <string name="sub_info_expire_today">Expires today</string>
+    <string name="sub_info_just_now">Just now</string>
+    <string name="sub_info_minutes_ago">%1$d min ago</string>
+    <string name="sub_info_hours_ago">%1$d h ago</string>
+    <string name="sub_info_days_ago">%1$d d ago</string>
     <string name="sub_info_no_expire">No expiry</string>
     <string name="sub_info_reading">Reading usage…</string>
     <string name="sub_info_no_headers">Provider sends no usage</string>

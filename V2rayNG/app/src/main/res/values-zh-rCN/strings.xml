@@ -919,8 +919,13 @@
     <string name="liquid_glass_unsupported">这台设备低于 Android 12，底栏只会画半透明颜色，没有真正的模糊。</string>
     <string name="policy_group_auto">自动选择</string>
     <string name="sub_info_updated">更新 %1$s</string>
-    <string name="sub_info_expire">到期 %1$s</string>
-    <string name="sub_info_expired">已过期 %1$s</string>
+    <string name="sub_info_expire">%1$d 天后到期</string>
+    <string name="sub_info_expired">已过期 %1$d 天</string>
+    <string name="sub_info_expire_today">今天到期</string>
+    <string name="sub_info_just_now">刚刚</string>
+    <string name="sub_info_minutes_ago">%1$d 分钟前</string>
+    <string name="sub_info_hours_ago">%1$d 小时前</string>
+    <string name="sub_info_days_ago">%1$d 天前</string>
     <string name="sub_info_no_expire">不限时间</string>
     <string name="sub_info_reading">正在获取用量…</string>
     <string name="sub_info_no_headers">机场未返回用量</string>

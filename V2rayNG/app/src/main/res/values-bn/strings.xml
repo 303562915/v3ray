@@ -876,8 +876,13 @@
     <string name="liquid_glass_unsupported">এই ডিভাইসটি Android 12-এর চেয়ে পুরনো, তাই বারটি সত্যিকারের ব্লারের বদলে আধা-স্বচ্ছ রং আঁকে।</string>
     <string name="policy_group_auto">Auto select</string>
     <string name="sub_info_updated">Updated %1$s</string>
-    <string name="sub_info_expire">Expire %1$s</string>
-    <string name="sub_info_expired">Expired %1$s</string>
+    <string name="sub_info_expire">%1$d দিন বাকি</string>
+    <string name="sub_info_expired">%1$d দিন আগে শেষ</string>
+    <string name="sub_info_expire_today">আজ শেষ হবে</string>
+    <string name="sub_info_just_now">এইমাত্র</string>
+    <string name="sub_info_minutes_ago">%1$d মিনিট আগে</string>
+    <string name="sub_info_hours_ago">%1$d ঘণ্টা আগে</string>
+    <string name="sub_info_days_ago">%1$d দিন আগে</string>
     <string name="sub_info_no_expire">No expiry</string>
     <string name="sub_info_reading">Reading usage…</string>
     <string name="sub_info_no_headers">Provider sends no usage</string>

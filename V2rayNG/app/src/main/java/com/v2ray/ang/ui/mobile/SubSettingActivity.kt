@@ -67,7 +67,6 @@ import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
-import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.SubscriptionsViewModel
 import com.v2ray.ang.vm.UsageOutcome
 import sh.calvin.reorderable.ReorderableItem
@@ -269,27 +268,41 @@ fun SubSettingScreen(
                             ?.takeIf { it.total > 0L }
                             ?.let { (it.used.toFloat() / it.total.toFloat()).coerceIn(0f, 1f) }
                         // The panel decides all three lines: a missing header leaves the traffic line
-                        // and the expiry date off, while a zero expiry is its way of saying "no end".
-                        val nowSeconds = System.currentTimeMillis() / 1000L
+                        // and the expiry line off, while a zero expiry is its way of saying "no end".
+                        // Expiry is counted in days rather than printed as a date: a number of days
+                        // left reads at a glance, and it lets the colour carry the urgency.
+                        val nowMillis = System.currentTimeMillis()
+                        val nowSeconds = nowMillis / 1000L
                         val expireSeconds = usageInfo?.expire ?: 0L
                         val expired = expireSeconds > 0L && expireSeconds < nowSeconds
+                        val expireDays = if (expireSeconds > 0L) {
+                            daysOf(expireSeconds - nowSeconds)
+                        } else {
+                            0
+                        }
+                        val expireLevel = when {
+                            expireSeconds <= 0L -> ExpireLevel.None
+                            expired || expireDays <= 3 -> ExpireLevel.Urgent
+                            expireDays <= 7 -> ExpireLevel.Soon
+                            else -> ExpireLevel.Normal
+                        }
                         val expireText = usageInfo?.let { info ->
                             when {
                                 info.expire <= 0L -> stringResource(R.string.sub_info_no_expire)
-                                else -> {
-                                    val day = Utils.formatTimestamp(info.expire * 1000L, "yyyy-MM-dd")
-                                    stringResource(
-                                        if (expired) R.string.sub_info_expired else R.string.sub_info_expire,
-                                        day
-                                    )
-                                }
+                                expired -> stringResource(R.string.sub_info_expired, expireDays)
+                                expireDays <= 0 -> stringResource(R.string.sub_info_expire_today)
+                                else -> stringResource(R.string.sub_info_expire, expireDays)
                             }
                         }.orEmpty()
-                        val updatedAt = Utils.formatTimestamp(subCache.subscription.lastUpdated)
-                        val updatedText = if (updatedAt.isEmpty()) {
+                        // The update line is relative too: the timestamp itself says nothing about
+                        // whether the subscription is being kept current.
+                        val updatedText = if (subCache.subscription.lastUpdated <= 0L) {
                             ""
                         } else {
-                            stringResource(R.string.sub_info_updated, updatedAt)
+                            stringResource(
+                                R.string.sub_info_updated,
+                                relativeTimeText(subCache.subscription.lastUpdated, nowMillis)
+                            )
                         }
                         val outcome = usageOutcomes[subCache.guid]
                         val subtitleText: String?
@@ -340,7 +353,7 @@ fun SubSettingScreen(
                                     usageRatio = usageRatio,
                                     updatedText = updatedText,
                                     expireText = expireText,
-                                    expired = expired,
+                                    expireLevel = expireLevel,
                                     onEnabledChange = { checked ->
                                         val updated = subCache.subscription.copy()
                                         updated.enabled = checked
@@ -508,8 +521,8 @@ private fun EmptySubscriptionsState(onAddClick: () -> Unit, modifier: Modifier =
 
 /**
  * One profile as a Bettbox-style card: an initial tile, the name, the on/off switch, an overflow
- * menu holding update/share/edit/delete, the traffic bar when the provider reports a quota, and the
- * last update time together with the expiry date.
+ * menu holding update/share/edit/delete, the traffic bar when the provider reports a quota, how
+ * long ago it was updated, and how many days of the plan are left.
  *
  * The card is not a selector: which subscription the app uses is decided on the nodes tab's group
  * bar, where the node list it controls actually lives. This page only reports and configures.
@@ -523,7 +536,7 @@ private fun SubscriptionCard(
     usageRatio: Float?,
     updatedText: String,
     expireText: String,
-    expired: Boolean,
+    expireLevel: ExpireLevel,
     onEnabledChange: (Boolean) -> Unit,
     onMenu: () -> Unit,
 ) {
@@ -617,15 +630,45 @@ private fun SubscriptionCard(
                 Text(
                     text = expireText,
                     style = MaterialTheme.typography.bodySmall,
-                    // An expiration the panel has already passed is the one line worth a colour.
-                    color = if (expired) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    // Days left, so the colour can say what the number says: error once the plan
+                    // is over or nearly over, a warning tone inside the last week, neutral after.
+                    color = when (expireLevel) {
+                        ExpireLevel.Urgent -> MaterialTheme.colorScheme.error
+                        ExpireLevel.Soon -> MaterialTheme.colorScheme.tertiary
+                        ExpireLevel.Normal, ExpireLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1
                 )
             }
         }
+    }
+}
+
+/** How close a plan is to its end, only used to pick the colour of the days-left line. */
+private enum class ExpireLevel { None, Normal, Soon, Urgent }
+
+private const val SECONDS_PER_DAY = 86_400L
+
+/**
+ * Whole days from [deltaSeconds] to the expiry, rounded up: a plan that ends in an hour still reads
+ * "1 day left", and an overdue one reads how many days it has been over instead of a negative count.
+ */
+private fun daysOf(deltaSeconds: Long): Int {
+    return if (deltaSeconds >= 0L) {
+        ((deltaSeconds + SECONDS_PER_DAY - 1) / SECONDS_PER_DAY).toInt()
+    } else {
+        (((-deltaSeconds) + SECONDS_PER_DAY - 1) / SECONDS_PER_DAY).toInt().coerceAtLeast(1)
+    }
+}
+
+/** "just now" / "N min ago" / "N h ago" / "N d ago" for the last-update line. */
+@Composable
+private fun relativeTimeText(timestampMillis: Long, nowMillis: Long): String {
+    val elapsed = (nowMillis - timestampMillis).coerceAtLeast(0L) / 1000L
+    return when {
+        elapsed < 60L -> stringResource(R.string.sub_info_just_now)
+        elapsed < 3_600L -> stringResource(R.string.sub_info_minutes_ago, (elapsed / 60L).toInt())
+        elapsed < SECONDS_PER_DAY -> stringResource(R.string.sub_info_hours_ago, (elapsed / 3_600L).toInt())
+        else -> stringResource(R.string.sub_info_days_ago, (elapsed / SECONDS_PER_DAY).toInt())
     }
 }
