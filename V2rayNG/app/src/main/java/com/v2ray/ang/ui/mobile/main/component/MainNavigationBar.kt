@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,12 +138,8 @@ private const val NAV_MIN_LENS_WIDTH = 40f
 private const val NAV_FULL_WIDTH_COUNT = 5
 private const val NAV_MIN_LABEL_SCALE = 0.9f
 
-/** A docked bar is the stock Material navigation bar: it leans on the bottom edge, 56 dp tall. */
-private val NAV_DOCKED_HEIGHT = 56.dp
-
-/** A docked bar still rounds its top corners, so it reads as a bar rather than a slab. */
-private val NAV_DOCKED_SHAPE: Shape =
-    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+/** 停靠形态与悬浮同高（参考实现里两者都是 62dp），系统栏那一段由 [insetInBar] 加出来。 */
+private val NAV_DOCKED_SHAPE: Shape = RectangleShape
 
 // 玻璃亮边：1dp 的白色描边（参考实现 unicanta 的底栏就这么画）。
 private val GLASS_HAIRLINE = 1.dp
@@ -302,9 +299,10 @@ fun MainNavigationBar(
     // 底 + 主色图标，和系统/网页里的普通选中一样。
     val plainSelection = !liquidGlass.isGlass
     val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
-    // 背后那层能不能用来采样：玻璃开着、宿主给了句柄、而且这台机器有 RenderEffect。
+    // 背后那层能不能用来采样：跟参考实现一样只看「玻璃开着 + 宿主给了句柄」，不看 API ——
+    // 低版本上库自己会跳过 RenderEffect，画面退化成"没糊的副本 + 底色"，那正是参考的样子。
     val backdropAvailable =
-        !plainSelection && glassEnabled && backdrop != null && isGlassBackdropSupported()
+        !plainSelection && glassEnabled && backdrop != null
 
     // Liquid-glass treatment: the dock drops to a translucent film and picks up a white sheen and
     // a hairline rim. 三档：关 = 实底；标准 = 半透明 + 模糊；极致 = 更透、模糊更厚、光边更亮。
@@ -317,13 +315,12 @@ fun MainNavigationBar(
         LiquidGlass.ULTRA -> if (isDarkTheme) 0.18f else 0.22f
     }
     // 停靠形态不采样背后那层（全宽 + 方角的 backdrop 是最少验证的一条路径），没有模糊就不能
-    // 这么透，否则页面内容原样透上来，整条看着像一块没画完的区域。
+    // 这么透，否则页面内容原样透上来，整条看着像一块没画完的区域，所以压到接近实底。
     val containerColor = surfaceColor.copy(
         alpha = when {
             plainSelection -> 1f
             !floating -> 0.94f
-            backdropAvailable -> glassTint
-            else -> glassTint.coerceAtLeast(0.55f)
+            else -> glassTint
         }
     )
     val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
@@ -355,7 +352,7 @@ fun MainNavigationBar(
     val labelTextScale = LocalTextScale.current
     val scaledLabelLine = with(density) { (NAV_LABEL_SIZE * labelTextScale).toDp() }
     val labelDelta = (scaledLabelLine - 10.dp).coerceAtLeast(0.dp)
-    val barHeight = (if (docked) NAV_DOCKED_HEIGHT else NAV_HEIGHT) + labelDelta
+    val barHeight = NAV_HEIGHT + labelDelta
 
     val tabs = MainTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
@@ -446,7 +443,7 @@ fun MainNavigationBar(
                 .graphicsLayer {
                     val side = maxOf(size.width, size.height)
                     val growth = if (side > 0f) minOf(0.25f, 16f / side) else 0f
-                    val scale = if (docked) 1f else 1f + swell.value * growth
+                    val scale = 1f + swell.value * growth
                     val pullRatio = if (size.width > 0f) abs(pull) / size.width else 0f
                     scaleX = scale * (1f + pullRatio * NAV_PULL_STRETCH)
                     scaleY = scale
