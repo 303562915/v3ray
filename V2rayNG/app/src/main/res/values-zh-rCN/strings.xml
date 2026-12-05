@@ -261,6 +261,8 @@
     <string name="dashboard_topology_title">路由拓扑</string>
     <string name="dashboard_topology_apps">%1$d 个应用</string>
     <string name="dashboard_topology_empty">还没有路由策略，点这里去设置</string>
+    <string name="dashboard_topology_hint">点节点看操作 · 长按拖动排序</string>
+    <string name="dashboard_topology_outbound">出口</string>
     <string name="title_release_ui_on_connect">连接后释放界面</string>
     <string name="release_ui_off">保留界面</string>
     <string name="release_ui_finish">关闭任务</string>

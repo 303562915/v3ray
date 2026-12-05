@@ -261,6 +261,8 @@
     <string name="dashboard_topology_title">Bản đồ định tuyến</string>
     <string name="dashboard_topology_apps">%1$d ứng dụng</string>
     <string name="dashboard_topology_empty">Chưa có chính sách định tuyến - chạm để thêm</string>
+    <string name="dashboard_topology_hint">Chạm vào nút để xem thao tác · nhấn giữ để kéo</string>
+    <string name="dashboard_topology_outbound">Đầu ra</string>
     <string name="title_release_ui_on_connect">Giải phóng giao diện sau khi kết nối</string>
     <string name="release_ui_off">Giữ giao diện</string>
     <string name="release_ui_finish">Đóng tác vụ</string>

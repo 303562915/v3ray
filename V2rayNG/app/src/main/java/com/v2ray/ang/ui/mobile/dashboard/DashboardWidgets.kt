@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,13 +36,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,6 +63,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -65,9 +72,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -118,6 +127,14 @@ internal data class DashboardCallbacks(
     val onOpenPerApp: () -> Unit,
     /** Opens the routing-policy page; the topology card is its dashboard entry. */
     val onOpenAppPolicies: () -> Unit,
+    /** Opens the editor of one policy from its node on the routing sketch. */
+    val onTopologyOpenPolicy: (String) -> Unit = {},
+    /** Re-points one policy at another outbound straight from the sketch. */
+    val onTopologySetOutbound: (String, String) -> Unit = { _, _ -> },
+    /** Enables or disables one policy from the sketch, keeping its stored settings. */
+    val onTopologyToggleEnabled: (String, Boolean) -> Unit = { _, _ -> },
+    /** Reorders two policies; the sketch moves the dragged node to the target node's slot. */
+    val onTopologyMove: (fromPolicyId: String, toPolicyId: String) -> Unit = { _, _ -> },
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
 )
@@ -1210,10 +1227,21 @@ private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 /** The dashboard only sketches the first few policies; tapping through shows every one. */
 private const val MAX_HOME_TOPOLOGY_NODES = 4
 
+/** Outbounds a node can be re-pointed at without opening the policy editor. */
+private val TOPOLOGY_QUICK_TARGETS = listOf(
+    AppConfig.TAG_PROXY,
+    AppConfig.TAG_DIRECT,
+    AppConfig.TAG_BLOCKED
+)
+
 /**
  * The routing map as a dashboard card: policies on the left, the outbound each one resolves to on
- * the right. Reading the map is what most people open the home page for, so the whole card is one
- * tap into the page that edits it.
+ * the right. Reading the map is what most people open the home page for, so a tap on the card's
+ * empty area still opens the page that edits it.
+ *
+ * The nodes are live: a policy node opens a menu (edit, re-point, enable) and long-press drags to
+ * another priority slot, while an outbound node highlights the edges ending on it. Both callbacks
+ * write through the same handlers the policy page uses, so the sketch never holds a second copy.
  *
  * No app icons and no exit probe are read here: the sketch must stay cheap, and the page behind it
  * resolves both on demand.
@@ -1221,8 +1249,9 @@ private const val MAX_HOME_TOPOLOGY_NODES = 4
 @Composable
 private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
     val nodes = view.topology
+    val interactive = callbacks.interactive
     DashboardCardShell(
-        onClick = if (callbacks.interactive) callbacks.onOpenAppPolicies else null
+        onClick = if (interactive) callbacks.onOpenAppPolicies else null
     ) {
         CardHeader(
             iconRes = R.drawable.ic_share_24dp,
@@ -1239,24 +1268,52 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            TopologyGraph(nodes.take(MAX_HOME_TOPOLOGY_NODES))
+            TopologyGraph(
+                nodes = nodes.take(MAX_HOME_TOPOLOGY_NODES),
+                interactive = interactive,
+                onOpenPolicy = callbacks.onTopologyOpenPolicy,
+                onSetOutbound = callbacks.onTopologySetOutbound,
+                onToggleEnabled = callbacks.onTopologyToggleEnabled,
+                onMove = callbacks.onTopologyMove
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.dashboard_topology_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
-private fun TopologyGraph(nodes: List<AppPolicyRouteNode>) {
+private fun TopologyGraph(
+    nodes: List<AppPolicyRouteNode>,
+    interactive: Boolean,
+    onOpenPolicy: (String) -> Unit,
+    onSetOutbound: (String, String) -> Unit,
+    onToggleEnabled: (String, Boolean) -> Unit,
+    onMove: (fromPolicyId: String, toPolicyId: String) -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
     val tags = remember(nodes) { nodes.map { it.tag }.distinct() }
+    // The outbound one tap is holding open: its edges stay bright while the rest fade back.
+    var highlightedTag by remember(nodes) { mutableStateOf<String?>(null) }
+    // Reorder state: which node is held and how far it has travelled on this gesture.
+    var draggingIndex by remember(nodes) { mutableStateOf(-1) }
+    var dragDelta by remember(nodes) { mutableStateOf(0f) }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 2.dp)
     ) {
+        val density = LocalDensity.current
         val connector = 26.dp
         val rightWidth = (maxWidth * 0.32f).coerceIn(70.dp, 112.dp)
         val leftWidth = (maxWidth - rightWidth - connector).coerceAtLeast(96.dp)
         val row = TOPOLOGY_NODE_HEIGHT + TOPOLOGY_NODE_GAP
+        val rowPx = with(density) { row.toPx() }
         val leftHeight = row * nodes.size.toFloat() - TOPOLOGY_NODE_GAP
         val rightHeight = row * tags.size.toFloat() - TOPOLOGY_NODE_GAP
         val graphHeight = maxOf(leftHeight, rightHeight)
@@ -1276,6 +1333,8 @@ private fun TopologyGraph(nodes: List<AppPolicyRouteNode>) {
                 nodes.forEachIndexed { index, node ->
                     val targetIndex = tags.indexOf(node.tag)
                     if (targetIndex < 0) return@forEachIndexed
+                    val pinned = highlightedTag == node.tag
+                    val dimmed = highlightedTag != null && !pinned
                     val startY = (row * index.toFloat() + TOPOLOGY_NODE_HEIGHT / 2f).toPx()
                     val endY = (rightTop + row * targetIndex.toFloat() +
                         TOPOLOGY_NODE_HEIGHT / 2f).toPx()
@@ -1284,25 +1343,94 @@ private fun TopologyGraph(nodes: List<AppPolicyRouteNode>) {
                     path.cubicTo(startX + control, startY, endX - control, endY, endX, endY)
                     drawPath(
                         path = path,
-                        color = topologyColor(node.tag, scheme)
-                            .copy(alpha = if (node.enabled) 0.65f else 0.25f),
-                        style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round)
+                        color = topologyColor(node.tag, scheme).copy(
+                            alpha = when {
+                                dimmed -> 0.12f
+                                node.enabled -> 0.65f
+                                else -> 0.25f
+                            }
+                        ),
+                        style = Stroke(
+                            width = (if (pinned) 2.dp else 1.3.dp).toPx(),
+                            cap = StrokeCap.Round
+                        )
                     )
                 }
             }
             nodes.forEachIndexed { index, node ->
-                TopologyPolicyBox(
-                    node = node,
+                val dragging = index == draggingIndex
+                var menuOpen by remember(node.policyId) { mutableStateOf(false) }
+                Box(
                     modifier = Modifier
-                        .offset(y = row * index.toFloat())
+                        .zIndex(if (dragging) 1f else 0f)
+                        .offset(
+                            x = 0.dp,
+                            y = row * index.toFloat() + if (dragging) {
+                                with(density) { dragDelta.toDp() }
+                            } else {
+                                0.dp
+                            }
+                        )
                         .width(leftWidth)
                         .height(TOPOLOGY_NODE_HEIGHT)
-                )
+                ) {
+                    TopologyPolicyBox(
+                        node = node,
+                        onClick = if (interactive) ({ menuOpen = true }) else null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(node.policyId, rowPx, interactive) {
+                                if (!interactive) return@pointerInput
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingIndex = index
+                                        dragDelta = 0f
+                                    },
+                                    onDragCancel = {
+                                        draggingIndex = -1
+                                        dragDelta = 0f
+                                    },
+                                    onDragEnd = {
+                                        val shift = if (rowPx > 0f) {
+                                            (dragDelta / rowPx).roundToInt()
+                                        } else {
+                                            0
+                                        }
+                                        val target = (index + shift)
+                                            .coerceIn(0, nodes.lastIndex)
+                                        if (target != index) {
+                                            onMove(node.policyId, nodes[target].policyId)
+                                        }
+                                        draggingIndex = -1
+                                        dragDelta = 0f
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragDelta += amount.y
+                                    }
+                                )
+                            }
+                    )
+                    TopologyPolicyMenu(
+                        expanded = menuOpen,
+                        node = node,
+                        onDismiss = { menuOpen = false },
+                        onOpenPolicy = onOpenPolicy,
+                        onSetOutbound = onSetOutbound,
+                        onToggleEnabled = onToggleEnabled
+                    )
+                }
             }
             tags.forEachIndexed { index, tag ->
                 TopologyTargetBox(
                     tag = tag,
                     color = topologyColor(tag, scheme),
+                    selected = highlightedTag == tag,
+                    onClick = if (interactive) {
+                        { highlightedTag = if (highlightedTag == tag) null else tag }
+                    } else {
+                        null
+                    },
                     modifier = Modifier
                         .offset(x = maxWidth - rightWidth, y = rightTop + row * index.toFloat())
                         .width(rightWidth)
@@ -1310,6 +1438,83 @@ private fun TopologyGraph(nodes: List<AppPolicyRouteNode>) {
                 )
             }
         }
+    }
+}
+
+/**
+ * The one menu a policy node opens: everything the policy page can do to a stored policy except
+ * deleting it, which stays on the page that lists the apps.
+ */
+@Composable
+private fun TopologyPolicyMenu(
+    expanded: Boolean,
+    node: AppPolicyRouteNode,
+    onDismiss: () -> Unit,
+    onOpenPolicy: (String) -> Unit,
+    onSetOutbound: (String, String) -> Unit,
+    onToggleEnabled: (String, Boolean) -> Unit
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.app_policy_edit_title)) },
+            onClick = {
+                onDismiss()
+                onOpenPolicy(node.policyId)
+            }
+        )
+        Text(
+            text = stringResource(R.string.dashboard_topology_outbound),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        )
+        (TOPOLOGY_QUICK_TARGETS + node.tag).distinct().forEach { tag ->
+            val current = tag == node.tag
+            DropdownMenuItem(
+                text = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(topologyColor(tag, MaterialTheme.colorScheme))
+                        )
+                        Text(
+                            text = tag,
+                            color = if (current) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                },
+                onClick = {
+                    onDismiss()
+                    if (!current) onSetOutbound(node.policyId, tag)
+                }
+            )
+        }
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(
+                        if (node.enabled) {
+                            R.string.app_policy_route_map_disable
+                        } else {
+                            R.string.app_policy_route_map_enable
+                        }
+                    )
+                )
+            },
+            onClick = {
+                onDismiss()
+                onToggleEnabled(node.policyId, !node.enabled)
+            }
+        )
     }
 }
 
@@ -1324,12 +1529,17 @@ private fun topologyColor(tag: String, scheme: ColorScheme): Color = when (tag) 
 }
 
 @Composable
-private fun TopologyPolicyBox(node: AppPolicyRouteNode, modifier: Modifier = Modifier) {
+private fun TopologyPolicyBox(
+    node: AppPolicyRouteNode,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
     Column(
         modifier = modifier
             .clip(TOPOLOGY_NODE_SHAPE)
             .background(MaterialTheme.colorScheme.surface)
             .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.Center
     ) {
@@ -1362,12 +1572,30 @@ private fun TopologyPolicyBox(node: AppPolicyRouteNode, modifier: Modifier = Mod
 }
 
 @Composable
-private fun TopologyTargetBox(tag: String, color: Color, modifier: Modifier = Modifier) {
+private fun TopologyTargetBox(
+    tag: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
     Row(
         modifier = modifier
             .clip(TOPOLOGY_NODE_SHAPE)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
+            .background(
+                if (selected) {
+                    color.copy(alpha = 0.14f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+            )
+            .border(
+                width = if (selected) 1.2.dp else 0.6.dp,
+                color = if (selected) color else MaterialTheme.colorScheme.outlineVariant,
+                shape = TOPOLOGY_NODE_SHAPE
+            )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)

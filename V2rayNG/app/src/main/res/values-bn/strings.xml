@@ -261,6 +261,8 @@
     <string name="dashboard_topology_title">রাউটিং ম্যাপ</string>
     <string name="dashboard_topology_apps">%1$dটি অ্যাপ</string>
     <string name="dashboard_topology_empty">এখনও কোনো রাউটিং নীতি নেই - যোগ করতে ট্যাপ করুন</string>
+    <string name="dashboard_topology_hint">কাজের জন্য নোডে ট্যাপ করুন · টেনে সরাতে চেপে ধরুন</string>
+    <string name="dashboard_topology_outbound">আউটবাউন্ড</string>
     <string name="title_release_ui_on_connect">সংযোগের পরে ইন্টারফেস ছেড়ে দিন</string>
     <string name="release_ui_off">ইন্টারফেস রাখুন</string>
     <string name="release_ui_finish">টাস্ক বন্ধ করুন</string>

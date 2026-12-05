@@ -261,6 +261,8 @@
     <string name="dashboard_topology_title">خريطة التوجيه</string>
     <string name="dashboard_topology_apps">%1$d تطبيقات</string>
     <string name="dashboard_topology_empty">لا توجد سياسات توجيه بعد - اضغط للإضافة</string>
+    <string name="dashboard_topology_hint">اضغط على عقدة لعرض الإجراءات · اضغط مطولاً للسحب</string>
+    <string name="dashboard_topology_outbound">المخرج</string>
     <string name="title_release_ui_on_connect">تحرير الواجهة بعد الاتصال</string>
     <string name="release_ui_off">إبقاء الواجهة</string>
     <string name="release_ui_finish">إنهاء المهمة</string>

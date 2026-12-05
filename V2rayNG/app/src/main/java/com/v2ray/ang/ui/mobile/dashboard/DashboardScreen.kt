@@ -128,6 +128,18 @@ internal fun DashboardScreen(
         groups = dashboardGroups,
         topology = topology,
     )
+    // The routing sketch edits the stored policies in place: a node action is the same write the
+    // policy page performs, followed by one reload so the card and the page never disagree. The
+    // list is a handful of MMKV records, so the read stays on the calling thread like the policy
+    // view model does, and a stopped tunnel is never started by a sketch edit.
+    fun reloadTopology() {
+        topology = loadTopologyNodes()
+    }
+
+    fun policyIndex(policyId: String): Int =
+        runCatching { SettingsManager.getAppPolicies().indexOfFirst { it.id == policyId } }
+            .getOrDefault(-1)
+
     val callbacks = DashboardCallbacks(
         onToggle = { onAction(MainAction.ToggleService) },
         // With the tunnel down there is no delay to measure, so the badge re-reads the DIRECT exit.
@@ -163,6 +175,46 @@ internal fun DashboardScreen(
                     com.v2ray.ang.ui.mobile.AppPolicyActivity::class.java
                 )
             )
+        },
+        onTopologyOpenPolicy = { policyId ->
+            val index = policyIndex(policyId)
+            if (index >= 0) {
+                context.startActivity(
+                    android.content.Intent(
+                        context,
+                        com.v2ray.ang.ui.mobile.AppPolicyEditActivity::class.java
+                    ).putExtra("position", index)
+                )
+            }
+        },
+        onTopologySetOutbound = { policyId, tag ->
+            val index = policyIndex(policyId)
+            val policy = if (index >= 0) SettingsManager.getAppPolicy(index) else null
+            if (policy != null && policy.outboundTag != tag) {
+                SettingsManager.saveAppPolicy(index, policy.copy(outboundTag = tag))
+                reloadTopology()
+                if (isRunning) onAction(MainAction.RestartService)
+            }
+        },
+        onTopologyToggleEnabled = { policyId, enabled ->
+            val index = policyIndex(policyId)
+            val policy = if (index >= 0) SettingsManager.getAppPolicy(index) else null
+            if (policy != null && policy.enabled != enabled) {
+                SettingsManager.saveAppPolicy(index, policy.copy(enabled = enabled))
+                // Same rule the policy page follows: enabling needs a mode that can route by app.
+                if (enabled) SettingsManager.ensureAppPolicyRuntimeMode()
+                reloadTopology()
+                if (isRunning) onAction(MainAction.RestartService)
+            }
+        },
+        onTopologyMove = { fromPolicyId, toPolicyId ->
+            val from = policyIndex(fromPolicyId)
+            val to = policyIndex(toPolicyId)
+            if (from >= 0 && to >= 0 && from != to) {
+                SettingsManager.moveAppPolicy(from, to)
+                reloadTopology()
+                if (isRunning) onAction(MainAction.RestartService)
+            }
         },
         interactive = !editing,
     )
