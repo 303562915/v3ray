@@ -301,7 +301,7 @@ class MainViewModel(
      * card (the default subscription, or a device with no subscription at all) used to be invisible
      * on the page even though the home card still listed it.
      */
-    data class PolicyGroupNodeCard(
+    internal data class PolicyGroupNodeCard(
         val guid: String,
         val remarks: String,
         val rows: List<ServerRowUiModel>,
@@ -315,7 +315,7 @@ class MainViewModel(
      */
     private val _policyGroupNodeCardsBase = MutableStateFlow<List<PolicyGroupNodeCard>>(emptyList())
     private val _searchQuery = MutableStateFlow(uiState.value.searchQuery)
-    val policyGroupNodeCards: StateFlow<List<PolicyGroupNodeCard>> =
+    internal val policyGroupNodeCards: StateFlow<List<PolicyGroupNodeCard>> =
         combine(_policyGroupNodeCardsBase, _searchQuery) { cards, keyword ->
             if (keyword.isEmpty()) cards
             else cards.map { card ->
