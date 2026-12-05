@@ -55,6 +55,7 @@ import com.v2ray.ang.AppConfig.RELEASE_UI_FINISH
 import com.v2ray.ang.AppConfig.RELEASE_UI_OFF
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.ui.mobile.RoutingEditActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingScreen
 import com.v2ray.ang.ui.mobile.SubEditActivity
@@ -125,6 +126,13 @@ fun MainScreen(
     val subscriptionsLoading by subscriptionsViewModel.isLoading.collectAsStateWithLifecycle()
 
     LaunchedEffect(currentTab, isRunning) {
+        // The settings tab writes things this page lists — a region switch creates or deletes a
+        // policy group, an edit adds a subscription. Nobody else consumes that flag while the
+        // settings screen is embedded here, so the return to either list is when it is picked up.
+        if (SettingsChangeManager.consumeSetupGroupTab()) {
+            mainViewModel.reloadManagedRegions()
+            onAction(MainAction.RefreshGroups)
+        }
         when (currentTab) {
             MainTab.Subscriptions -> subscriptionsViewModel.reload()
             MainTab.Settings -> settingsViewModel.refreshSystemVpnSettingsAvailability()

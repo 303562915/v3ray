@@ -6,6 +6,7 @@ import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.handler.ManagedRegionGroups
 import com.v2ray.ang.handler.ManagedServiceRules
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -96,6 +97,9 @@ class ManagedModeViewModel(application: Application) : BaseViewModel(application
             } catch (_: Exception) {
                 // A failed write leaves the switch as the user set it; the next sync retries.
             }
+            // The group list lives on the node page, which is a different screen and is not
+            // recomposed by this write: flag it so the page reloads its groups on the way back.
+            SettingsChangeManager.makeSetupGroupTab()
             restartIfRunning()
         }
     }

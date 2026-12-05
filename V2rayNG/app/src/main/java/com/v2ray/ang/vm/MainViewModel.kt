@@ -1045,6 +1045,16 @@ class MainViewModel(
     }
 
     /**
+     * Re-reads the region switches after another screen changed them.
+     *
+     * The managed settings page writes [SettingsManager] directly, so the copy this page keeps for
+     * its region chips has to be refreshed on the way back, or the chips keep showing the old state.
+     */
+    fun reloadManagedRegions() {
+        _managedRegions.value = SettingsManager.managedRegions().toEnabledPresets()
+    }
+
+    /**
      * Turns one region of the managed mode on or off and reconciles what the store holds: an enabled
      * region gets its least-ping policy group, a disabled one loses it.
      *
