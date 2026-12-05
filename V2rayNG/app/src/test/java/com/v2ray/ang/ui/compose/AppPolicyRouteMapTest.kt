@@ -35,11 +35,23 @@ class AppPolicyRouteMapTest {
         assertEquals(2, nodes.size)
         assertEquals("Game", nodes[0].title)
         assertEquals(1, nodes[0].appCount)
+        assertEquals(listOf("com.game"), nodes[0].iconPackages)
         assertEquals(1, nodes[0].nestedCount)
         assertEquals("group-jp", nodes[0].tag)
         assertTrue(!nodes[0].untitled)
         assertTrue(nodes[1].untitled)
         assertTrue(!nodes[1].enabled)
         assertEquals(AppConfig.TAG_PROXY, nodes[1].tag)
+    }
+
+    @Test
+    fun buildNodes_keepsOnlyTheFirstFivePackagesForIcons() {
+        val packages = (1..8).map { "com.app$it" }
+        val nodes = buildAppPolicyRouteNodes(
+            listOf(AppPolicyItem(id = "a", remarks = "Many", packages = packages))
+        )
+
+        assertEquals(8, nodes[0].appCount)
+        assertEquals(packages.take(5), nodes[0].iconPackages)
     }
 }

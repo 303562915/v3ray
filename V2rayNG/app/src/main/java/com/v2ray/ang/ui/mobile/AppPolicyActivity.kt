@@ -25,6 +25,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,11 +70,19 @@ class AppPolicyActivity : BaseComponentActivity() {
         val policies by viewModel.policies.collectAsStateWithLifecycle()
         val runtimeReady by viewModel.runtimeReady.collectAsStateWithLifecycle()
         val knownOutboundTags by viewModel.knownOutboundTags.collectAsStateWithLifecycle()
+        val appIcons by viewModel.appIcons.collectAsStateWithLifecycle()
+
+        // Only the packages the map can show are resolved, and the view model cancels the previous
+        // load when the list changes.
+        LaunchedEffect(policies) {
+            viewModel.loadAppIcons(policies.flatMap { it.packages.orEmpty() })
+        }
 
         AppPolicyScreen(
             policies = policies,
             runtimeReady = runtimeReady,
             knownOutboundTags = knownOutboundTags,
+            appIcons = appIcons,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
             onEditClick = { position ->
@@ -91,6 +101,7 @@ fun AppPolicyScreen(
     policies: List<AppPolicyItem>,
     runtimeReady: Boolean,
     knownOutboundTags: Set<String>,
+    appIcons: Map<String, ImageBitmap>,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
@@ -158,6 +169,7 @@ fun AppPolicyScreen(
                     AppPolicyRouteMapCard(
                         policies = policies,
                         knownOutboundTags = knownOutboundTags,
+                        appIcons = appIcons,
                         selectedPolicyId = selectedPolicyId,
                         filterTag = filterTag,
                         onSelectPolicy = { selectedPolicyId = it },

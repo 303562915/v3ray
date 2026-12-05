@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,6 +56,8 @@ internal data class AppPolicyRouteNode(
     val title: String,
     val untitled: Boolean,
     val appCount: Int,
+    /** The first few packages, in stored order, so the node can show their icons. */
+    val iconPackages: List<String>,
     val nestedCount: Int,
     val enabled: Boolean,
     val tag: String,
@@ -64,16 +69,21 @@ internal fun AppPolicyItem.resolvedOutboundTag(): String =
 
 internal fun buildAppPolicyRouteNodes(policies: List<AppPolicyItem>): List<AppPolicyRouteNode> =
     policies.map { policy ->
+        val packages = policy.packages.orEmpty().filter { it.isNotBlank() }
         AppPolicyRouteNode(
             policyId = policy.id.orEmpty(),
             title = policy.remarks.orEmpty(),
             untitled = policy.remarks.isNullOrBlank(),
-            appCount = policy.packages.orEmpty().count { it.isNotBlank() },
+            appCount = packages.size,
+            iconPackages = packages.take(MAX_APP_ICONS),
             nestedCount = policy.includes.orEmpty().count { it.isNotBlank() },
             enabled = policy.enabled,
             tag = policy.resolvedOutboundTag(),
         )
     }
+
+/** Icons a node shows; the rest collapse into a +N label. */
+internal const val MAX_APP_ICONS = 5
 
 private const val MAX_ROUTE_NODES = 6
 
@@ -90,6 +100,7 @@ private const val MAX_ROUTE_NODES = 6
 internal fun AppPolicyRouteMapCard(
     policies: List<AppPolicyItem>,
     knownOutboundTags: Set<String>,
+    appIcons: Map<String, ImageBitmap>,
     selectedPolicyId: String?,
     filterTag: String?,
     onSelectPolicy: (String?) -> Unit,
@@ -146,6 +157,7 @@ internal fun AppPolicyRouteMapCard(
                 RouteGraph(
                     nodes = visibleNodes,
                     targets = targets,
+                    appIcons = appIcons,
                     selectedPolicyId = selectedPolicyId,
                     filterTag = filterTag,
                     onSelectPolicy = onSelectPolicy,
@@ -239,6 +251,7 @@ private fun RouteSelectionActions(
 private fun RouteGraph(
     nodes: List<AppPolicyRouteNode>,
     targets: List<String>,
+    appIcons: Map<String, ImageBitmap>,
     selectedPolicyId: String?,
     filterTag: String?,
     onSelectPolicy: (String?) -> Unit,
@@ -365,12 +378,10 @@ private fun RouteGraph(
                         color = if (node.enabled) colorScheme.onSurface
                         else colorScheme.onSurface.copy(alpha = 0.5f)
                     )
-                    Text(
-                        text = buildPolicySummary(node),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    AppIconRow(
+                        node = node,
+                        appIcons = appIcons,
+                        colorScheme = colorScheme
                     )
                 }
             }
@@ -420,17 +431,54 @@ private fun RouteGraph(
 }
 
 @Composable
-private fun buildPolicySummary(node: AppPolicyRouteNode): String {
-    val apps = if (node.appCount > 0) {
-        stringResource(R.string.app_policy_summary_apps, node.appCount)
-    } else {
-        stringResource(R.string.app_policy_all_apps)
+private fun AppIconRow(
+    node: AppPolicyRouteNode,
+    appIcons: Map<String, ImageBitmap>,
+    colorScheme: ColorScheme
+) {
+    if (node.iconPackages.isEmpty()) {
+        Text(
+            text = stringResource(R.string.app_policy_all_apps),
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        return
     }
-    val base = if (node.enabled) apps else
-        stringResource(R.string.app_policy_route_map_disabled) + " · " + apps
-    return if (node.nestedCount > 0) {
-        base + " · " + stringResource(R.string.app_policy_summary_includes, node.nestedCount)
-    } else {
-        base
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        node.iconPackages.forEach { packageName ->
+            val icon = appIcons[packageName]
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(15.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
+            } else {
+                // Placeholder while the icon loads, so the row keeps its height and does not jump.
+                Box(
+                    modifier = Modifier
+                        .size(15.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colorScheme.surfaceVariant)
+                )
+            }
+        }
+        val hidden = node.appCount - node.iconPackages.size
+        if (hidden > 0) {
+            Text(
+                text = "+$hidden",
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
     }
 }

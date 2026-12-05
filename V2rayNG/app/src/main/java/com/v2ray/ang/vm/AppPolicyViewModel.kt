@@ -1,14 +1,24 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * ViewModel for the app policy list.
@@ -27,6 +37,57 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
     /** Outbound tags that resolve to something the core can build; everything else falls back. */
     private val _knownOutboundTags = MutableStateFlow<Set<String>>(emptySet())
     val knownOutboundTags: StateFlow<Set<String>> = _knownOutboundTags.asStateFlow()
+
+    /** App icons of the policies shown on the route map, keyed by package name. */
+    private val _appIcons = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val appIcons: StateFlow<Map<String, ImageBitmap>> = _appIcons.asStateFlow()
+
+    /** Bounded so the map can never grow into an unbounded icon cache. */
+    private val iconCache = LinkedHashMap<String, ImageBitmap>()
+    private var iconJob: Job? = null
+
+    /**
+     * Loads the icons the route map shows. Only the packages passed in are touched, the result is
+     * merged into a bounded cache, and the whole load is cancelled by the next request.
+     */
+    fun loadAppIcons(packageNames: Collection<String>) {
+        val wanted = packageNames.filter { it.isNotBlank() }.distinct().take(MAX_ICONS_PER_LOAD)
+        val missing = wanted.filter { it !in iconCache }
+        if (missing.isEmpty()) return
+
+        iconJob?.cancel()
+        iconJob = viewModelScope.launch {
+            val density = app.resources.displayMetrics.density
+            val sizePx = (ICON_SIZE_DP * density).roundToInt().coerceAtLeast(MIN_ICON_PX)
+            val loaded = withContext(Dispatchers.IO) {
+                missing.mapNotNull { packageName ->
+                    loadIcon(packageName, sizePx)?.let { packageName to it }
+                }
+            }
+            if (loaded.isEmpty()) return@launch
+
+            loaded.forEach { (packageName, icon) ->
+                iconCache[packageName] = icon
+                if (iconCache.size > MAX_ICON_CACHE) {
+                    iconCache.keys.firstOrNull()?.let { iconCache.remove(it) }
+                }
+            }
+            _appIcons.value = iconCache.toMap()
+        }
+    }
+
+    private fun loadIcon(packageName: String, sizePx: Int): ImageBitmap? {
+        if (packageName == AppConfig.UNIDENTIFIED_PACKAGE) return null
+        return try {
+            app.packageManager.getApplicationIcon(packageName)
+                .toBitmap(sizePx, sizePx)
+                .asImageBitmap()
+        } catch (e: Exception) {
+            // A package can be uninstalled between the policy being saved and the map opening.
+            LogUtil.e("AppPolicyViewModel", "Failed to load an app icon for the route map", e)
+            null
+        }
+    }
 
     fun reload() {
         _policies.value = SettingsManager.getAppPolicies().toList()
@@ -91,5 +152,12 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
      */
     private fun restartRunningCore() {
         LauncherManager.restartServiceOrStart(app) { }
+    }
+
+    private companion object {
+        const val ICON_SIZE_DP = 24f
+        const val MIN_ICON_PX = 48
+        const val MAX_ICONS_PER_LOAD = 30
+        const val MAX_ICON_CACHE = 60
     }
 }
