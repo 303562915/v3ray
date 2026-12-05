@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-05T12:00:37Z",
-  "version": "2.4.4.213",
-  "versionCode": 100213,
+  "generatedAt": "2026-12-05T12:33:06Z",
+  "version": "2.4.4.214",
+  "versionCode": 100214,
   "tag": "dev",
-  "notes": "dev build 213 · e265ab20\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 214 · cb146fd6\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.213_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.213_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.213_universal.apk",
-    "x86": "v3ray_2.4.4.213_x86.apk",
-    "x86_64": "v3ray_2.4.4.213_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.214_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.214_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.214_universal.apk",
+    "x86": "v3ray_2.4.4.214_x86.apk",
+    "x86_64": "v3ray_2.4.4.214_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100213,
-    "armeabi-v7a": 4100213,
-    "universal": 4100213,
-    "x86": 4100213,
-    "x86_64": 4100213
+    "arm64-v8a": 4100214,
+    "armeabi-v7a": 4100214,
+    "universal": 4100214,
+    "x86": 4100214,
+    "x86_64": 4100214
   },
   "sources": [
     {
@@ -30,10 +30,10 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.213_arm64-v8a.apk": "cd7ae00d38b88268a9ae564675fa711a57cf84b281494d01b611e3b635c18efe",
-    "v3ray_2.4.4.213_armeabi-v7a.apk": "1c51053a0b275c2faafd0afca1630131a28bb1415e428ccd05b349d2dfa919fd",
-    "v3ray_2.4.4.213_universal.apk": "213a9b32b594be78e0ecdec175bffc13b0f996d44019ff2360a7c7e28e49afda",
-    "v3ray_2.4.4.213_x86.apk": "f77c02960776472dc9a6299e3898043691bd3232d09e76a55b5260a1326796de",
-    "v3ray_2.4.4.213_x86_64.apk": "83e1b72a5952176caed1c6176e79cb4d6507069f23d9953606df4d89775c85b0"
+    "v3ray_2.4.4.214_arm64-v8a.apk": "064f53e89d44819842e752f186a1dff26709cb9e4e084af9281391b13045ee82",
+    "v3ray_2.4.4.214_armeabi-v7a.apk": "b3173b7db25350ef760fbb98c28e4b9bf11d79d1c15df8419e5d72c0b7a4fe50",
+    "v3ray_2.4.4.214_universal.apk": "9544de2e1c666dd0bf1427f08a69350bcd0101831809fd5cd939f6c03bd3b618",
+    "v3ray_2.4.4.214_x86.apk": "4a1e740284ca3895f15c92923b3ba8e07b2aa9050507ae4b691f57dfcfa2eb8a",
+    "v3ray_2.4.4.214_x86_64.apk": "96a78185e32d40b0503c21283b8405908b8f1cd44e8f33691ea6297dd9178187"
   }
 }
