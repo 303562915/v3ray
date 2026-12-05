@@ -293,8 +293,10 @@ fun MainNavigationBar(
     val docked = dockStyle == DockStyle.DOCKED
     val floating = !docked
     // The dock stands one surface level above the page; the raised level is the lens's own.
+    // 底栏的底色两种形态是同一份（参考实现就这么取）：主题 surface 的"浮起一级"——
+    // 亮色是 surfaceBright、暗色是 surfaceContainerHigh，带着主题色相，不是中性灰。
     val floatingLevel = FlSurfaceLevel.floatingOf(colors)
-    val surfaceColor = if (docked) colors.surfaceContainer else floatingLevel.colorOf(colors)
+    val surfaceColor = floatingLevel.colorOf(colors)
     // 玻璃关掉时不要那套"镜头"：不浮动、不拉伸、按下也不胀大，选中就是选中——一块浅浅的
     // 底 + 主色图标，和系统/网页里的普通选中一样。
     val plainSelection = !liquidGlass.isGlass
