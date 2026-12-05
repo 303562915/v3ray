@@ -697,7 +697,7 @@
     <string name="summary_pref_glass_bottom_bar">底栏毛玻璃</string>
     <string name="title_pref_shizuku_install">使用 Shizuku 静默安装更新</string>
     <string name="title_pref_auto_update">自动更新</string>
-    <string name="summary_pref_auto_update">启动时自动检查并安装新版本</string>
+    <string name="summary_pref_auto_update">启动应用或打开关于页时，自动检查并安装新版本</string>
     <string name="title_pref_confirm_install">安装前确认</string>
     <string name="summary_pref_confirm_install">下载完成后先询问再安装</string>
     <string name="update_auto_install_confirm">新版本已下载，是否现在安装？</string>

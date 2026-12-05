@@ -31,6 +31,17 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     )
     val checkPreRelease: StateFlow<Boolean> = _checkPreRelease.asStateFlow()
 
+    /**
+     * The version the last check found, empty when there was none.
+     *
+     * The about page shows it on the update row, so "is there anything waiting" is answered before
+     * the row is tapped instead of only after.
+     */
+    private val _availableVersion = MutableStateFlow(
+        MmkvManager.decodeSettingsString(AppConfig.PREF_UPDATE_AVAILABLE, "").orEmpty()
+    )
+    val availableVersion: StateFlow<String> = _availableVersion.asStateFlow()
+
     private val _updateResult = MutableStateFlow<CheckUpdateResult?>(null)
     val updateResult: StateFlow<CheckUpdateResult?> = _updateResult.asStateFlow()
 
@@ -75,23 +86,60 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         }
     }
 
-    fun checkForUpdates() {
+    /**
+     * Checks the update channel once.
+     *
+     * [autoInstall] is the "auto-update" path, entered when the about page opens: the row is not
+     * tapped, so a newer build is downloaded and handed to the installer without another confirm —
+     * unless "confirm before installing" is on, in which case the dialog waits for the tap.
+     */
+    fun checkForUpdates(autoInstall: Boolean = false) {
+        // One check at a time: the auto pass and a tap can land together.
+        if (isLoading.value) return
         refreshInstallAccess()
         launchLoading {
             try {
                 val result = UpdateCheckerManager.checkForUpdate(_checkPreRelease.value)
+                val available = if (result.hasUpdate) result.latestVersion.orEmpty() else ""
+                MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, available)
+                _availableVersion.value = available
                 if (result.hasUpdate) {
                     _downloadState.value = UpdateDownloadState()
                     _updateResult.value = result
                     _showUpdateDialog.value = true
-                } else {
+                    if (autoInstall &&
+                        !MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false)
+                    ) {
+                        downloadAndInstallUpdate()
+                    }
+                } else if (!autoInstall) {
                     toastSuccess(R.string.update_already_latest_version)
                 }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to check for updates", e)
-                toastError(R.string.toast_failure)
+                if (!autoInstall) toastError(R.string.toast_failure)
             }
         }
+    }
+
+    /** Guards the about page's automatic pass: one per page, not one per recomposition. */
+    private var autoChecked = false
+
+    /**
+     * The about page's automatic pass.
+     *
+     * It only runs while "auto-update" is on ([AppConfig.PREF_AUTO_UPDATE]) and only once per page,
+     * so opening the page is the "check now" event the user expects without turning the app into a
+     * poller. Off by default: the switch answers whether any check happens at all.
+     *
+     * [force] is for the switch itself: turning auto-update on should act right away instead of
+     * waiting for the next visit to the page.
+     */
+    fun autoUpdateCheck(force: Boolean = false) {
+        if (autoChecked && !force) return
+        autoChecked = true
+        if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false)) return
+        checkForUpdates(autoInstall = true)
     }
 
     /**

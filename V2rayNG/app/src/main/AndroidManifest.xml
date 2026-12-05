@@ -234,9 +234,6 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".ui.mobile.CheckUpdateActivity"
-            android:exported="false" />
-        <activity
             android:name=".ui.mobile.BackupActivity"
             android:exported="false" />
         <activity

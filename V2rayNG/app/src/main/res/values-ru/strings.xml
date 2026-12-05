@@ -703,7 +703,7 @@
     <string name="summary_pref_glass_bottom_bar">Blur the content behind the bottom bar for a frosted-glass look</string>
     <string name="title_pref_shizuku_install">Install updates silently with Shizuku</string>
     <string name="title_pref_auto_update">Auto-update</string>
-    <string name="summary_pref_auto_update">Check for and install new versions automatically when the app starts</string>
+    <string name="summary_pref_auto_update">Check for and install new versions automatically when the app starts or the About page opens</string>
     <string name="title_pref_confirm_install">Confirm before installing</string>
     <string name="summary_pref_confirm_install">Ask before installing after the download</string>
     <string name="update_auto_install_confirm">The new version has been downloaded. Install it now?</string>
