@@ -90,6 +90,33 @@ internal fun buildAppPolicyRouteNodes(policies: List<AppPolicyItem>): List<AppPo
         )
     }
 
+/**
+ * The id of the aggregate node standing for the managed service switches.
+ *
+ * The services are routed by domain and the policies by package, so they cannot share the list; one
+ * node that says "N services" carries them onto the map and opens the dialog when tapped.
+ */
+internal const val MANAGED_SERVICES_NODE_ID = "managed_services"
+
+/** One node for the managed services, or none while every switch is off. */
+internal fun buildManagedServicesRouteNode(
+    enabledCount: Int,
+    target: String,
+    title: String
+): AppPolicyRouteNode? {
+    if (enabledCount <= 0) return null
+    return AppPolicyRouteNode(
+        policyId = MANAGED_SERVICES_NODE_ID,
+        title = title,
+        untitled = false,
+        appCount = enabledCount,
+        iconPackages = emptyList(),
+        nestedCount = 0,
+        enabled = true,
+        tag = target.ifBlank { AppConfig.TAG_PROXY },
+    )
+}
+
 /** Icons a node shows; the rest collapse into a +N label. */
 internal const val MAX_APP_ICONS = 5
 
@@ -117,8 +144,21 @@ internal fun AppPolicyRouteMapCard(
     onEditPolicy: (String) -> Unit,
     onSetOutbound: (String, String) -> Unit,
     onToggleEnabled: (String, Boolean) -> Unit,
+    /** Switches that are on in the managed mode; 0 hides its node. */
+    serviceCount: Int = 0,
+    /** The outbound those switches point at, as stored (empty = follow the selection). */
+    serviceTarget: String = "",
+    onOpenServices: () -> Unit = {},
 ) {
-    val nodes = remember(policies) { buildAppPolicyRouteNodes(policies) }
+    val serviceTitle = stringResource(R.string.managed_mode_services)
+    val serviceNode = remember(serviceCount, serviceTarget, serviceTitle) {
+        buildManagedServicesRouteNode(serviceCount, serviceTarget, serviceTitle)
+    }
+    val nodes = remember(policies, serviceNode) {
+        // The service node leads: it is the one node whose count changes as switches are flipped,
+        // and the map only shows the first few.
+        listOfNotNull(serviceNode) + buildAppPolicyRouteNodes(policies)
+    }
     val targets = remember(nodes) { nodes.map { it.tag }.distinct() }
     val visibleNodes = remember(nodes) { nodes.take(MAX_ROUTE_NODES) }
     val outboundOptions = remember(knownOutboundTags) {
@@ -187,13 +227,20 @@ internal fun AppPolicyRouteMapCard(
             }
 
             if (selectedNode != null) {
-                RouteSelectionActions(
-                    node = selectedNode,
-                    outboundOptions = outboundOptions,
-                    onEditPolicy = onEditPolicy,
-                    onSetOutbound = onSetOutbound,
-                    onToggleEnabled = onToggleEnabled
-                )
+                if (selectedNode.policyId == MANAGED_SERVICES_NODE_ID) {
+                    // The service node is not a stored policy: its actions are the dialog's.
+                    TextButton(onClick = onOpenServices) {
+                        Text(stringResource(R.string.managed_mode_services))
+                    }
+                } else {
+                    RouteSelectionActions(
+                        node = selectedNode,
+                        outboundOptions = outboundOptions,
+                        onEditPolicy = onEditPolicy,
+                        onSetOutbound = onSetOutbound,
+                        onToggleEnabled = onToggleEnabled
+                    )
+                }
             }
         }
     }
