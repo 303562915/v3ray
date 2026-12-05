@@ -126,7 +126,6 @@ fun AboutScreen(
                 }
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_update),
-                    summary = stringResource(R.string.summary_pref_auto_update),
                     checked = autoUpdate,
                     onCheckedChange = { enabled ->
                         autoUpdate = enabled
@@ -173,7 +172,6 @@ fun AboutScreen(
                 }
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_confirm_install),
-                    summary = stringResource(R.string.summary_pref_confirm_install),
                     checked = confirmInstall,
                     onCheckedChange = { enabled ->
                         confirmInstall = enabled
@@ -213,7 +211,6 @@ fun AboutScreen(
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_promotion_24dp),
                     title = stringResource(R.string.title_sponsor_code),
-                    subtitle = stringResource(R.string.summary_sponsor_code),
                     onClick = { showSponsorCode = true }
                 )
             }

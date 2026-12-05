@@ -224,11 +224,6 @@ fun SponsorCodeDialog(onDismiss: () -> Unit) {
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.sponsor_code_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         },
         confirmButton = {

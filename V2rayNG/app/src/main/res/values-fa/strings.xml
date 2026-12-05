@@ -411,9 +411,7 @@
     <string name="contribution_board_collapse">Collapse</string>
     <string name="contribution_board_empty">No one here yet. Support the project and your name shows up here.</string>
     <string name="title_sponsor_code">Sponsor code</string>
-    <string name="summary_sponsor_code">Scan to buy me a coffee</string>
     <string name="sponsor_code_desc">Sponsor code</string>
-    <string name="sponsor_code_note">Tell me after you sponsor, and I will add your name to the contribution board.</string>
     <string name="title_tg_channel">کانال تلگرام</string>
 
     <string name="title_pref_promotion">تبلیغات</string>

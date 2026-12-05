@@ -411,9 +411,7 @@
     <string name="contribution_board_collapse">收起</string>
     <string name="contribution_board_empty">榜上还没有名字。支持一下，你的名字就会出现在这里。</string>
     <string name="title_sponsor_code">赞赏码</string>
-    <string name="summary_sponsor_code">扫码请我喝杯咖啡</string>
     <string name="sponsor_code_desc">赞赏码</string>
-    <string name="sponsor_code_note">赞助后告诉我，我把你的名字写进贡献榜。</string>
     <string name="title_tg_channel">Telegram 频道</string>
 
     <string name="title_pref_promotion">推广</string>
