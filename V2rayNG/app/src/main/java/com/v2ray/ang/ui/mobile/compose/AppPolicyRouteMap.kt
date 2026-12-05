@@ -549,7 +549,7 @@ private fun RouteGraph(
 }
 
 @Composable
-private fun AppIconRow(
+internal fun AppIconRow(
     node: AppPolicyRouteNode,
     appIcons: Map<String, ImageBitmap>,
     colorScheme: ColorScheme

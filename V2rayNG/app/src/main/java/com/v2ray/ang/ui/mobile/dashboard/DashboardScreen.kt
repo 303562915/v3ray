@@ -45,6 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
@@ -57,6 +59,7 @@ import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.vm.AppPolicyViewModel
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -103,7 +106,26 @@ internal fun DashboardScreen(
     // The routing sketch the topology card draws. It is re-read whenever the page comes back to the
     // front — the policy page behind that card is where the list changes — never polled.
     var topology by remember { mutableStateOf(loadTopologyNodes()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { topology = loadTopologyNodes() }
+    // The sketch draws the same icon row and outbound caption as the policy page, so it borrows
+    // that page's caches instead of keeping its own: the view model loads icons on IO with a
+    // bounded cache and cancels the previous pass, and only the few visible nodes are requested.
+    val policyViewModel: AppPolicyViewModel = viewModel()
+    val topologyIcons by policyViewModel.appIcons.collectAsStateWithLifecycle()
+    val topologyTargets by policyViewModel.targetStatus.collectAsStateWithLifecycle()
+    val sketchedNodes = remember(topology) { topology.take(MAX_HOME_TOPOLOGY_NODES) }
+
+    fun refreshSketchDetails() {
+        val nodes = topology.take(MAX_HOME_TOPOLOGY_NODES)
+        if (nodes.isEmpty()) return
+        policyViewModel.loadAppIcons(nodes.flatMap { it.iconPackages })
+        policyViewModel.refreshTargetStatus(nodes.map { it.tag })
+    }
+
+    LaunchedEffect(sketchedNodes) { refreshSketchDetails() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        topology = loadTopologyNodes()
+        refreshSketchDetails()
+    }
     val tick = rememberDashboardTick(isRunning, traffic)
 
     val profile = remember(selectedGuid) {
@@ -127,6 +149,8 @@ internal fun DashboardScreen(
         tick = tick,
         groups = dashboardGroups,
         topology = topology,
+        topologyIcons = topologyIcons,
+        topologyTargets = topologyTargets,
     )
     // The routing sketch edits the stored policies in place: a node action is the same write the
     // policy page performs, followed by one reload so the card and the page never disagree. The
