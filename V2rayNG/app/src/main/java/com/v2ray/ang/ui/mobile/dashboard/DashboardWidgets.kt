@@ -88,6 +88,7 @@ import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
@@ -1222,6 +1223,12 @@ private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 /** The dashboard only sketches the first few policies; tapping through shows every one. */
 internal const val MAX_HOME_TOPOLOGY_NODES = 4
 
+/** Packet timing copied from the policy page's map, so both animations read as one system. */
+private const val TOPOLOGY_FLOW_MILLIS = 2200
+
+/** Each edge starts this far into the cycle, so several packets never line up. */
+private const val TOPOLOGY_FLOW_STAGGER = 0.17f
+
 /** Outbounds a node can be re-pointed at without opening the policy editor. */
 private val TOPOLOGY_QUICK_TARGETS = listOf(
     AppConfig.TAG_PROXY,
@@ -1302,6 +1309,20 @@ private fun TopologyGraph(
     var draggingIndex by remember(nodes) { mutableStateOf(-1) }
     var dragDelta by remember(nodes) { mutableStateOf(0f) }
 
+    // The same travelling packet the policy page draws: one clock for every edge, each edge offset
+    // by its own phase so the flow reads as traffic leaving several apps rather than one pulse. It
+    // only runs while this card is composed, which is exactly while the home tab is on screen.
+    val flowTransition = rememberInfiniteTransition(label = "topologyFlow")
+    val flowPhase by flowTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = TOPOLOGY_FLOW_MILLIS, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "topologyFlowPhase"
+    )
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1354,6 +1375,18 @@ private fun TopologyGraph(
                         style = Stroke(
                             width = (if (pinned) 2.dp else 1.3.dp).toPx(),
                             cap = StrokeCap.Round
+                        )
+                    )
+                    // A packet running along the edge, toward the outbound only, so the direction of
+                    // the route reads without a legend.
+                    val travel = (flowPhase + index * TOPOLOGY_FLOW_STAGGER) % 1f
+                    drawCircle(
+                        color = topologyColor(node.tag, scheme)
+                            .copy(alpha = if (dimmed) 0.2f else 0.95f),
+                        radius = 2.2.dp.toPx(),
+                        center = Offset(
+                            cubicAt(startX, startX + control, endX - control, endX, travel),
+                            cubicAt(startY, startY, endY, endY, travel)
                         )
                     )
                 }

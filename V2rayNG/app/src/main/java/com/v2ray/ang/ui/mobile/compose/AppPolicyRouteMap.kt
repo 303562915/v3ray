@@ -602,7 +602,7 @@ internal fun AppIconRow(
 }
 
 /** Point on the cubic curve the edges are drawn with, at [t] in 0..1. */
-private fun cubicAt(p0: Float, p1: Float, p2: Float, p3: Float, t: Float): Float {
+internal fun cubicAt(p0: Float, p1: Float, p2: Float, p3: Float, t: Float): Float {
     val u = 1f - t
     return u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3
 }
