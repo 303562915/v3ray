@@ -267,6 +267,7 @@
     <string name="settings_group_advanced">進階</string>
     <string name="settings_group_general">通用</string>
     <string name="title_general_settings">通用設定</string>
+    <string name="title_network_settings">網路設定</string>
     <string name="title_kernel_toggle">啟動 / 停止核心</string>
     <string name="summary_kernel_toggle">立即啟停核心</string>
     <string name="title_kernel_auto_restore">系統結束後自動恢復</string>

@@ -267,6 +267,7 @@
     <string name="settings_group_advanced">Qabaqcıl</string>
     <string name="settings_group_general">Ümumi</string>
     <string name="title_general_settings">Ümumi parametrlər</string>
+    <string name="title_network_settings">Suniq tənzimləmələr</string>
     <string name="title_kernel_toggle">Nüvəni başlat / dayandır</string>
     <string name="summary_kernel_toggle">Sürətli keçid düyməsi ilə eyni; istiqaməti nüvə prosesi müəyyən edir.</string>
     <string name="title_kernel_auto_restore">Sistem nüvəni sonlandırdıqdan sonra bərpa et</string>

@@ -267,6 +267,7 @@
     <string name="settings_group_advanced">متقدم</string>
     <string name="settings_group_general">عام</string>
     <string name="title_general_settings">الإعدادات العامة</string>
+    <string name="title_network_settings">إعدادات الشبكة</string>
     <string name="title_kernel_toggle">تشغيل / إيقاف النواة</string>
     <string name="summary_kernel_toggle">نفس مفتاح الاختصار؛ عملية النواة تحدد الاتجاه.</string>
     <string name="title_kernel_auto_restore">استعادة النواة بعد إنهائها من النظام</string>

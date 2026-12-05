@@ -267,6 +267,7 @@
     <string name="settings_group_advanced">Дополнительно</string>
     <string name="settings_group_general">Общие</string>
     <string name="title_general_settings">Общие настройки</string>
+    <string name="title_network_settings">Сетевые настройки</string>
     <string name="title_kernel_toggle">Запустить / остановить ядро</string>
     <string name="summary_kernel_toggle">Тот же переключатель, что и в шторке; направление определяет процесс ядра.</string>
     <string name="title_kernel_auto_restore">Восстанавливать ядро после завершения системой</string>

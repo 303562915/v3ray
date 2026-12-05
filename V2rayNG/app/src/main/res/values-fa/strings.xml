@@ -267,6 +267,7 @@
     <string name="settings_group_advanced">پیشرفته</string>
     <string name="settings_group_general">عمومی</string>
     <string name="title_general_settings">تنظیمات عمومی</string>
+    <string name="title_network_settings">تنظیمات شبکه</string>
     <string name="title_kernel_toggle">شروع / توقف هسته</string>
     <string name="summary_kernel_toggle">همان کلید میان‌بر؛ جهت را فرآیند هسته تعیین می‌کند.</string>
     <string name="title_kernel_auto_restore">بازیابی هسته پس از پایان توسط سیستم</string>

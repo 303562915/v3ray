@@ -41,6 +41,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
+import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.AppPolicyActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -76,6 +77,8 @@ enum class SettingsPage(
     Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
     NodeFilter(R.string.settings_node_filter, R.drawable.ic_search_24dp),
     General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
+    Network(R.string.title_network_settings, R.drawable.ic_routing_24dp),
+    Advanced(R.string.title_advanced_settings, R.drawable.ic_edit_24dp),
 }
 
 /**
@@ -220,6 +223,8 @@ private fun SettingsSectionScreen(
                 )
                 SettingsPage.NodeFilter -> NodeFilterSettingsPage()
                 SettingsPage.General -> GeneralSettingsPage(onPageSelected = onPageSelected)
+                SettingsPage.Network -> NetworkSettingsPage(onPageSelected = onPageSelected)
+                SettingsPage.Advanced -> AdvancedSettingsPage(onPageSelected = onPageSelected)
             }
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
@@ -255,40 +260,7 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // Every group a user reaches for most sits here as its own card; the set-once
-            // knobs wait behind the general settings entry at the bottom.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_privacy_24dp),
-                    title = stringResource(R.string.title_vpn_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Vpn) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_share_24dp),
-                    title = stringResource(R.string.title_local_proxy_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.LocalProxy) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_routing_24dp),
-                    title = stringResource(R.string.title_dns_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Dns) },
-                    divider = true,
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_qu_switch_24dp),
-                    title = stringResource(R.string.title_mode_settings),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Mode) }
-                )
-            }
-
-            // Everything that decides where a request goes: the rules, the automatic pick, and the
-            // node list it picks from.
+            // Routing is the group that is reached for most, so it stays on the tab itself.
             SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_routing_24dp),
@@ -323,16 +295,7 @@ private fun SettingsHomeScreen(
                 )
             }
 
-            // The daily toggle: starting and stopping the engine.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_core)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_qu_switch_24dp),
-                    title = stringResource(R.string.title_kernel_control),
-                    showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.Kernel) }
-                )
-            }
-
+            // Appearance is the other everyday stop, so it also stays on the tab.
             SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_settings_24dp),
@@ -342,14 +305,34 @@ private fun SettingsHomeScreen(
                 )
             }
 
-            // Engine internals, traffic tuning, managed mode and the system entries: set once and
-            // rarely revisited, so they stay behind one entry instead of four more rows here.
+            // Everything else is one tap away: the three grouped pages, then the about page, which
+            // is kept here because it carries the update checker.
             SettingsGroupCard {
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_routing_24dp),
+                    title = stringResource(R.string.title_network_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Network) },
+                    divider = true,
+                )
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_settings_24dp),
                     title = stringResource(R.string.title_general_settings),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.General) }
+                    onClick = { onPageSelected(SettingsPage.General) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_edit_24dp),
+                    title = stringResource(R.string.title_advanced_settings),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.Advanced) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_about_24dp),
+                    title = stringResource(R.string.title_about),
+                    onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
                 )
             }
 

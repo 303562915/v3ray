@@ -267,6 +267,7 @@
     <string name="settings_group_advanced">উন্নত</string>
     <string name="settings_group_general">সাধারণ</string>
     <string name="title_general_settings">সাধারণ সেটিংস</string>
+    <string name="title_network_settings">নেটওয়ার্ক সেটিংস</string>
     <string name="title_kernel_toggle">কোর চালু / বন্ধ করুন</string>
     <string name="summary_kernel_toggle">কুইক সেটিংস টাইলের মতোই; দিক নির্ধারণ করে কোর প্রসেস।</string>
     <string name="title_kernel_auto_restore">সিস্টেম কোর বন্ধ করলে পুনরুদ্ধার করুন</string>

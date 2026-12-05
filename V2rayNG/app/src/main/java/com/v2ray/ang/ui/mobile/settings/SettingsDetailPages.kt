@@ -59,7 +59,6 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
-import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.NodeFilterActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -1310,16 +1309,74 @@ private fun AddAccentSwatch(onAdd: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The general settings page: the entries that are set once and rarely revisited — engine internals,
- * traffic tuning, managed mode — plus the system entries. The tab itself lists what is used often.
+ * The general settings page: the everyday engine toggle, the managed mode panel, and the log.
+ * The tab itself lists only the settings that are reached for most.
  */
 @Composable
 fun GeneralSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
     val context = LocalContext.current
 
-    // Set once and rarely revisited: the engine internals, the traffic tuning, and the panel that
-    // writes routing rules for the user.
     SettingsGroupCard(title = stringResource(R.string.settings_group_general)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_qu_switch_24dp),
+            title = stringResource(R.string.title_kernel_control),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Kernel) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_flash_on_24dp),
+            title = stringResource(R.string.managed_mode_title),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Managed) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_logcat_24dp),
+            title = stringResource(R.string.title_logcat),
+            onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) }
+        )
+    }
+}
+
+/** The network page: how the traffic leaves the phone. */
+@Composable
+fun NetworkSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
+    SettingsGroupCard(title = stringResource(R.string.settings_group_connection)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_privacy_24dp),
+            title = stringResource(R.string.title_vpn_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Vpn) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_share_24dp),
+            title = stringResource(R.string.title_local_proxy_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.LocalProxy) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_routing_24dp),
+            title = stringResource(R.string.title_dns_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Dns) },
+            divider = true,
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_qu_switch_24dp),
+            title = stringResource(R.string.title_mode_settings),
+            showChevron = true,
+            onClick = { onPageSelected(SettingsPage.Mode) }
+        )
+    }
+}
+
+/** The advanced page: the engine internals and the traffic tuning, set once and rarely revisited. */
+@Composable
+fun AdvancedSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
+    SettingsGroupCard(title = stringResource(R.string.settings_group_advanced)) {
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_source_code_24dp),
             title = stringResource(R.string.title_core_settings),
@@ -1331,28 +1388,7 @@ fun GeneralSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
             icon = painterResource(R.drawable.ic_edit_24dp),
             title = stringResource(R.string.title_tuning),
             showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Tuning) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_flash_on_24dp),
-            title = stringResource(R.string.managed_mode_title),
-            showChevron = true,
-            onClick = { onPageSelected(SettingsPage.Managed) }
-        )
-    }
-
-    SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_logcat_24dp),
-            title = stringResource(R.string.title_logcat),
-            onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) },
-            divider = true,
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_about_24dp),
-            title = stringResource(R.string.title_about),
-            onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
+            onClick = { onPageSelected(SettingsPage.Tuning) }
         )
     }
 }
