@@ -51,13 +51,10 @@ object SettingsManager {
 
     /**
      * Regions the managed mode keeps as policy groups, stored as [com.v2ray.ang.enums.CountryPreset]
-     * names. An empty set means the mode is off: the page then lists the regions it finds nodes
-     * for, and nothing is generated behind the user's back.
+     * names. An empty set means the mode is off: nothing is generated behind the user's back and
+     * the node page does not show a region card at all.
      */
     private const val PREF_MANAGED_REGIONS = "pref_managed_regions"
-
-    /** Storage key for "the region switches above are the user's choice, not the seeded default". */
-    private const val PREF_MANAGED_REGIONS_SET = "pref_managed_regions_set"
 
     /** Service ids of the managed mode; see [com.v2ray.ang.handler.ManagedServiceCatalog]. */
     private const val PREF_MANAGED_SERVICES = "pref_managed_services"
@@ -393,18 +390,6 @@ object SettingsManager {
 
     fun setManagedRegions(regions: Set<String>) {
         MmkvManager.encodeSettings(PREF_MANAGED_REGIONS, regions.toMutableSet())
-    }
-
-    /**
-     * True once the user has flipped a region switch at least once. Before that the app seeds the
-     * region groups itself, so an empty set must not be read as "the user turned everything off".
-     */
-    fun hasManagedRegionState(): Boolean {
-        return MmkvManager.decodeSettingsBool(PREF_MANAGED_REGIONS_SET, false)
-    }
-
-    fun markManagedRegionState() {
-        MmkvManager.encodeSettings(PREF_MANAGED_REGIONS_SET, true)
     }
 
     /** Services whose traffic the managed mode routes on its own. */

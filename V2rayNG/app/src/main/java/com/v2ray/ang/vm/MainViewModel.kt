@@ -622,7 +622,7 @@ class MainViewModel(
                 delay(32)
                 initAssets()
                 syncSubscriptions()
-                if (ensureBuiltinPolicyGroups()) {
+                if (syncManagedRegionGroups()) {
                     setupGroupTab(forceRefresh = true)
                 }
             } catch (cancelled: CancellationException) {
@@ -634,55 +634,27 @@ class MainViewModel(
     }
 
     /**
-     * Seats the reference client's built-in groups: one auto-select group over every server, plus
-     * one least-ping group per region preset. Seeding is idempotent and only fills what is missing,
-     * so a deleted built-in group comes back on the next launch instead of leaving the node page
-     * without a region switch.
+     * Keeps the managed mode's region groups in step with its switches at launch: an enabled region
+     * gets its least-ping group, and a region that is not enabled loses the group an older build
+     * seeded for it.
      *
-     * Once the user has touched the managed-mode switches, the switches decide instead: only the
-     * enabled regions are seeded, and turning every region off leaves the page without generated
-     * groups at all rather than having them reappear on the next launch.
+     * Nothing is generated while no region is enabled. The switches are the only reason a region
+     * group exists, and seeding every region whenever the store was empty is what used to fill the
+     * node page with groups nobody asked for while the managed mode stayed off.
      */
-    private fun ensureBuiltinPolicyGroups(): Boolean {
-        var seeded = false
-        try {
-            val policyGroups = MmkvManager.decodeAllServerList()
-                .mapNotNull { guid -> MmkvManager.decodeServerConfig(guid) }
-                .filter { it.configType == EConfigType.POLICYGROUP }
-
-            val managedActive = SettingsManager.hasManagedRegionState()
-            val presetsToSeed = if (managedActive) {
-                SettingsManager.managedRegions().toEnabledPresets()
-            } else {
-                CountryPreset.entries.toSet()
-            }
-            presetsToSeed.forEach { preset ->
-                if (policyGroups.none { it.policyGroupFilter == preset.filter }) {
-                    ensureCountryPolicyGroup(preset, getString(preset.labelRes))
-                    seeded = true
-                }
-            }
-
-            if (!managedActive) {
-                val hasAutoSelect = policyGroups.any {
-                    it.policyGroupFilter.isNullOrBlank() && it.policyGroupSubscriptionId.isNullOrBlank()
-                }
-                if (!hasAutoSelect) {
-                    val profile = ProfileItem.create(EConfigType.POLICYGROUP).apply {
-                        remarks = getString(R.string.policy_group_auto)
-                        policyGroupFilter = null
-                        policyGroupType = defaultPolicyGroupTypeIndex().toString()
-                        policyGroupTestOutbounds = true
-                        subscriptionId = getSelectedSubscriptionId()
-                    }
-                    MmkvManager.encodeServerConfig("", profile)
-                    seeded = true
-                }
-            }
+    private fun syncManagedRegionGroups(): Boolean {
+        return try {
+            val plan = ManagedRegionGroups.sync(
+                enabled = _managedRegions.value,
+                remarks = { region -> getString(region.labelRes) },
+                subscriptionId = getSelectedSubscriptionId(),
+                typeIndex = defaultPolicyGroupTypeIndex()
+            )
+            plan.create.isNotEmpty() || plan.remove.isNotEmpty()
         } catch (error: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to seed built-in policy groups", error)
+            LogUtil.e(AppConfig.TAG, "Failed to sync the managed region groups", error)
+            false
         }
-        return seeded
     }
 
     /** A package the auto-update downloaded and is holding until the user taps "install". */
@@ -1048,16 +1020,13 @@ class MainViewModel(
             !profile.configType.isComplexType() && profile.server.isNotNullEmpty()
         }
 
-        // Once the managed mode is on, its regions are the only region cards: a region the user did
-        // not enable must not appear just because a subscription happens to ship nodes for it.
-        // Before the first switch flip the app seeds every region, so the cards follow the nodes.
-        val managedPresets = if (SettingsManager.hasManagedRegionState()) {
-            _managedRegions.value
-        } else {
-            null
-        }
+        // The switches decide which regions exist: with no region enabled the page offers no region
+        // card at all, so a subscription that happens to ship nodes for a country never turns into a
+        // card the managed mode did not ask for.
+        val managedPresets = _managedRegions.value
+        if (managedPresets.isEmpty()) return emptyList()
         return CountryPreset.entries.mapNotNull { preset ->
-            if (managedPresets != null && preset !in managedPresets) return@mapNotNull null
+            if (preset !in managedPresets) return@mapNotNull null
             val nodeCount = nodes.count { (_, profile) -> preset.matches(profile.remarks) }
             // A policy group is identified by the filter it stores, so a second tap reuses it.
             val existingGuid = policyGroups.firstOrNull { (_, profile) ->
@@ -1087,7 +1056,6 @@ class MainViewModel(
             if (enabled) add(preset.name) else remove(preset.name)
         }
         SettingsManager.setManagedRegions(next)
-        SettingsManager.markManagedRegionState()
         _managedRegions.value = next.toEnabledPresets()
         viewModelScope.launch {
             val plan = try {

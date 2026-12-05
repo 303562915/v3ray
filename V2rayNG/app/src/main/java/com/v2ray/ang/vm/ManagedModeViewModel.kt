@@ -72,15 +72,14 @@ class ManagedModeViewModel(application: Application) : BaseViewModel(application
     }
 
     /**
-     * Turns one region on or off. The group is created under the default subscription group, the
-     * same place the app seeds its own groups, so the node page can always list it.
+     * Turns one region on or off. The group is created under the default subscription scope, so the
+     * node page can always list it, and a disabled region loses its generated group.
      */
     fun setRegion(preset: CountryPreset, enabled: Boolean) {
         val next = SettingsManager.managedRegions().toMutableSet().apply {
             if (enabled) add(preset.name) else remove(preset.name)
         }
         SettingsManager.setManagedRegions(next)
-        SettingsManager.markManagedRegionState()
         _regions.value = next.asPresets()
         viewModelScope.launch {
             try {
