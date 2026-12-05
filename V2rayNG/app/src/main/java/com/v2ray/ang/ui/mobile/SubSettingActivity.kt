@@ -310,11 +310,6 @@ fun SubSettingScreen(
                                 subtitleKind = SubscriptionSubtitleKind.Note
                             }
 
-                            outcome == UsageOutcome.NoAccountHeaders -> {
-                                subtitleText = stringResource(R.string.sub_info_no_headers)
-                                subtitleKind = SubscriptionSubtitleKind.Note
-                            }
-
                             outcome == UsageOutcome.Failed -> {
                                 subtitleText = stringResource(R.string.sub_info_failed)
                                 subtitleKind = SubscriptionSubtitleKind.NoteError
