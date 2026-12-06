@@ -52,7 +52,10 @@ class InteractiveHighlight(
         Modifier.drawWithContent {
             val progress = pressProgressAnimation.value
             if (progress > 0f) {
-                val reach = size.minDimension * 1.5f
+                // A light the size of the surface, not 1.5x it: the old reach overshot the bar,
+                // and any of it that landed on a caller without a matching clip showed up as a
+                // halo outside the glass.
+                val reach = size.minDimension * 0.9f
                 val target = position(size, positionAnimation.value)
                 drawRect(
                     brush = Brush.radialGradient(

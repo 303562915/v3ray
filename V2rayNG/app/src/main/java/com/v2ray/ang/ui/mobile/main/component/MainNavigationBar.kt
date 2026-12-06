@@ -569,6 +569,10 @@ private fun GlassDockLayout(
                         innerShadow = { InnerShadow(alpha = if (isDarkTheme) 0.16f else 0.08f) },
                         onDrawSurface = { drawRect(containerColor) }
                     )
+                    // The touch light is a radial gradient over the node's whole rect. Clipped to
+                    // the capsule it stays a light *on* the glass; unclipped it bleeds past the
+                    // rounded corners and reads as a halo floating outside the dock.
+                    .clip(NAV_STADIUM)
                     .then(highlight.modifier)
             )
 
