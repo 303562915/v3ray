@@ -269,11 +269,12 @@ object AppConfig {
     const val APP_UPDATE_MANIFEST_URL = "$APP_IMAGEBED_FILE_URL/update.json"
 
     /**
-     * Mirror of the same manifest. CI republishes it on the `gh-pages` branch, which also serves
-     * the download page at [APP_UPDATE_PAGE_URL].
+     * The same manifest served from the gh-pages static site (the download page's own host, with
+     * the Pages CDN). This is the authoritative copy the app checks first: every push republishes
+     * it, it has no API quota and it answers faster than the image bed. The image bed stays a
+     * download mirror plus a fallback for when GitHub's hosts are unreachable.
      */
-    const val APP_UPDATE_MANIFEST_MIRROR_URL =
-        "$GITHUB_RAW_URL/$APP_REPO_OWNER/$APP_REPO_NAME/gh-pages/update.json"
+    const val APP_UPDATE_MANIFEST_MIRROR_URL = "https://$APP_REPO_OWNER.github.io/$APP_REPO_NAME/update.json"
     const val APP_UPDATE_PAGE_URL = "https://$APP_REPO_OWNER.github.io/$APP_REPO_NAME/"
 
     /** Rolling dev release tag; GitHub keeps it as a prerelease so `releases/latest` stays stable. */

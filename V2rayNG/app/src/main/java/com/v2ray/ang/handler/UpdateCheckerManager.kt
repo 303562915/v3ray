@@ -57,35 +57,29 @@ object UpdateCheckerManager {
     }
 
     /**
-     * Read `update.json` from every mirror and keep the newest valid manifest.
+     * Read the dev manifest from the gh-pages static site first and fall back to the image bed.
      *
-     * A mirror can lag behind the source of truth (a failed image-bed sync leaves the older file
-     * in place), so returning the first readable manifest would hide a published build. A
-     * manifest whose version is not plain dot-separated digits is ignored: that is how a broken
-     * CI run (`dev`, `2.4.10-rc1`) is kept from turning the whole update screen into an error.
+     * gh-pages is the authoritative copy: every push republishes it, it carries no API quota and
+     * its CDN answers faster than the image bed, so the check never touches the image bed unless
+     * the static site is unreachable (GitHub's hosts blocked on the carrier network). A manifest
+     * whose version is not plain dot-separated digits is ignored: that is how a broken CI run
+     * (`dev`, `2.4.10-rc1`) is kept from turning the whole update screen into an error.
      */
     private fun fetchManifest(): UpdateManifest? {
-        val candidates = listOf(
-            AppConfig.APP_UPDATE_MANIFEST_URL to MANIFEST_TIMEOUT_MS,
-            AppConfig.APP_UPDATE_MANIFEST_MIRROR_URL to GITHUB_TIMEOUT_MS,
-        )
-        var newest: UpdateManifest? = null
-        var newestCode = Int.MIN_VALUE
-        for ((url, timeout) in candidates) {
-            val body = fetchText(url, timeout)
-            if (body.isNullOrBlank()) continue
-            val manifest = JsonUtil.fromJsonSafe(body, UpdateManifest::class.java) ?: continue
-            if (normalizeVersion(manifest.version).isEmpty()) continue
-            val code = manifest.versionCode.takeIf { it > 0 }
-                ?: manifest.versionCodes.values.maxOrNull()
-                ?: 0
-            LogUtil.i(AppConfig.TAG, "Update manifest ${manifest.version} from $url (code=$code)")
-            if (code > newestCode) {
-                newest = manifest
-                newestCode = code
-            }
-        }
-        return newest
+        parseManifest(AppConfig.APP_UPDATE_MANIFEST_MIRROR_URL, GITHUB_TIMEOUT_MS)?.let { return it }
+        return parseManifest(AppConfig.APP_UPDATE_MANIFEST_URL, MANIFEST_TIMEOUT_MS)
+    }
+
+    private fun parseManifest(url: String, timeoutMs: Int): UpdateManifest? {
+        val body = fetchText(url, timeoutMs)
+        if (body.isNullOrBlank()) return null
+        val manifest = JsonUtil.fromJsonSafe(body, UpdateManifest::class.java) ?: return null
+        if (normalizeVersion(manifest.version).isEmpty()) return null
+        val code = manifest.versionCode.takeIf { it > 0 }
+            ?: manifest.versionCodes.values.maxOrNull()
+            ?: 0
+        LogUtil.i(AppConfig.TAG, "Update manifest ${manifest.version} from $url (code=$code)")
+        return manifest
     }
 
     private fun fromManifest(manifest: UpdateManifest): CheckUpdateResult {
