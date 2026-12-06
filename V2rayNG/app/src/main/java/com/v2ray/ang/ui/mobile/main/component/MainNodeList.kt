@@ -250,19 +250,18 @@ internal fun AllGroupsNodeList(
                 NodeGroupHeader(
                     title = card.remarks,
                     nodeCount = rows.size,
-                    isTesting = false,
-                    canTest = false,
+                    isTesting = uiState.isTesting,
+                    canTest = rows.isNotEmpty(),
                     collapsed = collapsed,
                     isCurrent = selectedInGroup,
                     // Tapping the name selects the strategy as the current exit, the same result the
                     // row menu's select would give on the group's own card.
                     onSelectGroup = { onSelectServer(card.guid) },
                     selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
-                    // The bulk test always targets the subscription group the page has selected, so a
-                    // policy card offers no test button and no locate jump of its own.
                     showLocate = false,
                     onLocate = {},
-                    onTestToggle = {},
+                    // The strategy's own card measures its balanced members, scoped to the group.
+                    onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
                     onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) }
                 )
             }

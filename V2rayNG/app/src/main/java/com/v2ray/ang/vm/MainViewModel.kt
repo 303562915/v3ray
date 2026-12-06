@@ -1682,6 +1682,39 @@ class MainViewModel(
     }
 
     /**
+     * Measures every node a policy group balances, from the policy group's own card.
+     *
+     * The bulk test normally targets the subscription group the page has selected, so a strategy
+     * card needs its own entry point. The request carries the group's GUID as its subscription id,
+     * which keeps the per-test cleanup (delete invalid nodes, sort by delay) scoped to the strategy.
+     */
+    fun testPolicyGroupRealPing(groupGuid: String) {
+        cancelAllPing()
+        viewModelScope.launch(ioDispatcher) {
+            val serverGuids = groupMembers(groupGuid).map { it.guid }
+            if (serverGuids.isEmpty()) {
+                toastError(R.string.toast_failure)
+                return@launch
+            }
+            clearAllTestDelayResults(serverGuids)
+            val request = testRequests.beginBulk(groupGuid)
+            val message = TestServiceMessage(
+                key = AppConfig.MSG_MEASURE_CONFIG_START,
+                subscriptionId = groupGuid,
+                serverGuids = serverGuids,
+                onlyTcp = false,
+            )
+            _uiState.update {
+                it.copy(
+                    isTesting = true,
+                    status = MainStatus.Testing
+                )
+            }
+            sendMsg2TestService(message, request.id)
+        }
+    }
+
+    /**
      * Probes every node of the current group once.
      *
      * The probe answers what a policy group filters on — exit country, residential vs datacenter,
