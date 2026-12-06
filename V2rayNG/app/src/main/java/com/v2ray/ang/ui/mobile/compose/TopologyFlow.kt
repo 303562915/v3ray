@@ -29,24 +29,24 @@ import kotlin.math.ln
  * Packet timing per edge, in milliseconds for one crossing of the edge.
  *
  * An edge is driven by the outbound it points at, not by one global clock:
- * [TOPOLOGY_FLOW_QUIET_MILLIS] is the slow drift of an outbound carrying nothing,
+ * [TOPOLOGY_FLOW_QUIET_MILLIS] is the slow drift of an edge carrying nothing,
  * [TOPOLOGY_FLOW_BUSY_MILLIS] the cap for a firehose, and anything in between is interpolated from
  * the measured rate by [topologyEdgeCycleMillis].
  *
- * The scale is logarithmic between [TOPOLOGY_FLOW_FLOOR_BPS] and [TOPOLOGY_FLOW_CEIL_BPS], because
- * real link speeds do not sit in a narrow band: a text page and a 4K stream are three orders of
- * magnitude apart, and a linear scale would pin both ends (everything above a few tens of KB/s
- * read as "full speed"). On this curve 30 KB/s, 300 KB/s and 3 MB/s all look clearly different, and
- * the crawl of an idle edge is never mistaken for a busy one.
+ * The band is deliberately wide at the quiet end: a tunnel's own housekeeping — DNS lookups,
+ * keepalives, balancer probes to every member of a group, the app's delay tests — is tens of KB/s
+ * on a connection nobody is using, and an animation that reacts to that would claim traffic the
+ * phone is not making. Only a real transfer, hundreds of KB/s and up, is allowed to move an edge
+ * visibly.
  */
-internal const val TOPOLOGY_FLOW_QUIET_MILLIS = 7000
-internal const val TOPOLOGY_FLOW_BUSY_MILLIS = 260
+internal const val TOPOLOGY_FLOW_QUIET_MILLIS = 8000
+internal const val TOPOLOGY_FLOW_BUSY_MILLIS = 300
 
 /** Below this rate an edge is treated as idle and only drifts, in bytes per second. */
-private const val TOPOLOGY_FLOW_FLOOR_BPS = 2 * 1024f
+private const val TOPOLOGY_FLOW_FLOOR_BPS = 32 * 1024f
 
 /** At this rate an edge reaches the busy cap, in bytes per second. */
-private const val TOPOLOGY_FLOW_CEIL_BPS = 8 * 1024 * 1024f
+private const val TOPOLOGY_FLOW_CEIL_BPS = 4 * 1024 * 1024f
 
 /**
  * How quickly an edge adopts a new rate, in seconds. Speeding up is meant to be felt within a frame
@@ -59,8 +59,20 @@ private const val TOPOLOGY_FLOW_SLOW_DOWN_SECONDS = 0.6f
 /** Each edge starts this far into the cycle, so several packets never line up. */
 internal const val TOPOLOGY_FLOW_STAGGER = 0.17f
 
-/** Bytes per second the edge behind [node] is carrying right now. */
-internal fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>): Long {
+/**
+ * Bytes per second the edge behind [node] is carrying right now.
+ *
+ * The core counts per outbound tag, and each enabled policy gets its own copy
+ * (`apppolicy-<policy id>`, group members under `apppolicy-<policy id>-…`), so the policy's own
+ * counters are read first: that is what makes one edge follow the app it belongs to instead of
+ * following every app that happens to share the same node.
+ *
+ * When the policy has no copy of its own — a builtin target, or a policy the copy budget skipped —
+ * the counter it reads is shared with everything else on that tag, including every other edge in
+ * the same sketch. Showing that total on each of those edges would claim the whole link for each
+ * app, so it is divided by [sharedBy]: the most the shared counter can honestly say about one edge.
+ */
+internal fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>, sharedBy: Int = 1): Long {
     if (byTag.isEmpty()) return 0L
 
     val cloneTag = "${AppConfig.TAG_APP_POLICY_PREFIX}-${node.policyId}"
@@ -76,17 +88,17 @@ internal fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>)
     byTag.forEach { (key, value) ->
         if (key.startsWith(memberPrefix)) shared += value
     }
-    return shared
+    return shared / sharedBy.coerceAtLeast(1)
 }
 
 /**
  * Milliseconds one crossing of an edge takes at [bps].
  *
- * The scale is logarithmic between [TOPOLOGY_FLOW_FLOOR_BPS] and [TOPOLOGY_FLOW_CEIL_BPS]: an edge
- * carrying nothing drifts at [TOPOLOGY_FLOW_QUIET_MILLIS], one carrying the ceiling or more crosses
- * in [TOPOLOGY_FLOW_BUSY_MILLIS], and every step in between is an order of magnitude of the real
- * rate, so the sketch keeps following the link instead of pinning at full speed as soon as any
- * traffic starts.
+ * The scale is logarithmic between [TOPOLOGY_FLOW_FLOOR_BPS] and [TOPOLOGY_FLOW_CEIL_BPS]: at or
+ * under the floor the edge still reads as [TOPOLOGY_FLOW_QUIET_MILLIS] — the caller holds that edge
+ * still — one carrying the ceiling or more crosses in [TOPOLOGY_FLOW_BUSY_MILLIS], and every step in
+ * between is an order of magnitude of the real rate, so the sketch keeps following the link instead
+ * of pinning at full speed as soon as any traffic starts.
  */
 internal fun topologyEdgeCycleMillis(bps: Long): Float {
     val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
@@ -146,6 +158,11 @@ internal fun rememberTopologyFlow(
     val latestNodes by rememberUpdatedState(nodes)
     val latestTraffic by rememberUpdatedState(trafficByTag)
     val latestRunning by rememberUpdatedState(running)
+    // How many edges in this sketch read the same shared counter: a tag with no per-policy copy is
+    // reported on every edge that points at it, so each one is shown only its own share.
+    val latestSharedBy by rememberUpdatedState(
+        remember(nodes) { nodes.groupingBy { it.tag }.eachCount() }
+    )
     LaunchedEffect(nodes.size) {
         var previousFrame = 0L
         // True once a stopped tunnel has parked its packets: rewriting the same zero every frame
@@ -173,7 +190,12 @@ internal fun rememberTopologyFlow(
                 parked = false
                 latestNodes.forEachIndexed { index, node ->
                     if (index >= phases.size) return@forEachIndexed
-                    val target = topologyEdgeCycleMillis(topologyEdgeBps(node, latestTraffic))
+                    val bps = topologyEdgeBps(
+                        node,
+                        latestTraffic,
+                        latestSharedBy[node.tag] ?: 1
+                    )
+                    val target = topologyEdgeCycleMillis(bps)
                     val current = cycles.getOrElse(index) { target }
                     val tau = if (target < current) {
                         TOPOLOGY_FLOW_SPEED_UP_SECONDS
@@ -182,7 +204,13 @@ internal fun rememberTopologyFlow(
                     }
                     val next = current + (target - current) * (1f - exp(-elapsed / tau))
                     cycles[index] = next
-                    phases[index] = (phases[index] + elapsed / (next / 1_000f)) % 1f
+                    // A rate under the floor is idle, and an edge that draws an idle drift is a lie
+                    // about the link: it holds still instead, so only real transfer reads as motion.
+                    phases[index] = if (bps >= TOPOLOGY_FLOW_FLOOR_BPS.toLong()) {
+                        (phases[index] + elapsed / (next / 1_000f)) % 1f
+                    } else {
+                        0f
+                    }
                 }
             }
         }
