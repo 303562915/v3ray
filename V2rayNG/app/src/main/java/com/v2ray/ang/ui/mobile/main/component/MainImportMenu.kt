@@ -37,7 +37,8 @@ internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: M
     QRCode(R.string.menu_item_import_config_qrcode, MainAction.ImportQRcode),
     Clipboard(R.string.menu_item_import_config_clipboard, MainAction.ImportClipboard),
     LocalFile(R.string.menu_item_import_config_local, MainAction.ImportConfigLocal),
-    PolicyGroup(R.string.menu_item_import_config_policy_group, MainAction.ImportManually(EConfigType.POLICYGROUP.value)),
+    // A policy group is not a configuration the profiles list holds: it is a strategy the node page
+    // shows as its own card and edits itself, so the entry lives in that page's overflow menu.
     ProxyChain(R.string.menu_item_import_config_proxy_chain, MainAction.ImportManually(EConfigType.PROXYCHAIN.value)),
     Vmess(R.string.menu_item_import_config_manually_vmess, MainAction.ImportManually(EConfigType.VMESS.value)),
     Vless(R.string.menu_item_import_config_manually_vless, MainAction.ImportManually(EConfigType.VLESS.value)),
@@ -121,7 +122,8 @@ fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuI
 /**
  * The import entry: a plus button that opens [ImportMenuContent]. Adding configurations belongs on
  * the profiles tab, next to the subscription list it feeds, so the node page itself only lists what
- * was already imported.
+ * was already imported. A policy group is the exception: it is a strategy card on the node page, so
+ * "new policy group" stays in that page's overflow menu ([MainMoreMenuAction.NewPolicyGroup]).
  */
 @Composable
 fun ImportMenuButton(onAction: (MainAction) -> Unit) {
