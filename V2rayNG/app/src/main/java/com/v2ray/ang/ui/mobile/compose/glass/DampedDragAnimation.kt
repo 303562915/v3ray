@@ -46,7 +46,9 @@ class DampedDragAnimation(
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
 
-    private val valueAnimationSpec = spring(1f, 1000f, visibilityThreshold)
+    // 跟手度：刚度从 1000 提到 1600、阻尼比从临界 1.0 降到 0.9。临界阻尼最稳但最慢，胶囊
+    // 追手指会滞后一拍；轻微欠阻尼让它更快贴到手指下，又不至于来回抖。
+    private val valueAnimationSpec = spring(0.9f, 1600f, visibilityThreshold)
     private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
     private val scaleXAnimationSpec = spring(0.6f, 250f, 0.001f)
