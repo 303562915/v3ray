@@ -213,7 +213,11 @@ internal fun rememberTopologyTraffic(): TopologyTraffic {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
                 val safeIntent = intent ?: return
                 if (safeIntent.getIntExtra("key", 0) != AppConfig.MSG_TRAFFIC_STATS) return
-                safeIntent.serializable<TrafficSample>("content")?.let { sample = it }
+                // A sample from a core of another build cannot be read as this class: dropping it
+                // costs one second of animation, while letting it throw would hit the main thread.
+                runCatching { safeIntent.serializable<TrafficSample>("content") }
+                    .getOrNull()
+                    ?.let { sample = it }
             }
         }
         val registered = runCatching {
