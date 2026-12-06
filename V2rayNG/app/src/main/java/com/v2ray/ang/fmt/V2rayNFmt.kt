@@ -19,6 +19,10 @@ object V2rayNFmt : FmtBase() {
         val entries = mutableListOf<Pair<V2rayNShareItem, ProfileItem>>()
         list.mapNotNull(::parseShareItem).forEach { item ->
             val profile = item.toProfileItem() ?: return@forEach
+            // Every entry belongs to the subscription being imported. Without this a node keeps an
+            // empty subscriptionId while it is indexed under subId, so a self-sub group
+            // (SubChildItems == "self") scoped to subId can never match it and resolves to no members.
+            profile.subscriptionId = subId
             // IndexId is optional and only links group members, so it must not merge entries without one.
             val indexId = item.IndexId.orEmpty()
             if (indexId.isEmpty() || idMap.putIfAbsent(indexId, item) == null) {

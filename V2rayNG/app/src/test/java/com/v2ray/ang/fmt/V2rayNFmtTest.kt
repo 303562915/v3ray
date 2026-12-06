@@ -125,4 +125,17 @@ class V2rayNFmtTest {
         assertEquals("sub-id", group.policyGroupSubscriptionId)
         assertTrue(group.policyGroupFilter.isNullOrEmpty())
     }
+
+    @Test
+    fun everyEntryCarriesTheImportedSubscriptionId() {
+        val profiles = V2rayNFmt.parse(
+            listOf(
+                node(5, "vless", "a"),
+                node(101, "group", "g", ""","ProtoExtraObj":{"SubChildItems":"self"}"""),
+            ),
+            "sub-id",
+        )
+
+        assertTrue(profiles.all { it.subscriptionId == "sub-id" })
+    }
 }
