@@ -13,6 +13,7 @@ import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.enums.NotificationChannelType
+import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AppLocaleManager
@@ -170,7 +171,13 @@ class CoreTestService : Service() {
             }
 
             is RealPingEvent.Finish -> {
-                if (message.subscriptionId.isNotEmpty()) {
+                // The batch id is a subscription for a subscription run, but a policy group or proxy
+                // chain fires its own batch under the group's GUID. That id owns no membership list,
+                // and a group test must never be able to drop nodes through the cleanup below, so
+                // the group case is excluded here rather than relying on an empty lookup.
+                val subscriptionIsGroup = MmkvManager.decodeServerConfig(message.subscriptionId)
+                    ?.configType?.isComplexType() == true
+                if (message.subscriptionId.isNotEmpty() && !subscriptionIsGroup) {
                     if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
                         AngConfigManager.removeInvalidServer(message.subscriptionId)
                     }
