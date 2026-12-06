@@ -11,7 +11,6 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
-import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.isNotNullEmpty
@@ -468,51 +467,14 @@ object AngConfigManager {
                 if (!matched) return null
             }
 
-            // An airport that ships plain node lines instead of v2rayN share entries puts its
-            // built-in strategy ("auto select", "failover", ...) in an ordinary node row. Promote it
-            // to a real policy group so it gets the group card, the test button and the home picker
-            // instead of being an untestable node row.
-            val profile = maybePromoteAirportPolicyGroup(config, subid) ?: config
+            config.subscriptionId = subid
+            config.description = generateDescription(config)
 
-            profile.subscriptionId = subid
-            profile.description = generateDescription(profile)
-
-            return profile
+            return config
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to parse config", e)
             return null
         }
-    }
-
-    /**
-     * Promotes an ordinary node row whose remarks name an airport built-in strategy ("auto select",
-     * "failover", ...) to a real policy group. Airports that ship plain node lines instead of
-     * v2rayN share entries put their strategy in a node row; without this it stays an untestable
-     * node with no group card, no test button and no home picker entry.
-     */
-    private fun maybePromoteAirportPolicyGroup(
-        config: ProfileItem,
-        subid: String,
-    ): ProfileItem? {
-        if (config.configType == EConfigType.POLICYGROUP) return null
-        if (!isAirportPolicyGroupRemark(config.remarks)) return null
-
-        return config.copy(
-            configType = EConfigType.POLICYGROUP,
-            policyGroupType = BalancerStrategyType.LEAST_PING.policyGroupType,
-            policyGroupSubscriptionId = subid,
-            policyGroupFilter = null,
-        )
-    }
-
-    /** Remarks an airport uses for its built-in strategy groups when it ships plain node lines. */
-    private fun isAirportPolicyGroupRemark(remarks: String): Boolean {
-        val normalized = remarks.trim().lowercase()
-        return normalized.contains("自动选择") || normalized.contains("自动切换") ||
-                normalized.contains("自动") || normalized.contains("故障转移") ||
-                normalized.contains("手动选择") ||
-                normalized.contains("auto select") || normalized.contains("auto switch") ||
-                normalized.contains("auto") || normalized.contains("failover")
     }
 
     /**

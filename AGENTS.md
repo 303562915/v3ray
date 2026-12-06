@@ -156,6 +156,7 @@ git -C G:\trae\v3ray\refs\Bettbox  pull --ff-only   # 浅克隆，必要时 --un
 | 设置 | 全部配置项（UI/主题/语言/VPN/DNS/核心/MUX/分片/观测器/高级/模式/root） | — | 更多分组：备份恢复、日志、检查更新、关于 |
 
 - 节点页顶栏标题直接用 tab 名「代理」（原来复用 `title_server`＝「配置项」，读着像配置页的名字）；左侧不再放设置入口，顶栏只剩搜索、定位、`⋮`，设置统一从底栏进。
+- **托管模式关着就不生成、也不显示地区组**：`SettingsManager.managedRegions()` 为空时，启动只做同步（`MainViewModel.syncManagedRegionGroups` → `ManagedRegionGroups.sync(emptySet())`），老版本自动种下的地区策略组在这一步被清掉，代理页也不出地区卡片；手写过滤的策略组不在清理范围（`planRegionGroups` 只认内置 region filter）。「自动选择」组不再自动创建，已存在的保留。
 
 TV 端（`ui/tv/`）是独立界面，不受此表约束。
 
@@ -232,7 +233,8 @@ TV 端（`ui/tv/`）是独立界面，不受此表约束。
 └── 关于         （留主页；因为关于页里带「检查更新」）
 ```
 
-- 原则：主页只放**高频**（分流、外观）和三个入口，外加「关于」（更新入口在里面）；其余按用途归位——网络连接类进「网络设置」，日常但低频的进「通用设置」，深层内核/调优进「高级设置」。`SettingsPage` 枚举新增 `Network`、`Advanced`，`General` 保留；新增键 `title_general_settings` / `title_network_settings` / `settings_group_general`（11 个 locale 已同步）。
+- 原则：主页只放**高频**（分流、外观）和三个入口，外加「关于」（更新入口在里面）；其余按用途归位——网络连接类进「网络设置」，日常但低频的进「通用设置」，深层内核/调优进「高级设置」。`SettingsPage` 枚举：`General` / `Network` / `Advanced` 三个入口；`Kernel`、`Managed` 已从枚举移除（内容就地展开）。新增键 `title_general_settings` / `title_network_settings` / `settings_group_general`（11 个 locale 已同步）。
+- **通用设置页不再有子页**：三张卡片就地展开——① 内核（内核开关 / 连接后释放界面 / 自动恢复 / 电池优化）② 服务分流（17 个服务开关，`ManagedServiceSwitchCard`）③ 其他（地区分组 / 分流出口 / 禁用 QUIC / 日志，`ManagedOtherCard` 的 `extraRows` 塞日志行）。只有地区列表和出口选择两个放不下一行的选择器仍用对话框。改这里不要又拆成二级页。
 - 返回时首页滚动归零：`SettingsScreen` 持有 `homeScrollState`，`LaunchedEffect(page)` 在 page 回到 null 时 `scrollTo(0)`；这样点进二级页再退出，列表不会停在中途（之前会被读成「页面自己往下滑」）。
 - `SettingsPage` 枚举是页面注册表（`ui/mobile/settings/SettingsPage.kt`）：新增一页 = 加枚举项 + 在 `SettingsSectionScreen` 的 `when` 里加分支 + 在主页或三个二级索引页加一行。`SettingsSectionScreen` 带 `onPageSelected`，供二级页跳到下一级。
 - 中文设置说明已全部压成一行（31 条），只有 zh-rCN / zh-rTW 改过，其它语言保留原状。
