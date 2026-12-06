@@ -49,7 +49,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -120,7 +122,7 @@ private val NAV_HEIGHT = 62.dp
 private val NAV_PADDING = 4.dp
 private val NAV_EDGE_MARGIN = 21.dp
 private val NAV_SHADOW_ROOM = 8.dp
-private val NAV_ICON_SIZE = 26.dp
+private val NAV_ICON_SIZE = 28.dp
 private val NAV_LABEL_SIZE = 10.sp
 private val NAV_LABEL_LINE = 14.5.sp
 private val NAV_LABEL_GAP = 2.dp
@@ -419,34 +421,69 @@ private fun GlassDockLayout(
         // without rebuilding the animation and losing the pill mid-flight.
         val widthState = rememberUpdatedState(tabWidthPx)
         val contentState = rememberUpdatedState(contentWidthPx)
+        val innerPadState = rememberUpdatedState(innerPadPx)
         val ltrState = rememberUpdatedState(ltr)
         val tapState = rememberUpdatedState(onTap)
         val selectState = rememberUpdatedState(onSelect)
+        val downX = remember { floatArrayOf(0f) }
         val travel = remember { floatArrayOf(0f) }
+        // The slot under the finger, kept outside the animation: the release may land before the
+        // last snap coroutine has run, and rounding the animated value then would read one frame
+        // stale.
+        val lastSlot = remember { floatArrayOf(selectedIndex.toFloat()) }
+        val lastTickSlot = remember { intArrayOf(selectedIndex) }
+        val haptics = LocalHapticFeedback.current
         val tapSlopPx = with(density) { NAV_TAP_SLOP_DP.dp.toPx() }
+        val lastIndex = tabsCount - 1
+
+        // The finger's x maps to the slot under it, continuously: the pill's left edge sits at
+        // [value] slots, so a finger over the middle of slot n means value = n. RTL mirrors it.
+        val valueAt: (Float) -> Float = { x ->
+            val local = x - innerPadState.value
+            val raw = if (ltrState.value) {
+                local / widthState.value - 0.5f
+            } else {
+                (contentState.value - local) / widthState.value - 0.5f
+            }
+            raw.fastCoerceIn(0f, lastIndex.toFloat())
+        }
 
         val dragAnimation = remember(animationScope, tabsCount) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = selectedIndex.toFloat(),
-                valueRange = 0f..(tabsCount - 1).toFloat(),
+                valueRange = 0f..lastIndex.toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = NAV_PRESSED_SCALE,
-                onDragStarted = { travel[0] = 0f },
-                onDrag = { _, dragAmount ->
-                    travel[0] += abs(dragAmount.x)
-                    val direction = if (ltrState.value) 1f else -1f
-                    updateValue(
-                        (targetValue + dragAmount.x / widthState.value * direction)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
-                    )
+                onDragStarted = { down ->
+                    downX[0] = down.x
+                    travel[0] = 0f
+                    lastSlot[0] = valueAt(down.x)
+                    // A press lands the pill under the finger at once, the way the reference bar
+                    // does; waiting for the release is what made the old bar feel like it ignored
+                    // the press until a tap was completed.
+                    snapValue(lastSlot[0])
+                },
+                onDrag = { position ->
+                    travel[0] = maxOf(travel[0], abs(position.x - downX[0]))
+                    lastSlot[0] = valueAt(position.x)
+                    // One to one: the pill is under the finger on the same frame it moves.
+                    snapValue(lastSlot[0])
+                    // The reference dock ticks like a segmented control on every slot the finger
+                    // crosses; without it the pill slides silently and reads as a lagging element.
+                    val slot = lastSlot[0].fastRoundToInt().fastCoerceIn(0, lastIndex)
+                    if (slot != lastTickSlot[0]) {
+                        lastTickSlot[0] = slot
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    }
+                    val local = position.x - innerPadState.value
                     animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                        offsetAnimation.snapTo(local - local.coerceIn(0f, contentState.value))
                     }
                 },
                 onDragStopped = {
-                    val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    val targetIndex = lastSlot[0].fastRoundToInt().fastCoerceIn(0, lastIndex)
                     animateToValue(targetIndex.toFloat())
                     animationScope.launch {
                         offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
@@ -478,26 +515,31 @@ private fun GlassDockLayout(
         val highlight = remember(animationScope) {
             InteractiveHighlight(
                 animationScope = animationScope,
-                position = { surface: Size, offset: Offset ->
+                position = { surface: Size, _: Offset ->
+                    // The pill itself is what follows the finger now, so the light sits at the
+                    // pill's centre; the bar's padding is inside the surface, hence the inset.
+                    val inset = innerPadState.value
                     val base = if (ltrState.value) {
-                        (dragAnimation.value + 0.5f) * widthState.value
+                        inset + (dragAnimation.value + 0.5f) * widthState.value
                     } else {
-                        surface.width - (dragAnimation.value + 0.5f) * widthState.value
+                        surface.width - inset - (dragAnimation.value + 0.5f) * widthState.value
                     }
-                    Offset(base + positionState.value + offset.x, surface.height / 2f)
+                    Offset(base + positionState.value, surface.height / 2f)
                 }
             )
         }
 
-        // One content box for all three layers: the bar's padding is applied once here, so the two
-        // rows and the pill agree on where a slot starts and how wide it is.
+        // The dock's own surface covers the whole bar — the capsule is as tall as the dock — and the
+        // destinations are the only thing inset by [NAV_PADDING]. One pointer handler on this box
+        // reads every press, whether it starts on a glyph or on the glass between them.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(NAV_PADDING)
+                .then(if (interactive) highlight.gestureModifier else Modifier)
+                .then(if (interactive) dragAnimation.modifier else Modifier)
         ) {
-            // The visible bar: the pane of glass the destinations sit on.
-            Row(
+            // The pane of glass the destinations sit on, at the full dock height.
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { translationX = panelOffset }
@@ -527,59 +569,21 @@ private fun GlassDockLayout(
                         innerShadow = { InnerShadow(alpha = if (isDarkTheme) 0.16f else 0.08f) },
                         onDrawSurface = { drawRect(containerColor) }
                     )
-                    .then(highlight.modifier),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val current = index == selectedIndex
-                    DockTab(
-                        tab = tab,
-                        label = labels[index],
-                        labelStyle = labelStyle,
-                        slotWidthPx = tabWidthPx,
-                        selected = current,
-                        // The pill sits over the current slot and owns that press (it drives the
-                        // drag and the double tap). Every other slot takes its own click, which is
-                        // also what the reference bar does — one handler per tap, never two.
-                        clickable = interactive && !current,
-                        accessible = interactive,
-                        tint = null,
-                        onTap = { tapState.value(index) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                }
-            }
+                    .then(highlight.modifier)
+            )
 
-            // The invisible, tinted copy of the row that the pill refracts. `alpha(0)` keeps it out
-            // of the frame; the private layer still records it, which is the entire point.
-            CompositionLocalProvider(
-                LocalLiquidTabScale provides {
-                    1f + (NAV_TAB_PRESS_SCALE - 1f) * dragAnimation.pressProgress
-                }
+            // One padded box for the two rows and the pill, so they agree on where a slot starts and
+            // how wide it is.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(NAV_PADDING)
             ) {
+                // The visible row of destinations.
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clearAndSetSemantics {}
-                        .alpha(0f)
-                        .layerBackdrop(tabsBackdrop)
-                        .graphicsLayer { translationX = panelOffset }
-                        .drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { NAV_STADIUM },
-                            effects = {
-                                val progress = dragAnimation.pressProgress
-                                vibrancy()
-                                blur(glass.blur.toPx())
-                                lens(glass.lens.toPx() * progress, glass.lens.toPx() * progress)
-                            },
-                            highlight = {
-                                Highlight.Default.copy(alpha = dragAnimation.pressProgress)
-                            },
-                            onDrawSurface = { drawRect(containerColor) }
-                        ),
+                        .graphicsLayer { translationX = panelOffset },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     tabs.forEachIndexed { index, tab ->
@@ -589,80 +593,128 @@ private fun GlassDockLayout(
                             labelStyle = labelStyle,
                             slotWidthPx = tabWidthPx,
                             selected = index == selectedIndex,
+                            // The bar's single pointer handler owns every press, so no destination
+                            // takes a click of its own; accessibility keeps its action below.
                             clickable = false,
-                            accessible = false,
-                            tint = scheme.primary,
-                            onTap = {},
+                            accessible = interactive,
+                            tint = null,
+                            onTap = { tapState.value(index) },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
                         )
                     }
                 }
-            }
 
-            // The selection pill, drawn last: it samples the page and the tinted row together.
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        translationX = if (ltrState.value) {
-                            dragAnimation.value * tabWidthPx + panelOffset
-                        } else {
-                            // Mirror against the content width, not the pill's own width: the pill
-                            // is one slot wide and its origin is its left edge, so the offset that
-                            // puts it over slot n in RTL is measured from the content's right end.
-                            contentState.value -
-                                (dragAnimation.value + 1f) * tabWidthPx + panelOffset
+                // The invisible, tinted copy of the row that the pill refracts. `alpha(0)` keeps it
+                // out of the frame; the private layer still records it, which is the entire point.
+                CompositionLocalProvider(
+                    LocalLiquidTabScale provides {
+                        1f + (NAV_TAB_PRESS_SCALE - 1f) * dragAnimation.pressProgress
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clearAndSetSemantics {}
+                            .alpha(0f)
+                            .layerBackdrop(tabsBackdrop)
+                            .graphicsLayer { translationX = panelOffset }
+                            .drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { NAV_STADIUM },
+                                effects = {
+                                    val progress = dragAnimation.pressProgress
+                                    vibrancy()
+                                    blur(glass.blur.toPx())
+                                    lens(glass.lens.toPx() * progress, glass.lens.toPx() * progress)
+                                },
+                                highlight = {
+                                    Highlight.Default.copy(alpha = dragAnimation.pressProgress)
+                                },
+                                onDrawSurface = { drawRect(containerColor) }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEachIndexed { index, tab ->
+                            DockTab(
+                                tab = tab,
+                                label = labels[index],
+                                labelStyle = labelStyle,
+                                slotWidthPx = tabWidthPx,
+                                selected = index == selectedIndex,
+                                clickable = false,
+                                accessible = false,
+                                tint = scheme.primary,
+                                onTap = {},
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
                         }
                     }
-                    .drawBackdrop(
-                        backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
-                        shape = { NAV_STADIUM },
-                        effects = {
-                            val progress = dragAnimation.pressProgress
-                            lens(
-                                10.dp.toPx() * progress,
-                                14.dp.toPx() * progress,
-                                chromaticAberration = true
-                            )
-                        },
-                        highlight = {
-                            Highlight.Default.copy(alpha = dragAnimation.pressProgress)
-                        },
-                        shadow = {
-                            Shadow(alpha = dragAnimation.pressProgress, color = shadowColor)
-                        },
-                        innerShadow = {
-                            InnerShadow(
-                                radius = 8.dp * dragAnimation.pressProgress,
-                                alpha = dragAnimation.pressProgress
-                            )
-                        },
-                        layerBlock = {
-                            scaleX = dragAnimation.scaleX
-                            scaleY = dragAnimation.scaleY
-                            val velocity = dragAnimation.velocity / 10f
-                            scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                            scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                        },
-                        onDrawSurface = {
-                            // At rest the pill is a faint tint; under the finger it clears out so
-                            // the refraction shows the glyph instead of a grey plate.
-                            val progress = dragAnimation.pressProgress
-                            drawRect(
-                                if (isDarkTheme) Color.White.copy(alpha = 0.10f)
-                                else Color.Black.copy(alpha = 0.08f),
-                                alpha = 1f - progress
-                            )
+                }
+
+                // The selection pill, drawn last: it samples the page and the tinted row together.
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            translationX = if (ltrState.value) {
+                                dragAnimation.value * tabWidthPx + panelOffset
+                            } else {
+                                // Mirror against the content width, not the pill's own width: the
+                                // pill is one slot wide and its origin is its left edge, so the
+                                // offset that puts it over slot n in RTL is measured from the
+                                // content's right end.
+                                contentState.value -
+                                    (dragAnimation.value + 1f) * tabWidthPx + panelOffset
+                            }
                         }
-                    )
-                    .fillMaxHeight()
-                    .fillMaxWidth(1f / tabsCount)
-                    // The pill is the only surface that answers a press: it covers the current slot,
-                    // and the tap/drag handler lives here so a tap is counted exactly once.
-                    .then(if (interactive) highlight.gestureModifier else Modifier)
-                    .then(if (interactive) dragAnimation.modifier else Modifier)
-            )
+                        .drawBackdrop(
+                            backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                            shape = { NAV_STADIUM },
+                            effects = {
+                                val progress = dragAnimation.pressProgress
+                                lens(
+                                    10.dp.toPx() * progress,
+                                    14.dp.toPx() * progress,
+                                    chromaticAberration = true
+                                )
+                            },
+                            highlight = {
+                                Highlight.Default.copy(alpha = dragAnimation.pressProgress)
+                            },
+                            shadow = {
+                                Shadow(alpha = dragAnimation.pressProgress, color = shadowColor)
+                            },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 8.dp * dragAnimation.pressProgress,
+                                    alpha = dragAnimation.pressProgress
+                                )
+                            },
+                            layerBlock = {
+                                scaleX = dragAnimation.scaleX
+                                scaleY = dragAnimation.scaleY
+                                val velocity = dragAnimation.velocity / 10f
+                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                            },
+                            onDrawSurface = {
+                                // At rest the pill is a faint tint; under the finger it clears out
+                                // so the refraction shows the glyph instead of a grey plate.
+                                val progress = dragAnimation.pressProgress
+                                drawRect(
+                                    if (isDarkTheme) Color.White.copy(alpha = 0.10f)
+                                    else Color.Black.copy(alpha = 0.08f),
+                                    alpha = 1f - progress
+                                )
+                            }
+                        )
+                        .fillMaxHeight()
+                        .fillMaxWidth(1f / tabsCount)
+                )
+            }
         }
     }
 }

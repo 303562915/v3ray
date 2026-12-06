@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -22,17 +21,20 @@ import kotlin.math.abs
  *
  * Ported from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)
  * (`com.kyant.backdrop.catalog.utils.DampedDragAnimation`, tag 2.0.2), the driver behind the
- * reference `LiquidBottomTabs`. Two deliberate differences from that source:
+ * reference `LiquidBottomTabs`. Deliberate differences from that source:
  *
  *  - it calls an `expect suspend fun awaitFrame()` because it is `commonMain`; this app is
  *    Android-only, so [release] waits on the Compose frame clock directly;
  *  - it stamps velocity with `kotlin.time.Clock`, which needs a newer stdlib than this module
  *    targets; `SystemClock.uptimeMillis` is the same monotonic millisecond base the pointer
- *    events carry.
+ *    events carry;
+ *  - the finger tracks the pill **one to one** while it is down ([snapValue]) instead of the
+ *    destination re-targeting a spring on every move. A spring chasing a moving pointer always
+ *    lags one frame behind it, which reads as the selection "not following" the hand; the spring
+ *    is kept for the settle after the finger lifts, where it belongs.
  *
  * [value] is the selection in slot units and stays continuous, so a drag reads as a fraction
- * between two destinations and the host can draw its pill anywhere in between. The spring numbers
- * are the reference's: 1000 stiffness for travel, 250 for the press scale.
+ * between two destinations and the host can draw its pill anywhere in between.
  */
 class DampedDragAnimation(
     private val animationScope: CoroutineScope,
@@ -43,11 +45,10 @@ class DampedDragAnimation(
     val pressedScale: Float,
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
-    val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
+    /** The finger's position in this node's coordinates on every move, the touch-down included. */
+    val onDrag: DampedDragAnimation.(position: Offset) -> Unit,
 ) {
 
-    // 跟手度：刚度从 1000 提到 1600、阻尼比从临界 1.0 降到 0.9。临界阻尼最稳但最慢，胶囊
-    // 追手指会滞后一拍；轻微欠阻尼让它更快贴到手指下，又不至于来回抖。
     private val valueAnimationSpec = spring(0.9f, 1600f, visibilityThreshold)
     private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
@@ -87,8 +88,8 @@ class DampedDragAnimation(
                 onDragStopped()
                 release()
             }
-        ) { _, dragAmount ->
-            onDrag(size, dragAmount)
+        ) { change, _ ->
+            onDrag(change.position)
         }
     }
 
@@ -118,10 +119,19 @@ class DampedDragAnimation(
         }
     }
 
-    fun updateValue(value: Float) {
-        val targetValue = value.coerceIn(valueRange)
+    /**
+     * Puts the selection exactly where the finger is, with no animation: the pill is under the
+     * finger on the same frame it moves. Velocity is still sampled so the pill keeps its stretch
+     * through the settle after the release.
+     */
+    fun snapValue(value: Float) {
+        val target = value.coerceIn(valueRange)
+        velocityTracker.addPosition(SystemClock.uptimeMillis(), Offset(target, 0f))
+        val range = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+        val velocity = velocityTracker.calculateVelocity().x / range
         animationScope.launch {
-            launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) { updateVelocity() } }
+            valueAnimation.snapTo(target)
+            velocityAnimation.snapTo(velocity)
         }
     }
 
@@ -137,12 +147,5 @@ class DampedDragAnimation(
                 release()
             }
         }
-    }
-
-    private fun updateVelocity() {
-        velocityTracker.addPosition(SystemClock.uptimeMillis(), Offset(value, 0f))
-        val targetVelocity = velocityTracker.calculateVelocity().x /
-            (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
-        animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
     }
 }
