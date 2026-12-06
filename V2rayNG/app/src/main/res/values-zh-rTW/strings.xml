@@ -212,7 +212,7 @@
     <string name="dashboard_ip_datacenter">機房</string>
     <string name="dashboard_ip_mobile">行動網路</string>
     <string name="dashboard_ip_proxy">代理出口</string>
-    <string name="dashboard_ip_purity">純淨度 %1$d</string>
+    <string name="dashboard_ip_purity">純淨度</string>
     <string name="dashboard_ip_unknown">未知</string>
     <string name="dashboard_speed_title">網路速度</string>
     <string name="dashboard_hidden_cards">已隱藏的卡片</string>

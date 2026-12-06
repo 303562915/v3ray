@@ -212,7 +212,7 @@
     <string name="dashboard_ip_datacenter">Data mərkəzi</string>
     <string name="dashboard_ip_mobile">Mobil</string>
     <string name="dashboard_ip_proxy">Proksi çıxışı</string>
-    <string name="dashboard_ip_purity">Təmizlik %1$d</string>
+    <string name="dashboard_ip_purity">Təmizlik</string>
     <string name="dashboard_ip_unknown">Naməlum</string>
     <string name="dashboard_speed_title">Şəbəkə sürəti</string>
     <string name="dashboard_hidden_cards">Gizli kartlar</string>

@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -636,6 +638,7 @@ internal fun DashboardCardBody(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
     DashboardCardShell(glow = view.isRunning, flower = true) {
@@ -686,9 +689,12 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                // A wrapping row, not a plain Row: delay + type + purity can be wider than this
+                // column on a narrow phone, and a plain Row would clip the trailing chip down to its
+                // background — the purity pill must keep its number.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (view.isRunning) {
                         DelayLabel(view.delayMillis, view.testing)
@@ -941,13 +947,23 @@ private fun PurityChip(score: Int) {
                 .background(color)
         )
         Spacer(Modifier.width(5.dp))
+        // The number leads and is set in a bigger, bold face; the label trails and is small. That
+        // way the score is the first thing the eye lands on and the one thing a tight row can never
+        // hide behind the label.
         Text(
-            text = stringResource(R.string.dashboard_ip_purity, score),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
+            text = score.toString(),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.Bold,
                 fontFeatureSettings = TABULAR_FIGURES
             ),
             color = color,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = stringResource(R.string.dashboard_ip_purity),
+            style = MaterialTheme.typography.labelSmall,
+            color = color.copy(alpha = 0.85f),
             maxLines = 1
         )
     }

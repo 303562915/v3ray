@@ -212,7 +212,7 @@
     <string name="dashboard_ip_datacenter">مرکز داده</string>
     <string name="dashboard_ip_mobile">همراه</string>
     <string name="dashboard_ip_proxy">خروجی پروکسی</string>
-    <string name="dashboard_ip_purity">پاکی %1$d</string>
+    <string name="dashboard_ip_purity">پاکی</string>
     <string name="dashboard_ip_unknown">نامشخص</string>
     <string name="dashboard_speed_title">سرعت شبکه</string>
     <string name="dashboard_hidden_cards">کارت‌های پنهان</string>

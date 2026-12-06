@@ -212,7 +212,7 @@
     <string name="dashboard_ip_datacenter">مركز بيانات</string>
     <string name="dashboard_ip_mobile">جوّال</string>
     <string name="dashboard_ip_proxy">مخرج وكيل</string>
-    <string name="dashboard_ip_purity">النقاء %1$d</string>
+    <string name="dashboard_ip_purity">النقاء</string>
     <string name="dashboard_ip_unknown">غير معروف</string>
     <string name="dashboard_speed_title">سرعة الشبكة</string>
     <string name="dashboard_hidden_cards">البطاقات المخفية</string>
