@@ -105,10 +105,11 @@ import kotlin.math.sign
  *
  * The declaration order is the bar order, and it follows Bettbox's own bar: dashboard, proxies,
  * profiles, tools. The two data tabs therefore take Bettbox's names and glyphs too — an explore
- * compass for proxies, a shared folder for profiles, a house for the dashboard.
+ * compass for proxies, a shared folder for profiles. The first tab is a dashboard screen rather
+ * than a home screen (connection state, routing map, per-app policies), so it takes a layout glyph.
  */
 enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
-    Home(R.drawable.ic_home_24dp, R.string.menu_home),
+    Home(R.drawable.ic_dashboard_24dp, R.string.menu_home),
     Nodes(R.drawable.ic_explore_24dp, R.string.tab_proxies),
     Subscriptions(R.drawable.ic_folder_shared_24dp, R.string.tab_profiles),
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
