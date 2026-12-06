@@ -31,6 +31,7 @@ import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveGuid
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
@@ -583,7 +584,10 @@ object MmkvManager {
         var count = 0
         if (guid.isNotEmpty()) {
             decodeServerAffiliationInfo(guid)?.let { aff ->
-                if (aff.testDelayMillis < 0L) {
+                val config = decodeServerConfig(guid)
+                if (aff.testDelayMillis < 0L &&
+                    config != null && !config.configType.isComplexType()
+                ) {
                     removeServer(guid)
                     count++
                 }
@@ -591,7 +595,10 @@ object MmkvManager {
         } else {
             serverAffStorage.allKeys()?.forEach { key ->
                 decodeServerAffiliationInfo(key)?.let { aff ->
-                    if (aff.testDelayMillis < 0L) {
+                    val config = decodeServerConfig(key)
+                    if (aff.testDelayMillis < 0L &&
+                        config != null && !config.configType.isComplexType()
+                    ) {
                         removeServer(key)
                         count++
                     }

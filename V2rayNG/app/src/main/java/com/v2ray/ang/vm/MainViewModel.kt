@@ -1630,7 +1630,15 @@ class MainViewModel(
         if (servers.isEmpty()) {
             return
         }
-        val serverGuids = servers.map { it.guid }
+        // A strategy group, proxy chain, or custom outbound has no endpoint to measure. Testing it
+        // would mark it with a failed delay, and the "delete invalid nodes" step after a test would
+        // then remove the strategy itself. Only real nodes are measured.
+        val serverGuids = servers
+            .filter { server -> !server.profile.configType.isComplexType() }
+            .map { it.guid }
+        if (serverGuids.isEmpty()) {
+            return
+        }
         mutableServerGroupState(groupId).update { current ->
             current.copy(
                 servers = current.servers.map { server ->
