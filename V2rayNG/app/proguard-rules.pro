@@ -1,21 +1,61 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 / ProGuard keep rules for v3ray (added for size reduction).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# The project ships release with isMinifyEnabled=false. Enabling R8 removes the dead
+# weight of the Kotlin stdlib, Compose, OkHttp, Coil, ZXing and CameraX. The rules below
+# keep exactly what survives on reflection, JNI, Gson and the framework.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# --- Kotlin coroutines: the internal suspend machinery must keep its names ---
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# --- Gson: every persisted / network DTO is (de)serialized reflectively ---
+# The whole dto package is kept verbatim. It is small relative to the libraries being
+# stripped, and losing a @SerializedName field to obfuscation would corrupt the saved
+# MMKV state and the node/subscription JSON — a silent data-loss bug, not a crash.
+-keep class com.v2ray.ang.dto.** { *; }
+-keepclassmembers class com.v2ray.ang.dto.** { *; }
+-keepattributes Signature, InnerClasses, EnclosingMethod, Exceptions, Annotation
+-keepattributes *Annotation*
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# --- Gson internals reach types by reflection ---
+-keep class com.google.gson.** { *; }
+-keep class sun.misc.Unsafe { *; }
+-dontwarn com.google.gson.**
+
+# --- JNI: native methods must not be renamed, the JVM looks them up by exact name ---
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# --- AIDL-generated service (silent install via Shizuku) ---
+-keep class com.v2ray.ang.IUserService** { *; }
+
+# --- MMKV static: native side registers callbacks reflectively ---
+-keep class com.tencent.mmkv.** { *; }
+
+# --- Shizuku: service + binder stubs are resolved by class name ---
+-keep class dev.rikka.shizuku.** { *; }
+-dontwarn dev.rikka.shizuku.**
+
+# --- OkHttp / Okio use reflection for platform codecs ---
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+# --- Coil resolves image loaders reflectively ---
+-keep class coil3.** { *; }
+-dontwarn coil3.**
+
+# --- CameraX / ZXing: keep only the entry points, allow the rest to shrink ---
+-keep class androidx.camera.** { *; }
+-dontwarn androidx.camera.**
+
+# --- Compose: keep the runtime's reflection entry points ---
+-keep class androidx.compose.runtime.** { *; }
+-dontwarn androidx.compose.runtime.**
+
+# Keep line numbers so a minified crash report still names a file and line.
+-keepattributes SourceFile, LineNumberTable

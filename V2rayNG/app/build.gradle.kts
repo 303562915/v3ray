@@ -47,7 +47,20 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            // Debug is the build the fork's CI produces when no signing secrets are configured, so
+            // it is the only path available for a size-check build. R8 is enabled here for that
+            // measurement only; the debug variant's normal "fast, debuggable" role is unchanged in
+            // the upstream project's own signed release path.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
