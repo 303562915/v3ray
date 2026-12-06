@@ -1,16 +1,20 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
-import androidx.compose.animation.Crossfade
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint as FrameworkPaint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,8 +28,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -55,7 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -63,10 +65,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate as scopeRotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -240,30 +246,31 @@ internal fun DashboardCardShell(
 private val FLOWER_SIZE = 250.dp
 
 /**
- * FlClash's card decoration: a twelve-lobed rosette pinned past the card's top-end corner. It rests
- * as a plain disc in the card's own tone and, while the tunnel is up, turns half a facet
- * (`2π / 12 / 2`) and grows 12 % while picking up 12 % of the accent colour.
+ * FlClash's card decoration, with its own numbers: a twelve-lobed rosette pinned past the card's
+ * top-end corner. It rests as a plain disc in the card's tone and, while the tunnel is up, turns
+ * `2π / 12` and grows 12 % on a 450 ms overshooting curve, picking up 12 % of the accent colour
+ * (`current_outbound.dart`: `_decorationTurn`, `_decorationGrowth`, `_morphDuration`).
  */
 @Composable
 private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val progress by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = tween(
-            durationMillis = 520,
-            easing = CubicBezierEasing(0.34f, 1.42f, 0.64f, 1f)
+            durationMillis = START_MORPH_MS,
+            easing = EaseOutBack
         ),
         label = "cardFlower"
     )
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
-    val live = scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.surfaceContainerLow)
+    val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
     val fill = lerp(resting, live, progress)
     Canvas(
         modifier = modifier
             .size(FLOWER_SIZE)
             .graphicsLayer {
-                rotationZ = 15f * progress
-                val scale = 0.9f + 0.1f * progress
+                rotationZ = 360f / 12f * progress
+                val scale = 1f + 0.12f * progress
                 scaleX = scale
                 scaleY = scale
             }
@@ -454,80 +461,159 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
 }
 
 /**
- * FlClash's 88 dp start/stop knob: a plain filled circle, so the glyph is the only thing that
- * changes shape when the tunnel comes up. The running state adds a breathing halo behind the disc
- * and crossfades the glyph to pause — the same "the button itself is the state" reading as the
- * reference client.
+ * FlClash's start button, copied from `views/dashboard/widgets/current_outbound.dart`:
+ * a circle carrying a play glyph that morphs into the cookie-9 of a running tunnel, turning
+ * `2π / 9` while it grows, on a 450 ms curve that overshoots forwards and settles in cubically on
+ * the way back. The glyph is drawn rather than swapped, so the shape and the glyph read as one
+ * movement; the shadow is the button's own 30 % accent bloom, painted outside the shape.
  */
+private const val START_MORPH_MS = 450
+
+/** The circle the button starts as and the lobed shape it becomes. */
+private const val START_LOBES = 9
+
+/** FlClash's mobile start button: an 88 dp shape in an 88 dp slot, glyph at 34 % of it. */
+private val START_BUTTON_SIZE = 88.dp
+private val START_BUTTON_SLOT = 88.dp
+private val START_GLYPH_SIZE = 30.dp
+
+/**
+ * The exit column's rows are given their heights rather than measured: IP 42, gap 4, chips 28,
+ * gap 4, organisation 16. A skeleton and the figure that replaces it therefore occupy the same
+ * box, and the 94 dp column is what the start button centres in.
+ */
+private val EXIT_IP_ROW_HEIGHT = 42.dp
+private val EXIT_CHIP_ROW_HEIGHT = 28.dp
+private val EXIT_ORG_ROW_HEIGHT = 16.dp
+private val EXIT_COLUMN_HEIGHT = 94.dp
+
 @Composable
-private fun ConnectKnob(
+private fun StartToggle(
     isRunning: Boolean,
     onToggle: () -> Unit,
     enabled: Boolean,
-    modifier: Modifier = Modifier,
 ) {
     val isDarkTheme = LocalDarkTheme.current
+    val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
-        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-        label = "knobScale"
-    )
-    val halo = rememberInfiniteTransition(label = "knobHalo").animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
-        label = "knobHaloAlpha"
+        label = "startPress"
     )
+    val morph = remember { Animatable(if (isRunning) 1f else 0f) }
+    LaunchedEffect(isRunning) {
+        if (isRunning) {
+            morph.animateTo(1f, tween(START_MORPH_MS, easing = EaseOutBack))
+        } else {
+            morph.animateTo(0f, tween(START_MORPH_MS, easing = EaseInCubic))
+        }
+    }
     val fill = when {
         isRunning -> colorFabActive
         isDarkTheme -> colorFabInactiveDark
         else -> colorFabInactiveLight
     }
+    val ink = if (isRunning) Color.White else scheme.onSurface
+    val shadow = scheme.primary.copy(alpha = 0.3f)
     Box(
-        modifier = modifier
-            .size(88.dp)
+        modifier = Modifier
+            .size(START_BUTTON_SIZE)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressScale
+                scaleY = pressScale
             }
             .alpha(if (enabled) 1f else 0.55f)
-            .drawBehind {
-                if (!isRunning) return@drawBehind
-                drawCircle(
-                    color = colorFabActive.copy(alpha = halo.value),
-                    radius = size.minDimension * 0.62f
-                )
-            }
-            .clip(CircleShape)
-            .background(fill)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
+                onClickLabel = stringResource(
+                    if (isRunning) R.string.acc_stop else R.string.acc_start
+                ),
                 onClick = onToggle
             ),
         contentAlignment = Alignment.Center
     ) {
-        Crossfade(
-            targetState = isRunning,
-            animationSpec = tween(durationMillis = 200),
-            label = "knobGlyph"
-        ) { running ->
-            Icon(
-                painter = painterResource(
-                    if (running) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp
-                ),
-                contentDescription = stringResource(
-                    if (running) R.string.acc_stop else R.string.acc_start
-                ),
-                tint = Color.White,
-                modifier = Modifier.size(30.dp)
-            )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val progress = morph.value
+            val path = startTogglePath(progress, size)
+            if (enabled) {
+                // A CSS-style soft shadow needs a blur, which only the framework paint carries.
+                val paint = FrameworkPaint().apply {
+                    color = shadow.toArgb()
+                    isAntiAlias = true
+                    maskFilter = BlurMaskFilter(7.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                }
+                drawContext.canvas.nativeCanvas.apply {
+                    save()
+                    translate(0f, 6.dp.toPx())
+                    drawPath(path.asAndroidPath(), paint)
+                    restore()
+                }
+            }
+            scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
+                drawPath(path, color = fill)
+            }
+        }
+        PlayPauseGlyph(
+            progress = morph.value,
+            color = ink,
+            modifier = Modifier.size(START_GLYPH_SIZE)
+        )
+    }
+}
+
+/** A circle at [progress] 0 and the nine-lobed cookie at 1, the two shapes FlClash morphs between. */
+private fun startTogglePath(progress: Float, size: Size): Path {
+    val centerX = size.width / 2f
+    val centerY = size.height / 2f
+    val outer = size.minDimension * 0.5f
+    val inner = outer * 0.82f
+    val path = Path()
+    val steps = START_LOBES * 2
+    for (index in 0 until steps) {
+        val angle = -PI / 2 + index * PI / START_LOBES
+        val target = if (index % 2 == 0) outer else inner
+        val radius = outer + (target - outer) * progress
+        val x = centerX + cos(angle).toFloat() * radius
+        val y = centerY + sin(angle).toFloat() * radius
+        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
+
+/**
+ * The play triangle to the pause bars, drawn as three round strokes so the two states share a
+ * geometry: the triangle's arms straighten and the base shrinks to a point, which is the same
+ * movement Material's play/pause morph makes. FlClash interpolates MDI paths; strokes keep the
+ * interpolation in one place and cost no extra drawable.
+ */
+@Composable
+private fun PlayPauseGlyph(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val unit = size.minDimension / 24f
+        fun at(x: Float, y: Float) = Offset(x * unit, y * unit)
+        val armOneStart = lerpOffset(at(7f, 4f), at(8.6f, 4f), progress)
+        val armOneEnd = lerpOffset(at(19f, 12f), at(8.6f, 20f), progress)
+        val armTwoStart = lerpOffset(at(19f, 12f), at(15.4f, 4f), progress)
+        val armTwoEnd = lerpOffset(at(7f, 20f), at(15.4f, 20f), progress)
+        val baseStart = lerpOffset(at(7f, 20f), at(12f, 12f), progress)
+        val baseEnd = lerpOffset(at(7f, 4f), at(12f, 12f), progress)
+        val stroke = 2.6f * unit
+        drawLine(color, armOneStart, armOneEnd, stroke, StrokeCap.Round)
+        drawLine(color, armTwoStart, armTwoEnd, stroke, StrokeCap.Round)
+        if (progress < 0.98f) {
+            drawLine(color, baseStart, baseEnd, stroke, StrokeCap.Round)
         }
     }
 }
@@ -649,9 +735,15 @@ internal fun DashboardCardBody(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    // While the tunnel is off the figures come from the DIRECT lookup instead, so the card always
+    // answers "what am I on" rather than going blank.
+    val exitCountry = if (view.isRunning) view.country else view.direct?.country
+    val exitIp = if (view.isRunning) view.ipAddress else view.direct?.ipAddress
+    val exitQuality = if (view.isRunning) view.ipQuality else view.direct?.quality
+    val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity
+    val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
     DashboardCardShell(glow = view.isRunning, flower = true) {
         CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
@@ -659,17 +751,24 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             titleStyle = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = FontWeight.SemiBold
             ),
-            inline = { StatusChip(view.isRunning, view.testing, view.delayMillis) }
+            // The state, then what the exit is: 「运行中」「住宅 90」. The score sits behind its
+            // type instead of in a chip of its own, which is what keeps both on this line.
+            inline = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusChip(view.isRunning, view.testing, view.delayMillis)
+                    IpTagChip(quality = exitQuality, purity = exitPurity)
+                }
+            }
         )
         Spacer(Modifier.height(12.dp))
+        // FlClash measures this row instead of letting the content decide it: the exit column has
+        // three rows of fixed height and the button sits in a fixed slot, so a skeleton turning into
+        // a figure never moves the knob. The old column sized itself from whatever was loaded, which
+        // is why the button landed somewhere else once the tunnel started.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // While the tunnel is off the figures come from the DIRECT lookup instead, so the card
-            // always answers "what am I on" rather than going blank.
-            val exitCountry = if (view.isRunning) view.country else view.direct?.country
-            val exitIp = if (view.isRunning) view.ipAddress else view.direct?.ipAddress
-            val exitQuality = if (view.isRunning) view.ipQuality else view.direct?.quality
-            val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity
-            val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
             CountryBadge(
                 country = exitCountry,
                 checking = view.testing,
@@ -677,35 +776,46 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 onClick = callbacks.onTestCurrent
             )
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                if (exitIp.isNullOrBlank()) {
-                    // Nothing known yet is a loading state, not a dash.
-                    SkeletonBox(
-                        modifier = Modifier
-                            .fillMaxWidth(0.6f)
-                            .height(30.dp),
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                } else {
-                    Text(
-                        text = exitIp,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.6).sp,
-                            fontFeatureSettings = TABULAR_FIGURES
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(EXIT_COLUMN_HEIGHT)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(EXIT_IP_ROW_HEIGHT),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (exitIp.isNullOrBlank()) {
+                        // Nothing known yet is a loading state, not a dash.
+                        SkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth(0.6f)
+                                .height(30.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    } else {
+                        Text(
+                            text = exitIp,
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.6).sp,
+                                fontFeatureSettings = TABULAR_FIGURES
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
-                // A wrapping row, not a plain Row: delay + type + purity can be wider than this
-                // column on a narrow phone, and a plain Row would clip the trailing chip down to its
-                // background — the purity pill must keep its number.
-                FlowRow(
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(EXIT_CHIP_ROW_HEIGHT),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (view.isRunning) {
                         DelayLabel(view.delayMillis, view.testing)
@@ -716,42 +826,46 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    if (exitQuality != null) {
-                        QualityChip(exitQuality)
-                    }
-                    if (exitPurity != null) {
-                        PurityChip(exitPurity)
-                    }
                 }
-                if (exitOrganization.isNullOrBlank()) {
-                    if (!view.isRunning && view.direct == null) {
-                        Spacer(Modifier.height(4.dp))
-                        SkeletonBox(
-                            modifier = Modifier
-                                .fillMaxWidth(0.42f)
-                                .height(11.dp)
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(EXIT_ORG_ROW_HEIGHT),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (exitOrganization.isNullOrBlank()) {
+                        if (!view.isRunning && view.direct == null) {
+                            SkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.42f)
+                                    .height(11.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = exitOrganization,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                } else {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = exitOrganization,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
             Spacer(Modifier.width(10.dp))
-            ConnectKnob(
-                isRunning = view.isRunning,
-                onToggle = callbacks.onToggle,
-                enabled = callbacks.interactive,
-                // Anchor to the top so the knob never drifts when the exit figures load in:
-                // the row it sits in grows and shrinks as skeletons swap for real values.
-                modifier = Modifier.align(Alignment.Top)
-            )
+            // The slot, not the row's spare height, centres the button — the same arrangement as
+            // FlClash's 88 dp button slot on mobile.
+            Box(
+                modifier = Modifier.width(START_BUTTON_SLOT),
+                contentAlignment = Alignment.Center
+            ) {
+                StartToggle(
+                    isRunning = view.isRunning,
+                    onToggle = callbacks.onToggle,
+                    enabled = callbacks.interactive
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -890,63 +1004,32 @@ private fun flagEmoji(code: String): String {
 }
 
 /**
- * Residential / datacenter / mobile / proxy — the exit type label the reference client shows.
- * A tinted capsule with a coloured dot, not a filled chip: it has to be noticed next to the exit
- * address without competing with it.
+ * The exit as one capsule: its type and its cleanliness score, "住宅 90". FlClash keeps the two as
+ * separate chips, but the score carries its own meaning to anyone who reads it, and a word in front
+ * of it costs the row the width the delay label needs. The tone follows the score, so the capsule
+ * still says "clean / usable / risky" at a glance: green above [PURITY_GOOD], amber down to
+ * [PURITY_FAIR], red below it.
  */
 @Composable
-private fun QualityChip(quality: IpQuality) {
-    val labelRes = when (quality) {
-        IpQuality.Residential -> R.string.dashboard_ip_residential
-        IpQuality.Datacenter -> R.string.dashboard_ip_datacenter
-        IpQuality.Mobile -> R.string.dashboard_ip_mobile
-        IpQuality.Proxy -> R.string.dashboard_ip_proxy
-        IpQuality.Unknown -> R.string.dashboard_ip_unknown
-    }
-    val color = when (quality) {
-        IpQuality.Residential -> colorPing
-        IpQuality.Proxy -> colorPingRed
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        modifier = Modifier
-            .clip(CHIP_SHAPE)
-            .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = color,
-            maxLines = 1
-        )
-    }
-}
-
-/**
- * Cleanliness of the exit on the same 0-100 scale a reputation API reports, printed right behind the
- * type chip so "what kind of line is it" and "how clean is it" read as one statement.
- *
- * It is an estimate derived from the type answer the card already has (see `IpPurity`), which is why
- * it never costs a second request and never shows a score the type itself does not support. Green
- * above [PURITY_GOOD], amber in between, red below [PURITY_FAIR] — the same three-way split the
- * quality chip uses, only with the number spelled out.
- */
-@Composable
-private fun PurityChip(score: Int) {
+private fun IpTagChip(quality: IpQuality?, purity: Int?) {
+    if (quality == null && purity == null) return
     val color = when {
-        score >= PURITY_GOOD -> colorPing
-        score >= PURITY_FAIR -> MaterialTheme.colorScheme.tertiary
+        purity == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        purity >= PURITY_GOOD -> colorPing
+        purity >= PURITY_FAIR -> MaterialTheme.colorScheme.tertiary
         else -> colorPingRed
     }
+    val typeLabel = quality?.let {
+        stringResource(
+            when (it) {
+                IpQuality.Residential -> R.string.dashboard_ip_residential
+                IpQuality.Datacenter -> R.string.dashboard_ip_datacenter
+                IpQuality.Mobile -> R.string.dashboard_ip_mobile
+                IpQuality.Proxy -> R.string.dashboard_ip_proxy
+                else -> R.string.dashboard_ip_unknown
+            }
+        )
+    }
     Row(
         modifier = Modifier
             .clip(CHIP_SHAPE)
@@ -961,25 +1044,26 @@ private fun PurityChip(score: Int) {
                 .background(color)
         )
         Spacer(Modifier.width(5.dp))
-        // The number leads and is set in a bigger, bold face; the label trails and is small. That
-        // way the score is the first thing the eye lands on and the one thing a tight row can never
-        // hide behind the label.
-        Text(
-            text = score.toString(),
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = TABULAR_FIGURES
-            ),
-            color = color,
-            maxLines = 1
-        )
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = stringResource(R.string.dashboard_ip_purity),
-            style = MaterialTheme.typography.labelSmall,
-            color = color.copy(alpha = 0.85f),
-            maxLines = 1
-        )
+        if (typeLabel != null) {
+            Text(
+                text = typeLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = color,
+                maxLines = 1
+            )
+        }
+        if (purity != null) {
+            if (typeLabel != null) Spacer(Modifier.width(4.dp))
+            Text(
+                text = purity.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                color = color,
+                maxLines = 1
+            )
+        }
     }
 }
 
