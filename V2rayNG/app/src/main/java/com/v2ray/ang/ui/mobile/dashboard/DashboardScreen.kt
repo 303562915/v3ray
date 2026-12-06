@@ -152,6 +152,7 @@ internal fun DashboardScreen(
         topology = topology,
         topologyIcons = topologyIcons,
         topologyTargets = topologyTargets,
+        trafficByTag = traffic.proxyByTagBps,
     )
     // The routing sketch edits the stored policies in place: a node action is the same write the
     // policy page performs, followed by one reload so the card and the page never disagree. The

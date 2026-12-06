@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">Xidməti başladın, qruplar burada görünəcək</string>
     <string name="dashboard_groups_all">Bütün qruplar</string>
     <string name="dashboard_group_nodes">%1$d düyün</string>
+    <string name="policy_group_best_member">Ən yaxşı %1$s · %2$d ms</string>
+    <string name="policy_group_active_member">İstifadədə %1$s · %2$d ms</string>
     <string name="dashboard_group_sheet_empty">Bu qrupa hələ düyün əlavə edilməyib</string>
     <string name="dashboard_group_unit">qrup</string>
     <string name="dashboard_profile_refresh">Profili yenilə</string>

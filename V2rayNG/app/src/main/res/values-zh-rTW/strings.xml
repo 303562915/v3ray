@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">新增訂閱後，日本、美國等地區會出現在這裡，點一下就能切換</string>
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 個節點</string>
+    <string name="policy_group_best_member">優選 %1$s · %2$d ms</string>
+    <string name="policy_group_active_member">目前使用 %1$s · %2$d ms</string>
     <string name="dashboard_group_sheet_empty">這個策略組還沒有節點</string>
     <string name="dashboard_group_unit">個</string>
     <string name="dashboard_profile_refresh">重新整理設定</string>

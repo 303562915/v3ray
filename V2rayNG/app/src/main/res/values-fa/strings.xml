@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">سرویس را اجرا کنید تا گروه‌ها اینجا نمایش داده شوند</string>
     <string name="dashboard_groups_all">همه گروه‌ها</string>
     <string name="dashboard_group_nodes">%1$d گره</string>
+    <string name="policy_group_best_member">بهترین %1$s · %2$d میلی‌ثانیه</string>
+    <string name="policy_group_active_member">در حال استفاده %1$s · %2$d میلی‌ثانیه</string>
     <string name="dashboard_group_sheet_empty">این گروه هنوز گره‌ای ندارد</string>
     <string name="dashboard_group_unit">گروه</string>
     <string name="dashboard_profile_refresh">به‌روزرسانی پروفایل</string>
