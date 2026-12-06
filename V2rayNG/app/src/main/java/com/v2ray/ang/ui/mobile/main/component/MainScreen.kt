@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import android.app.Activity
 import android.content.Intent
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -182,18 +184,25 @@ fun MainScreen(
     // Release the UI only for the connection this window started. Binding it to "is running" made
     // every later launch quit immediately while the core stayed up, which left no way back into the
     // settings. Off by default: the user opts in under the kernel switch page.
-    var releasePending by remember { mutableStateOf(false) }
+    // One action drives both directions: it starts the core and it stops it. Arming the release on
+    // every tap left the flag set after a stop, so the next start from somewhere else (tile,
+    // notification, the sticky restart) released this window too, and stopping looked like the app
+    // quitting on its own. Only the tap that starts arms it, and an arm that never sees the core
+    // come up expires instead of firing against a later connection.
+    var releaseArmedAt by remember { mutableLongStateOf(0L) }
     // A release is armed only by a connect tap made in this window, so opening the app to look at
     // the state never dismisses it.
     val dispatchAction: (MainAction) -> Unit = { action ->
         if (action == MainAction.ToggleService) {
-            releasePending = true
+            releaseArmedAt = if (isRunning) 0L else SystemClock.elapsedRealtime()
         }
         onAction(action)
     }
-    LaunchedEffect(isRunning, releasePending) {
-        if (!isRunning || !releasePending) return@LaunchedEffect
-        releasePending = false
+    LaunchedEffect(isRunning, releaseArmedAt) {
+        if (!isRunning || releaseArmedAt == 0L) return@LaunchedEffect
+        val armedAt = releaseArmedAt
+        releaseArmedAt = 0L
+        if (SystemClock.elapsedRealtime() - armedAt > RELEASE_ARM_TIMEOUT_MS) return@LaunchedEffect
         // Read the mode the moment the connection lands, not once at composition: a mode picked
         // after this screen was built used to be ignored, so "keep interface" could still quit.
         val mode = MmkvManager.decodeSettingsString(
@@ -665,3 +674,10 @@ private val BARS_HIDE_SHIFT = 140.dp
  */
 private const val TAB_SLIDE_MS = 180
 private const val TAB_FADE_MS = 160
+
+/**
+ * How long a connect tap stays armed for releasing this window. Starting the core can take a few
+ * seconds on a slow subscription; past this the tap is treated as a start that never landed, so it
+ * cannot fire against a connection some other entry point (tile, notification) began later.
+ */
+private const val RELEASE_ARM_TIMEOUT_MS = 60_000L
