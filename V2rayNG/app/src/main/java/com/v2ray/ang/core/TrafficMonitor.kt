@@ -60,6 +60,9 @@ object TrafficMonitor {
                 var down = 0L
                 var directUp = 0L
                 var directDown = 0L
+                // Bytes per outbound tag, summed over both directions. Raw bytes here; the rate is
+                // divided by the measured interval once the interval is known.
+                val tagBytes = HashMap<String, Long>()
                 try {
                     CoreServiceManager.queryAllOutboundTrafficStats().forEach { stat ->
                         when {
@@ -68,9 +71,12 @@ object TrafficMonitor {
                                 AppConfig.DOWNLINK -> directDown += stat.value
                             }
 
-                            stat.tag != AppConfig.TAG_BLOCKED -> when (stat.direction) {
-                                AppConfig.UPLINK -> up += stat.value
-                                AppConfig.DOWNLINK -> down += stat.value
+                            stat.tag != AppConfig.TAG_BLOCKED -> {
+                                tagBytes[stat.tag] = (tagBytes[stat.tag] ?: 0L) + stat.value
+                                when (stat.direction) {
+                                    AppConfig.UPLINK -> up += stat.value
+                                    AppConfig.DOWNLINK -> down += stat.value
+                                }
                             }
                         }
                     }
@@ -95,6 +101,7 @@ object TrafficMonitor {
                     directDownBps = (directDown / seconds).toLong(),
                     totalUp = totalUp,
                     totalDown = totalDown,
+                    proxyByTagBps = tagBytes.mapValues { (_, bytes) -> (bytes / seconds).toLong() },
                 )
                 sample = next
                 MessageHelper.sendMsg2UI(appContext, AppConfig.MSG_TRAFFIC_STATS, next)
