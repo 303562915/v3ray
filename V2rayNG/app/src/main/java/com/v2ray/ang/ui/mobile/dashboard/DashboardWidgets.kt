@@ -83,6 +83,8 @@ import androidx.compose.ui.zIndex
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.v2ray.ang.AppConfig
@@ -1314,12 +1316,29 @@ internal const val MAX_HOME_TOPOLOGY_NODES = 4
  * [TOPOLOGY_FLOW_QUIET_MILLIS] is the slow drift of an outbound carrying nothing,
  * [TOPOLOGY_FLOW_BUSY_MILLIS] the cap for a firehose, and anything in between is interpolated from
  * the measured rate by [topologyEdgeCycleMillis].
+ *
+ * The scale is logarithmic between [TOPOLOGY_FLOW_FLOOR_BPS] and [TOPOLOGY_FLOW_CEIL_BPS], because
+ * real link speeds do not sit in a narrow band: a text page and a 4K stream are three orders of
+ * magnitude apart, and a linear scale would pin both ends (everything above a few tens of KB/s
+ * read as "full speed"). On this curve 30 KB/s, 300 KB/s and 3 MB/s all look clearly different, and
+ * the crawl of an idle edge is never mistaken for a busy one.
  */
-private const val TOPOLOGY_FLOW_QUIET_MILLIS = 9000
-private const val TOPOLOGY_FLOW_BUSY_MILLIS = 900
+private const val TOPOLOGY_FLOW_QUIET_MILLIS = 7000
+private const val TOPOLOGY_FLOW_BUSY_MILLIS = 260
 
-/** Rate at which an edge reaches the busy cap, in bytes per second. */
-private const val TOPOLOGY_FLOW_BUSY_BPS = 48 * 1024f
+/** Below this rate an edge is treated as idle and only drifts, in bytes per second. */
+private const val TOPOLOGY_FLOW_FLOOR_BPS = 2 * 1024f
+
+/** At this rate an edge reaches the busy cap, in bytes per second. */
+private const val TOPOLOGY_FLOW_CEIL_BPS = 8 * 1024 * 1024f
+
+/**
+ * How quickly an edge adopts a new rate, in seconds. Speeding up is meant to be felt within a frame
+ * or two of the sample arriving, while slowing down is deliberately lazier so the end of a burst
+ * settles instead of snapping the packet back to a crawl.
+ */
+private const val TOPOLOGY_FLOW_SPEED_UP_SECONDS = 0.25f
+private const val TOPOLOGY_FLOW_SLOW_DOWN_SECONDS = 0.6f
 
 /** Each edge starts this far into the cycle, so several packets never line up. */
 private const val TOPOLOGY_FLOW_STAGGER = 0.17f
@@ -1409,14 +1428,21 @@ private fun TopologyGraph(
 
     // The same travelling packet the policy page draws, but one clock per edge: each edge advances
     // at the rate the outbound behind it is really carrying, so an app that is idle drifts almost
-    // imperceptibly while the one streaming crosses in about a second. Phases start staggered, the
-    // way the single shared clock used to offset them, and are then accumulated rather than
-    // restarted, so a rate change never teleports a packet. The loop only runs while this card is
-    // composed, which is exactly while the home tab is on screen.
+    // imperceptibly while the one streaming crosses in under a third of a second. Phases start
+    // staggered, the way the single shared clock used to offset them, and are then accumulated
+    // rather than restarted, so a rate change never teleports a packet: only the speed it travels at
+    // changes, and that speed eases in over [TOPOLOGY_FLOW_SPEED_UP_SECONDS] instead of snapping to
+    // the new sample. The loop only runs while this card is composed, which is exactly while the
+    // home tab is on screen.
     val phases = remember(nodes.size) {
         mutableStateListOf<Float>().apply {
             repeat(nodes.size) { index -> add((index * TOPOLOGY_FLOW_STAGGER) % 1f) }
         }
+    }
+    // The crossing time each edge is currently drawn at. Plain array: the phases above are state and
+    // already drive recomposition every frame, so this rides along without a second snapshot write.
+    val cycles = remember(nodes.size) {
+        FloatArray(nodes.size) { TOPOLOGY_FLOW_QUIET_MILLIS.toFloat() }
     }
     val latestNodes by rememberUpdatedState(nodes)
     val latestTraffic by rememberUpdatedState(trafficByTag)
@@ -1435,10 +1461,19 @@ private fun TopologyGraph(
                 if (elapsed > 0f) {
                     latestNodes.forEachIndexed { index, node ->
                         if (index >= phases.size) return@forEachIndexed
-                        val cycleSeconds = topologyEdgeCycleMillis(
+                        val target = topologyEdgeCycleMillis(
                             topologyEdgeBps(node, latestTraffic)
-                        ) / 1_000f
-                        phases[index] = (phases[index] + elapsed / cycleSeconds) % 1f
+                        )
+                        val current = cycles.getOrElse(index) { target }
+                        val tau = if (target < current) {
+                            TOPOLOGY_FLOW_SPEED_UP_SECONDS
+                        } else {
+                            TOPOLOGY_FLOW_SLOW_DOWN_SECONDS
+                        }
+                        val next = current + (target - current) *
+                            (1f - exp(-elapsed / tau))
+                        cycles[index] = next
+                        phases[index] = (phases[index] + elapsed / (next / 1_000f)) % 1f
                     }
                 }
             }
@@ -1707,15 +1742,27 @@ private fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>):
 }
 
 /**
- * Milliseconds one crossing of an edge takes at [bps]: a quiet outbound drifts at
- * [TOPOLOGY_FLOW_QUIET_MILLIS], one carrying [TOPOLOGY_FLOW_BUSY_BPS] reaches
- * [TOPOLOGY_FLOW_BUSY_MILLIS], and everything between is linear.
+ * Milliseconds one crossing of an edge takes at [bps].
+ *
+ * The scale is logarithmic between [TOPOLOGY_FLOW_FLOOR_BPS] and [TOPOLOGY_FLOW_CEIL_BPS]: an edge
+ * carrying nothing drifts at [TOPOLOGY_FLOW_QUIET_MILLIS], one carrying the ceiling or more crosses
+ * in [TOPOLOGY_FLOW_BUSY_MILLIS], and every step in between is an order of magnitude of the real
+ * rate, so the sketch keeps following the link instead of pinning at full speed as soon as any
+ * traffic starts.
  */
 private fun topologyEdgeCycleMillis(bps: Long): Float {
     val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
     val busy = TOPOLOGY_FLOW_BUSY_MILLIS.toFloat()
-    if (bps <= 0L) return quiet
-    val load = (bps / TOPOLOGY_FLOW_BUSY_BPS).coerceIn(0f, 1f)
+    val rate = bps.toFloat()
+    if (rate <= 0f) return quiet
+    val idleBps = TOPOLOGY_FLOW_FLOOR_BPS
+    val fullBps = TOPOLOGY_FLOW_CEIL_BPS
+    val load = if (rate <= idleBps) {
+        0f
+    } else {
+        val span = ln(1f + (fullBps - idleBps) / idleBps)
+        (ln(1f + (rate - idleBps) / idleBps) / span).coerceIn(0f, 1f)
+    }
     return quiet - (quiet - busy) * load
 }
 
