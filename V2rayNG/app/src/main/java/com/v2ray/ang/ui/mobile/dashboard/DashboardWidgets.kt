@@ -454,7 +454,12 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
  * reference client.
  */
 @Composable
-private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boolean) {
+private fun ConnectKnob(
+    isRunning: Boolean,
+    onToggle: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val isDarkTheme = LocalDarkTheme.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -478,7 +483,7 @@ private fun ConnectKnob(isRunning: Boolean, onToggle: () -> Unit, enabled: Boole
         else -> colorFabInactiveLight
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(88.dp)
             .graphicsLayer {
                 scaleX = scale
@@ -736,7 +741,10 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             ConnectKnob(
                 isRunning = view.isRunning,
                 onToggle = callbacks.onToggle,
-                enabled = callbacks.interactive
+                enabled = callbacks.interactive,
+                // Anchor to the top so the knob never drifts when the exit figures load in:
+                // the row it sits in grows and shrinks as skeletons swap for real values.
+                modifier = Modifier.align(Alignment.Top)
             )
         }
         Spacer(Modifier.height(16.dp))
