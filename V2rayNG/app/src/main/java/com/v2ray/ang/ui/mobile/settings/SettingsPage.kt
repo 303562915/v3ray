@@ -70,7 +70,7 @@ enum class SettingsPage(
     Dns(R.string.title_dns_settings, R.drawable.ic_routing_24dp),
     Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp),
     Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
-    Appearance(R.string.title_ui_settings, R.drawable.ic_settings_24dp),
+    Appearance(R.string.title_ui_settings, R.drawable.ic_palette_24dp),
     BuiltinSplit(R.string.settings_builtin_split, R.drawable.ic_routing_24dp),
     PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
     Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
@@ -299,7 +299,7 @@ private fun SettingsHomeScreen(
                 // Theme settings are reached for most from the routing group, so they share the
                 // card instead of standing alone in their own.
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_settings_24dp),
+                    icon = painterResource(R.drawable.ic_palette_24dp),
                     title = stringResource(R.string.title_ui_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.Appearance) }
