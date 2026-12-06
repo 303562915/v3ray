@@ -176,6 +176,11 @@ jobs:
             if [ -z "$abi" ]; then abi="universal"; fi
             cp "$apk" "out/v3ray_${VERSION_NAME}_${abi}.apk"
           done < <(find V2rayNG/app/build/outputs/apk -name '*.apk' -type f)
+          # R8 mapping: archived with the APK so obfuscated crash stacks can be deobfuscated later.
+          # The variant directory is the one matching whichever build type actually ran.
+          for m in V2rayNG/app/build/outputs/mapping/*/mapping.txt; do
+            if [ -f "$m" ]; then cp "$m" out/mapping.txt; break; fi
+          done
           ls -l out
 
       - name: Checksum and update manifest
@@ -268,6 +273,7 @@ jobs:
             ${{ github.workspace }}/out/*.apk
             ${{ github.workspace }}/out/update.json
             ${{ github.workspace }}/out/SHA256SUMS.txt
+            ${{ github.workspace }}/out/mapping.txt
           if-no-files-found: error
 
       # A tag publishes a stable release; a branch push refreshes the rolling dev prerelease.

@@ -15,6 +15,12 @@
 # MMKV state and the node/subscription JSON — a silent data-loss bug, not a crash.
 -keep class com.v2ray.ang.dto.** { *; }
 -keepclassmembers class com.v2ray.ang.dto.** { *; }
+
+# --- Gson: private persistent DTOs outside the dto package ---
+# MmkvManager.StoredNodeFilterRule is persisted to MMKV as JSON and read back by
+# field name. Obfuscating it would make stored rules silently fail to parse on
+# upgrade from a non-R8 build, resetting the node filter rules.
+-keep class com.v2ray.ang.handler.MmkvManager$StoredNodeFilterRule { *; }
 -keepattributes Signature, InnerClasses, EnclosingMethod, Exceptions, Annotation
 -keepattributes *Annotation*
 
