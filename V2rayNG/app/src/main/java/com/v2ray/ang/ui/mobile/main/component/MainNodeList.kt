@@ -35,6 +35,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -247,6 +248,25 @@ internal fun AllGroupsNodeList(
             val collapsed = card.guid in collapsedGroupIds
             val selectedInGroup = rows.any { it.guid == selectedGuid }
             item(key = GROUP_HEADER_ITEM_KEY_PREFIX + card.guid) {
+                // The card carries the group's delay, not just its size: the fastest measured member
+                // is the one a latency strategy will send traffic to, so the two cache strategies
+                // name it as in use while random and round-robin only name the fastest.
+                val fastest = rows
+                    .filter { it.testDelayMillis > 0L }
+                    .minByOrNull { it.testDelayMillis }
+                val latencyStrategy = card.strategy == BalancerStrategyType.LEAST_PING ||
+                    card.strategy == BalancerStrategyType.LEAST_LOAD
+                val delayLabel = fastest?.let {
+                    stringResource(
+                        if (latencyStrategy) {
+                            R.string.policy_group_active_member
+                        } else {
+                            R.string.policy_group_best_member
+                        },
+                        it.remarks,
+                        it.testDelayMillis
+                    )
+                }
                 NodeGroupHeader(
                     title = card.remarks,
                     nodeCount = rows.size,
@@ -255,14 +275,21 @@ internal fun AllGroupsNodeList(
                     collapsed = collapsed,
                     isCurrent = selectedInGroup,
                     // Tapping the name selects the strategy as the current exit, the same result the
-                    // row menu's select would give on the group's own card.
-                    onSelectGroup = { onSelectServer(card.guid) },
+                    // row menu's select would give on the group's own card. A group that has never
+                    // been measured would read as an empty card, so that same tap also starts one.
+                    onSelectGroup = {
+                        onSelectServer(card.guid)
+                        if (rows.none { it.testDelayMillis > 0L }) {
+                            mainViewModel.testPolicyGroupRealPing(card.guid)
+                        }
+                    },
                     selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
                     showLocate = false,
                     onLocate = {},
                     // The strategy's own card measures its balanced members, scoped to the group.
                     onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
-                    onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) }
+                    onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
+                    detail = delayLabel
                 )
             }
             if (!collapsed) {
@@ -424,7 +451,8 @@ private fun NodeGroupHeader(
     showLocate: Boolean,
     onLocate: () -> Unit,
     onTestToggle: () -> Unit,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    detail: String? = null
 ) {
     Box(
         modifier = Modifier
@@ -443,7 +471,8 @@ private fun NodeGroupHeader(
             showLocate = showLocate,
             onLocate = onLocate,
             isCurrent = isCurrent,
-            onSelectGroup = onSelectGroup
+            onSelectGroup = onSelectGroup,
+            detail = detail
         )
     }
 }

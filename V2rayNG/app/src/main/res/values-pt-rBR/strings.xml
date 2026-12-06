@@ -227,6 +227,8 @@
     <string name="dashboard_groups_empty_hint">Inicie o serviço para os grupos aparecerem aqui</string>
     <string name="dashboard_groups_all">Todos os grupos</string>
     <string name="dashboard_group_nodes">%1$d nós</string>
+    <string name="policy_group_best_member">Melhor %1$s · %2$d ms</string>
+    <string name="policy_group_active_member">Em uso %1$s · %2$d ms</string>
     <string name="dashboard_group_sheet_empty">Este grupo ainda não tem nós</string>
     <string name="dashboard_group_unit">grupos</string>
     <string name="dashboard_profile_refresh">Atualizar perfil</string>

@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">Add a subscription and each region becomes a one-tap group</string>
     <string name="dashboard_groups_all">All groups</string>
     <string name="dashboard_group_nodes">%1$d nodes</string>
+    <string name="policy_group_best_member">Best %1$s · %2$d ms</string>
+    <string name="policy_group_active_member">In use %1$s · %2$d ms</string>
     <string name="dashboard_group_sheet_empty">This group has no nodes yet</string>
     <string name="dashboard_group_unit">groups</string>
     <string name="dashboard_profile_refresh">Refresh profile</string>

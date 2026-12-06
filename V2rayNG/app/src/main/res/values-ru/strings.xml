@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">Запустите службу, и группы появятся здесь</string>
     <string name="dashboard_groups_all">Все группы</string>
     <string name="dashboard_group_nodes">%1$d узлов</string>
+    <string name="policy_group_best_member">Лучший %1$s · %2$d мс</string>
+    <string name="policy_group_active_member">Сейчас %1$s · %2$d мс</string>
     <string name="dashboard_group_sheet_empty">В этой группе пока нет узлов</string>
     <string name="dashboard_group_unit">групп</string>
     <string name="dashboard_profile_refresh">Обновить профиль</string>

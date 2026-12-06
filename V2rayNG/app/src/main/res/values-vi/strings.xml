@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">Khởi động dịch vụ để các nhóm xuất hiện ở đây</string>
     <string name="dashboard_groups_all">Tất cả nhóm</string>
     <string name="dashboard_group_nodes">%1$d nút</string>
+    <string name="policy_group_best_member">Tốt nhất %1$s · %2$d ms</string>
+    <string name="policy_group_active_member">Đang dùng %1$s · %2$d ms</string>
     <string name="dashboard_group_sheet_empty">Nhóm này chưa có nút nào</string>
     <string name="dashboard_group_unit">nhóm</string>
     <string name="dashboard_profile_refresh">Làm mới hồ sơ</string>

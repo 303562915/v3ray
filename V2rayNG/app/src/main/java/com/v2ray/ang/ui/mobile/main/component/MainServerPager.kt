@@ -450,7 +450,9 @@ internal fun GroupHeaderCard(
     /** True for the group the app currently treats as the active one. */
     isCurrent: Boolean = false,
     /** Tapping the name area makes this the active group; the chevron still folds the card. */
-    onSelectGroup: (() -> Unit)? = null
+    onSelectGroup: (() -> Unit)? = null,
+    /** One more fact for the subtitle, e.g. the measured member a strategy would pick. */
+    detail: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val testLabel = stringResource(
@@ -458,7 +460,8 @@ internal fun GroupHeaderCard(
     )
     val kindLabel = stringResource(R.string.dashboard_groups_title)
     val countLabel = stringResource(R.string.dashboard_group_nodes, nodeCount)
-    val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel)
+    val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel) +
+        (detail?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -526,7 +529,7 @@ internal fun GroupHeaderCard(
                     text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
