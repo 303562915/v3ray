@@ -47,9 +47,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -1299,8 +1301,13 @@ private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 /** The dashboard only sketches the first few policies; tapping through shows every one. */
 internal const val MAX_HOME_TOPOLOGY_NODES = 4
 
-/** Packet timing copied from the policy page's map, so both animations read as one system. */
-private const val TOPOLOGY_FLOW_MILLIS = 2200
+/**
+ * Packet timing, per connection state: while the tunnel runs a packet crosses the sketch in about
+ * a second so the card reads as live traffic, while a stopped tunnel lets it drift slowly because
+ * nothing is actually flowing.
+ */
+private const val TOPOLOGY_FLOW_ACTIVE_MILLIS = 1100
+private const val TOPOLOGY_FLOW_IDLE_MILLIS = 3600
 
 /** Each edge starts this far into the cycle, so several packets never line up. */
 private const val TOPOLOGY_FLOW_STAGGER = 0.17f
@@ -1350,6 +1357,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 nodes = nodes.take(MAX_HOME_TOPOLOGY_NODES),
                 appIcons = view.topologyIcons,
                 targetStatus = view.topologyTargets,
+                running = view.isRunning,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
                 onSetOutbound = callbacks.onTopologySetOutbound,
@@ -1371,6 +1379,8 @@ private fun TopologyGraph(
     nodes: List<AppPolicyRouteNode>,
     appIcons: Map<String, ImageBitmap>,
     targetStatus: Map<String, RouteTargetStatus>,
+    /** Drives the packet speed: live traffic when the tunnel runs, a slow drift when it does not. */
+    running: Boolean,
     interactive: Boolean,
     onOpenPolicy: (String) -> Unit,
     onSetOutbound: (String, String) -> Unit,
@@ -1386,18 +1396,27 @@ private fun TopologyGraph(
     var dragDelta by remember(nodes) { mutableStateOf(0f) }
 
     // The same travelling packet the policy page draws: one clock for every edge, each edge offset
-    // by its own phase so the flow reads as traffic leaving several apps rather than one pulse. It
-    // only runs while this card is composed, which is exactly while the home tab is on screen.
-    val flowTransition = rememberInfiniteTransition(label = "topologyFlow")
-    val flowPhase by flowTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = TOPOLOGY_FLOW_MILLIS, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "topologyFlowPhase"
-    )
+    // by its own phase so the flow reads as traffic leaving several apps rather than one pulse. The
+    // clock is advanced by hand instead of by an infinite transition so its speed can follow the
+    // connection without restarting a packet in the middle of an edge. It only runs while this card
+    // is composed, which is exactly while the home tab is on screen.
+    val flowCycleMillis = if (running) TOPOLOGY_FLOW_ACTIVE_MILLIS else TOPOLOGY_FLOW_IDLE_MILLIS
+    var flowPhase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(flowCycleMillis) {
+        var previousFrame = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (previousFrame != 0L) {
+                    // The frame clock stops while the host is not visible, so a single step is capped
+                    // instead of letting the packet jump most of an edge when the card comes back.
+                    val advance = ((now - previousFrame) / (flowCycleMillis * 1_000_000f))
+                        .coerceAtMost(0.25f)
+                    flowPhase = (flowPhase + advance) % 1f
+                }
+                previousFrame = now
+            }
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier

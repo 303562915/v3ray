@@ -535,13 +535,24 @@ fun PolicyGroupDetectionPage(viewModel: SettingsViewModel) {
         BalancerStrategyType.LEAST_PING.policyGroupTypeIndex.toString()
     )
     val policyGroupTypeEntries = stringArrayResource(R.array.policy_group_type).toList()
+    // The same switch the subscription update dialog exposes. It stays off by default, so one failed
+    // measurement — a network hiccup, a node that is only temporarily rate-limited — never costs a
+    // node. Group tests themselves never remove members; this only governs subscription batches.
+    var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
     SettingsGroupCard {
         SettingsListItem(
             title = stringResource(R.string.title_policy_group_type),
             entries = policyGroupTypeEntries,
             values = policyGroupTypeEntries.indices.map(Int::toString),
             selectedValue = policyGroupDefaultType,
-            onSelected = { policyGroupDefaultType = it }
+            onSelected = { policyGroupDefaultType = it },
+            divider = true,
+        )
+        SettingsSwitchItem(
+            title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
+            summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
+            checked = autoRemoveInvalidAfterTest,
+            onCheckedChange = { autoRemoveInvalidAfterTest = it }
         )
     }
     ObservatorySettingsPage(viewModel = viewModel)
