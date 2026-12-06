@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -552,7 +553,9 @@ private fun RouteGraph(
 internal fun AppIconRow(
     node: AppPolicyRouteNode,
     appIcons: Map<String, ImageBitmap>,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    /** Edge length of one icon; the dashboard sketch draws them larger than the policy page. */
+    iconSize: Dp = 15.dp
 ) {
     if (node.iconPackages.isEmpty()) {
         Text(
@@ -576,14 +579,14 @@ internal fun AppIconRow(
                     bitmap = icon,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(15.dp)
+                        .size(iconSize)
                         .clip(RoundedCornerShape(4.dp))
                 )
             } else {
                 // Placeholder while the icon loads, so the row keeps its height and does not jump.
                 Box(
                     modifier = Modifier
-                        .size(15.dp)
+                        .size(iconSize)
                         .clip(RoundedCornerShape(4.dp))
                         .background(colorScheme.surfaceVariant)
                 )
