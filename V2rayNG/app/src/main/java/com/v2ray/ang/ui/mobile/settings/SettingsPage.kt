@@ -293,12 +293,11 @@ private fun SettingsHomeScreen(
                     icon = painterResource(R.drawable.ic_flash_on_24dp),
                     title = stringResource(R.string.title_policy_group),
                     showChevron = true,
-                    onClick = { onPageSelected(SettingsPage.PolicyGroup) }
+                    onClick = { onPageSelected(SettingsPage.PolicyGroup) },
+                    divider = true,
                 )
-            }
-
-            // Appearance is the other everyday stop, so it also stays on the tab.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
+                // Theme settings are reached for most from the routing group, so they share the
+                // card instead of standing alone in their own.
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_settings_24dp),
                     title = stringResource(R.string.title_ui_settings),
@@ -309,7 +308,7 @@ private fun SettingsHomeScreen(
 
             // Everything else is one tap away: the two grouped pages, then the about page, which is
             // kept here because it carries the update checker.
-            SettingsGroupCard {
+            SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_routing_24dp),
                     title = stringResource(R.string.title_network_settings),
