@@ -303,15 +303,15 @@ fun MainNavigationBar(
                 if (index != currentState.value) {
                     lastTapAt[0] = 0L
                     select(index)
-                    return@tap
-                }
-                val now = android.os.SystemClock.uptimeMillis()
-                val previous = lastTapAt[0]
-                if (previous != 0L && now - previous <= NAV_DOUBLE_TAP_MS) {
-                    lastTapAt[0] = 0L
-                    reselect(index)
                 } else {
-                    lastTapAt[0] = now
+                    val now = android.os.SystemClock.uptimeMillis()
+                    val previous = lastTapAt[0]
+                    if (previous != 0L && now - previous <= NAV_DOUBLE_TAP_MS) {
+                        lastTapAt[0] = 0L
+                        reselect(index)
+                    } else {
+                        lastTapAt[0] = now
+                    }
                 }
             }
             if (glassOn && glassBackdrop != null) {
