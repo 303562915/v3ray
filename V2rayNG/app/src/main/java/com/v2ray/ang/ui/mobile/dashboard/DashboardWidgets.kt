@@ -1389,6 +1389,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 appIcons = view.topologyIcons,
                 targetStatus = view.topologyTargets,
                 trafficByTag = view.trafficByTag,
+                running = view.isRunning,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
                 onSetOutbound = callbacks.onTopologySetOutbound,
@@ -1412,6 +1413,8 @@ private fun TopologyGraph(
     targetStatus: Map<String, RouteTargetStatus>,
     /** Live bytes per second per outbound tag: each edge travels at the rate it is carrying. */
     trafficByTag: Map<String, Long>,
+    /** False while the tunnel is down: no packets then, because nothing is being carried. */
+    running: Boolean,
     interactive: Boolean,
     onOpenPolicy: (String) -> Unit,
     onSetOutbound: (String, String) -> Unit,
@@ -1444,10 +1447,22 @@ private fun TopologyGraph(
     val cycles = remember(nodes.size) {
         FloatArray(nodes.size) { TOPOLOGY_FLOW_QUIET_MILLIS.toFloat() }
     }
+    // The packets belong to the tunnel, not to the sketch: they fade in the instant it starts and
+    // out the instant it stops, which is the state change that has to read first — the first traffic
+    // sample only arrives a second later.
+    val flowAlpha by animateFloatAsState(
+        targetValue = if (running) 1f else 0f,
+        animationSpec = tween(durationMillis = if (running) 220 else 320),
+        label = "topologyFlow"
+    )
     val latestNodes by rememberUpdatedState(nodes)
     val latestTraffic by rememberUpdatedState(trafficByTag)
+    val latestRunning by rememberUpdatedState(running)
     LaunchedEffect(nodes.size) {
         var previousFrame = 0L
+        // True once a stopped tunnel has parked its packets: rewriting the same zero every frame
+        // would keep waking the snapshot system for nothing.
+        var parked = false
         while (true) {
             withFrameNanos { now ->
                 // The frame clock stops while the host is not visible, so a single step is capped
@@ -1458,23 +1473,34 @@ private fun TopologyGraph(
                     ((now - previousFrame) / 1_000_000f).coerceAtMost(0.25f)
                 }
                 previousFrame = now
-                if (elapsed > 0f) {
-                    latestNodes.forEachIndexed { index, node ->
-                        if (index >= phases.size) return@forEachIndexed
-                        val target = topologyEdgeCycleMillis(
-                            topologyEdgeBps(node, latestTraffic)
-                        )
-                        val current = cycles.getOrElse(index) { target }
-                        val tau = if (target < current) {
-                            TOPOLOGY_FLOW_SPEED_UP_SECONDS
-                        } else {
-                            TOPOLOGY_FLOW_SLOW_DOWN_SECONDS
-                        }
-                        val next = current + (target - current) *
-                            (1f - exp(-elapsed / tau))
-                        cycles[index] = next
-                        phases[index] = (phases[index] + elapsed / (next / 1_000f)) % 1f
+                if (elapsed <= 0f) return@withFrameNanos
+                if (!latestRunning) {
+                    // Every packet goes back to its start and stops there, so starting the service
+                    // launches them from the app side instead of resuming a stale mid-edge run, and
+                    // a stopped service never shows a packet moving with nothing behind it.
+                    if (!parked) {
+                        parked = true
+                        cycles.fill(TOPOLOGY_FLOW_QUIET_MILLIS.toFloat())
+                        for (index in phases.indices) phases[index] = 0f
                     }
+                    return@withFrameNanos
+                }
+                parked = false
+                latestNodes.forEachIndexed { index, node ->
+                    if (index >= phases.size) return@forEachIndexed
+                    val target = topologyEdgeCycleMillis(
+                        topologyEdgeBps(node, latestTraffic)
+                    )
+                    val current = cycles.getOrElse(index) { target }
+                    val tau = if (target < current) {
+                        TOPOLOGY_FLOW_SPEED_UP_SECONDS
+                    } else {
+                        TOPOLOGY_FLOW_SLOW_DOWN_SECONDS
+                    }
+                    val next = current + (target - current) *
+                        (1f - exp(-elapsed / tau))
+                    cycles[index] = next
+                    phases[index] = (phases[index] + elapsed / (next / 1_000f)) % 1f
                 }
             }
         }
@@ -1536,17 +1562,21 @@ private fun TopologyGraph(
                     )
                     // A packet running along the edge, toward the outbound only, so the direction of
                     // the route reads without a legend. Its position comes from this edge's own
-                    // phase, which the clock advances at the rate this outbound is carrying.
-                    val travel = phases.getOrElse(index) { 0f }
-                    drawCircle(
-                        color = topologyColor(node.tag, scheme)
-                            .copy(alpha = if (dimmed) 0.2f else 0.95f),
-                        radius = 2.2.dp.toPx(),
-                        center = Offset(
-                            cubicAt(startX, startX + control, endX - control, endX, travel),
-                            cubicAt(startY, startY, endY, endY, travel)
+                    // phase, which the clock advances at the rate this outbound is carrying, and it
+                    // only exists while the tunnel does.
+                    if (flowAlpha > 0.01f) {
+                        val travel = phases.getOrElse(index) { 0f }
+                        drawCircle(
+                            color = topologyColor(node.tag, scheme).copy(
+                                alpha = (if (dimmed) 0.2f else 0.95f) * flowAlpha
+                            ),
+                            radius = 2.2.dp.toPx(),
+                            center = Offset(
+                                cubicAt(startX, startX + control, endX - control, endX, travel),
+                                cubicAt(startY, startY, endY, endY, travel)
+                            )
                         )
-                    )
+                    }
                 }
             }
             nodes.forEachIndexed { index, node ->
