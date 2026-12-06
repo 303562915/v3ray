@@ -993,9 +993,9 @@ class MainViewModel(
                 memberGuids = members.map { it.first },
             )
         }
-            // A group that currently balances nothing is not a choice: the sheet lists what can be
-            // switched to, so an empty one is dropped instead of shown as a dead row.
-            .filter { it.nodeCount > 0 }
+            // A hand-written group is a persistent asset: it stays listed even when it currently
+            // resolves to no members (e.g. right after a refresh renamed its nodes), so the user can
+            // still find and edit it instead of it vanishing from the sheet.
 
         // A region whose group already exists is already listed by its own row, so only the
         // remaining ones become "create on tap" rows.
