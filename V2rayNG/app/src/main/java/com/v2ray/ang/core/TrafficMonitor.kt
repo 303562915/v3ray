@@ -31,6 +31,9 @@ object TrafficMonitor {
     private var scope: CoroutineScope? = null
     private var job: Job? = null
 
+    /** Kept so [stop] can tell the UI the tunnel is gone; cleared with the loop. */
+    private var appContext: Context? = null
+
     @Volatile
     private var sample = TrafficSample()
 
@@ -43,6 +46,7 @@ object TrafficMonitor {
         if (job?.isActive == true) return
 
         val appContext = context.applicationContext
+        this.appContext = appContext
         val newScope = CoroutineScope(Dispatchers.IO)
         scope = newScope
         job = newScope.launch {
@@ -122,5 +126,15 @@ object TrafficMonitor {
         job = null
         scope = null
         sample = TrafficSample()
+        // The last periodic sample still sits in every UI reader, so a stopped tunnel says so: a
+        // route sketch parks its packets on this instead of animating rates nobody is carrying.
+        appContext?.let { context ->
+            MessageHelper.sendMsg2UI(
+                context,
+                AppConfig.MSG_TRAFFIC_STATS,
+                TrafficSample(running = false)
+            )
+        }
+        appContext = null
     }
 }

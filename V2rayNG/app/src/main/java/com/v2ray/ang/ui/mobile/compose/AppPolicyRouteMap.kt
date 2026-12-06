@@ -1,11 +1,5 @@
 package com.v2ray.ang.ui.mobile.compose
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -334,17 +328,14 @@ private fun RouteGraph(
     val targetGap = 10.dp
     val connector = 32.dp
 
-    // One clock drives every edge; each edge starts at its own phase so the flow reads as traffic
-    // leaving several apps rather than one synchronized pulse.
-    val flowTransition = rememberInfiniteTransition(label = "routeFlow")
-    val flowPhase by flowTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "routeFlowPhase"
+    // Each edge moves at the rate its own outbound is carrying, exactly like the dashboard sketch,
+    // and the packets only exist while the core does: a stopped tunnel parks them at the start
+    // instead of leaving the last sample animating a tunnel that is already down.
+    val traffic = rememberTopologyTraffic()
+    val flow = rememberTopologyFlow(
+        nodes = nodes,
+        trafficByTag = traffic.byTagBps,
+        running = traffic.running
     )
 
     BoxWithConstraints(modifier = Modifier
@@ -415,16 +406,27 @@ private fun RouteGraph(
                     )
 
                     // A packet running along the edge: it only travels toward the outbound, so the
-                    // direction of the route reads without a legend.
-                    val travel = (flowPhase + index * 0.17f) % 1f
-                    drawCircle(
-                        color = colorOf(node.tag).copy(alpha = if (active) 0.95f else 0.2f),
-                        radius = 2.2.dp.toPx(),
-                        center = Offset(
-                            cubicAt(startX, startX + controlOffset, endX - controlOffset, endX, travel),
-                            cubicAt(startY, startY, endY, endY, travel)
+                    // direction of the route reads without a legend, and it only exists while the
+                    // core is running.
+                    if (flow.alpha > 0.01f) {
+                        val travel = flow.phases.getOrElse(index) { 0f }
+                        drawCircle(
+                            color = colorOf(node.tag).copy(
+                                alpha = (if (active) 0.95f else 0.2f) * flow.alpha
+                            ),
+                            radius = 2.2.dp.toPx(),
+                            center = Offset(
+                                cubicAt(
+                                    startX,
+                                    startX + controlOffset,
+                                    endX - controlOffset,
+                                    endX,
+                                    travel
+                                ),
+                                cubicAt(startY, startY, endY, endY, travel)
+                            )
                         )
-                    )
+                    }
                 }
             }
 

@@ -152,7 +152,9 @@ internal fun DashboardScreen(
         topology = topology,
         topologyIcons = topologyIcons,
         topologyTargets = topologyTargets,
-        trafficByTag = traffic.proxyByTagBps,
+        // The last sample outlives the tunnel: the daemon zeroes its own copy on stop, but the
+        // broadcast already in flight would otherwise keep the sketch moving with nothing behind it.
+        trafficByTag = if (isRunning) traffic.proxyByTagBps else emptyMap(),
     )
     // The routing sketch edits the stored policies in place: a node action is the same write the
     // policy page performs, followed by one reload so the card and the page never disagree. The
