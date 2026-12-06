@@ -326,18 +326,23 @@ object AppUpdateManager {
             val body = response.body ?: return false
             val total = body.contentLength()
             var downloaded = 0L
-            var lastReported = -1L
+            var lastStep = -1L
 
             body.byteStream().use { input ->
                 target.outputStream().use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
                         output.write(buffer, 0, read)
                         downloaded += read
-                        if (downloaded - lastReported >= PROGRESS_STEP_BYTES) {
-                            lastReported = downloaded
+                        // Report once per percent of an announced size, and once per chunk when
+                        // the server announces none. The 8 KB default buffer reads eight times as
+                        // often as this 64 KB chunk: that both slows the transfer down on a
+                        // high-latency host and makes the bar stutter.
+                        val step = if (total > 0) downloaded * 100 / total else downloaded / DOWNLOAD_BUFFER_BYTES
+                        if (step != lastStep) {
+                            lastStep = step
                             onProgress(downloaded, total)
                         }
                     }
@@ -361,5 +366,6 @@ object AppUpdateManager {
         return builder.build()
     }
 
-    private const val PROGRESS_STEP_BYTES = 256L * 1024L
+    /** Bytes per read: 64 KB matches unicanta and cuts syscalls eightfold against the 8 KB default. */
+    private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
 }
