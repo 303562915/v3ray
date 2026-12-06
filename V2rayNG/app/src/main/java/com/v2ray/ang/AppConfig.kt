@@ -225,6 +225,16 @@ object AppConfig {
     const val TAG_BALANCER = "balancer-main"
     const val TAG_BALANCER_PRE = "balancer"
 
+    /**
+     * Prefix of the outbound copy one app policy gets.
+     *
+     * The core counts traffic per outbound, so two policies pointing at the same node would share
+     * one counter and no page could say which app is using the link. Each enabled policy therefore
+     * gets its own copy under `<prefix>-<policy id>` (a group copy puts its members under
+     * `<prefix>-<policy id>-…`), and the dashboard reads that name.
+     */
+    const val TAG_APP_POLICY_PREFIX = "apppolicy"
+
     /** Network-related constants. */
     const val UPLINK = "uplink"
     const val DOWNLINK = "downlink"
