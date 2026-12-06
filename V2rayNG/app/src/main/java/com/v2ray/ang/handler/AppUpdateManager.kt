@@ -309,7 +309,6 @@ object AppUpdateManager {
         val requestBuilder = Request.Builder()
             .url(url)
             .get()
-            .header("Connection", "close")
         if (httpPort > 0) {
             val username = SettingsManager.getSocksUsername()
             val password = SettingsManager.getSocksPassword()
