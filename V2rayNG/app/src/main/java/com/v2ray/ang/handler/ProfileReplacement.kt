@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isGroupType
 
 internal object ProfileReplacement {
@@ -73,9 +74,14 @@ internal object ProfileReplacement {
     /**
      * Finds the replaced group profiles that stay in the replaced group index.
      *
-     * Groups are kept so that groups created by hand survive a subscription update. A group
-     * that the batch imports again (same type and remarks) is dropped: share links such as
-     * v2rayn:// create it with a new GUID on every update, so keeping it would add a copy.
+     * Groups are kept so that groups created by hand survive a subscription update. A group that the
+     * batch imports again is dropped, because a share link such as v2rayn:// creates it with a new
+     * GUID on every update and keeping it would add a copy.
+     *
+     * A group the manual editor wrote is never dropped, whatever the batch imports. Such a group
+     * carries [ProfileItem.policyGroupTestOutbounds] — the editor and the managed mode always set it,
+     * an import never does — so a hand-made group that happens to share its name with an imported
+     * group is still a different group and has to survive the update.
      */
     fun findKeptGroups(
         replacedProfiles: Map<String, ProfileItem?>,
@@ -83,14 +89,28 @@ internal object ProfileReplacement {
     ): List<String> {
         val importedGroups = profiles
             .filter { it.configType.isGroupType() }
-            .mapTo(hashSetOf()) { it.configType to it.remarks }
+            .mapTo(hashSetOf()) { it.groupIdentity() }
 
         return replacedProfiles.filter { (_, profile) ->
             profile != null &&
                     profile.configType.isGroupType() &&
-                    (profile.configType to profile.remarks) !in importedGroups
+                    (profile.isHandMadeGroup() || profile.groupIdentity() !in importedGroups)
         }.keys.toList()
     }
+
+    /**
+     * True for a group the app itself wrote: the manual editor and the managed regions both record
+     * their switch in [ProfileItem.policyGroupTestOutbounds], while a v2rayN import leaves it null.
+     */
+    private fun ProfileItem.isHandMadeGroup(): Boolean = policyGroupTestOutbounds != null
+
+    /**
+     * The identity a replacement batch compares against: what actually makes two groups the same
+     * group. Remarks alone is too loose, because a user-chosen name can legitimately match an
+     * imported one while the filter behind it differs.
+     */
+    private fun ProfileItem.groupIdentity(): Triple<EConfigType, String, String> =
+        Triple(configType, remarks.orEmpty(), policyGroupFilter.orEmpty())
 
     private fun isSameText(left: String?, right: String?): Boolean {
         if (left.isNullOrBlank() || right.isNullOrBlank()) return false

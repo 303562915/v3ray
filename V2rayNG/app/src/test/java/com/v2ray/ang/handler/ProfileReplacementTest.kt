@@ -166,8 +166,38 @@ class ProfileReplacementTest {
         assertEquals(listOf("hand-made", "hand-made-chain"), result)
     }
 
+    @Test
+    fun `keeps a hand-made group that shares an imported group's name`() {
+        val replaced = linkedMapOf(
+            "mine" to manualGroup(remarks = "Auto", filter = "^Mine$"),
+            "imported" to group(EConfigType.POLICYGROUP, "Auto").apply {
+                policyGroupFilter = "^All$"
+            },
+        )
+
+        val result = ProfileReplacement.findKeptGroups(
+            replacedProfiles = replaced,
+            profiles = listOf(
+                group(EConfigType.POLICYGROUP, "Auto").apply { policyGroupFilter = "^All$" },
+            ),
+        )
+
+        // "mine" was written by the editor, so it survives; "imported" is this batch's own copy.
+        assertEquals(listOf("mine"), result)
+    }
+
     private fun group(type: EConfigType, remarks: String) = ProfileItem.create(type).apply {
         this.remarks = remarks
+    }
+
+    /** A group written by the editor or the managed mode: both record the probe switch. */
+    private fun manualGroup(
+        type: EConfigType = EConfigType.POLICYGROUP,
+        remarks: String,
+        filter: String? = null,
+    ) = group(type, remarks).apply {
+        policyGroupFilter = filter
+        policyGroupTestOutbounds = true
     }
 
     private fun profile(
