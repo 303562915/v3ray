@@ -212,6 +212,7 @@
     <string name="dashboard_ip_datacenter">Trung tâm dữ liệu</string>
     <string name="dashboard_ip_mobile">Di động</string>
     <string name="dashboard_ip_proxy">Đầu ra proxy</string>
+    <string name="dashboard_ip_purity">Độ sạch %1$d</string>
     <string name="dashboard_ip_unknown">Không rõ</string>
     <string name="dashboard_speed_title">Tốc độ mạng</string>
     <string name="dashboard_hidden_cards">Thẻ đã ẩn</string>

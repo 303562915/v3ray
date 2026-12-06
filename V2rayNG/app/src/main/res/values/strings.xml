@@ -212,6 +212,7 @@
     <string name="dashboard_ip_datacenter">Datacenter</string>
     <string name="dashboard_ip_mobile">Mobile</string>
     <string name="dashboard_ip_proxy">Proxy exit</string>
+    <string name="dashboard_ip_purity">Purity %1$d</string>
     <string name="dashboard_ip_unknown">Unknown</string>
     <string name="dashboard_speed_title">Network speed</string>
     <string name="dashboard_hidden_cards">Hidden cards</string>

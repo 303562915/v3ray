@@ -11,6 +11,8 @@ data class ConnectionTestResult(
     val ipAddress: String? = null,
     /** Residential / datacenter / mobile, as far as the lookup could tell. */
     val ipQuality: IpQuality? = null,
+    /** Local 0-100 cleanliness estimate for the same exit; null until the type is known. */
+    val ipPurity: Int? = null,
     /** Company or ASN behind the exit address, shown under the type label. */
     val ipOrganization: String? = null,
 ) : Serializable

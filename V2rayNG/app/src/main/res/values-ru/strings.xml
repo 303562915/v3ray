@@ -212,6 +212,7 @@
     <string name="dashboard_ip_datacenter">Дата-центр</string>
     <string name="dashboard_ip_mobile">Мобильный</string>
     <string name="dashboard_ip_proxy">Прокси</string>
+    <string name="dashboard_ip_purity">Чистота %1$d</string>
     <string name="dashboard_ip_unknown">Неизвестно</string>
     <string name="dashboard_speed_title">Скорость сети</string>
     <string name="dashboard_hidden_cards">Скрытые карточки</string>

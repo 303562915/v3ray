@@ -106,6 +106,8 @@ internal data class DashboardViewState(
     val country: String?,
     val ipAddress: String?,
     val ipQuality: IpQuality?,
+    /** 0-100 cleanliness of the exit; null when the type lookup never answered. */
+    val ipPurity: Int? = null,
     val ipOrganization: String?,
     val profileName: String,
     val profileServer: String,
@@ -652,6 +654,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             val exitCountry = if (view.isRunning) view.country else view.direct?.country
             val exitIp = if (view.isRunning) view.ipAddress else view.direct?.ipAddress
             val exitQuality = if (view.isRunning) view.ipQuality else view.direct?.quality
+            val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity
             val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
             CountryBadge(
                 country = exitCountry,
@@ -698,6 +701,9 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     }
                     if (exitQuality != null) {
                         QualityChip(exitQuality)
+                    }
+                    if (exitPurity != null) {
+                        PurityChip(exitPurity)
                     }
                 }
                 if (exitOrganization.isNullOrBlank()) {
@@ -904,6 +910,52 @@ private fun QualityChip(quality: IpQuality) {
         )
     }
 }
+
+/**
+ * Cleanliness of the exit on the same 0-100 scale a reputation API reports, printed right behind the
+ * type chip so "what kind of line is it" and "how clean is it" read as one statement.
+ *
+ * It is an estimate derived from the type answer the card already has (see `IpPurity`), which is why
+ * it never costs a second request and never shows a score the type itself does not support. Green
+ * above [PURITY_GOOD], amber in between, red below [PURITY_FAIR] — the same three-way split the
+ * quality chip uses, only with the number spelled out.
+ */
+@Composable
+private fun PurityChip(score: Int) {
+    val color = when {
+        score >= PURITY_GOOD -> colorPing
+        score >= PURITY_FAIR -> MaterialTheme.colorScheme.tertiary
+        else -> colorPingRed
+    }
+    Row(
+        modifier = Modifier
+            .clip(CHIP_SHAPE)
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = stringResource(R.string.dashboard_ip_purity, score),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
+            color = color,
+            maxLines = 1
+        )
+    }
+}
+
+/** Score at or above which an exit reads as clean, and the floor for a "usable" one. */
+private const val PURITY_GOOD = 85
+private const val PURITY_FAIR = 60
 
 /** Small label-over-value pair; FlClash puts run time and the exit details side by side. */
 @Composable

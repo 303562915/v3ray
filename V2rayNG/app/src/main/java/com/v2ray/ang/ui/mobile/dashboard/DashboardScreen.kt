@@ -141,6 +141,7 @@ internal fun DashboardScreen(
         country = test?.country,
         ipAddress = test?.ipAddress,
         ipQuality = test?.ipQuality,
+        ipPurity = test?.ipPurity,
         ipOrganization = test?.ipOrganization,
         profileName = profile?.remarks.orEmpty(),
         profileServer = profile?.server.orEmpty(),

@@ -212,6 +212,7 @@
     <string name="dashboard_ip_datacenter">ডেটা সেন্টার</string>
     <string name="dashboard_ip_mobile">মোবাইল</string>
     <string name="dashboard_ip_proxy">প্রক্সি এক্সিট</string>
+    <string name="dashboard_ip_purity">বিশুদ্ধতা %1$d</string>
     <string name="dashboard_ip_unknown">অজানা</string>
     <string name="dashboard_speed_title">নেটওয়ার্ক গতি</string>
     <string name="dashboard_hidden_cards">লুকানো কার্ড</string>

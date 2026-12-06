@@ -6,6 +6,7 @@ import com.v2ray.ang.dto.IPQualityInfo
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.util.HttpUtil
+import com.v2ray.ang.util.IpPurity
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import okhttp3.OkHttpClient
@@ -27,6 +28,15 @@ object SpeedtestManager {
         val ipAddress: String?,
         val quality: IpQuality? = null,
         val organization: String? = null,
+        /** Local 0-100 cleanliness estimate; null when the line type never answered. */
+        val purity: Int? = null,
+    )
+
+    /** One answer from the quality endpoint: the class, who runs it, and how clean it looks. */
+    private data class QualityLookup(
+        val quality: IpQuality,
+        val organization: String?,
+        val purity: Int?,
     )
 
     /**
@@ -114,15 +124,17 @@ object SpeedtestManager {
 
         // Two independent sources: the geo endpoint knows the operator, the quality endpoint knows
         // the address class. Either one is enough to label the exit.
-        val organization = quality?.second
+        val organization = quality?.organization
             ?: ipInfo.organization?.takeIf { it.isNotBlank() }
             ?: ipInfo.isp?.takeIf { it.isNotBlank() }
 
+        val qualityLabel = quality?.quality ?: organization?.let(::classifyByOperator)
         return RemoteEndpointInfo(
             country = country,
             ipAddress = ip,
-            quality = quality?.first ?: organization?.let(::classifyByOperator),
+            quality = qualityLabel,
             organization = organization,
+            purity = quality?.purity ?: IpPurity.score(qualityLabel),
         )
     }
 
@@ -150,7 +162,7 @@ object SpeedtestManager {
      * Any failure returns null and simply leaves the label off — this is decoration on top of the
      * delay test, never a reason to fail it.
      */
-    private fun queryIpQuality(ip: String, httpPort: Int): Pair<IpQuality, String?>? {
+    private fun queryIpQuality(ip: String, httpPort: Int): QualityLookup? {
         if (httpPort == 0) return null
 
         return runCatching {
@@ -175,7 +187,11 @@ object SpeedtestManager {
                 info.is_proxy == true || info.is_vpn == true -> IpQuality.Proxy
                 else -> IpQuality.Residential
             }
-            quality to (info.company?.name?.takeIf { it.isNotBlank() } ?: info.asn?.org)
+            QualityLookup(
+                quality = quality,
+                organization = info.company?.name?.takeIf { it.isNotBlank() } ?: info.asn?.org,
+                purity = IpPurity.score(quality, info),
+            )
         }.getOrNull()
     }
 

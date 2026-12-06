@@ -208,6 +208,7 @@
     <string name="dashboard_ip_datacenter">Data center</string>
     <string name="dashboard_ip_mobile">Móvel</string>
     <string name="dashboard_ip_proxy">Saída proxy</string>
+    <string name="dashboard_ip_purity">Pureza %1$d</string>
     <string name="dashboard_ip_unknown">Desconhecido</string>
     <string name="dashboard_speed_title">Velocidade da rede</string>
     <string name="dashboard_hidden_cards">Cartões ocultos</string>
