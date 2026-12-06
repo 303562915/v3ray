@@ -2,7 +2,6 @@ package com.v2ray.ang.ui.mobile
 
 import android.content.Intent
 import androidx.activity.viewModels
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
@@ -51,14 +48,12 @@ import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteMapCard
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
-import com.v2ray.ang.ui.mobile.compose.ManagedServicesDialog
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.AppPolicyViewModel
-import com.v2ray.ang.vm.ManagedModeViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -78,9 +73,6 @@ class AppPolicyActivity : BaseComponentActivity() {
         val knownOutboundTags by viewModel.knownOutboundTags.collectAsStateWithLifecycle()
         val appIcons by viewModel.appIcons.collectAsStateWithLifecycle()
         val targetStatus by viewModel.targetStatus.collectAsStateWithLifecycle()
-        // The managed mode's service switches live on this page too: routing a domain and routing a
-        // package are the same picture, so both are read and changed in one place.
-        val managedViewModel: ManagedModeViewModel = viewModel()
 
         // Only the packages the map can show are resolved, and the view model cancels the previous
         // load when the list changes.
@@ -95,7 +87,6 @@ class AppPolicyActivity : BaseComponentActivity() {
             knownOutboundTags = knownOutboundTags,
             appIcons = appIcons,
             targetStatus = targetStatus,
-            managedViewModel = managedViewModel,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
             onEditClick = { position ->
@@ -116,7 +107,6 @@ fun AppPolicyScreen(
     knownOutboundTags: Set<String>,
     appIcons: Map<String, ImageBitmap>,
     targetStatus: Map<String, RouteTargetStatus>,
-    managedViewModel: ManagedModeViewModel,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
@@ -140,11 +130,6 @@ fun AppPolicyScreen(
         onMove(fromIndex, toIndex)
     }
     var showRuntimeConfirm by rememberSaveable { mutableStateOf(false) }
-    // The managed services are a long, set-once list: one row summarises them and the dialog holds
-    // the switches, so the route map stays the first thing on the page.
-    var showServices by remember { mutableStateOf(false) }
-    val enabledServices by managedViewModel.services.collectAsStateWithLifecycle()
-    val serviceTarget by managedViewModel.target.collectAsStateWithLifecycle()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -184,23 +169,13 @@ fun AppPolicyScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
-            item(key = "managed_services") {
-                ManagedServicesRow(
-                    enabledCount = enabledServices.size,
-                    target = serviceTarget,
-                    onClick = { showServices = true }
-                )
-            }
-            if (policies.isNotEmpty() || enabledServices.isNotEmpty()) {
+            if (policies.isNotEmpty()) {
                 item(key = "route_map") {
                     AppPolicyRouteMapCard(
                         policies = policies,
                         knownOutboundTags = knownOutboundTags,
                         appIcons = appIcons,
                         targetStatus = targetStatus,
-                        serviceCount = enabledServices.size,
-                        serviceTarget = serviceTarget,
-                        onOpenServices = { showServices = true },
                         selectedPolicyId = selectedPolicyId,
                         filterTag = filterTag,
                         onSelectPolicy = { selectedPolicyId = it },
@@ -284,70 +259,6 @@ fun AppPolicyScreen(
             onConfirm = onApplyRuntimeMode,
             onDismiss = { showRuntimeConfirm = false }
         )
-    }
-
-    if (showServices) {
-        ManagedServicesDialog(
-            viewModel = managedViewModel,
-            onDismiss = { showServices = false }
-        )
-    }
-}
-
-/** One row that stands for the managed service switches, and opens them in a dialog. */
-@Composable
-private fun ManagedServicesRow(
-    enabledCount: Int,
-    target: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_flash_on_24dp),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.managed_mode_services),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = stringResource(
-                        R.string.managed_mode_target_summary,
-                        target.ifBlank { stringResource(R.string.managed_mode_target_follow) }
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (enabledCount > 0) {
-                Text(
-                    text = enabledCount.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Icon(
-                painterResource(R.drawable.ic_expand_more_24dp),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 

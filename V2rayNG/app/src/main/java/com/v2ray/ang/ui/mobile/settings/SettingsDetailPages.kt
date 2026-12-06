@@ -1445,12 +1445,8 @@ fun NetworkSettingsPage(onPageSelected: (SettingsPage) -> Unit) {
 @Composable
 fun ManagedSettingsPage() {
     val viewModel: ManagedModeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    // Titled with the feature name rather than "other settings": on the combined page it is one of
-    // the two halves the entry names, not the left-over card of a screen of its own.
-    ManagedOtherCard(
-        viewModel = viewModel,
-        title = stringResource(R.string.managed_mode_title)
-    )
+    ManagedServiceSwitchCard(viewModel = viewModel)
+    ManagedOtherCard(viewModel = viewModel)
 }
 
 /** Split tunnelling rules and the bundled asset lists they can reference. */

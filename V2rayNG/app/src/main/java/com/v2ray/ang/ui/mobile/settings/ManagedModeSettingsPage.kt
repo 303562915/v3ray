@@ -21,16 +21,34 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.CountryPreset
+import com.v2ray.ang.handler.ManagedServiceCatalog
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.vm.ManagedModeViewModel
 
 /**
- * The region switches: which countries own a policy group, and whether QUIC is refused.
- *
- * The service switches and the outbound they point at live on the app-policy page, next to the
- * per-app routes — both answer "which traffic leaves through what", so they are read together.
+ * The built-in service switches: one row per service, written straight into the routing rules.
+ */
+@Composable
+fun ManagedServiceSwitchCard(viewModel: ManagedModeViewModel) {
+    val services by viewModel.services.collectAsStateWithLifecycle()
+
+    SettingsGroupCard(title = stringResource(R.string.managed_mode_services)) {
+        ManagedServiceCatalog.services.forEachIndexed { index, service ->
+            SettingsSwitchItem(
+                title = service.name,
+                checked = service.id in services,
+                onCheckedChange = { enabled -> viewModel.setService(service.id, enabled) },
+                divider = index != ManagedServiceCatalog.services.lastIndex
+            )
+        }
+    }
+}
+
+/**
+ * The shared managed knobs: which regions own a policy group, where the service rules point, and
+ * whether QUIC is refused. [extraRows] lets the caller append rows of its own to the same card.
  */
 @Composable
 fun ManagedOtherCard(
@@ -39,9 +57,18 @@ fun ManagedOtherCard(
     extraRows: @Composable ColumnScope.() -> Unit = {}
 ) {
     val regions by viewModel.regions.collectAsStateWithLifecycle()
+    val target by viewModel.target.collectAsStateWithLifecycle()
     val quicBlock by viewModel.quicBlock.collectAsStateWithLifecycle()
+    val targets by viewModel.targets.collectAsStateWithLifecycle()
 
     var showRegions by remember { mutableStateOf(false) }
+    var showTarget by remember { mutableStateOf(false) }
+    // Resolved here: the summary below needs it inside a plain lambda, which cannot compose.
+    val followLabel = stringResource(R.string.managed_mode_target_follow)
+    val targetSummary = stringResource(
+        R.string.managed_mode_target_summary,
+        target.ifBlank { followLabel }
+    )
 
     SettingsGroupCard(title = title) {
         SettingsMenuItem(
@@ -50,6 +77,14 @@ fun ManagedOtherCard(
             subtitle = stringResource(R.string.dashboard_group_nodes, regions.size),
             showChevron = true,
             onClick = { showRegions = true },
+            divider = true
+        )
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_settings_24dp),
+            title = stringResource(R.string.managed_mode_service_target),
+            subtitle = targetSummary,
+            showChevron = true,
+            onClick = { showTarget = true },
             divider = true
         )
         SettingsSwitchItem(
@@ -66,6 +101,18 @@ fun ManagedOtherCard(
             enabled = regions,
             onToggle = { preset, enabled -> viewModel.setRegion(preset, enabled) },
             onDismiss = { showRegions = false }
+        )
+    }
+
+    if (showTarget) {
+        TargetDialog(
+            targets = targets,
+            selected = target,
+            onSelect = { tag ->
+                viewModel.setTarget(tag)
+                showTarget = false
+            },
+            onDismiss = { showTarget = false }
         )
     }
 }
@@ -95,6 +142,42 @@ private fun RegionGroupDialog(
                             onCheckedChange = { on -> onToggle(preset, on) }
                         )
                     }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } }
+    )
+}
+
+/** The outbound picker: "follow the selection" first, then every node and policy group by name. */
+@Composable
+private fun TargetDialog(
+    targets: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val followLabel = stringResource(R.string.managed_mode_target_follow)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.managed_mode_service_target)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                item(key = "follow") {
+                    SettingsMenuItem(
+                        title = followLabel,
+                        subtitle = selected.takeIf { it.isNotBlank() },
+                        showChevron = selected.isBlank(),
+                        onClick = { onSelect("") },
+                        divider = true
+                    )
+                }
+                items(items = targets, key = { it }) { tag ->
+                    SettingsMenuItem(
+                        title = tag,
+                        showChevron = tag == selected,
+                        onClick = { onSelect(tag) }
+                    )
                 }
             }
         },
