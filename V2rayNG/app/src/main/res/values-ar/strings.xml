@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">شغّل الخدمة لتظهر المجموعات هنا</string>
     <string name="dashboard_groups_all">كل المجموعات</string>
     <string name="dashboard_group_nodes">%1$d عقدة</string>
+    <string name="policy_group_best_member">الأفضل %1$s · %2$d م.ث</string>
+    <string name="policy_group_active_member">المستخدم %1$s · %2$d م.ث</string>
     <string name="dashboard_group_sheet_empty">لا توجد عقد في هذه المجموعة بعد</string>
     <string name="dashboard_group_unit">مجموعات</string>
     <string name="dashboard_profile_refresh">تحديث الملف</string>

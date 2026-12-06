@@ -304,6 +304,8 @@ class MainViewModel(
     internal data class PolicyGroupNodeCard(
         val guid: String,
         val remarks: String,
+        /** The strategy the group balances with; decides what its card may claim about the pick. */
+        val strategy: BalancerStrategyType = BalancerStrategyType.LEAST_PING,
         val rows: List<ServerRowUiModel>,
     )
 
@@ -468,6 +470,18 @@ class MainViewModel(
                 servers = applyTestDelayResults(current.servers, updates),
                 rows = applyTestDelayResultsToRows(current.rows, updates),
             )
+        }
+        // A strategy card carries the same measurements: its header names the member the balancer
+        // would pick from them, so it has to follow the batch while it lands, not only at the end.
+        _policyGroupNodeCardsBase.update { cards ->
+            if (cards.none { it.guid == request.groupId }) return@update cards
+            cards.map { card ->
+                if (card.guid != request.groupId) {
+                    card
+                } else {
+                    card.copy(rows = applyTestDelayResultsToRows(card.rows, updates))
+                }
+            }
         }
     }
 
@@ -1042,6 +1056,10 @@ class MainViewModel(
                 PolicyGroupNodeCard(
                     guid = guid,
                     remarks = group.remarks,
+                    // Kept on the card because it decides whether "the member below is the one the
+                    // balancer is on" is a fair claim: the two latency strategies always prefer the
+                    // lowest measurement, while random and round-robin pick without looking at it.
+                    strategy = BalancerStrategyType.from(group.policyGroupType),
                     rows = members.map { (memberGuid, member) ->
                         buildServerRowUiModel(
                             server = ServersCache(

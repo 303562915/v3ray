@@ -231,6 +231,8 @@
     <string name="dashboard_groups_empty_hint">পরিষেবা চালু করলে গ্রুপগুলো এখানে দেখা যাবে</string>
     <string name="dashboard_groups_all">সব গ্রুপ</string>
     <string name="dashboard_group_nodes">%1$d নোড</string>
+    <string name="policy_group_best_member">সেরা %1$s · %2$d মি.সে.</string>
+    <string name="policy_group_active_member">ব্যবহৃত %1$s · %2$d মি.সে.</string>
     <string name="dashboard_group_sheet_empty">এই গ্রুপে এখনো কোনো নোড নেই</string>
     <string name="dashboard_group_unit">গ্রুপ</string>
     <string name="dashboard_profile_refresh">প্রোফাইল রিফ্রেশ</string>
