@@ -47,9 +47,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -127,6 +128,11 @@ internal data class DashboardViewState(
     val topologyIcons: Map<String, ImageBitmap> = emptyMap(),
     /** What each sketched outbound resolves to, so its node can print the node and delay. */
     val topologyTargets: Map<String, RouteTargetStatus> = emptyMap(),
+    /**
+     * Live bytes per second per outbound tag, from the daemon's traffic sample. The sketch scales
+     * each edge by the entry for that edge's tag, so an app that is idle stops moving.
+     */
+    val trafficByTag: Map<String, Long> = emptyMap(),
 )
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
@@ -1294,7 +1300,7 @@ private fun QuickCard(callbacks: DashboardCallbacks) {
 }
 
 /** A node of the dashboard's routing sketch; the policy page draws the full map. */
-private val TOPOLOGY_NODE_HEIGHT = 52.dp
+private val TOPOLOGY_NODE_HEIGHT = 56.dp
 private val TOPOLOGY_NODE_GAP = 8.dp
 private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 
@@ -1302,12 +1308,18 @@ private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 internal const val MAX_HOME_TOPOLOGY_NODES = 4
 
 /**
- * Packet timing, per connection state: while the tunnel runs a packet crosses the sketch in about
- * a second so the card reads as live traffic, while a stopped tunnel lets it drift slowly because
- * nothing is actually flowing.
+ * Packet timing per edge, in milliseconds for one crossing of the edge.
+ *
+ * An edge is driven by the outbound it points at, not by one global clock:
+ * [TOPOLOGY_FLOW_QUIET_MILLIS] is the slow drift of an outbound carrying nothing,
+ * [TOPOLOGY_FLOW_BUSY_MILLIS] the cap for a firehose, and anything in between is interpolated from
+ * the measured rate by [topologyEdgeCycleMillis].
  */
-private const val TOPOLOGY_FLOW_ACTIVE_MILLIS = 1100
-private const val TOPOLOGY_FLOW_IDLE_MILLIS = 3600
+private const val TOPOLOGY_FLOW_QUIET_MILLIS = 9000
+private const val TOPOLOGY_FLOW_BUSY_MILLIS = 900
+
+/** Rate at which an edge reaches the busy cap, in bytes per second. */
+private const val TOPOLOGY_FLOW_BUSY_BPS = 48 * 1024f
 
 /** Each edge starts this far into the cycle, so several packets never line up. */
 private const val TOPOLOGY_FLOW_STAGGER = 0.17f
@@ -1357,7 +1369,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 nodes = nodes.take(MAX_HOME_TOPOLOGY_NODES),
                 appIcons = view.topologyIcons,
                 targetStatus = view.topologyTargets,
-                running = view.isRunning,
+                trafficByTag = view.trafficByTag,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
                 onSetOutbound = callbacks.onTopologySetOutbound,
@@ -1379,8 +1391,8 @@ private fun TopologyGraph(
     nodes: List<AppPolicyRouteNode>,
     appIcons: Map<String, ImageBitmap>,
     targetStatus: Map<String, RouteTargetStatus>,
-    /** Drives the packet speed: live traffic when the tunnel runs, a slow drift when it does not. */
-    running: Boolean,
+    /** Live bytes per second per outbound tag: each edge travels at the rate it is carrying. */
+    trafficByTag: Map<String, Long>,
     interactive: Boolean,
     onOpenPolicy: (String) -> Unit,
     onSetOutbound: (String, String) -> Unit,
@@ -1395,25 +1407,40 @@ private fun TopologyGraph(
     var draggingIndex by remember(nodes) { mutableStateOf(-1) }
     var dragDelta by remember(nodes) { mutableStateOf(0f) }
 
-    // The same travelling packet the policy page draws: one clock for every edge, each edge offset
-    // by its own phase so the flow reads as traffic leaving several apps rather than one pulse. The
-    // clock is advanced by hand instead of by an infinite transition so its speed can follow the
-    // connection without restarting a packet in the middle of an edge. It only runs while this card
-    // is composed, which is exactly while the home tab is on screen.
-    val flowCycleMillis = if (running) TOPOLOGY_FLOW_ACTIVE_MILLIS else TOPOLOGY_FLOW_IDLE_MILLIS
-    var flowPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(flowCycleMillis) {
+    // The same travelling packet the policy page draws, but one clock per edge: each edge advances
+    // at the rate the outbound behind it is really carrying, so an app that is idle drifts almost
+    // imperceptibly while the one streaming crosses in about a second. Phases start staggered, the
+    // way the single shared clock used to offset them, and are then accumulated rather than
+    // restarted, so a rate change never teleports a packet. The loop only runs while this card is
+    // composed, which is exactly while the home tab is on screen.
+    val phases = remember(nodes.size) {
+        mutableStateListOf<Float>().apply {
+            repeat(nodes.size) { index -> add((index * TOPOLOGY_FLOW_STAGGER) % 1f) }
+        }
+    }
+    val latestNodes by rememberUpdatedState(nodes)
+    val latestTraffic by rememberUpdatedState(trafficByTag)
+    LaunchedEffect(nodes.size) {
         var previousFrame = 0L
         while (true) {
             withFrameNanos { now ->
-                if (previousFrame != 0L) {
-                    // The frame clock stops while the host is not visible, so a single step is capped
-                    // instead of letting the packet jump most of an edge when the card comes back.
-                    val advance = ((now - previousFrame) / (flowCycleMillis * 1_000_000f))
-                        .coerceAtMost(0.25f)
-                    flowPhase = (flowPhase + advance) % 1f
+                // The frame clock stops while the host is not visible, so a single step is capped
+                // instead of letting packets jump most of an edge when the card comes back.
+                val elapsed = if (previousFrame == 0L) {
+                    0f
+                } else {
+                    ((now - previousFrame) / 1_000_000f).coerceAtMost(0.25f)
                 }
                 previousFrame = now
+                if (elapsed > 0f) {
+                    latestNodes.forEachIndexed { index, node ->
+                        if (index >= phases.size) return@forEachIndexed
+                        val cycleSeconds = topologyEdgeCycleMillis(
+                            topologyEdgeBps(node, latestTraffic)
+                        ) / 1_000f
+                        phases[index] = (phases[index] + elapsed / cycleSeconds) % 1f
+                    }
+                }
             }
         }
     }
@@ -1473,8 +1500,9 @@ private fun TopologyGraph(
                         )
                     )
                     // A packet running along the edge, toward the outbound only, so the direction of
-                    // the route reads without a legend.
-                    val travel = (flowPhase + index * TOPOLOGY_FLOW_STAGGER) % 1f
+                    // the route reads without a legend. Its position comes from this edge's own
+                    // phase, which the clock advances at the rate this outbound is carrying.
+                    val travel = phases.getOrElse(index) { 0f }
                     drawCircle(
                         color = topologyColor(node.tag, scheme)
                             .copy(alpha = if (dimmed) 0.2f else 0.95f),
@@ -1649,6 +1677,48 @@ private fun TopologyPolicyMenu(
     }
 }
 
+/**
+ * Bytes per second the edge behind [node] is carrying right now.
+ *
+ * The core counts per outbound tag, and each enabled policy gets its own copy
+ * (`apppolicy-<policy id>`, group members under `apppolicy-<policy id>-…`), so the policy's own
+ * counters are read first: that is what makes one edge follow the app it belongs to instead of
+ * following every app that happens to share the same node. A policy with no copy — a builtin
+ * target, or per-app routing turned off — falls back to its shared outbound, which is the most the
+ * shared counter can say.
+ */
+private fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>): Long {
+    if (byTag.isEmpty()) return 0L
+
+    val cloneTag = "${AppConfig.TAG_APP_POLICY_PREFIX}-${node.policyId}"
+    val clonePrefix = "$cloneTag-"
+    var clonedTotal: Long? = byTag[cloneTag]
+    byTag.forEach { (key, value) ->
+        if (key.startsWith(clonePrefix)) clonedTotal = (clonedTotal ?: 0L) + value
+    }
+    clonedTotal?.let { return it }
+
+    var shared = byTag[node.tag] ?: 0L
+    val memberPrefix = AppConfig.TAG_PROXY + "-" + node.tag + "-"
+    byTag.forEach { (key, value) ->
+        if (key.startsWith(memberPrefix)) shared += value
+    }
+    return shared
+}
+
+/**
+ * Milliseconds one crossing of an edge takes at [bps]: a quiet outbound drifts at
+ * [TOPOLOGY_FLOW_QUIET_MILLIS], one carrying [TOPOLOGY_FLOW_BUSY_BPS] reaches
+ * [TOPOLOGY_FLOW_BUSY_MILLIS], and everything between is linear.
+ */
+private fun topologyEdgeCycleMillis(bps: Long): Float {
+    val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
+    val busy = TOPOLOGY_FLOW_BUSY_MILLIS.toFloat()
+    if (bps <= 0L) return quiet
+    val load = (bps / TOPOLOGY_FLOW_BUSY_BPS).coerceIn(0f, 1f)
+    return quiet - (quiet - busy) * load
+}
+
 /** One outbound keeps the colour it has on the policy page, so the two maps read the same. */
 private fun topologyColor(tag: String, scheme: ColorScheme): Color = when (tag) {
     AppConfig.TAG_PROXY -> scheme.primary
@@ -1672,16 +1742,26 @@ private fun TopologyPolicyBox(
             .background(MaterialTheme.colorScheme.surface)
             .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
+        // Icons on top and the label underneath: the app row is what identifies the policy at a
+        // glance, so it takes the larger half of the node, the same way the policy page draws it.
+        AppIconRow(
+            node = node,
+            appIcons = appIcons,
+            colorScheme = MaterialTheme.colorScheme,
+            iconSize = 20.dp
+        )
+        Spacer(Modifier.height(3.dp))
         Text(
             text = if (node.untitled) {
                 stringResource(R.string.app_policy_route_map_untitled)
             } else {
                 node.title
             },
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = if (node.enabled) {
@@ -1689,12 +1769,6 @@ private fun TopologyPolicyBox(
             } else {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             }
-        )
-        // The same icon row the policy page draws, so a policy reads identically in both places.
-        AppIconRow(
-            node = node,
-            appIcons = appIcons,
-            colorScheme = MaterialTheme.colorScheme
         )
     }
 }

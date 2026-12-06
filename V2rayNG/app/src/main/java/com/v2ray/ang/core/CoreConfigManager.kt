@@ -26,6 +26,15 @@ import com.v2ray.ang.util.PackageUidResolver
 import com.v2ray.ang.util.Utils
 
 object CoreConfigManager {
+    /**
+     * Upper bound on the extra outbounds the per-policy copies may add.
+     *
+     * A group target copies every member, so one policy can cost dozens of outbounds. The bound is
+     * what keeps a long policy list from multiplying the core configuration; policies past it keep
+     * their shared outbound, which only costs the per-policy traffic split for those policies.
+     */
+    private const val MAX_APP_POLICY_CLONED_OUTBOUNDS = 128
+
     private var initConfigCache: String? = null
     private var initConfigCacheWithTun: String? = null
 
@@ -210,7 +219,7 @@ object CoreConfigManager {
         }
 
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
-        configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
+        configureRouting(configContext, v2rayConfig, policyGroupBalancerTags, balancerStrategies)
         configureFakeDns(v2rayConfig)
         configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
         configureLocalDns(configContext, v2rayConfig)
@@ -1215,7 +1224,8 @@ object CoreConfigManager {
     private fun configureRouting(
         configContext: CoreConfigContext,
         v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>
+        policyGroupBalancerTags: Map<String, String>,
+        balancerStrategies: MutableList<BalancerStrategy>
     ) {
 
         v2rayConfig.routing.domainStrategy =
@@ -1223,7 +1233,7 @@ object CoreConfigManager {
                 ?: "AsIs"
 
         // App policies come first: a rule bound to apps outranks an unscoped rule.
-        appendAppPolicyRules(configContext, v2rayConfig, policyGroupBalancerTags)
+        appendAppPolicyRules(configContext, v2rayConfig, policyGroupBalancerTags, balancerStrategies)
 
         val rulesetItems = MmkvManager.decodeRoutingRulesets()
         rulesetItems?.forEach { key ->
@@ -1242,7 +1252,8 @@ object CoreConfigManager {
     private fun appendAppPolicyRules(
         configContext: CoreConfigContext,
         v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>
+        policyGroupBalancerTags: Map<String, String>,
+        balancerStrategies: MutableList<BalancerStrategy>
     ) {
         val policies = MmkvManager.decodeAppPolicies() ?: return
         if (policies.none { it.enabled }) return
@@ -1254,6 +1265,13 @@ object CoreConfigManager {
             )
             return
         }
+
+        // One copy per policy, reused by every rule that policy expands into (a policy can expand
+        // into several rules through its includes). The budget bounds the copies because a group
+        // copy duplicates every member: it keeps the core config from growing with the policy list.
+        val policyRoutes = HashMap<String, AppPolicyRoute?>()
+        val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
+        val budget = OutboundCopyBudget(MAX_APP_POLICY_CLONED_OUTBOUNDS)
 
         AppPolicyExpander.expand(policies).forEach { expanded ->
             if (expanded.packages.isEmpty()) {
@@ -1278,9 +1296,186 @@ object CoreConfigManager {
                 process = uids,
                 outboundTag = expanded.outboundTag,
             )
-            resolveRuleOutboundTag(rule, v2rayConfig, policyGroupBalancerTags)
+            val route = policyRoutes.getOrPut(expanded.policyId) {
+                cloneOutboundForAppPolicy(
+                    policyId = expanded.policyId,
+                    targetTag = expanded.outboundTag,
+                    v2rayConfig = v2rayConfig,
+                    policyGroupBalancerTags = policyGroupBalancerTags,
+                    balancerStrategies = balancerStrategies,
+                    existingTags = existingTags,
+                    budget = budget,
+                )
+            }
+            if (route != null) {
+                rule.outboundTag = route.outboundTag
+                rule.balancerTag = route.balancerTag
+            } else {
+                resolveRuleOutboundTag(rule, v2rayConfig, policyGroupBalancerTags)
+            }
             v2rayConfig.routing.rules.add(rule)
         }
+    }
+
+    /** Where one policy's traffic goes: an outbound tag, a balancer tag, or neither (fall back). */
+    private data class AppPolicyRoute(
+        val outboundTag: String? = null,
+        val balancerTag: String? = null
+    )
+
+    /** How many more outbounds the per-policy copies may still add. */
+    private class OutboundCopyBudget(private var remaining: Int) {
+        fun take(count: Int): Boolean {
+            if (count <= 0 || count > remaining) return false
+            remaining -= count
+            return true
+        }
+    }
+
+    /**
+     * Give one app policy its own outbound copy, so the core counts that policy's traffic apart.
+     *
+     * The core has one counter per outbound tag, so policies that share a node would otherwise
+     * share a counter and no page could tell which app is using the link. The copy keeps every
+     * setting and only changes the tag: the same server, the same transport, a different counter.
+     * A policy that points at a builtin (direct, block) or at something not in the outbound list
+     * gets no copy — its traffic already has a counter of its own, or the rule falls back exactly
+     * as before.
+     *
+     * A group target needs three pieces copied together — members under a fresh prefix, the
+     * balancer over that prefix, and the probe selectors of the group — otherwise the balancer
+     * would keep balancing the shared members and the counters would stay merged.
+     */
+    private fun cloneOutboundForAppPolicy(
+        policyId: String,
+        targetTag: String,
+        v2rayConfig: V2rayConfig,
+        policyGroupBalancerTags: Map<String, String>,
+        balancerStrategies: MutableList<BalancerStrategy>,
+        existingTags: MutableSet<String>,
+        budget: OutboundCopyBudget
+    ): AppPolicyRoute? {
+        if (policyId.isBlank()) return null
+        if (targetTag == AppConfig.TAG_DIRECT || targetTag == AppConfig.TAG_BLOCKED) return null
+
+        val cloneTag = "${AppConfig.TAG_APP_POLICY_PREFIX}-$policyId"
+        if (!existingTags.add(cloneTag)) {
+            LogUtil.w(AppConfig.TAG, "App policy outbound '$cloneTag' already exists, reusing the original target")
+            return null
+        }
+
+        val originalBalancerTag = policyGroupBalancerTags[targetTag]
+        if (originalBalancerTag != null) {
+            val groupRoute = clonePolicyGroupTarget(
+                cloneTag = cloneTag,
+                targetTag = targetTag,
+                originalBalancerTag = originalBalancerTag,
+                v2rayConfig = v2rayConfig,
+                balancerStrategies = balancerStrategies,
+                existingTags = existingTags,
+                budget = budget,
+            )
+            if (groupRoute != null) return groupRoute
+            existingTags.remove(cloneTag)
+            return null
+        }
+
+        val source = v2rayConfig.outbounds.firstOrNull { it.tag == targetTag }
+        if (source == null) {
+            LogUtil.w(AppConfig.TAG, "App policy target '$targetTag' has no outbound, keeping the original tag")
+            existingTags.remove(cloneTag)
+            return null
+        }
+        if (!budget.take(1)) {
+            LogUtil.w(AppConfig.TAG, "App policy copy budget exhausted, '$targetTag' keeps its shared outbound")
+            existingTags.remove(cloneTag)
+            return null
+        }
+
+        val copy = source.copy()
+        copy.tag = cloneTag
+        v2rayConfig.outbounds.add(copy)
+        return AppPolicyRoute(outboundTag = cloneTag)
+    }
+
+    /**
+     * Copy a policy group target: members, balancer and probe selectors under a policy-owned prefix.
+     */
+    private fun clonePolicyGroupTarget(
+        cloneTag: String,
+        targetTag: String,
+        originalBalancerTag: String,
+        v2rayConfig: V2rayConfig,
+        balancerStrategies: MutableList<BalancerStrategy>,
+        existingTags: MutableSet<String>,
+        budget: OutboundCopyBudget
+    ): AppPolicyRoute? {
+        val memberPrefix = "${AppConfig.TAG_PROXY}-$targetTag-"
+        val members = v2rayConfig.outbounds.filter { it.tag.startsWith(memberPrefix) }
+        val originalBalancer = v2rayConfig.routing.balancers
+            ?.firstOrNull { it.tag == originalBalancerTag }
+        if (members.isEmpty() || originalBalancer == null) {
+            LogUtil.w(
+                AppConfig.TAG,
+                "App policy group target '$targetTag' has no members or balancer, keeping the shared group"
+            )
+            return null
+        }
+        if (!budget.take(members.size)) {
+            LogUtil.w(
+                AppConfig.TAG,
+                "App policy copy budget exhausted, '$targetTag' keeps its shared group"
+            )
+            return null
+        }
+
+        val clonePrefix = "$cloneTag-"
+        members.forEach { member ->
+            val cloned = member.copy()
+            cloned.tag = clonePrefix + member.tag.removePrefix(memberPrefix)
+            existingTags.add(cloned.tag)
+            v2rayConfig.outbounds.add(cloned)
+        }
+
+        val clonedFallback = originalBalancer.fallbackTag?.let { fallback ->
+            if (fallback.startsWith(memberPrefix)) {
+                clonePrefix + fallback.removePrefix(memberPrefix)
+            } else {
+                fallback
+            }
+        }
+        val clonedBalancer = V2rayConfig.RoutingBean.BalancerBean(
+            tag = cloneTag,
+            selector = listOf(clonePrefix),
+            fallbackTag = clonedFallback,
+            strategy = originalBalancer.strategy,
+        )
+        val balancers = v2rayConfig.routing.balancers?.toMutableList() ?: mutableListOf()
+        balancers.add(clonedBalancer)
+        v2rayConfig.routing.balancers = balancers
+
+        // The observatory is merged from every strategy at the end of the build, so the copy only
+        // has to contribute the same probe settings over its own selector.
+        val template = balancerStrategies.firstOrNull { it.balancer.tag == originalBalancerTag }
+        if (template != null) {
+            template.observatory?.let { probe ->
+                balancerStrategies.add(
+                    BalancerStrategy(
+                        balancer = clonedBalancer,
+                        observatory = probe.copy(subjectSelector = listOf(clonePrefix)),
+                    )
+                )
+            }
+            template.burstObservatory?.let { probe ->
+                balancerStrategies.add(
+                    BalancerStrategy(
+                        balancer = clonedBalancer,
+                        burstObservatory = probe.copy(subjectSelector = listOf(clonePrefix)),
+                    )
+                )
+            }
+        }
+        return AppPolicyRoute(balancerTag = cloneTag)
     }
 
     /**
