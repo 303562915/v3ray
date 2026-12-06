@@ -208,26 +208,30 @@ object UpdateCheckerManager {
     }
 
     /**
-     * Read a URL directly and, when that fails, through the local HTTP proxy used by the core.
+     * Read a URL through the local HTTP proxy the core exposes, falling back to a direct request.
      *
-     * This is what makes a blocked `api.github.com` still answer on a device that already runs a
-     * proxy node: the second attempt rides the tunnel instead of the carrier network.
+     * The proxy goes first because this app's own package is excluded from its VPN: a direct
+     * request leaves over the raw carrier network, where `api.github.com` / the manifest hosts are
+     * often throttled or blocked, while the proxy rides the same node the browser already uses.
+     * Trying direct first would spend the whole timeout on the slow path before ever reaching the
+     * tunnel, which is what made the update check look frozen.
      */
     private fun fetchText(url: String, timeoutMs: Int): String? {
-        val direct = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = timeoutMs))
-        if (!direct.isNullOrBlank()) return direct
-
         val httpPort = SettingsManager.getHttpPort()
-        val viaProxy = HttpUtil.getUrlContent(
-            UrlContentRequest(
-                url = url,
-                timeout = timeoutMs,
-                httpPort = httpPort,
-                proxyUsername = SettingsManager.getSocksUsername(),
-                proxyPassword = SettingsManager.getSocksPassword(),
+        if (httpPort > 0) {
+            val viaProxy = HttpUtil.getUrlContent(
+                UrlContentRequest(
+                    url = url,
+                    timeout = timeoutMs,
+                    httpPort = httpPort,
+                    proxyUsername = SettingsManager.getSocksUsername(),
+                    proxyPassword = SettingsManager.getSocksPassword(),
+                )
             )
-        )
-        return viaProxy
+            if (!viaProxy.isNullOrBlank()) return viaProxy
+        }
+
+        return HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = timeoutMs))
     }
 
     /** Normalize `v2.4.10` / `2.4.10` to a comparable version, or "" when it is not one. */

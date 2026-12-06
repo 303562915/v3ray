@@ -54,7 +54,7 @@ object AppUpdateManager {
 
     private const val MIME_APK = "application/vnd.android.package-archive"
     private const val UPDATE_DIR = "update"
-    private const val CONNECT_TIMEOUT_SECONDS = 20L
+    private const val CONNECT_TIMEOUT_SECONDS = 10L
     private const val READ_TIMEOUT_SECONDS = 120L
     private const val LOOPBACK = "127.0.0.1"
 
@@ -95,10 +95,10 @@ object AppUpdateManager {
     /**
      * Download the release APK, walking the candidate routes in order.
      *
-     * Each route is probed first so a blocked host is skipped instead of burning a 20 s connect
+     * Each route is probed first so a blocked host is skipped instead of burning a connect
      * timeout; the reachable route is moved to the front and the rest stay as fallbacks. Inside a
-     * route the request goes out directly, then through the local proxy port used by the core, so
-     * updates work on networks that cannot reach the release host on their own.
+     * route the request goes through the local proxy port used by the core first, then directly, so
+     * updates leave over the same egress the browser uses and still work when the core is off.
      *
      * @param onSource called with the route about to be attempted, so the UI can show whether the
      *   package is coming from the image bed or from GitHub.
@@ -132,9 +132,16 @@ object AppUpdateManager {
             listOf(preferred) + usable.filter { it.url != preferred.url }
         }
 
+        // The local proxy goes first and the raw network is the fallback. This app's own package is
+        // excluded from the VPN (otherwise the tunnel would loop back into itself), so a direct
+        // request leaves over the carrier network while the browser leaves through the node: on a
+        // network where the release hosts are throttled, the slow-but-working direct path never
+        // fails and would be kept forever, which is what makes the in-app download crawl while the
+        // browser is fast. A dead proxy port refuses immediately, so this costs nothing when the
+        // core is off.
         val ports = buildList {
-            add(0)
             if (proxyPort > 0) add(proxyPort)
+            add(0)
         }
 
         for (route in ordered) {

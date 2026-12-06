@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
  * The two channels fail in different ways on mainland networks: the image bed is normally
  * reachable directly while `api.github.com` / `github.com` often only answer through the core's
  * local HTTP proxy, and sometimes not at all. Instead of assuming one host works, each route is
- * probed with a one-byte ranged GET — direct first, then through the local proxy — and the first
+ * probed with a one-byte ranged GET — through the local proxy first, then direct — and the first
  * route that answers is used.
  */
 object UpdateSourceProbe {
@@ -27,8 +27,8 @@ object UpdateSourceProbe {
     private const val LOOPBACK = "127.0.0.1"
 
     /**
-     * Whether [url] answers within [timeoutSeconds], directly or through the local proxy on
-     * [httpPort].
+     * Whether [url] answers within [timeoutSeconds] through the local proxy on [httpPort] or,
+     * failing that, directly.
      */
     suspend fun isReachable(
         url: String,
@@ -36,9 +36,13 @@ object UpdateSourceProbe {
         timeoutSeconds: Long = PROBE_TIMEOUT_SECONDS,
     ): Boolean = withContext(Dispatchers.IO) {
         if (url.isBlank()) return@withContext false
+        // The local proxy is tried first: this app is excluded from its own VPN, so a direct
+        // request leaves over the raw carrier network while a browser leaves through the node.
+        // When the release hosts are throttled on the raw path, the direct probe hangs until its
+        // timeout and the tunnel — which is already known-good — is never used.
         val ports = buildList {
-            add(0)
             if (httpPort > 0) add(httpPort)
+            add(0)
         }
         ports.any { port -> probeOnce(url, port, timeoutSeconds) }
     }
