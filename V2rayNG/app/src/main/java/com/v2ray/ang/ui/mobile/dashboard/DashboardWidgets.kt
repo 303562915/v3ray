@@ -1436,7 +1436,7 @@ private fun TopologyGraph(
                     latestNodes.forEachIndexed { index, node ->
                         if (index >= phases.size) return@forEachIndexed
                         val cycleSeconds = topologyEdgeCycleMillis(
-                            topologyEdgeBps(node.tag, latestTraffic)
+                            topologyEdgeBps(node, latestTraffic)
                         ) / 1_000f
                         phases[index] = (phases[index] + elapsed / cycleSeconds) % 1f
                     }
@@ -1678,19 +1678,32 @@ private fun TopologyPolicyMenu(
 }
 
 /**
- * Bytes per second the outbound behind [tag] is carrying right now.
+ * Bytes per second the edge behind [node] is carrying right now.
  *
- * A policy group reports under its member tags (`proxy-<group tag>-1-…`), so a group's own entry is
- * added to every member's, which turns the group into the single rate its edge can use.
+ * The core counts per outbound tag, and each enabled policy gets its own copy
+ * (`apppolicy-<policy id>`, group members under `apppolicy-<policy id>-…`), so the policy's own
+ * counters are read first: that is what makes one edge follow the app it belongs to instead of
+ * following every app that happens to share the same node. A policy with no copy — a builtin
+ * target, or per-app routing turned off — falls back to its shared outbound, which is the most the
+ * shared counter can say.
  */
-private fun topologyEdgeBps(tag: String, byTag: Map<String, Long>): Long {
+private fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>): Long {
     if (byTag.isEmpty()) return 0L
-    var total = byTag[tag] ?: 0L
-    val memberPrefix = AppConfig.TAG_PROXY + "-" + tag + "-"
+
+    val cloneTag = "${AppConfig.TAG_APP_POLICY_PREFIX}-${node.policyId}"
+    val clonePrefix = "$cloneTag-"
+    var clonedTotal: Long? = byTag[cloneTag]
     byTag.forEach { (key, value) ->
-        if (key.startsWith(memberPrefix)) total += value
+        if (key.startsWith(clonePrefix)) clonedTotal = (clonedTotal ?: 0L) + value
     }
-    return total
+    clonedTotal?.let { return it }
+
+    var shared = byTag[node.tag] ?: 0L
+    val memberPrefix = AppConfig.TAG_PROXY + "-" + node.tag + "-"
+    byTag.forEach { (key, value) ->
+        if (key.startsWith(memberPrefix)) shared += value
+    }
+    return shared
 }
 
 /**
@@ -1730,7 +1743,7 @@ private fun TopologyPolicyBox(
             .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
         // Icons on top and the label underneath: the app row is what identifies the policy at a

@@ -66,9 +66,15 @@ object TrafficMonitor {
                 try {
                     CoreServiceManager.queryAllOutboundTrafficStats().forEach { stat ->
                         when {
-                            stat.tag == AppConfig.TAG_DIRECT -> when (stat.direction) {
-                                AppConfig.UPLINK -> directUp += stat.value
-                                AppConfig.DOWNLINK -> directDown += stat.value
+                            stat.tag == AppConfig.TAG_DIRECT -> {
+                                // Direct is kept in the per-tag map even though it is not proxy
+                                // traffic: a policy pointed at DIRECT gets no outbound copy, so the
+                                // dashboard still needs a rate to draw that edge with.
+                                tagBytes[stat.tag] = (tagBytes[stat.tag] ?: 0L) + stat.value
+                                when (stat.direction) {
+                                    AppConfig.UPLINK -> directUp += stat.value
+                                    AppConfig.DOWNLINK -> directDown += stat.value
+                                }
                             }
 
                             stat.tag != AppConfig.TAG_BLOCKED -> {
