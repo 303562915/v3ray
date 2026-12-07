@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
+import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.extension.isComplexType
@@ -84,6 +85,11 @@ internal data class ServerRowUiModel(
     val typeDescription: String,
     val testDelayMillis: Long,
     val subscriptionBadge: String,
+    /**
+     * Last standalone probe, the only measurement that actually moved traffic. Null means the row
+     * was never probed, so whatever delay it shows came from a cheaper test.
+     */
+    val probe: NodeProbe? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -120,6 +126,7 @@ internal fun buildServerRowUiModel(
         typeDescription = serverProtocolDescription(profile),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
+        probe = server.probe,
     )
 }
 
