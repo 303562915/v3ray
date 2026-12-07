@@ -105,10 +105,7 @@ import com.v2ray.ang.ui.mobile.compose.AppIconRow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
-import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
-import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
-import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import java.util.Locale
@@ -635,13 +632,13 @@ private val START_BUTTON_SLOT = 88.dp
 private val START_GLYPH_SIZE = 30.dp
 
 /**
- * The exit column's rows are given their heights rather than measured: IP 42, gap 4, the strip 28.
- * A skeleton and the figure that replaces it therefore occupy the same box, and the 74 dp column is
+ * The exit column's rows are given their heights rather than measured: IP 34, gap 4, the strip 26.
+ * A skeleton and the figure that replaces it therefore occupy the same box, and the 64 dp column is
  * what the start button centres in.
  */
-private val EXIT_IP_ROW_HEIGHT = 42.dp
-private val EXIT_CHIP_ROW_HEIGHT = 28.dp
-private val EXIT_COLUMN_HEIGHT = 74.dp
+private val EXIT_IP_ROW_HEIGHT = 34.dp
+private val EXIT_CHIP_ROW_HEIGHT = 26.dp
+private val EXIT_COLUMN_HEIGHT = 64.dp
 
 /** Width of the placeholder that stands in for an unknown organisation on the strip. */
 private val EXIT_ORG_SKELETON_WIDTH = 52.dp
@@ -659,7 +656,6 @@ private fun StartToggle(
     onToggle: () -> Unit,
     enabled: Boolean,
 ) {
-    val isDarkTheme = LocalDarkTheme.current
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -679,12 +675,8 @@ private fun StartToggle(
             morph.animateTo(0f, tween(START_MORPH_MS, easing = EaseInCubic))
         }
     }
-    val fill = when {
-        isRunning -> colorFabActive
-        isDarkTheme -> colorFabInactiveDark
-        else -> colorFabInactiveLight
-    }
-    val ink = if (isRunning) Color.White else scheme.onSurface
+    val fill = colorFabActive
+    val ink = Color.White
     val shadow = scheme.primary.copy(alpha = 0.3f)
     val outline = remember { Path() }
     // One blurred paint for the whole morph: constructing a BlurMaskFilter allocates a native
@@ -795,7 +787,7 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
         testing -> MaterialTheme.colorScheme.onSurfaceVariant
         isRunning && delay != null && delay >= 0 -> colorPing
         isRunning -> colorFabActive
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> colorFabActive
     }
     val color by animateColorAsState(
         targetValue = target,
@@ -803,10 +795,10 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
         label = "statusChipColor"
     )
     val container by animateColorAsState(
-        targetValue = if (isRunning && !testing) {
-            colorPing.copy(alpha = 0.18f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
+        targetValue = when {
+            testing -> MaterialTheme.colorScheme.surfaceContainerHighest
+            isRunning -> colorPing.copy(alpha = 0.18f)
+            else -> colorFabActive.copy(alpha = 0.18f)
         },
         animationSpec = tween(durationMillis = 260),
         label = "statusChipContainer"
@@ -822,7 +814,7 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
         dot = !testing,
         dotPulses = isRunning,
         container = container,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.ExtraBold
     )
 }
 
@@ -930,110 +922,136 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
         }
     }
     DashboardCardShell(glow = shownRunning, flower = true) {
-        CardHeader(
-            iconRes = R.drawable.ic_qu_switch_24dp,
-            title = stringResource(R.string.dashboard_state_title),
-            titleStyle = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.SemiBold
-            ),
-            // The state, then what the exit is: 「运行中」「住宅 90」. The score sits behind its
-            // type instead of in a chip of its own, which is what keeps both on this line.
-            inline = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    StatusChip(shownRunning, view.testing, view.delayMillis)
-                    IpTagChip(quality = exitQuality, purity = exitPurity)
-                }
-            }
-        )
-        Spacer(Modifier.height(12.dp))
-        // FlClash measures this row instead of letting the content decide it: the exit column has
-        // three rows of fixed height and the button sits in a fixed slot, so a skeleton turning into
-        // a figure never moves the knob. The old column sized itself from whatever was loaded, which
-        // is why the button landed somewhere else once the tunnel started.
+        // FlClash puts the header, exit and metric cells in one column and centres the button
+        // against that whole column, so the card is as tall as the content rather than stacking
+        // header / button / cells into three rows with a tall knob in between.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CountryBadge(
-                country = exitCountry,
-                checking = view.testing,
-                enabled = callbacks.interactive,
-                onClick = callbacks.onTestCurrent
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(EXIT_COLUMN_HEIGHT)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(EXIT_IP_ROW_HEIGHT),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (exitIp.isNullOrBlank()) {
-                        // Nothing known yet is a loading state, not a dash.
-                        SkeletonBox(
+            Column(modifier = Modifier.weight(1f)) {
+                CardHeader(
+                    iconRes = R.drawable.ic_activity_24dp,
+                    title = stringResource(R.string.dashboard_state_title),
+                    titleStyle = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    // The state, then what the exit is: 「运行中」「住宅 90」. The score sits behind its
+                    // type instead of in a chip of its own, which is what keeps both on this line.
+                    inline = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            StatusChip(shownRunning, view.testing, view.delayMillis)
+                            IpTagChip(quality = exitQuality, purity = exitPurity)
+                        }
+                    }
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CountryBadge(
+                        country = exitCountry,
+                        checking = view.testing,
+                        enabled = callbacks.interactive,
+                        onClick = callbacks.onTestCurrent
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(EXIT_COLUMN_HEIGHT)
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.6f)
-                                .height(30.dp),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                    } else {
-                        FitText(
-                            text = exitIp,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.6).sp,
-                                fontFeatureSettings = TABULAR_FIGURES
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                                .fillMaxWidth()
+                                .height(EXIT_IP_ROW_HEIGHT),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (exitIp.isNullOrBlank()) {
+                                // Nothing known yet is a loading state, not a dash.
+                                SkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.6f)
+                                        .height(28.dp),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            } else {
+                                FitText(
+                                    text = exitIp,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.4).sp,
+                                        fontFeatureSettings = TABULAR_FIGURES
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        // One strip, not two: the delay (or the DIRECT capsule) and the exit's organisation
+                        // share this row the way the reference keeps them on a single line.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(EXIT_CHIP_ROW_HEIGHT),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (shownRunning) {
+                                DelayLabel(view.delayMillis, view.testing)
+                            } else {
+                                Chip(
+                                    text = stringResource(R.string.dashboard_direct),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (exitOrganization.isNullOrBlank()) {
+                                if (!view.isRunning && view.direct == null) {
+                                    SkeletonBox(
+                                        modifier = Modifier
+                                            .width(EXIT_ORG_SKELETON_WIDTH)
+                                            .height(11.dp)
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = exitOrganization,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                // One strip, not two: the delay (or the DIRECT capsule) and the exit's organisation
-                // share this row the way the reference keeps them on a single line.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(EXIT_CHIP_ROW_HEIGHT),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (shownRunning) {
-                        DelayLabel(view.delayMillis, view.testing)
-                    } else {
-                        Chip(
-                            text = stringResource(R.string.dashboard_direct),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    if (exitOrganization.isNullOrBlank()) {
-                        if (!view.isRunning && view.direct == null) {
-                            SkeletonBox(
-                                modifier = Modifier
-                                    .width(EXIT_ORG_SKELETON_WIDTH)
-                                    .height(11.dp)
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = exitOrganization,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                    }
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    MetricCell(
+                        label = stringResource(R.string.dashboard_uptime),
+                        // No tunnel is a loading state, not a dash: the cell keeps its shape and shows the
+                        // same skeleton every other unknown figure on this page uses.
+                        value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Bettbox puts the current selection on the profile card; here it is the policy line:
+                    // the group when a group is the exit, the node when one node is pinned, and a tap opens
+                    // the picker instead of a card full of group rows.
+                    val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
+                        ?.takeIf { it.isNotBlank() }
+                        ?: view.profileName.ifBlank { stringResource(R.string.dashboard_no_profile) }
+                    ChoiceCell(
+                        label = stringResource(R.string.dashboard_current_policy),
+                        value = activePolicy,
+                        enabled = callbacks.interactive,
+                        onClick = callbacks.onOpenGroupSheet,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
             Spacer(Modifier.width(10.dp))
-            // The slot, not the row's spare height, centres the button — the same arrangement as
-            // FlClash's 88 dp button slot on mobile.
+            // The button answers the tap and is centred against the whole column, not just the exit
+            // row — the same arrangement as FlClash's 88 dp button slot on mobile.
             Box(
                 modifier = Modifier.width(START_BUTTON_SLOT),
                 contentAlignment = Alignment.Center
@@ -1051,29 +1069,6 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     enabled = callbacks.interactive
                 )
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            MetricCell(
-                label = stringResource(R.string.dashboard_uptime),
-                // No tunnel is a loading state, not a dash: the cell keeps its shape and shows the
-                // same skeleton every other unknown figure on this page uses.
-                value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else null,
-                modifier = Modifier.weight(1f)
-            )
-            // Bettbox puts the current selection on the profile card; here it is the policy line:
-            // the group when a group is the exit, the node when one node is pinned, and a tap opens
-            // the picker instead of a card full of group rows.
-            val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
-                ?.takeIf { it.isNotBlank() }
-                ?: view.profileName.ifBlank { stringResource(R.string.dashboard_no_profile) }
-            ChoiceCell(
-                label = stringResource(R.string.dashboard_current_policy),
-                value = activePolicy,
-                enabled = callbacks.interactive,
-                onClick = callbacks.onOpenGroupSheet,
-                modifier = Modifier.weight(1f)
-            )
         }
     }
 }
