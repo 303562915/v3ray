@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -56,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
@@ -77,9 +80,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -369,20 +375,104 @@ private fun CardHeader(
             modifier = Modifier.size(18.dp)
         )
         Spacer(Modifier.width(8.dp))
+        CappedRow(
+            modifier = Modifier.weight(1f),
+            start = {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (inline != null) {
+                    Spacer(Modifier.width(8.dp))
+                    inline()
+                }
+            },
+            end = { trailing() },
+        )
+    }
+}
+
+/**
+ * FlClash's `DashboardCappedRow`: the end group is laid out first, capped at [share] of the row and
+ * scaled down past that, so a chip can never be pushed off the card by a long title or a large
+ * font — which is what happens on German and Russian at 200 % text size. The start group takes
+ * what is left.
+ */
+@Composable
+private fun CappedRow(
+    start: @Composable RowScope.() -> Unit,
+    end: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    share: Float = 0.5f,
+    spacing: Dp = 8.dp,
+) {
+    BoxWithConstraints(modifier) {
+        val cap = ((maxWidth - spacing) * share).coerceAtLeast(0.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                content = start
+            )
+            Box(
+                modifier = Modifier.widthIn(max = cap),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Row(
+                    modifier = Modifier.clipToBounds(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    content = end
+                )
+            }
+        }
+    }
+}
+
+/**
+ * FlClash's `DashboardFitText`: a figure is shrunk down to [minScale] before it is ellipsised, so a
+ * full IPv6 address stays readable instead of losing its tail; past that floor it truncates.
+ */
+@Composable
+private fun FitText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    minScale: Float = 0.75f,
+) {
+    BoxWithConstraints(modifier) {
+        val measurer = rememberTextMeasurer()
+        val available = constraints.maxWidth
+        val measured = measurer.measure(
+            text = AnnotatedString(text),
+            style = style,
+            maxLines = 1
+        )
+        val scale = if (available <= 0 || measured.size.width <= available) {
+            1f
+        } else {
+            (available.toFloat() / measured.size.width).coerceIn(minScale, 1f)
+        }
         Text(
-            text = title,
-            style = titleStyle,
+            text = text,
+            style = if (scale >= 1f || !style.fontSize.isSp) {
+                style
+            } else {
+                style.copy(fontSize = style.fontSize * scale)
+            },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = if (inline == null) Modifier.weight(1f) else Modifier
+            overflow = TextOverflow.Ellipsis
         )
-        if (inline != null) {
-            Spacer(Modifier.width(8.dp))
-            inline()
-            Spacer(Modifier.weight(1f))
-        }
-        trailing()
     }
 }
 
@@ -839,16 +929,14 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             shape = RoundedCornerShape(8.dp)
                         )
                     } else {
-                        Text(
+                        FitText(
                             text = exitIp,
                             style = MaterialTheme.typography.headlineLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.6).sp,
                                 fontFeatureSettings = TABULAR_FIGURES
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

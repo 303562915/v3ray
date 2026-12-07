@@ -59,6 +59,34 @@ internal data class DashboardTick(
 )
 
 /**
+ * When the current tunnel came up.
+ *
+ * The home page is rebuilt every time a tab is switched, so a start time kept inside the page
+ * restarted the run time from zero on every switch. This lives outside the composable and is only
+ * reset when the tunnel stops, so the figure keeps counting while the page is gone.
+ */
+internal object ConnectionClock {
+    private var startedAtElapsed = 0L
+
+    /** Starts the clock on the first frame that reports a running tunnel; stops it when it drops. */
+    fun syncRunning(running: Boolean) {
+        if (!running) {
+            startedAtElapsed = 0L
+        } else if (startedAtElapsed == 0L) {
+            startedAtElapsed = SystemClock.elapsedRealtime()
+        }
+    }
+
+    /** How long the tunnel has been up, or 0 while it is down. */
+    fun uptimeMillis(): Long =
+        if (startedAtElapsed == 0L) {
+            0L
+        } else {
+            (SystemClock.elapsedRealtime() - startedAtElapsed).coerceAtLeast(0L)
+        }
+}
+
+/**
  * The page's beat.
  *
  * Speeds come from [traffic], the one-second sample the `:daemon` process broadcasts: the core
@@ -74,6 +102,7 @@ internal fun rememberDashboardTick(isRunning: Boolean, traffic: TrafficSample): 
     val upHistory = remember { ArrayDeque<Long>(SPEED_HISTORY_SIZE) }
 
     LaunchedEffect(isRunning) {
+        ConnectionClock.syncRunning(isRunning)
         if (!isRunning) {
             downHistory.clear()
             upHistory.clear()
@@ -90,9 +119,10 @@ internal fun rememberDashboardTick(isRunning: Boolean, traffic: TrafficSample): 
         }
 
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val startedAt = SystemClock.elapsedRealtime()
             while (isActive) {
-                tick = tick.copy(uptimeMillis = SystemClock.elapsedRealtime() - startedAt)
+                // Read from the shared clock, never from a start time captured here: this block is
+                // cancelled when the page leaves the screen and would otherwise restart the count.
+                tick = tick.copy(uptimeMillis = ConnectionClock.uptimeMillis())
                 delay(TICK_INTERVAL_MS)
             }
         }
