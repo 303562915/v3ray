@@ -38,6 +38,18 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     private val _displayedApps = MutableStateFlow<List<AppInfo>>(emptyList())
     val displayedApps: StateFlow<List<AppInfo>> = _displayedApps.asStateFlow()
 
+    /**
+     * True when the app list came back with nothing but this app.
+     *
+     * `QUERY_ALL_PACKAGES` is a normal permission: Android grants it at install time and has no
+     * runtime prompt for it, so there is nothing the app could request. Some vendor builds
+     * (HyperOS/MIUI among them) turn it into a user-controlled switch that defaults to denied for
+     * sideloaded packages, which is why this screen has to point at the system settings instead of
+     * silently showing a one-entry list.
+     */
+    private val _appListRestricted = MutableStateFlow(false)
+    val appListRestricted: StateFlow<Boolean> = _appListRestricted.asStateFlow()
+
     private val _perAppProxyEnabled = MutableStateFlow(
         MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)
     )
@@ -130,6 +142,9 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                     sortApps(list)
                 }
                 appsAll = apps
+                // Only this app came back: the package visibility result was filtered by the
+                // system, not a device that really has just one installed application.
+                _appListRestricted.value = apps.none { it.packageName != app.packageName }
                 _displayedApps.value = applyFilter(currentQuery)
             } catch (e: CancellationException) {
                 throw e
