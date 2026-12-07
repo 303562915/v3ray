@@ -69,6 +69,7 @@ import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
+import com.v2ray.ang.ui.mobile.settings.rememberSettingsNavState
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
@@ -256,6 +257,10 @@ fun MainScreen(
     // A tab can push a page of its own (the settings sections). That page covers the tab, so the
     // dock steps aside with it and returns when the page is popped.
     var tabDetailOpen by remember { mutableStateOf(false) }
+    // The settings section stack is hoisted out of the settings screen because the bar above it is
+    // drawn here: that bar has to stay in place and be retitled, otherwise the space above the list
+    // changes on every push and the page appears to sink.
+    val settingsNav = rememberSettingsNavState()
     val detailShift by animateDpAsState(
         targetValue = if (tabDetailOpen) barsHideShift else 0.dp,
         animationSpec = tween(durationMillis = 220),
@@ -272,6 +277,9 @@ fun MainScreen(
     LaunchedEffect(currentTab) {
         dock.show()
         tabDetailOpen = false
+        // A section belongs to the tab it was opened from: coming back to settings starts at the
+        // entry list rather than inside the section that was left open.
+        settingsNav.clear()
     }
 
     MainDialogs(
@@ -453,9 +461,29 @@ fun MainScreen(
                         }
                     }
                 )
-            } else if (currentTab != MainTab.Home && !tabDetailOpen) {
+            } else if (currentTab != MainTab.Home) {
+                // One bar per tab, and the settings tab keeps it while a section is open: it
+                // retitles itself and grows a back arrow instead of being replaced by the section's
+                // own bar. Replacing it shrank the content inset by a bar height and the list below
+                // jumped up on every push and back down on every pop — read as the page sinking.
+                val section = if (currentTab == MainTab.Settings) settingsNav.current else null
                 TopAppBar(
-                    title = { Text(stringResource(currentTab.labelRes)) },
+                    title = {
+                        Text(
+                            text = section?.let { stringResource(it.titleRes) }
+                                ?: stringResource(currentTab.labelRes)
+                        )
+                    },
+                    navigationIcon = {
+                        if (section != null) {
+                            IconButton(onClick = { settingsNav.pop() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_back_24dp),
+                                    contentDescription = stringResource(R.string.acc_back)
+                                )
+                            }
+                        }
+                    },
                     actions = {
                         if (currentTab == MainTab.Subscriptions) {
                             // Importing a configuration is a profiles-page action: it adds the
@@ -668,7 +696,8 @@ fun MainScreen(
                                     onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
                                     onDetailVisibilityChange = { open -> tabDetailOpen = open },
                                     embedded = true,
-                                    isRunning = isRunning
+                                    isRunning = isRunning,
+                                    navState = settingsNav
                                 )
                             }
                         }

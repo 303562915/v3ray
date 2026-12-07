@@ -25,11 +25,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -84,6 +85,49 @@ enum class SettingsPage(
 }
 
 /**
+ * The stack of settings sections currently open, the page on screen last. Empty = the entry list.
+ *
+ * It lives outside [SettingsScreen] because the title bar and its back arrow belong to the host:
+ * the host keeps that one bar on screen and only swaps the title, so opening a section never
+ * changes the space above the list. Swapping the bar out instead (the earlier arrangement) moved
+ * the list by a bar height on every push and pop, which read as the whole page sinking.
+ */
+@Stable
+class SettingsNavState internal constructor(initial: List<Int> = emptyList()) {
+
+    private val stack = mutableStateListOf<Int>().apply { addAll(initial) }
+
+    /** The section on screen, or null while the entry list is showing. */
+    val current: SettingsPage?
+        get() = SettingsPage.entries.getOrNull(stack.lastOrNull() ?: NO_PAGE)
+
+    fun push(page: SettingsPage) {
+        // Tapping the row of the page already on top must not grow the stack.
+        if (stack.lastOrNull() != page.ordinal) stack.add(page.ordinal)
+    }
+
+    fun pop() {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+    }
+
+    /** Drops the whole stack, so the tab opens on the entry list again. */
+    fun clear() {
+        stack.clear()
+    }
+
+    internal fun toList(): List<Int> = stack.toList()
+}
+
+private val SettingsNavStateSaver: Saver<SettingsNavState, Any> = listSaver(
+    save = { it.toList() },
+    restore = { SettingsNavState(it) }
+)
+
+@Composable
+fun rememberSettingsNavState(): SettingsNavState =
+    rememberSaveable(saver = SettingsNavStateSaver) { SettingsNavState() }
+
+/**
  * Settings host: shows the entry list, or the selected section pushed over it.
  *
  * The section arrives the way a pushed page does in the reference apps — sliding in from the end
@@ -101,47 +145,36 @@ fun SettingsScreen(
     onDetailVisibilityChange: (Boolean) -> Unit = {},
     embedded: Boolean = false,
     /** Live core state, so the kernel switch reflects it instead of a local copy. */
-    isRunning: Boolean = false
+    isRunning: Boolean = false,
+    /**
+     * Section stack, shared with the host so the bar it draws can title the section and go back.
+     * Left at its default, the screen owns the stack itself.
+     */
+    navState: SettingsNavState = rememberSettingsNavState()
 ) {
-    // The navigation stack, top = the page on screen. Empty means the entry list. A stack instead
-    // of a single index, because a section can push another section (network → VPN / DNS / …) and
-    // back has to land on that section rather than jump out to the list.
-    val pageStack = rememberSaveable(
-        saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })
-    ) { mutableStateListOf<Int>() }
-    val page = SettingsPage.entries.getOrNull(pageStack.lastOrNull() ?: NO_PAGE)
+    val page = navState.current
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
 
-    // The entry list keeps one scroll state across section pushes, and it is reset to the top on
-    // the way back: re-creating the list halfway down reads as the page sliding down by itself.
+    // One scroll state for the entry list across section pushes: coming back must land where the
+    // user left it, not at the top.
     val homeScrollState = rememberScrollState()
 
-    fun pushPage(target: SettingsPage) {
-        // Tapping the row of the page already on top must not grow the stack.
-        if (pageStack.lastOrNull() != target.ordinal) pageStack.add(target.ordinal)
-    }
-
-    fun popPage() {
-        if (pageStack.isNotEmpty()) pageStack.removeAt(pageStack.lastIndex)
-    }
-
-    LaunchedEffect(page) {
-        onDetailVisibilityChange(page != null)
-        if (page == null) homeScrollState.scrollTo(0)
-    }
+    LaunchedEffect(page) { onDetailVisibilityChange(page != null) }
     DisposableEffect(Unit) { onDispose { onDetailVisibilityChange(false) } }
 
     AnimatedContent(
         targetState = page,
         transitionSpec = {
-            // Deeper = pushed forward; shallower (or back to the list) = popped.
+            // Deeper = pushed forward; shallower (including back to the list) = popped. Both
+            // directions move the incoming page, so a section enters and leaves the same way for
+            // every row of the list.
             val forward = (targetState?.depth ?: 0) >= (initialState?.depth ?: 0)
             if (forward) {
                 (slideInHorizontally(tween(240)) { width -> width / 4 } + fadeIn(tween(180))) togetherWith
-                    fadeOut(tween(120))
+                    (slideOutHorizontally(tween(240)) { width -> -width / 4 } + fadeOut(tween(180)))
             } else {
-                fadeIn(tween(180)) togetherWith
+                (slideInHorizontally(tween(240)) { width -> -width / 4 } + fadeIn(tween(180))) togetherWith
                     (slideOutHorizontally(tween(240)) { width -> width / 4 } + fadeOut(tween(180)))
             }
         },
@@ -150,12 +183,12 @@ fun SettingsScreen(
         if (currentPage == null) {
             SettingsHomeScreen(
                 onBackClick = onBackClick,
-                onPageSelected = { pushPage(it) },
+                onPageSelected = { navState.push(it) },
                 scrollState = homeScrollState,
                 embedded = embedded
             )
         } else {
-            BackHandler { popPage() }
+            BackHandler { navState.pop() }
             SettingsSectionScreen(
                 page = currentPage,
                 viewModel = viewModel,
@@ -163,10 +196,10 @@ fun SettingsScreen(
                 systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                 onModeHelpClicked = onModeHelpClicked,
                 onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
-                onPageSelected = { pushPage(it) },
+                onPageSelected = { navState.push(it) },
                 embedded = embedded,
                 isRunning = isRunning,
-                onBack = { popPage() }
+                onBack = { navState.pop() }
             )
         }
     }
@@ -199,12 +232,15 @@ private fun SettingsSectionScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            // The host hides its own bar while a section is open (onDetailVisibilityChange), so this
-            // one is the only title and the only back affordance on screen.
+            // Embedded in a tab, the host offers its own bar and keeps it on screen across the
+            // push (it retitles itself to the section), so this one would be a second bar in the
+            // same slot. Standalone (SettingsActivity) there is no host bar and this is the title
+            // and the back affordance.
             AppTopBar(
                 title = stringResource(page.titleRes),
                 onBackClick = onBack,
-                isLoading = isLoading
+                isLoading = isLoading,
+                visible = !embedded
             )
         }
     ) { innerPadding ->
