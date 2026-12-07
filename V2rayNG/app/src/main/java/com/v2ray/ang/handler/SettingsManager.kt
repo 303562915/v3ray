@@ -282,7 +282,7 @@ object SettingsManager {
      */
     fun ensureAppPolicyRuntimeMode(): Boolean {
         var changed = false
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, true)) {
+        if (isUsingHevTun()) {
             MmkvManager.encodeSettings(AppConfig.PREF_USE_HEV_TUNNEL, false)
             changed = true
         }
@@ -694,8 +694,16 @@ object SettingsManager {
     fun isKernelAutoRestoreEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
 
+    /**
+     * Whether the HEV tun2socks library owns the tunnel instead of the Xray tun inbound.
+     *
+     * Off unless the user turns it on. HEV loads `libhev-socks5-tunnel.so` from a JNI class
+     * initializer, and a missing or unloadable copy fails the whole VPN start with an
+     * `UnsatisfiedLinkError` that no start-path handler can report, so a fresh install has to
+     * come up on the Xray tun inbound, which needs no extra native library.
+     */
     fun isUsingHevTun(): Boolean {
-        return MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, true)
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, false)
     }
 
     /**
@@ -761,6 +769,12 @@ object SettingsManager {
         ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_METHOD, AppConfig.OBSERVATORY_LEAST_LOAD_METHOD)
         ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_SAMPLING, AppConfig.OBSERVATORY_LEAST_LOAD_SAMPLING)
         ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_TIMEOUT, AppConfig.OBSERVATORY_LEAST_LOAD_TIMEOUT)
+        // Written explicitly so a fresh install carries a real value instead of falling back to a
+        // default at every read site: the VPN page, the TV form and the start path must agree on
+        // whether HEV owns the tunnel.
+        if (!MmkvManager.hasSettings(AppConfig.PREF_USE_HEV_TUNNEL)) {
+            MmkvManager.encodeSettings(AppConfig.PREF_USE_HEV_TUNNEL, false)
+        }
     }
 
     private fun ensureDefaultValue(key: String, default: String) {
