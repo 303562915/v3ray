@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T12:56:22Z",
-  "version": "2.4.4.282",
-  "versionCode": 100282,
+  "generatedAt": "2026-12-07T13:04:43Z",
+  "version": "2.4.4.283",
+  "versionCode": 100283,
   "tag": "dev",
-  "notes": "dev build 282 · 61d8e16c\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 283 · e8b389bf\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.282_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.282_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.282_universal.apk",
-    "x86": "v3ray_2.4.4.282_x86.apk",
-    "x86_64": "v3ray_2.4.4.282_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.283_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.283_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.283_universal.apk",
+    "x86": "v3ray_2.4.4.283_x86.apk",
+    "x86_64": "v3ray_2.4.4.283_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100282,
-    "armeabi-v7a": 4100282,
-    "universal": 4100282,
-    "x86": 4100282,
-    "x86_64": 4100282
+    "arm64-v8a": 4100283,
+    "armeabi-v7a": 4100283,
+    "universal": 4100283,
+    "x86": 4100283,
+    "x86_64": 4100283
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.282_arm64-v8a.apk": "3f0f8cd030633ee46122bafb000643db4ea5a9c3cf7267be0af8d06dc6840330",
-    "v3ray_2.4.4.282_armeabi-v7a.apk": "0cf75bc3c34797a215b7bbff1d2cff708e5d80e51aa4beb5d530dba46b78dada",
-    "v3ray_2.4.4.282_universal.apk": "6f3d1f938ea547fcde03f9a11e75387bbf45b1ff07071ad31a79606e769610fa",
-    "v3ray_2.4.4.282_x86.apk": "4da13c4af9247d623332168f0795614455db1dc5c6706b22b5233c47eb86ec20",
-    "v3ray_2.4.4.282_x86_64.apk": "a8b6dba7ff456b16b3fcd252af05e4eab720e61312230c7006cb328fc4f67894"
+    "v3ray_2.4.4.283_arm64-v8a.apk": "3adcb0dcc6ebd2427b3f1413c9cde534c48a6d6a331e49e587e047e47405fbd8",
+    "v3ray_2.4.4.283_armeabi-v7a.apk": "877b3a1198e976dc430ff7408642fb6723a78ce393050f77a522f182d7914a2a",
+    "v3ray_2.4.4.283_universal.apk": "40843b171a4a94ce82bbacebbc6095370732165bab4404250115c9867eb4c4c0",
+    "v3ray_2.4.4.283_x86.apk": "4c9b0681fdddf05999b3dde5e4e31a9b4d0272b14d2c1505f7bec1e824ebc6d6",
+    "v3ray_2.4.4.283_x86_64.apk": "eaee3398f94095d5fb2d06c1e82d7b02e84c1e908e8c49f919dc237e69ad11d7"
   },
   "history": [
     {
-      "version_name": "2.4.4.282",
-      "build_number": 282,
-      "published_at": "2026-12-07T12:56:22Z",
-      "notes": "- feat(nodes): show whether a node was actually speed-tested (#50)\n- fix(dock): 底栏玻璃按 FlClash 的分层逻辑与调色\n- Merge pull request #45 from 303562915/fix/tab-gradient-tl\n- Merge branch 'master' into fix/tab-gradient-tl\n- Merge pull request #47 from 303562915/fix/settings-section-bar\n- fix(settings): 二级页顶栏常驻，列表不再随进退下沉，进退动画方向统一"
+      "version_name": "2.4.4.283",
+      "build_number": 283,
+      "published_at": "2026-12-07T13:04:43Z",
+      "notes": "- Merge pull request #51 from 303562915/fix/dashboard-status-chip\n- Merge branch 'master' into fix/dashboard-status-chip\n- feat(nodes): show whether a node was actually speed-tested (#50)\n- fix(dashboard): 状态卡未连接态也显示黄色、补包裹加粗、换状态图标并压缩卡片高度\n- fix(dock): 底栏玻璃按 FlClash 的分层逻辑与调色\n- Merge pull request #45 from 303562915/fix/tab-gradient-tl"
     }
   ]
 }
