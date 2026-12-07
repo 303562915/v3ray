@@ -47,6 +47,8 @@ internal fun planSubscriptionGroups(
     subscriptions: List<SubscriptionGroupTarget>,
     groups: List<ExistingPolicyGroup>,
     removedScopes: Set<String> = emptySet(),
+    /** True for the explicit "bring it back" action: its own mark and a hand-written group stop it. */
+    force: Boolean = false,
 ): SubscriptionGroupPlan {
     val managed = groups.filter { it.managed }
     val manualScopes = groups
@@ -57,9 +59,11 @@ internal fun planSubscriptionGroups(
     val activeScopes = subscriptions.mapTo(HashSet()) { it.subscriptionId }
 
     val create = subscriptions.filter { target ->
-        target.subscriptionId !in removedScopes &&
-            managed.none { it.scope == target.subscriptionId } &&
-            target.subscriptionId !in manualScopes
+        managed.none { it.scope == target.subscriptionId } &&
+            (force || (
+                target.subscriptionId !in removedScopes &&
+                    target.subscriptionId !in manualScopes
+                ))
     }
     val rename = subscriptions.mapNotNull { target ->
         val group = managed.firstOrNull { it.scope == target.subscriptionId } ?: return@mapNotNull null
@@ -136,7 +140,7 @@ object SubscriptionPolicyGroups {
      *
      * @return true when something was written, so the caller can treat the node set as changed.
      */
-    fun sync(): Boolean {
+    fun sync(force: Boolean = false): Boolean {
         val targets = MmkvManager.decodeSubscriptions()
             .filter { it.subscription.enabled && it.guid.isNotBlank() }
             .map {
@@ -162,7 +166,7 @@ object SubscriptionPolicyGroups {
             }
 
         val removed = removedScopes()
-        val plan = planSubscriptionGroups(targets, groups, removed.toHashSet())
+        val plan = planSubscriptionGroups(targets, groups, removed.toHashSet(), force)
         // A mark for a subscription that no longer exists has nothing left to suppress, so it is
         // dropped here instead of accumulating forever.
         val activeScopes = targets.mapTo(HashSet()) { it.subscriptionId }
@@ -175,7 +179,9 @@ object SubscriptionPolicyGroups {
 
         var changed = false
         for (target in plan.create) {
-            changed = createGroup(target) || changed
+            val created = createGroup(target)
+            if (created) LogUtil.i(TAG, "created subscription group for ${target.remarks}")
+            changed = created || changed
         }
         for ((guid, remarks) in plan.rename) {
             val profile = profiles.firstOrNull { it.first == guid }?.second ?: continue
@@ -188,7 +194,25 @@ object SubscriptionPolicyGroups {
                 .onFailure { LogUtil.e(TAG, "Failed to remove the stale subscription group $guid", it) }
             changed = true
         }
+        LogUtil.i(
+            TAG,
+            "sync: subs=${targets.size} created=${plan.create.size} renamed=${plan.rename.size} " +
+                "removed=${plan.remove.size} suppressed=${removed.size}"
+        )
         return changed
+    }
+
+    /**
+     * Re-creates the generated group of [subId] and clears a mark left by deleting it earlier.
+     *
+     * Saving the subscription clears the mark too; this is the same recovery behind a single tap on
+     * the subscriptions page, for a user who deleted the group and later expects the airport to be
+     * switchable as a whole again.
+     */
+    fun ensureGroupFor(subId: String): Boolean {
+        if (subId.isBlank()) return false
+        clearRemovedByUser(subId)
+        return sync(force = true)
     }
 
     private fun createGroup(target: SubscriptionGroupTarget): Boolean {

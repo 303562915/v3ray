@@ -144,4 +144,27 @@ class SubscriptionPolicyGroupsTest {
         assertTrue(plan.create.isEmpty())
         assertTrue(plan.remove.isEmpty())
     }
+
+    @Test
+    fun `the explicit recovery ignores a previous deletion`() {
+        val plan = planSubscriptionGroups(
+            subscriptions = listOf(target("sub-1", "123")),
+            groups = emptyList(),
+            removedScopes = setOf("sub-1"),
+            force = true
+        )
+
+        assertEquals(listOf(target("sub-1", "123")), plan.create)
+    }
+
+    @Test
+    fun `the explicit recovery still refuses to duplicate an existing group`() {
+        val plan = planSubscriptionGroups(
+            subscriptions = listOf(target("sub-1", "123")),
+            groups = listOf(managed("group-1", "sub-1", remarks = "123")),
+            force = true
+        )
+
+        assertTrue(plan.isEmpty)
+    }
 }
