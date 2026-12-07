@@ -620,14 +620,16 @@ private val START_BUTTON_SLOT = 88.dp
 private val START_GLYPH_SIZE = 30.dp
 
 /**
- * The exit column's rows are given their heights rather than measured: IP 42, gap 4, chips 28,
- * gap 4, organisation 16. A skeleton and the figure that replaces it therefore occupy the same
- * box, and the 94 dp column is what the start button centres in.
+ * The exit column's rows are given their heights rather than measured: IP 42, gap 4, the strip 28.
+ * A skeleton and the figure that replaces it therefore occupy the same box, and the 74 dp column is
+ * what the start button centres in.
  */
 private val EXIT_IP_ROW_HEIGHT = 42.dp
 private val EXIT_CHIP_ROW_HEIGHT = 28.dp
-private val EXIT_ORG_ROW_HEIGHT = 16.dp
-private val EXIT_COLUMN_HEIGHT = 94.dp
+private val EXIT_COLUMN_HEIGHT = 74.dp
+
+/** Width of the placeholder that stands in for an unknown organisation on the strip. */
+private val EXIT_ORG_SKELETON_WIDTH = 52.dp
 
 /**
  * FlClash's start button, copied from `views/dashboard/widgets/current_outbound.dart`: a circle
@@ -973,11 +975,13 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     }
                 }
                 Spacer(Modifier.height(4.dp))
+                // One strip, not two: the delay (or the DIRECT capsule) and the exit's organisation
+                // share this row the way the reference keeps them on a single line.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(EXIT_CHIP_ROW_HEIGHT),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (shownRunning) {
@@ -989,19 +993,11 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                }
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(EXIT_ORG_ROW_HEIGHT),
-                    contentAlignment = Alignment.CenterStart
-                ) {
                     if (exitOrganization.isNullOrBlank()) {
                         if (!view.isRunning && view.direct == null) {
                             SkeletonBox(
                                 modifier = Modifier
-                                    .fillMaxWidth(0.42f)
+                                    .width(EXIT_ORG_SKELETON_WIDTH)
                                     .height(11.dp)
                             )
                         }
@@ -1011,7 +1007,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
@@ -1041,7 +1038,9 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             MetricCell(
                 label = stringResource(R.string.dashboard_uptime),
-                value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else "—",
+                // No tunnel is a loading state, not a dash: the cell keeps its shape and shows the
+                // same skeleton every other unknown figure on this page uses.
+                value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else null,
                 modifier = Modifier.weight(1f)
             )
             // Bettbox puts the current selection on the profile card; here it is the policy line:
@@ -1241,9 +1240,10 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
 private const val PURITY_GOOD = 85
 private const val PURITY_FAIR = 60
 
-/** Small label-over-value pair; FlClash puts run time and the exit details side by side. */
+/** Small label-over-value pair; FlClash puts run time and the exit details side by side. A null
+ * [value] is still loading, so it draws the page's skeleton instead of a dash. */
 @Composable
-private fun MetricCell(label: String, value: String, modifier: Modifier = Modifier) {
+private fun MetricCell(label: String, value: String?, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -1252,16 +1252,24 @@ private fun MetricCell(label: String, value: String, modifier: Modifier = Modifi
             maxLines = 1
         )
         Spacer(Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = TABULAR_FIGURES
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (value == null) {
+            SkeletonBox(
+                modifier = Modifier
+                    .fillMaxWidth(0.55f)
+                    .height(16.dp)
+            )
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -1611,12 +1619,6 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 onSetOutbound = callbacks.onTopologySetOutbound,
                 onToggleEnabled = callbacks.onTopologyToggleEnabled,
                 onMove = callbacks.onTopologyMove
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.dashboard_topology_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
