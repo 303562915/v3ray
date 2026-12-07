@@ -922,10 +922,10 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
         }
     }
     DashboardCardShell(glow = shownRunning, flower = true) {
-        // FlClash puts the header, exit and metric cells in one column and centres the button
-        // against that whole column, so the card is as tall as the content rather than stacking
-        // header / button / cells into three rows with a tall knob in between.
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // FlClash puts the header, exit and metric cells in one column and pins the button to the
+        // bottom of that column, so the metric row sits flush with the knob instead of leaving a
+        // dead gap under it.
+        Row(verticalAlignment = Alignment.Bottom) {
             Column(modifier = Modifier.weight(1f)) {
                 CardHeader(
                     iconRes = R.drawable.ic_activity_24dp,
@@ -1025,7 +1025,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     MetricCell(
                         label = stringResource(R.string.dashboard_uptime),
@@ -1050,8 +1050,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 }
             }
             Spacer(Modifier.width(10.dp))
-            // The button answers the tap and is centred against the whole column, not just the exit
-            // row — the same arrangement as FlClash's 88 dp button slot on mobile.
+            // The button answers the tap and is pinned to the column's bottom so it lines up with
+            // the metric row — the same 88 dp slot FlClash uses on mobile.
             Box(
                 modifier = Modifier.width(START_BUTTON_SLOT),
                 contentAlignment = Alignment.Center
