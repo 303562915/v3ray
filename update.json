@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T09:10:28Z",
-  "version": "2.4.4.273",
-  "versionCode": 100273,
+  "generatedAt": "2026-12-07T11:33:49Z",
+  "version": "2.4.4.274",
+  "versionCode": 100274,
   "tag": "dev",
-  "notes": "dev build 273 · cea716c5\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 274 · c0c8a25c\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.273_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.273_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.273_universal.apk",
-    "x86": "v3ray_2.4.4.273_x86.apk",
-    "x86_64": "v3ray_2.4.4.273_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.274_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.274_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.274_universal.apk",
+    "x86": "v3ray_2.4.4.274_x86.apk",
+    "x86_64": "v3ray_2.4.4.274_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100273,
-    "armeabi-v7a": 4100273,
-    "universal": 4100273,
-    "x86": 4100273,
-    "x86_64": 4100273
+    "arm64-v8a": 4100274,
+    "armeabi-v7a": 4100274,
+    "universal": 4100274,
+    "x86": 4100274,
+    "x86_64": 4100274
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.273_arm64-v8a.apk": "435d8b4eab9cef2dfbc901117268e2631393c63cee3c7d83a0e9ab2b2781d486",
-    "v3ray_2.4.4.273_armeabi-v7a.apk": "335635d2669829b96242f5757b90baec9b027de6b85142c54288f6e637c84682",
-    "v3ray_2.4.4.273_universal.apk": "f1cff7840cf574d676f38fdbad536226a3ef8882e8c75d1e977b30c8aec7cd44",
-    "v3ray_2.4.4.273_x86.apk": "d8ca89805dbea9a6e05ce6af61c7d9e380680ac8a60f2b0d620e2570454f1e63",
-    "v3ray_2.4.4.273_x86_64.apk": "31ab4e4d8878258e6e7249730bd27189c9160158b8cf712403f771fe360ab302"
+    "v3ray_2.4.4.274_arm64-v8a.apk": "1fc527ce0b0f770f44ecffeb3dee150d91ca330b3346e1f814b486130198e1bd",
+    "v3ray_2.4.4.274_armeabi-v7a.apk": "1c895a47d9af6c8645fa01be30db08580951f26eca884008b545b49dae1a0166",
+    "v3ray_2.4.4.274_universal.apk": "662146de6127c2f17206d5351c025937465441adf79968009f6c10ca38185664",
+    "v3ray_2.4.4.274_x86.apk": "2eb49394465c9a3faf3b56e119fa6e5e464518808184c2eff0ca517fe6a49b8a",
+    "v3ray_2.4.4.274_x86_64.apk": "c8547f6589978b5f7bdffac36f6d1415443d0299e75874a611a4763cffa29559"
   },
   "history": [
     {
-      "version_name": "2.4.4.273",
-      "build_number": 273,
-      "published_at": "2026-12-07T09:10:28Z",
-      "notes": "- Merge pull request #39 from 303562915/fix/group-tab-gradient\n- Merge remote-tracking branch 'origin/master' into fix/group-tab-gradient\n- fix(dashboard): 分类 Tab 选中胶囊改为 180deg 粉灰渐变背景\n- Merge pull request #38 from 303562915/fix/per-app-notice\n- fix(per-app): 提示压成一行，授权返回后自动重读列表\n- Merge pull request #37 from 303562915/fix/group-tab-capsule"
+      "version_name": "2.4.4.274",
+      "build_number": 274,
+      "published_at": "2026-12-07T11:33:49Z",
+      "notes": "- feat(subscription): 机场策略组一键恢复（订阅卡片菜单），sync 补日志 (#40)\n- Merge pull request #39 from 303562915/fix/group-tab-gradient\n- Merge remote-tracking branch 'origin/master' into fix/group-tab-gradient\n- fix(dashboard): 分类 Tab 选中胶囊改为 180deg 粉灰渐变背景\n- Merge pull request #38 from 303562915/fix/per-app-notice\n- fix(per-app): 提示压成一行，授权返回后自动重读列表"
     }
   ]
 }
