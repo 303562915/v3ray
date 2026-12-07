@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -75,6 +75,18 @@ class PerAppProxyActivity : BaseComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewModel.loadApps()
+    }
+
+    /**
+     * Re-reads the list after the user comes back from the system permission screen.
+     *
+     * `loadApps` caches its result, so a return from Settings kept showing the one-entry list even
+     * after the permission had been granted. Only a restricted result is retried: a complete list
+     * has nothing to gain from another package-manager sweep on every resume.
+     */
+    override fun onResume() {
+        super.onResume()
+        viewModel.reloadAppsIfRestricted()
     }
 
     /**
@@ -330,7 +342,8 @@ fun PerAppProxyScreen(
  * Replaces an unexplained one-entry list when the system withheld package visibility.
  *
  * Without it the screen looks the same as "this device has no other apps", and the user has no
- * reason to go looking for a permission that never produced a prompt.
+ * reason to go looking for a permission that never produced a prompt. One line only: this is a
+ * pointer to a system switch, not an explanation to read.
  */
 @Composable
 private fun AppListRestrictedNotice(onClick: () -> Unit) {
@@ -341,28 +354,22 @@ private fun AppListRestrictedNotice(onClick: () -> Unit) {
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_about_24dp),
                 contentDescription = null,
+                modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSecondaryContainer
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.per_app_proxy_app_list_restricted_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.per_app_proxy_app_list_restricted_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.per_app_proxy_app_list_restricted_title),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

@@ -156,6 +156,20 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         }
     }
 
+    /**
+     * Re-reads the app list when the previous read was withheld by the system.
+     *
+     * The user fixes package visibility in the system settings, so the only reliable moment to
+     * notice the change is coming back to this screen. A complete list is left alone: it cannot
+     * become incomplete while this screen is alive, and a package-manager sweep on every resume
+     * costs more than it resolves.
+     */
+    fun reloadAppsIfRestricted() {
+        if (!_appListRestricted.value || isAppListLoading) return
+        appsAll = null
+        loadApps()
+    }
+
     fun filterApps(query: String) {
         _searchQuery.value = query
         currentQuery = query

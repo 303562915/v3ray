@@ -183,8 +183,7 @@
     <string name="menu_item_export_proxy_app">Mübadilə buferinə ixrac et</string>
     <string name="menu_item_import_proxy_app">Mübadilə buferindən idxal et</string>
     <string name="per_app_proxy_settings">Tətbiq üzrə proksi tənzimləmələri</string>
-    <string name="per_app_proxy_app_list_restricted_title">Quraşdırılmış tətbiqləri görmürsünüz?</string>
-    <string name="per_app_proxy_app_list_restricted_summary">Sistem bu tətbiqə tətbiq siyahısını oxumağa icazə vermir. Bura toxunun, sistem ayarlarında tətbiq siyahısına girişə icazə verin və sonra qayıdın.</string>
+    <string name="per_app_proxy_app_list_restricted_title">Tətbiqlər görünmür? İcazə üçün toxunun</string>
     <string name="toast_per_app_proxy_permission_settings_unavailable">Sistem icazə ayarları açıla bilmədi.</string>
     <string name="per_app_proxy_settings_enable">Tətbiq üzrə proksini aktivləşdir</string>
     <string name="app_picker_unknown_app">Bilinməyən tətbiq (UID tanınmadı)</string>
