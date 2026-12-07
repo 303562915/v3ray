@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
+import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.extension.isComplexType
@@ -83,6 +85,11 @@ internal data class ServerRowUiModel(
     val typeDescription: String,
     val testDelayMillis: Long,
     val subscriptionBadge: String,
+    /**
+     * Last standalone probe, the only measurement that actually moved traffic. Null means the row
+     * was never probed, so whatever delay it shows came from a cheaper test.
+     */
+    val probe: NodeProbe? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -119,6 +126,7 @@ internal fun buildServerRowUiModel(
         typeDescription = serverProtocolDescription(profile),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
+        probe = server.probe,
     )
 }
 
@@ -757,6 +765,18 @@ internal fun ServerListItem(
     } else {
         stringResource(R.string.server_test_delay_value, row.testDelayMillis)
     }
+    // The probe is the only test that moves traffic, so the row says which measurement it has: a
+    // measured downstream, "measured but zero", or nothing yet. A delay badge alone cannot tell
+    // "never tested" from "tested and slow", and that is exactly the difference the probe makes.
+    val probe = row.probe
+    val probeMbps = probe?.downMbps ?: 0.0
+    val probeSpeedText = when {
+        probe == null -> ""
+        probeMbps > 0.0 -> stringResource(R.string.server_probe_speed_value, probeMbps)
+        else -> stringResource(R.string.server_probe_speed_unknown)
+    }
+    val probeUnmeasured = probe == null
+    val probeUnmeasuredLabel = stringResource(R.string.acc_node_probe_unmeasured)
     val selectedStateDescription = if (isSelected) {
         stringResource(R.string.acc_selected_server)
     } else {
@@ -881,6 +901,39 @@ internal fun ServerListItem(
                                 horizontal = if (compact) 6.dp else 8.dp,
                                 vertical = if (compact) 1.dp else 2.dp
                             )
+                    )
+                }
+                if (probeSpeedText.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                    val speedColor = if (probeMbps > 0.0) {
+                        colorPing
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Text(
+                        text = probeSpeedText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = speedColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(speedColor.copy(alpha = 0.14f))
+                            .padding(
+                                horizontal = if (compact) 6.dp else 8.dp,
+                                vertical = if (compact) 1.dp else 2.dp
+                            )
+                    )
+                } else if (probeUnmeasured) {
+                    // Never probed: a dim dot occupies the same slot the speed chip will, so the
+                    // row reads as "no measurement yet" instead of silently looking measured.
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                    Box(
+                        Modifier
+                            .size(if (compact) 5.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                            .semantics { contentDescription = probeUnmeasuredLabel }
                     )
                 }
                 if (actionsInFooter) {
