@@ -55,7 +55,15 @@ class TProxyService(
 
         try {
 //            LogUtil.i(AppConfig.TAG, "TProxyStartService...")
-            TProxyStartService(configFile.absolutePath, vpnInterface.fd)
+            val started = TProxyStartService(configFile.absolutePath, vpnInterface.fd)
+            // The native call reports failure through its return value instead of throwing, so an
+            // unchecked false left a dead tunnel with no trace anywhere in the logs.
+            if (!started) {
+                LogUtil.e(
+                    AppConfig.TAG,
+                    "HevSocks5Tunnel failed to start: mode=VPN, phase=startTun2Socks, socksPort=${SettingsManager.getSocksPort()}"
+                )
+            }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "HevSocks5Tunnel exception: ${e.message}")
         }
