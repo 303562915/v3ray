@@ -94,6 +94,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
@@ -603,6 +604,12 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
 /** FlClash's morph timing, `_morphDuration`; the button and the card decoration share it. */
 private const val START_MORPH_MS = 450
 
+/**
+ * How long a tapped state is believed before the button gives up on it. Starting a tunnel that
+ * fails to come up leaves the shape in its running form for this long, then it falls back.
+ */
+private const val START_OPTIMISTIC_MS = 6_000L
+
 /** The lobes the start button's cookie has: the circle becomes a cookie-9. */
 private const val START_LOBES = 9
 
@@ -662,6 +669,17 @@ private fun StartToggle(
     val ink = if (isRunning) Color.White else scheme.onSurface
     val shadow = scheme.primary.copy(alpha = 0.3f)
     val outline = remember { Path() }
+    // One blurred paint for the whole morph: constructing a BlurMaskFilter allocates a native
+    // object, and the shape repaints on every frame of the 450 ms curve and on every tick after it.
+    val density = LocalDensity.current
+    val shadowShift = with(density) { 6.dp.toPx() }
+    val shadowBlur = with(density) { 7.dp.toPx() }
+    val shadowPaint = remember(shadowBlur) {
+        FrameworkPaint().apply {
+            isAntiAlias = true
+            maskFilter = BlurMaskFilter(shadowBlur, BlurMaskFilter.Blur.NORMAL)
+        }
+    }
     Box(
         modifier = Modifier
             .size(START_BUTTON_SIZE)
@@ -692,15 +710,11 @@ private fun StartToggle(
             )
             if (enabled) {
                 // A CSS-style soft shadow needs a blur, which only the framework paint carries.
-                val paint = FrameworkPaint().apply {
-                    color = shadow.toArgb()
-                    isAntiAlias = true
-                    maskFilter = BlurMaskFilter(7.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
-                }
+                shadowPaint.color = shadow.toArgb()
                 drawContext.canvas.nativeCanvas.apply {
                     save()
-                    translate(0f, 6.dp.toPx())
-                    drawPath(outline.asAndroidPath(), paint)
+                    translate(0f, shadowShift)
+                    drawPath(outline.asAndroidPath(), shadowPaint)
                     restore()
                 }
             }
@@ -877,7 +891,24 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     val exitQuality = if (view.isRunning) view.ipQuality else view.direct?.quality
     val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity
     val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
-    DashboardCardShell(glow = view.isRunning, flower = true) {
+    // The button answers the tap, not the tunnel. Starting takes a few hundred milliseconds while
+    // the core builds its config, and waiting for that made the whole card look stuck — FlClash
+    // morphs the shape immediately and lets the state catch up. The guess is dropped the moment the
+    // real state agrees with it, and after [START_OPTIMISTIC_MS] if the tunnel never comes up.
+    var optimisticRunning by remember { mutableStateOf<Boolean?>(null) }
+    val shownRunning = optimisticRunning ?: view.isRunning
+    LaunchedEffect(view.isRunning) {
+        if (optimisticRunning != null && optimisticRunning == view.isRunning) {
+            optimisticRunning = null
+        }
+    }
+    LaunchedEffect(optimisticRunning) {
+        if (optimisticRunning != null) {
+            delay(START_OPTIMISTIC_MS)
+            optimisticRunning = null
+        }
+    }
+    DashboardCardShell(glow = shownRunning, flower = true) {
         CardHeader(
             iconRes = R.drawable.ic_qu_switch_24dp,
             title = stringResource(R.string.dashboard_state_title),
@@ -891,7 +922,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    StatusChip(view.isRunning, view.testing, view.delayMillis)
+                    StatusChip(shownRunning, view.testing, view.delayMillis)
                     IpTagChip(quality = exitQuality, purity = exitPurity)
                 }
             }
@@ -948,7 +979,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (view.isRunning) {
+                    if (shownRunning) {
                         DelayLabel(view.delayMillis, view.testing)
                     } else {
                         Chip(
@@ -992,8 +1023,12 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 contentAlignment = Alignment.Center
             ) {
                 StartToggle(
-                    isRunning = view.isRunning,
-                    onToggle = callbacks.onToggle,
+                    isRunning = shownRunning,
+                    onToggle = {
+                        // The tap is answered on this frame; the tunnel reports in when it does.
+                        optimisticRunning = !shownRunning
+                        callbacks.onToggle()
+                    },
                     enabled = callbacks.interactive
                 )
             }
