@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T11:49:22Z",
-  "version": "2.4.4.276",
-  "versionCode": 100276,
+  "generatedAt": "2026-12-07T11:58:27Z",
+  "version": "2.4.4.277",
+  "versionCode": 100277,
   "tag": "dev",
-  "notes": "dev build 276 · 31ff6fcc\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 277 · b5d1df40\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.276_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.276_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.276_universal.apk",
-    "x86": "v3ray_2.4.4.276_x86.apk",
-    "x86_64": "v3ray_2.4.4.276_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.277_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.277_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.277_universal.apk",
+    "x86": "v3ray_2.4.4.277_x86.apk",
+    "x86_64": "v3ray_2.4.4.277_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100276,
-    "armeabi-v7a": 4100276,
-    "universal": 4100276,
-    "x86": 4100276,
-    "x86_64": 4100276
+    "arm64-v8a": 4100277,
+    "armeabi-v7a": 4100277,
+    "universal": 4100277,
+    "x86": 4100277,
+    "x86_64": 4100277
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.276_arm64-v8a.apk": "1e84e9daa7381d608f659d8905d91ba2d2771fb0f758348ef69a74d23d3571f1",
-    "v3ray_2.4.4.276_armeabi-v7a.apk": "0d7832fb9577a266cee1e1d936dcc96e513b07eac6431336f5614284debf1270",
-    "v3ray_2.4.4.276_universal.apk": "cae3e230df81397fe7ceeb4cc56b28eae3c82596cb5bde11100e2e53eb52b912",
-    "v3ray_2.4.4.276_x86.apk": "8e5bca4fcd91f978c9dea0c0026de6cb4ace8e1119c9c663168aa90a523242bc",
-    "v3ray_2.4.4.276_x86_64.apk": "13c796099871d74ce03593eccab67ab3238f024e07b9b9b4318aeea1ac5283a4"
+    "v3ray_2.4.4.277_arm64-v8a.apk": "74f8a6485eb4f5970d805267b7be02cc905cdb4caa2080b1bdb8af6f18afe30c",
+    "v3ray_2.4.4.277_armeabi-v7a.apk": "80e47a15555a8aa11bcc400639d6a9b73469cd2aa1fdae7a81bb3ed3dec01428",
+    "v3ray_2.4.4.277_universal.apk": "7d11926129e96974839752996803802cd650373d97ac7120dd07b644dc2b8acc",
+    "v3ray_2.4.4.277_x86.apk": "170fa941e7d9a66dedfbf09fdd0a6b05944a400c5011e464e363a0cf7095057d",
+    "v3ray_2.4.4.277_x86_64.apk": "2f6a286f2e9e4c482f9cc08b40dd2b0e9588e837bc0268a76b3fb2f550a16367"
   },
   "history": [
     {
-      "version_name": "2.4.4.276",
-      "build_number": 276,
-      "published_at": "2026-12-07T11:49:22Z",
-      "notes": "- Merge pull request #42 from 303562915/fix/settings-back-stack\n- fix(settings): 二级页返回退一层（网络设置子页回到网络设置，不再跳回设置主页）\n- Merge pull request #41 from 303562915/fix/tab-diagonal-gradient\n- fix(dashboard): 渐变改用 vararg 重载，修编译\n- feat(subscription): 机场策略组一键恢复（订阅卡片菜单），sync 补日志 (#40)\n- fix(dashboard): 分类 Tab 胶囊渐变改为右上 1/3 处斜向下"
+      "version_name": "2.4.4.277",
+      "build_number": 277,
+      "published_at": "2026-12-07T11:58:27Z",
+      "notes": "- fix(dock): 底栏液态玻璃对齐 FlClash（奶白磨砂 / 选中圆底 / lens 布局）\n- Merge pull request #42 from 303562915/fix/settings-back-stack\n- fix(settings): 二级页返回退一层（网络设置子页回到网络设置，不再跳回设置主页）\n- Merge pull request #41 from 303562915/fix/tab-diagonal-gradient\n- fix(dashboard): 渐变改用 vararg 重载，修编译\n- feat(subscription): 机场策略组一键恢复（订阅卡片菜单），sync 补日志 (#40)"
     }
   ]
 }
