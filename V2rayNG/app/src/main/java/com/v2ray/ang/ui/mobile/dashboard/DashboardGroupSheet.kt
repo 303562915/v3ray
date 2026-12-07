@@ -342,7 +342,7 @@ private fun GroupTabStrip(
                     val radius = size.height / 2f
                     val stroke = TAB_OUTLINE_WIDTH.toPx()
                     val fill = Brush.linearGradient(
-                        TAB_GRADIENT_STOPS,
+                        *TAB_GRADIENT_STOPS,
                         start = Offset(size.width, size.height / 3f),
                         end = Offset(0f, size.height)
                     )
@@ -450,7 +450,7 @@ private fun GroupTab(
  * along the top edge. It is built per capsule size in the draw pass, because the start point is a
  * fraction of the capsule's own width and height.
  */
-private val TAB_GRADIENT_STOPS = arrayOf(
+private val TAB_GRADIENT_STOPS: Array<Pair<Float, Color>> = arrayOf(
     0f to Color(0xFFF5DDE3),
     0.45f to Color(0xFFF5EDF0),
     1f to Color(0xFFF2F2F2)
