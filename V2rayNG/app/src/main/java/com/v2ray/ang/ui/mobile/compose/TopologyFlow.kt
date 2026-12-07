@@ -38,9 +38,13 @@ import kotlin.math.ln
  * on a connection nobody is using, and an animation that reacts to that would claim traffic the
  * phone is not making. Only a real transfer, hundreds of KB/s and up, is allowed to move an edge
  * visibly.
+ *
+ * Every crossing is deliberately unhurried: reading the map is a glance, and a packet that laps an
+ * edge several times a second turns the card into flicker. A saturated link still crosses in about
+ * a second, which reads as "full speed" without becoming a strobe.
  */
-internal const val TOPOLOGY_FLOW_QUIET_MILLIS = 8000
-internal const val TOPOLOGY_FLOW_BUSY_MILLIS = 300
+internal const val TOPOLOGY_FLOW_QUIET_MILLIS = 12000
+internal const val TOPOLOGY_FLOW_BUSY_MILLIS = 850
 
 /** Below this rate an edge is treated as idle and only drifts, in bytes per second. */
 private const val TOPOLOGY_FLOW_FLOOR_BPS = 32 * 1024f
