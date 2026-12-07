@@ -653,6 +653,7 @@ class MainViewModel(
 
             MainAction.Exit,
             MainAction.ToggleService,
+            is MainAction.SetServiceRunning,
             MainAction.TestCurrentServer,
             MainAction.ImportQRcode,
             MainAction.ImportConfigLocal,
