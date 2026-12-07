@@ -433,6 +433,7 @@ private fun GroupSectionHeader(
  * card doubles as the fold control for the cards underneath. The pager layout leaves them, and the
  * header stays a plain card.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun GroupHeaderCard(
     title: String,
@@ -475,18 +476,40 @@ internal fun GroupHeaderCard(
                 color = colors.outlineVariant.copy(alpha = 0.45f),
                 shape = SERVER_CARD_SHAPE
             )
-            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
+            // A long press is the card's overflow: the face stays button-free, and folding keeps the
+            // plain tap the card has always had.
+            .then(
+                when {
+                    onToggle != null && onMore != null ->
+                        Modifier.combinedClickable(onClick = onToggle, onLongClick = onMore)
+
+                    onToggle != null -> Modifier.clickable(onClick = onToggle)
+                    onMore != null -> Modifier.combinedClickable(onClick = {}, onLongClick = onMore)
+                    else -> Modifier
+                }
+            )
             .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // The name area is the group switch: tapping it makes this group the active one, while the
         // chevron on the far right stays the fold control. A current group marks itself with the tick
-        // the node cards use, so the active group is readable without a label.
+        // the node cards use, so the active group is readable without a label. A long press opens the
+        // card's menu, which is how a strategy is edited or deleted without a button on the face.
         Row(
             modifier = Modifier
                 .weight(1f)
                 .then(
-                    if (onSelectGroup != null) Modifier.clickable(onClick = onSelectGroup) else Modifier
+                    when {
+                        onSelectGroup != null && onMore != null ->
+                            Modifier.combinedClickable(
+                                onClick = onSelectGroup,
+                                onLongClick = onMore
+                            )
+
+                        onSelectGroup != null -> Modifier.clickable(onClick = onSelectGroup)
+                        onMore != null -> Modifier.combinedClickable(onClick = {}, onLongClick = onMore)
+                        else -> Modifier
+                    }
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -589,25 +612,8 @@ internal fun GroupHeaderCard(
                 )
             }
         }
-        if (onMore != null) {
-            // Edit and delete live behind this menu rather than on the card face: the header already
-            // carries fold, test and apply, and a strategy is not deleted often enough to earn a
-            // permanent button next to the ones used on every visit.
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onMore),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_more_vert_24dp),
-                    contentDescription = stringResource(R.string.acc_more),
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
+        // No overflow button on the face: [onMore] is opened by long-pressing the card, so the action
+        // row keeps the same shape a country card has (test / fold).
         if (onToggle != null) {
             // One chevron, rotated: the arrow-down is the closed state, the arrow-up the open one,
             // which is how the reference client draws its fold control.

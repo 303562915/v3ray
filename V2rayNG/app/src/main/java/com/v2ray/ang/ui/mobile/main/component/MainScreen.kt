@@ -320,12 +320,14 @@ fun MainScreen(
     }
 
     // A strategy card's overflow menu: the same two actions the editor offers, reachable without
-    // opening the page. Deleting asks first when the confirmation setting is on, like a node does.
+    // opening the page. It is opened by a long press on the card, so the header carries no button.
+    // Deleting asks first when the confirmation setting is on, like a node does.
     policyGroupMenuGuid?.let { guid ->
         val menuOptions = listOf(R.string.acc_edit, R.string.acc_delete)
         SelectListDialog(
             options = menuOptions,
             optionText = { stringResource(it) },
+            title = policyGroupNodeCards.firstOrNull { it.guid == guid }?.remarks,
             onSelected = { labelRes ->
                 policyGroupMenuGuid = null
                 when (labelRes) {
