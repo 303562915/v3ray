@@ -231,9 +231,7 @@ object AppUpdateManager {
                     transferOnce(route.url, partial, httpPort, onProgress)
                 }.getOrElse { error ->
                     if (error is CancellationException) throw error
-                    LogUtil.e(
-                        AppConfig.TAG,
-                        "Update download failed from ${route.channel.label} (proxyPort=$httpPort)",
+                    UpdateLog.e("Update download failed from ${route.channel.label} (proxyPort=$httpPort)",
                         error
                     )
                     Attempt.Failed(classify(error), reached)
@@ -245,9 +243,7 @@ object AppUpdateManager {
                         // failure the user cannot act on: the installer would only say "can't
                         // parse the package". The route is dropped, not retried.
                         if (!matchesSha256(partial, expectedSha256)) {
-                            LogUtil.w(
-                                AppConfig.TAG,
-                                "更新包校验值对不上（源 ${route.channel.label}），丢掉换下一个源"
+                            UpdateLog.w("更新包校验值对不上（源 ${route.channel.label}），丢掉换下一个源"
                             )
                             partial.delete()
                             lastFailure = UpdateDownloadFailure.CHECKSUM
@@ -261,9 +257,7 @@ object AppUpdateManager {
                             partial.copyTo(target, overwrite = true)
                             partial.delete()
                         }
-                        LogUtil.i(
-                            AppConfig.TAG,
-                            "Update downloaded from ${route.channel.label} (proxyPort=$httpPort, 第 $attempt 次)"
+                        UpdateLog.i("Update downloaded from ${route.channel.label} (proxyPort=$httpPort, 第 $attempt 次)"
                         )
                         return@withContext UpdateDownloadResult.Done(target, target.length())
                     }
@@ -287,9 +281,7 @@ object AppUpdateManager {
                         }
                         if (attempt < UpdatePolicy.DOWNLOAD_ATTEMPTS) {
                             val wait = UpdatePolicy.downloadRetryDelayMillis(attempt)
-                            LogUtil.w(
-                                AppConfig.TAG,
-                                "第 $attempt/${UpdatePolicy.DOWNLOAD_ATTEMPTS} 次失败（${result.failure}），" +
+                            UpdateLog.w("第 $attempt/${UpdatePolicy.DOWNLOAD_ATTEMPTS} 次失败（${result.failure}），" +
                                     "${wait} ms 后续传：${route.channel.label}"
                             )
                             delay(wait)
@@ -622,9 +614,7 @@ object AppUpdateManager {
                                     percent = percent,
                                 )
                             ) {
-                                LogUtil.w(
-                                    AppConfig.TAG,
-                                    "下载太慢，停掉：${percent}%（已下 $received 字节）"
+                                UpdateLog.w("下载太慢，停掉：${percent}%（已下 $received 字节）"
                                 )
                                 // Buffers are flushed by `use`; the bytes already written stay,
                                 // because the next round resumes from them.

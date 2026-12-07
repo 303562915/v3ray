@@ -238,9 +238,7 @@ object UpdateCenter {
         val version = if (result.hasUpdate) result.latestVersion.orEmpty() else ""
         // Remembered for the about page, which shows it instead of asking the network again.
         MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, version)
-        LogUtil.i(
-            AppConfig.TAG,
-            "检查结果：${version.ifEmpty { "已是最新" }}（${System.currentTimeMillis() - startedAt} ms）"
+        UpdateLog.i("检查结果：${version.ifEmpty { "已是最新" }}（${System.currentTimeMillis() - startedAt} ms）"
         )
 
         when {
@@ -337,9 +335,7 @@ object UpdateCenter {
         downloadAuto = auto
         var source: UpdateChannel? = routes.first().channel
         _state.value = State.Downloading(version, UpdateProgress.PROGRESS_UNKNOWN, source, 0L)
-        LogUtil.i(
-            AppConfig.TAG,
-            "开始下载 $version（自动=$auto，源 ${routes.size} 个：" +
+        UpdateLog.i("开始下载 $version（自动=$auto，源 ${routes.size} 个：" +
                 routes.joinToString(" | ") { "${it.channel.label}=${it.url}" } + "）"
         )
         scope.launch(Dispatchers.Main) {
@@ -381,9 +377,7 @@ object UpdateCenter {
 
             when (outcome) {
                 is UpdateDownloadResult.Done -> {
-                    LogUtil.i(
-                        AppConfig.TAG,
-                        "下载完成：$version → ${outcome.file.name}（${outcome.bytes} 字节）"
+                    UpdateLog.i("下载完成：$version → ${outcome.file.name}（${outcome.bytes} 字节）"
                     )
                     val ready = State.ReadyToInstall(version, outcome.file)
                     _state.value = ready
@@ -406,9 +400,7 @@ object UpdateCenter {
 
                 is UpdateDownloadResult.Failed -> {
                     val reason = context.getString(R.string.update_download_failed)
-                    LogUtil.w(
-                        AppConfig.TAG,
-                        "下载失败：$version（${outcome.failure}，停在 ${outcome.reachedPercent}%）"
+                    UpdateLog.w("下载失败：$version（${outcome.failure}，停在 ${outcome.reachedPercent}%）"
                     )
                     _state.value = State.FailedWith(reason, outcome.failure)
                     withContext(Dispatchers.Main) { context.toastError(R.string.update_download_failed) }
@@ -505,9 +497,7 @@ object UpdateCenter {
             result.notReady -> {
                 // 环境没就绪：这个包本身没问题。记一笔，等一下自己再来一次。
                 val wait = noteNotReady(ready.version)
-                LogUtil.w(
-                    AppConfig.TAG,
-                    if (wait > 0L) {
+                UpdateLog.w(if (wait > 0L) {
                         "没装上（运行时没就绪，${wait} ms 后自己再试）：${result.detail}"
                     } else {
                         "没装上（运行时始终没就绪，额度用尽）：${result.detail}"

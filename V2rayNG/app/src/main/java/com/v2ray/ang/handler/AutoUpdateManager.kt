@@ -44,9 +44,7 @@ object AutoUpdateManager {
             UpdateLog.i("启动自动更新：开关关着（或不是开发版通道），不轮询")
             return
         }
-        LogUtil.i(
-            AppConfig.TAG,
-            "启动自动更新：开始轮询（每 ${UpdatePolicy.POLL_INTERVAL_MILLIS} ms）"
+        UpdateLog.i("启动自动更新：开始轮询（每 ${UpdatePolicy.POLL_INTERVAL_MILLIS} ms）"
         )
         pollJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
@@ -81,9 +79,7 @@ object AutoUpdateManager {
                                 version
                             )
                         ) {
-                            LogUtil.i(
-                                AppConfig.TAG,
-                                "轮询发现 $version，但失败次数到顶：停在「可下载」等手点"
+                            UpdateLog.i("轮询发现 $version，但失败次数到顶：停在「可下载」等手点"
                             )
                             delay(UpdatePolicy.POLL_INTERVAL_MILLIS)
                             continue

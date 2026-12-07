@@ -120,7 +120,8 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
      */
     fun installReady() {
         val ready = (state.value as? UpdateCenter.State.ReadyToInstall) ?: return
-        viewModelScope.launch { UpdateCenter.install(app, viewModelScope, ready) }
+        // 安装要读包、问包管理器、可能还要等 Shizuku 绑定：放到 IO 上，别卡主线程。
+        viewModelScope.launch(Dispatchers.IO) { UpdateCenter.install(app, viewModelScope, ready) }
     }
 
     /** 读「最近更新」；关于页打开时调一次，换通道时强制重读。 */
@@ -144,7 +145,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
 
     /** 「安装前确认」对话框里点了「安装」。 */
     fun installPending() {
-        viewModelScope.launch { UpdateCenter.confirmPending(app, viewModelScope) }
+        viewModelScope.launch(Dispatchers.IO) { UpdateCenter.confirmPending(app, viewModelScope) }
     }
 
     /** 「以后再说」：这一版不再自动装，下次启动只提示、不重下。 */

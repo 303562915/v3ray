@@ -432,9 +432,7 @@ object ShizukuInstaller {
     }.getOrDefault(false)
 
     private fun succeeded(attempts: Map<String, String>, channel: String, file: File): Outcome {
-        LogUtil.i(
-            AppConfig.TAG,
-            "更新包由「$channel」装上；前面失败：${attempts.keys.joinToString().ifBlank { "无" }}"
+        UpdateLog.i("更新包由「$channel」装上；前面失败：${attempts.keys.joinToString().ifBlank { "无" }}"
         )
         // The package is installed, so the copy on disk has no further use. A failure here only
         // leaves a 30 MB file behind; it must never turn a successful install into a failed one.
@@ -790,9 +788,7 @@ object ShizukuInstaller {
                 try {
                     val started = runCatching { Shizuku.bindUserService(args, connection) }
                     if (started.isFailure) {
-                        LogUtil.w(
-                            AppConfig.TAG,
-                            "Failed to bind the Shizuku user service: ${started.exceptionOrNull()}"
+                        UpdateLog.w("Failed to bind the Shizuku user service: ${started.exceptionOrNull()}"
                         )
                     } else {
                         val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }
@@ -801,9 +797,7 @@ object ShizukuInstaller {
                             boundOnce = true
                             return@withLock bound
                         }
-                        LogUtil.w(
-                            AppConfig.TAG,
-                            "Shizuku 用户服务 ${BIND_TIMEOUT_MS / 1000} 秒内没连上（第 ${round + 1} 轮）"
+                        UpdateLog.w("Shizuku 用户服务 ${BIND_TIMEOUT_MS / 1000} 秒内没连上（第 ${round + 1} 轮）"
                         )
                     }
                 } finally {

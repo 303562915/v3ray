@@ -130,9 +130,7 @@ object UpdateCheckerManager {
             return CheckUpdateResult(hasUpdate = false)
         }
 
-        LogUtil.i(
-            AppConfig.TAG,
-            "Found new version: $version (current: ${BuildConfig.VERSION_NAME}), routes=${routes.size}"
+        UpdateLog.i("Found new version: $version (current: ${BuildConfig.VERSION_NAME}), routes=${routes.size}"
         )
         return CheckUpdateResult(
             hasUpdate = true,
@@ -210,9 +208,7 @@ object UpdateCheckerManager {
             return CheckUpdateResult(hasUpdate = false)
         }
 
-        LogUtil.i(
-            AppConfig.TAG,
-            "Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
+        UpdateLog.i("Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
         )
 
         return if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0) {
