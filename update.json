@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T13:12:52Z",
-  "version": "2.4.4.284",
-  "versionCode": 100284,
+  "generatedAt": "2026-12-07T13:49:45Z",
+  "version": "2.4.4.285",
+  "versionCode": 100285,
   "tag": "dev",
-  "notes": "dev build 284 · a98765a3\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 285 · e8d7d5fe\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.284_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.284_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.284_universal.apk",
-    "x86": "v3ray_2.4.4.284_x86.apk",
-    "x86_64": "v3ray_2.4.4.284_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.285_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.285_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.285_universal.apk",
+    "x86": "v3ray_2.4.4.285_x86.apk",
+    "x86_64": "v3ray_2.4.4.285_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100284,
-    "armeabi-v7a": 4100284,
-    "universal": 4100284,
-    "x86": 4100284,
-    "x86_64": 4100284
+    "arm64-v8a": 4100285,
+    "armeabi-v7a": 4100285,
+    "universal": 4100285,
+    "x86": 4100285,
+    "x86_64": 4100285
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.284_arm64-v8a.apk": "1630a5cf8a9ab3e4bde2bbe165d1e9fcce7dbd06e9283287912925386b304ae0",
-    "v3ray_2.4.4.284_armeabi-v7a.apk": "474f9787bf197aa12ceb4122a91a84c92e4c45be2e718876d41c39aa80276e64",
-    "v3ray_2.4.4.284_universal.apk": "67839957c797aeeb2bf181d38553052e2681ed7ba6f9a7ee3eb3975b3361d581",
-    "v3ray_2.4.4.284_x86.apk": "efe6e26f57929697b61365bffc2e6d92c4d3c640f7b6e2ce3086330fabe2820d",
-    "v3ray_2.4.4.284_x86_64.apk": "3d0df57bc12821ccb6239945898302ac6992a9d4d2ee841626bf301ea1bddbe0"
+    "v3ray_2.4.4.285_arm64-v8a.apk": "2bbe7bbb494d65d7207ca6fc147d91e7206f456a2d00385e72fc6b2561db05fe",
+    "v3ray_2.4.4.285_armeabi-v7a.apk": "fc8fffb3f6f61600b1fe68e5c1d831e215d3f6530dfdcd388a1f35e2b0bceae9",
+    "v3ray_2.4.4.285_universal.apk": "4441baae4a5a9c643cab61fdc13c6f238a30580946f62b0642725bcad111f7fc",
+    "v3ray_2.4.4.285_x86.apk": "01fbce3b93d7fd61f457f38152939aa62fd7c610303b704a7c13321c00b4ad38",
+    "v3ray_2.4.4.285_x86_64.apk": "529f13c7696605dfcf8e3f8e7528979b57fa57da5104d093bceec6907673b186"
   },
   "history": [
     {
-      "version_name": "2.4.4.284",
-      "build_number": 284,
-      "published_at": "2026-12-07T13:12:52Z",
-      "notes": "- fix(dock): 底栏按下动效按 FlClash 的弹簧与形变逻辑重做\n- Merge pull request #51 from 303562915/fix/dashboard-status-chip\n- Merge branch 'master' into fix/dashboard-status-chip\n- feat(nodes): show whether a node was actually speed-tested (#50)\n- fix(dashboard): 状态卡未连接态也显示黄色、补包裹加粗、换状态图标并压缩卡片高度\n- fix(dock): 底栏玻璃按 FlClash 的分层逻辑与调色"
+      "version_name": "2.4.4.285",
+      "build_number": 285,
+      "published_at": "2026-12-07T13:49:45Z",
+      "notes": "- fix(dock): 去掉外圈白边，未选中图标用中性色、仅选中用主题色\n- fix(dock): 底栏按下动效按 FlClash 的弹簧与形变逻辑重做\n- Merge pull request #51 from 303562915/fix/dashboard-status-chip\n- Merge branch 'master' into fix/dashboard-status-chip\n- feat(nodes): show whether a node was actually speed-tested (#50)\n- fix(dashboard): 状态卡未连接态也显示黄色、补包裹加粗、换状态图标并压缩卡片高度"
     }
   ]
 }
