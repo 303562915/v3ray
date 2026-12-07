@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,22 +46,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
@@ -259,8 +260,8 @@ internal fun GroupServersSheet(
  * behind the current tab, is exactly as wide as that tab's label, and slides to whichever tab is
  * picked next. The other tabs carry no background, border or rounded box — only the label.
  *
- * The capsule is painted behind the labels ([drawBehind]) from the boxes each label reports, so it
- * keeps following while the strip scrolls sideways and never needs a fixed slot per group.
+ * The capsule is a layer behind the labels, placed from the box each label reports, so it keeps
+ * following while the strip scrolls sideways and never needs a fixed slot per group.
  */
 @Composable
 private fun GroupTabStrip(
@@ -269,6 +270,7 @@ private fun GroupTabStrip(
     onSelect: (DashboardGroupEntry) -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val density = LocalDensity.current
     // Label boxes in strip coordinates; a label reports a new box only when its size or place moves.
     val boxes = remember { mutableStateMapOf<String, Rect>() }
     val capsuleX = remember { Animatable(0f) }
@@ -312,49 +314,50 @@ private fun GroupTabStrip(
         }
     }
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .onSizeChanged { viewportWidth = it.width }
             .horizontalScroll(scrollState)
-            .drawBehind {
-                if (!anchored) return@drawBehind
-                val width = capsuleWidth.value
-                if (width <= 0f) return@drawBehind
-                val left = capsuleX.value
-                val height = size.height
-                val stroke = TAB_OUTLINE_WIDTH.toPx()
-                val radius = height / 2f
-                drawRoundRect(
-                    color = TAB_CAPSULE_FILL,
-                    topLeft = Offset(left, 0f),
-                    size = Size(width, height),
-                    cornerRadius = CornerRadius(radius, radius)
-                )
-                drawRoundRect(
-                    color = TAB_CAPSULE_OUTLINE,
-                    topLeft = Offset(left + stroke / 2f, stroke / 2f),
-                    size = Size(
-                        (width - stroke).coerceAtLeast(0f),
-                        (height - stroke).coerceAtLeast(0f)
-                    ),
-                    cornerRadius = CornerRadius(radius - stroke / 2f, radius - stroke / 2f),
-                    style = Stroke(width = stroke)
-                )
-            },
-        horizontalArrangement = Arrangement.spacedBy(TAB_GAP),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        groups.forEach { entry ->
-            GroupTab(
-                entry = entry,
-                selected = entry.id == selectedId,
-                onMeasured = { boxes[entry.id] = it },
-                onClick = { onSelect(entry) }
-            )
+        // The capsule is a real composable rather than a hand-drawn shape: a grey fill with a
+        // hairline pink border, full-round ends, sized to the tab it sits under. It reports a zero
+        // size to the layout, so it never stretches the strip or shifts the labels.
+        Box(
+            modifier = Modifier
+                .floatingLayer()
+                .offset { IntOffset(capsuleX.value.roundToInt(), 0) }
+                .width(with(density) { capsuleWidth.value.toDp() })
+                .height(TAB_CAPSULE_HEIGHT)
+                .clip(CircleShape)
+                .background(TAB_CAPSULE_FILL)
+                .border(TAB_OUTLINE_WIDTH, TAB_CAPSULE_OUTLINE, CircleShape)
+                .alpha(if (anchored) 1f else 0f)
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(TAB_GAP),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            groups.forEach { entry ->
+                GroupTab(
+                    entry = entry,
+                    selected = entry.id == selectedId,
+                    onMeasured = { boxes[entry.id] = it },
+                    onClick = { onSelect(entry) }
+                )
+            }
         }
     }
+}
+
+/**
+ * Keeps a decorative layer out of the parent's measurement: it still draws at its real size, but
+ * reports 0 × 0, so the strip is sized by the labels alone.
+ */
+private fun Modifier.floatingLayer(): Modifier = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints())
+    layout(0, 0) { placeable.place(0, 0) }
 }
 
 /** One tab: just the label, drawn over the moving capsule that the strip owns. */
@@ -416,10 +419,10 @@ private val TAB_CAPSULE_OUTLINE = Color(0xFFFF8FA3)
 private val TAB_LABEL_SELECTED = Color(0xFF0F0F0F)
 
 /** Capsule height; taller than the label so the fill reads as a container, not a highlighted word. */
-private val TAB_CAPSULE_HEIGHT = 34.dp
+private val TAB_CAPSULE_HEIGHT = 38.dp
 
 /** Clear space between the label and the capsule edge. */
-private val TAB_SIDE_PADDING = 16.dp
+private val TAB_SIDE_PADDING = 18.dp
 
 /** Gap between two neighbouring tabs, narrow like the reference strip. */
 private val TAB_GAP = 6.dp
