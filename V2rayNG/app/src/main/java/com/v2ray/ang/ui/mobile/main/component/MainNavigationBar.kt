@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -49,6 +50,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -67,7 +70,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -81,8 +86,8 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
@@ -98,6 +103,10 @@ import com.v2ray.ang.ui.mobile.compose.glass.DampedDragAnimation
 import com.v2ray.ang.ui.mobile.compose.glass.InteractiveHighlight
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sign
 
 /**
@@ -115,22 +124,238 @@ enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) 
     Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
 }
 
-// Geometry of the dock: a 62 dp bar, 4 dp of inner padding, a 21 dp side margin, an 8 dp band above
-// the bar for its drop shadow, a 26 dp glyph over a 10 sp label, and a selection pill exactly one
-// slot wide. The bar and pill numbers are the reference liquid-glass bar's own
-// (Kyant0/AndroidLiquidGlass, `LiquidBottomTabs`); the rest are this app's and stay as they were.
+// Geometry of the dock, taken from the reference implementation it copies (FlClash's
+// `NavigationDock`, whose layout lives in its `prism_ui` package): a 62 dp bar, 4 dp of inner
+// padding, a 21 dp side margin, an 8 dp band above the bar for its drop shadow, a 28 dp glyph over
+// a 10 sp / 12 sp label, and a selection lens that is *wider* than a cell and overlaps its
+// neighbours. Cell widths are set out from the measured labels rather than by equal weights, which
+// is why the bar needs the layout maths below instead of a plain `Row` of `weight(1f)` slots.
 private val NAV_HEIGHT = 62.dp
 private val NAV_PADDING = 4.dp
 private val NAV_EDGE_MARGIN = 21.dp
 private val NAV_SHADOW_ROOM = 8.dp
 private val NAV_ICON_SIZE = 28.dp
 private val NAV_LABEL_SIZE = 10.sp
-private val NAV_LABEL_LINE = 14.5.sp
-private val NAV_LABEL_GAP = 2.dp
+private val NAV_LABEL_LINE = 12.sp
+private val NAV_LABEL_GAP = 1.dp
 private val NAV_LABEL_INSET = 2.dp
+
+/** The 1 dp the reference lifts a destination's glyph and label off its cell's centre line. */
+private val NAV_CONTENT_LIFT = 1.dp
 private const val NAV_MAX_ITEM_EXTENT = 86f
 private const val NAV_FULL_WIDTH_COUNT = 5
 private const val NAV_MIN_LABEL_SCALE = 0.9f
+
+// The reference's `_minCell`, `_titleRoom`, `_crowdedOverlap` and `_minFourLens`: a cell never gets
+// narrower than 54 dp, each label wants 12 dp of room beside it, crowded cells overlap their lenses
+// by 8.25 dp, and four short titles never rest below a 94 dp lens.
+private val NAV_MIN_CELL = 54.dp
+private val NAV_TITLE_ROOM = 12.dp
+private const val NAV_CROWDED_OVERLAP = 8.25f
+private const val NAV_MIN_FOUR_LENS = 94f
+
+/** How much a lifted lens grows on each axis, in dp: the reference's `_lensGrowth * 2`. */
+private const val NAV_LENS_GROWTH = 8f
+
+/**
+ * How the reference dock sets out its destinations: cells tile the bar inside [insetPx], each cell
+ * keeps its own width, and the selection lens centred on a cell is usually *wider* than that cell so
+ * neighbouring lenses overlap. Ported from `prism_ui`'s `_DockLayout`; all values are pixels.
+ */
+private class DockMetrics(
+    val insetPx: Float,
+    val cellsPx: FloatArray,
+    val lensesPx: FloatArray,
+) {
+    /** The centre of every cell, measured from the bar's inner start edge. */
+    val centersPx: FloatArray = FloatArray(cellsPx.size).also { centers ->
+        var start = insetPx
+        for (index in cellsPx.indices) {
+            centers[index] = start + cellsPx[index] / 2f
+            start += cellsPx[index]
+        }
+    }
+
+    private val last: Int get() = cellsPx.size - 1
+
+    fun pitchAt(position: Float): Float {
+        if (last < 1) return cellsPx.firstOrNull() ?: 1f
+        val index = floor(position).toInt().coerceIn(0, last - 1)
+        return centersPx[index + 1] - centersPx[index]
+    }
+
+    /** Where a continuous [position] in destination units falls, in pixels from the inner edge. */
+    fun centerAt(position: Float): Float {
+        if (cellsPx.isEmpty()) return 0f
+        if (last < 1) return centersPx[0] + position * pitchAt(0f)
+        val index = floor(position).toInt().coerceIn(0, last - 1)
+        return centersPx[index] + (position - index) * pitchAt(position)
+    }
+
+    /** The lens width at a continuous [position], interpolated between two destinations. */
+    fun lensAt(position: Float): Float {
+        if (cellsPx.isEmpty()) return 0f
+        val clamped = position.coerceIn(0f, last.toFloat())
+        val index = floor(clamped).toInt()
+        if (index >= last) return lensesPx[last]
+        val fraction = clamped - index
+        return lensesPx[index] + (lensesPx[index + 1] - lensesPx[index]) * fraction
+    }
+
+    /** The destination [dx] pixels from the inner edge lies over, in destination units. */
+    fun positionOf(dx: Float): Float {
+        if (cellsPx.isEmpty()) return 0f
+        var index = 0
+        while (index < last - 1 && dx > centersPx[index + 1]) index++
+        return index + (dx - centersPx[index]) / pitchAt(index.toFloat())
+    }
+}
+
+/**
+ * The reference dock's cell and lens spread for [titleWidthsPx] across [spanPx] (the bar minus its
+ * 4 dp padding on each side), ported from `prism_ui`'s `_dockLayout`: three destinations or fewer
+ * split the span evenly; more of them are set out from their titles once there is room, and take the
+ * crowded overlap until there is.
+ */
+private fun dockMetrics(spanPx: Float, titleWidthsPx: List<Float>, density: Density): DockMetrics {
+    val count = titleWidthsPx.size
+    if (count == 0) return DockMetrics(0f, FloatArray(0), FloatArray(0))
+    val barPad = with(density) { NAV_PADDING.toPx() }
+    val minCell = with(density) { NAV_MIN_CELL.toPx() }
+    val titleRoom = with(density) { NAV_TITLE_ROOM.toPx() }
+    val iconSize = with(density) { NAV_ICON_SIZE.toPx() }
+    val labelInset = with(density) { NAV_LABEL_INSET.toPx() }
+
+    if (count <= 3) {
+        val lens = (spanPx + barPad * 2f * (count - 1)) / max(count, 1)
+        return evenMetrics(spanPx, count, lens)
+    }
+
+    val widest = titleWidthsPx.max()
+    val rooms = FloatArray(count) { index -> max(minCell, titleWidthsPx[index] + titleRoom) }
+    val shortTitles = widest + titleRoom <= minCell
+    // The reference's `_fourSpread` / `_fiveSpread`.
+    val rest: Float
+    val reach: Float
+    val most: Float
+    val loose: Float
+    val slack: Float
+    if (count == 4) {
+        rest = if (shortTitles) 40f / 3f else 28f / 3f
+        reach = 40f
+        most = 22f
+        loose = 28f
+        slack = 82f
+    } else {
+        rest = 8.25f
+        reach = 34f
+        most = 20f
+        loose = 22f
+        slack = 78f
+    }
+
+    val cellFloor = iconSize + labelInset * 2f
+    val wanted = rooms.sum()
+    if (spanPx < wanted + slack) {
+        return titledMetrics(spanPx, rooms, NAV_CROWDED_OVERLAP, cellFloor)
+    }
+    var lens = max((spanPx + rest * (count - 1)) / count, widest + reach)
+    if ((lens * count - spanPx) / (count - 1) > most) {
+        return titledMetrics(spanPx, rooms, loose, cellFloor)
+    }
+    if (count == 4 && shortTitles) {
+        lens = max(lens, with(density) { NAV_MIN_FOUR_LENS.dp.toPx() })
+    }
+    return evenMetrics(spanPx, count, lens)
+}
+
+/** Lenses of one width, overlapping by however much their count needs to tile [spanPx]. */
+private fun evenMetrics(spanPx: Float, count: Int, lens: Float): DockMetrics {
+    if (count <= 1) {
+        return DockMetrics(
+            insetPx = 0f,
+            cellsPx = floatArrayOf(spanPx),
+            lensesPx = floatArrayOf(spanPx)
+        )
+    }
+    val overlap = (lens * count - spanPx) / (count - 1)
+    return DockMetrics(
+        insetPx = overlap / 2f,
+        cellsPx = FloatArray(count) { max(lens - overlap, 0f) },
+        lensesPx = FloatArray(count) { lens }
+    )
+}
+
+/** Cells in proportion to their titles' rooms when they fit, each lens overflowing by [overlap]. */
+private fun titledMetrics(
+    spanPx: Float,
+    rooms: FloatArray,
+    overlap: Float,
+    cellFloorPx: Float,
+): DockMetrics {
+    val room = max(spanPx - overlap, 0f)
+    val total = rooms.sum()
+    val cells = if (total <= room) {
+        FloatArray(rooms.size) { index -> rooms[index] * room / total }
+    } else {
+        squeeze(rooms, room, cellFloorPx)
+    }
+    return DockMetrics(
+        insetPx = overlap / 2f,
+        cellsPx = cells,
+        lensesPx = FloatArray(cells.size) { index -> cells[index] + overlap }
+    )
+}
+
+/**
+ * Takes the same amount off every cell to fit [room], as the reference does, but never so much that
+ * a cell could not hold its glyph ([cellFloorPx] = the icon plus the label insets).
+ */
+private fun squeeze(rooms: FloatArray, room: Float, cellFloorPx: Float): FloatArray {
+    val floor = min(room / rooms.size, cellFloorPx)
+    val wide = rooms.sortedDescending()
+    var cut = 0f
+    var taken = 0f
+    for (count in 1..wide.size) {
+        taken += wide[count - 1]
+        cut = (taken - (room - (wide.size - count) * floor)) / count
+        if (count == wide.size || wide[count] - cut <= floor) break
+    }
+    return FloatArray(rooms.size) { index -> max(rooms[index] - cut, floor) }
+}
+
+/**
+ * The same colour at another HCT tone, which is what the reference asks of its scheme when it marks
+ * the selection (secondary at tone 90 in the light scheme, tone 4 in the dark one) and lifts its
+ * dark glass tint seven tones. Tone is CIE L*, so re-tone by searching the blend toward white (for
+ * tones above the colour's own) or black (below it) that lands on the target luminance.
+ */
+private fun Color.atTone(tone: Float): Color {
+    val target = if (tone <= 0f) {
+        0f
+    } else {
+        val f = (tone.coerceAtMost(100f) + 16f) / 116f
+        if (f > 6f / 29f) f * f * f else (f - 4f / 29f) * 3f * (6f / 29f) * (6f / 29f)
+    }
+    val towardWhite = target >= luminance()
+    var low = 0f
+    var high = 1f
+    var result = this
+    repeat(12) {
+        val mid = (low + high) / 2f
+        result = lerp(this, if (towardWhite) Color.White else Color.Black, mid)
+        val reached = result.luminance()
+        if ((reached < target) == towardWhite) low = mid else high = mid
+    }
+    return result
+}
+
+/** The colour's own HCT tone, so a tone shift can start from it. */
+private fun Color.toneOf(): Float {
+    val y = luminance()
+    val f = if (y > 0.008856f) y.pow(1f / 3f) else y / (3f * 0.128418f) + 0.137931f
+    return (116f * f - 16f).coerceIn(0f, 100f)
+}
 
 /** How far the whole panel slides when a drag is pulled past either end, in dp. */
 private const val NAV_PANEL_SLIDE = 4f
@@ -138,7 +363,9 @@ private const val NAV_PANEL_SLIDE = 4f
 /** Press growth of the bar, and how far the destinations swell while it is held. */
 private const val NAV_PRESS_GROWTH = 16f
 private const val NAV_PRESSED_SCALE = 78f / 56f
-private const val NAV_TAB_PRESS_SCALE = 1.2f
+
+/** The reference magnifies the row under a lifted lens by 16 %. */
+private const val NAV_TAB_PRESS_SCALE = 1.16f
 
 /**
  * Travel, in dp, below which a press on the glass pill counts as a tap rather than a drag. Only the
@@ -174,21 +401,19 @@ internal fun isGlassBackdropSupported(): Boolean =
 internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
 
 /**
- * The floating glass bar over the page: one capsule of liquid glass whose selection is *itself* a
- * piece of glass that springs between destinations, follows a dragged finger across the bar, and
- * lifts the glyph under it.
+ * The floating glass bar over the page, built to the reference app's look (FlClash's
+ * `NavigationDock`, whose dock and glass live in its `prism_ui` package): one capsule of milky,
+ * saturated glass; the current destination marked by a platter in the secondary hue *under* it; and,
+ * while a destination is held, a clear lens that refracts the row and magnifies it by 16 %.
  *
- * This is the reference dock from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)
- * (`LiquidBottomTabs`, tag 2.0.2 — the same release this app already depends on as
- * `io.github.kyant0:backdrop`), so the effect costs no new dependency. Its defining move is that the
- * selection pill samples two backdrops at once: the page behind the bar, and a hidden, tinted copy of
- * the destination row recorded through a private layer. That is why the row is composed twice here —
- * the pill refracts the *same* glyphs rather than a redrawn approximation, which is what makes the
- * icon under the finger look lifted instead of merely highlighted.
+ * The lens is the piece that makes the effect read as liquid glass rather than a tinted box: it
+ * samples two backdrops at once — the page behind the bar and a hidden, tinted copy of the
+ * destination row recorded through a private layer — so the glyph under the finger is the *same*
+ * glyph, bent, not a redrawn approximation. The row is therefore composed twice below.
  *
- * Two configurations cannot sample a backdrop and keep this app's older, cheaper geometry instead:
- * the docked bar (full width, square corners, leaning on the screen edge) and the glass-off setting.
- * Both are drawn by [PlainDockLayout] as a solid surface with a plain slot behind the current tab.
+ * Two configurations cannot sample a backdrop and keep the app's plain geometry instead: the docked
+ * bar (full width, square corners, leaning on the screen edge) and the glass-off setting. Both are
+ * drawn by [PlainDockLayout] as a solid surface with a plain slot behind the current tab.
  */
 @Composable
 fun MainNavigationBar(
@@ -219,7 +444,7 @@ fun MainNavigationBar(
     // shadow, and it never samples the backdrop.
     val docked = dockStyle == DockStyle.DOCKED
     val floating = !docked
-    // 玻璃关掉时不要那套「镜头」：选中就是一块浅浅的底 + 主色图标，和系统/网页里的普通选中一样。
+    // 玻璃关掉时不要那套「镜头」：选中就是参考实现那块浅色圆底，图标保持中性色，和系统里普通选中一样。
     val plainSelection = !liquidGlass.isGlass
     // 背后那层能不能采样：跟参考实现一样只看「玻璃开着 + 宿主给了句柄 + 悬浮」，不看 API ——
     // 低版本上库自己会跳过 RenderEffect，画面退化成「没糊的副本 + 底色」，那正是参考的样子。
@@ -247,16 +472,22 @@ fun MainNavigationBar(
         lineHeight = NAV_LABEL_LINE * labelTextScale
     )
 
-    // 有模糊可采样时底色必须压得低：0.5 这种 alpha 会把模糊层盖成一整块实色，看着跟关掉玻璃
-    // 没区别——「液态玻璃不出来」最常见的就是这个原因。
+    // The tint over the frost is the reference's own: a near-white pane at 57.6 % in the light
+    // scheme (prism_ui `LiquidGlassStyle.pill`, 0x93F4F4F4) and a surface colour lifted seven tone
+    // steps at 48 % in the dark one. It is deliberately a *thick* pane — the milkiness is what makes
+    // the dock read as one piece of glass instead of a window cut into the page.
     val surface = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
+    val darkGlassTint = colors.surfaceContainer.let { card ->
+        card.atTone(card.toneOf() + 7f)
+    }
     val containerColor = when {
         plainSelection -> surface
         !floating -> surface.copy(alpha = 0.94f)
-        else -> surface.copy(alpha = liquidGlass.tintAlpha(dark = isDarkTheme))
+        isDarkTheme -> darkGlassTint.copy(alpha = liquidGlass.tintAlphaDark)
+        else -> Color(0xFFF4F4F4).copy(alpha = liquidGlass.tintAlphaLight)
     }
     val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
-    val shadowColor = if (isDarkTheme) Color.Black else Color(0x33000000)
+    val shadowColor = colors.shadow
 
     // Kept current so the pointer handlers below always call the latest lambdas without being torn
     // down and rebuilt when the host recomposes.
@@ -352,13 +583,6 @@ fun MainNavigationBar(
     }
 }
 
-/** A stored glass level's surface opacity, keyed the way the settings page describes it. */
-private fun LiquidGlass.tintAlpha(dark: Boolean): Float = when (this) {
-    LiquidGlass.NONE -> 1f
-    LiquidGlass.STANDARD -> if (dark) 0.30f else 0.34f
-    LiquidGlass.ULTRA -> if (dark) 0.18f else 0.22f
-}
-
 /**
  * The reference bar: one capsule of glass with a selection pill that samples the page *and* the
  * destinations layered inside it.
@@ -396,6 +620,11 @@ private fun GlassDockLayout(
     val tabsCount = tabs.size
     val animationScope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+    val measurer = rememberTextMeasurer()
+    // The reference's selection platter: the secondary hue at tone 90 (light) or tone 4 (dark).
+    val platterColor = remember(scheme.secondary, isDarkTheme) {
+        scheme.secondary.atTone(if (isDarkTheme) 4f else 90f).copy(alpha = 0.85f)
+    }
 
     // A private layer holding the tinted destination row. The pill's lens samples it, so what shows
     // inside the pill is the *same* glyphs the row draws, refracted rather than redrawn.
@@ -405,7 +634,39 @@ private fun GlassDockLayout(
         val barWidthPx = constraints.maxWidth.toFloat()
         val innerPadPx = with(density) { NAV_PADDING.toPx() }
         val contentWidthPx = (barWidthPx - innerPadPx * 2f).coerceAtLeast(1f)
-        val tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(1f)
+
+        // The row is set out from the labels, the way the reference dock does it: measure each label
+        // once, hand the widths to the reference's own cell/lens maths, then shrink every label by
+        // the single scale factor the tightest cell needs.
+        val labelWidths = remember(labels, labelStyle) {
+            labels.map { label ->
+                measurer.measure(
+                    AnnotatedString(label),
+                    style = labelStyle,
+                    maxLines = 1
+                ).size.width.toFloat()
+            }
+        }
+        val metrics = remember(contentWidthPx, labelWidths) {
+            dockMetrics(contentWidthPx, labelWidths, density)
+        }
+        val labelInsetPx = with(density) { NAV_LABEL_INSET.toPx() }
+        val renderedLabelStyle = remember(labelStyle, metrics, labelWidths) {
+            var scale = 1f
+            metrics.cellsPx.forEachIndexed { index, cell ->
+                val room = cell - labelInsetPx * 2f
+                val width = labelWidths[index]
+                if (room > 0f && width > room) scale = min(scale, room / width)
+            }
+            labelStyle.copy(fontSize = labelStyle.fontSize * max(scale, NAV_MIN_LABEL_SCALE))
+        }
+        // The pill is laid out at the widest lens and scaled to the lens under the finger, so its
+        // travel never recomposes the bar.
+        val maxLensPx = remember(metrics) {
+            metrics.lensesPx.maxOrNull()?.coerceAtLeast(1f) ?: 1f
+        }
+        val maxLensDp = with(density) { maxLensPx.toDp() }
+        val innerHeightPx = (constraints.maxHeight - innerPadPx * 2f).coerceAtLeast(1f)
 
         // The panel slides a few dp when a drag is pulled past either end, and comes back on release.
         val offsetAnimation = remember { Animatable(0f) }
@@ -420,7 +681,7 @@ private fun GlassDockLayout(
 
         // Read through state so a width change (rotation, split screen) reaches the drag lambdas
         // without rebuilding the animation and losing the pill mid-flight.
-        val widthState = rememberUpdatedState(tabWidthPx)
+        val metricsState = rememberUpdatedState(metrics)
         val contentState = rememberUpdatedState(contentWidthPx)
         val innerPadState = rememberUpdatedState(innerPadPx)
         val ltrState = rememberUpdatedState(ltr)
@@ -437,16 +698,13 @@ private fun GlassDockLayout(
         val tapSlopPx = with(density) { NAV_TAP_SLOP_DP.dp.toPx() }
         val lastIndex = tabsCount - 1
 
-        // The finger's x maps to the slot under it, continuously: the pill's left edge sits at
-        // [value] slots, so a finger over the middle of slot n means value = n. RTL mirrors it.
+        // The finger's x maps to the lens's position in destination units, continuously, through the
+        // same cell centres the lenses rest on: whole on a destination, in proportion between two.
+        // RTL mirrors the x against the content's width.
         val valueAt: (Float) -> Float = { x ->
             val local = x - innerPadState.value
-            val raw = if (ltrState.value) {
-                local / widthState.value - 0.5f
-            } else {
-                (contentState.value - local) / widthState.value - 0.5f
-            }
-            raw.fastCoerceIn(0f, lastIndex.toFloat())
+            val dx = if (ltrState.value) local else contentState.value - local
+            metricsState.value.positionOf(dx).fastCoerceIn(0f, lastIndex.toFloat())
         }
 
         val dragAnimation = remember(animationScope, tabsCount) {
@@ -517,13 +775,14 @@ private fun GlassDockLayout(
             InteractiveHighlight(
                 animationScope = animationScope,
                 position = { surface: Size, _: Offset ->
-                    // The pill itself is what follows the finger now, so the light sits at the
-                    // pill's centre; the bar's padding is inside the surface, hence the inset.
+                    // The lens itself is what follows the finger, so the light sits at its centre;
+                    // the bar's padding is inside the surface, hence the inset.
                     val inset = innerPadState.value
+                    val center = metricsState.value.centerAt(dragAnimation.value)
                     val base = if (ltrState.value) {
-                        inset + (dragAnimation.value + 0.5f) * widthState.value
+                        inset + center
                     } else {
-                        surface.width - inset - (dragAnimation.value + 0.5f) * widthState.value
+                        surface.width - inset - center
                     }
                     Offset(base + positionState.value, surface.height / 2f)
                 }
@@ -548,7 +807,10 @@ private fun GlassDockLayout(
                         backdrop = backdrop,
                         shape = { NAV_STADIUM },
                         effects = {
-                            vibrancy()
+                            // The reference pane is heavily saturated (2.1 in the light scheme,
+                            // 1.925 in the dark one), not merely blurred: without this the frost
+                            // greys out whatever scrolls under it.
+                            colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
                             blur(glass.blur.toPx())
                             lens(glass.lens.toPx(), glass.lens.toPx())
                         },
@@ -560,14 +822,24 @@ private fun GlassDockLayout(
                             scaleX = scale
                             scaleY = scale
                         },
-                        highlight = { Highlight.Default },
+                        // One bright rim of the reference's width, and the two soft iOS shadows —
+                        // wide and faint in the light scheme, three times as strong in the dark one.
+                        highlight = { Highlight(width = 1.3.dp, blurRadius = 0.65.dp, alpha = 0.5f) },
                         shadow = {
                             Shadow(
+                                radius = 24.dp,
+                                offset = DpOffset(0.dp, 8.dp),
                                 color = shadowColor,
-                                alpha = if (isDarkTheme) 0.42f else 0.20f
+                                alpha = if (isDarkTheme) 0.24f else 0.08f
                             )
                         },
-                        innerShadow = { InnerShadow(alpha = if (isDarkTheme) 0.16f else 0.08f) },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 20.dp,
+                                offset = DpOffset(0.dp, 10.dp),
+                                alpha = if (isDarkTheme) 0.10f else 0.05f
+                            )
+                        },
                         onDrawSurface = { drawRect(containerColor) }
                     )
                     // The touch light is a radial gradient over the node's whole rect. Clipped to
@@ -577,148 +849,185 @@ private fun GlassDockLayout(
                     .then(highlight.modifier)
             )
 
-            // One padded box for the two rows and the pill, so they agree on where a slot starts and
-            // how wide it is.
+            // Everything inside the capsule is clipped to it: the lens grows past the padded row
+            // while it is held, and the reference clips that growth at the bar instead of letting
+            // it hang outside the glass.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(NAV_PADDING)
+                    .clip(NAV_STADIUM)
             ) {
-                // The visible row of destinations.
-                Row(
+                // One padded box for the two rows and the lens, so they agree on where a cell starts
+                // and how wide it is.
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { translationX = panelOffset },
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(NAV_PADDING)
                 ) {
-                    tabs.forEachIndexed { index, tab ->
-                        DockTab(
-                            tab = tab,
-                            label = labels[index],
-                            labelStyle = labelStyle,
-                            slotWidthPx = tabWidthPx,
-                            selected = index == selectedIndex,
-                            // The bar's single pointer handler owns every press, so no destination
-                            // takes a click of its own; accessibility keeps its action below.
-                            clickable = false,
-                            accessible = interactive,
-                            tint = null,
-                            onTap = { tapState.value(index) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
-                    }
-                }
+                    // The selection at rest: the reference's platter in the secondary hue at tone 90
+                    // in the light scheme (tone 4 in the dark one), drawn *under* the destinations
+                    // rather than washed over them, at 85 %. It fades out as a press turns it into
+                    // the clear lens below.
+                    Box(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                val value = dragAnimation.value
+                                val lens = metricsState.value.lensAt(value)
+                                val center = metricsState.value.centerAt(value)
+                                translationX = if (ltrState.value) {
+                                    center - maxLensPx / 2f + panelOffset
+                                } else {
+                                    contentState.value - center - maxLensPx / 2f + panelOffset
+                                }
+                                scaleX = (lens / maxLensPx).coerceAtLeast(0.001f)
+                                alpha = (1f - dragAnimation.pressProgress).coerceIn(0f, 1f)
+                            }
+                            .width(maxLensDp)
+                            .fillMaxHeight()
+                            .clip(NAV_STADIUM)
+                            .background(platterColor)
+                    )
 
-                // The invisible, tinted copy of the row that the pill refracts. `alpha(0)` keeps it
-                // out of the frame; the private layer still records it, which is the entire point.
-                CompositionLocalProvider(
-                    LocalLiquidTabScale provides {
-                        1f + (NAV_TAB_PRESS_SCALE - 1f) * dragAnimation.pressProgress
-                    }
-                ) {
+                    // The visible row of destinations, set out on the measured cells.
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clearAndSetSemantics {}
-                            .alpha(0f)
-                            .layerBackdrop(tabsBackdrop)
                             .graphicsLayer { translationX = panelOffset }
-                            .drawBackdrop(
-                                backdrop = backdrop,
-                                shape = { NAV_STADIUM },
-                                effects = {
-                                    val progress = dragAnimation.pressProgress
-                                    vibrancy()
-                                    blur(glass.blur.toPx())
-                                    lens(glass.lens.toPx() * progress, glass.lens.toPx() * progress)
-                                },
-                                highlight = {
-                                    Highlight.Default.copy(alpha = dragAnimation.pressProgress)
-                                },
-                                onDrawSurface = { drawRect(containerColor) }
-                            ),
+                            .padding(horizontal = with(density) { metrics.insetPx.toDp() }),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         tabs.forEachIndexed { index, tab ->
                             DockTab(
                                 tab = tab,
                                 label = labels[index],
-                                labelStyle = labelStyle,
-                                slotWidthPx = tabWidthPx,
+                                labelStyle = renderedLabelStyle,
                                 selected = index == selectedIndex,
+                                // The bar's single pointer handler owns every press, so no
+                                // destination takes a click of its own; accessibility keeps its
+                                // action below.
                                 clickable = false,
-                                accessible = false,
-                                tint = scheme.primary,
-                                onTap = {},
+                                accessible = interactive,
+                                tint = null,
+                                onTap = { tapState.value(index) },
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .width(with(density) { metrics.cellsPx[index].toDp() })
                                     .fillMaxHeight(),
                             )
                         }
                     }
-                }
 
-                // The selection pill, drawn last: it samples the page and the tinted row together.
-                Box(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            translationX = if (ltrState.value) {
-                                dragAnimation.value * tabWidthPx + panelOffset
-                            } else {
-                                // Mirror against the content width, not the pill's own width: the
-                                // pill is one slot wide and its origin is its left edge, so the
-                                // offset that puts it over slot n in RTL is measured from the
-                                // content's right end.
-                                contentState.value -
-                                    (dragAnimation.value + 1f) * tabWidthPx + panelOffset
+                    // The invisible, tinted copy of the row that the pill refracts. `alpha(0)` keeps
+                    // it out of the frame; the private layer still records it, which is the entire
+                    // point. It is magnified 16 % while the lens is lifted, so the glyph under the
+                    // finger reads as raised rather than merely re-tinted.
+                    CompositionLocalProvider(
+                        LocalLiquidTabScale provides {
+                            1f + (NAV_TAB_PRESS_SCALE - 1f) * dragAnimation.pressProgress
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clearAndSetSemantics {}
+                                .alpha(0f)
+                                .layerBackdrop(tabsBackdrop)
+                                .graphicsLayer { translationX = panelOffset }
+                                .padding(horizontal = with(density) { metrics.insetPx.toDp() })
+                                .drawBackdrop(
+                                    backdrop = backdrop,
+                                    shape = { NAV_STADIUM },
+                                    effects = {
+                                        val progress = dragAnimation.pressProgress
+                                        colorControls(
+                                            saturation = if (isDarkTheme) 1.925f else 2.1f
+                                        )
+                                        blur(glass.blur.toPx())
+                                        lens(
+                                            glass.lens.toPx() * progress,
+                                            glass.lens.toPx() * progress
+                                        )
+                                    },
+                                    highlight = {
+                                        Highlight.Default.copy(
+                                            alpha = dragAnimation.pressProgress
+                                        )
+                                    },
+                                    onDrawSurface = { drawRect(containerColor) }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tabs.forEachIndexed { index, tab ->
+                                DockTab(
+                                    tab = tab,
+                                    label = labels[index],
+                                    labelStyle = renderedLabelStyle,
+                                    selected = index == selectedIndex,
+                                    clickable = false,
+                                    accessible = false,
+                                    tint = scheme.primary,
+                                    onTap = {},
+                                    modifier = Modifier
+                                        .width(with(density) { metrics.cellsPx[index].toDp() })
+                                        .fillMaxHeight(),
+                                )
                             }
                         }
-                        .drawBackdrop(
-                            backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
-                            shape = { NAV_STADIUM },
-                            effects = {
-                                val progress = dragAnimation.pressProgress
-                                lens(
-                                    10.dp.toPx() * progress,
-                                    14.dp.toPx() * progress,
-                                    chromaticAberration = true
-                                )
-                            },
-                            highlight = {
-                                Highlight.Default.copy(alpha = dragAnimation.pressProgress)
-                            },
-                            shadow = {
-                                Shadow(alpha = dragAnimation.pressProgress, color = shadowColor)
-                            },
-                            innerShadow = {
-                                InnerShadow(
-                                    radius = 8.dp * dragAnimation.pressProgress,
-                                    alpha = dragAnimation.pressProgress
-                                )
-                            },
-                            layerBlock = {
-                                scaleX = dragAnimation.scaleX
-                                scaleY = dragAnimation.scaleY
-                                val velocity = dragAnimation.velocity / 10f
-                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                            },
-                            onDrawSurface = {
-                                // At rest the pill is a faint tint; under the finger it clears out
-                                // so the refraction shows the glyph instead of a grey plate.
-                                val progress = dragAnimation.pressProgress
-                                drawRect(
-                                    if (isDarkTheme) Color.White.copy(alpha = 0.10f)
-                                    else Color.Black.copy(alpha = 0.08f),
-                                    alpha = 1f - progress
-                                )
-                            }
-                        )
-                        .fillMaxHeight()
-                        .fillMaxWidth(1f / tabsCount)
-                )
+                    }
+
+                    // The lifted lens, drawn last: it samples the page and the tinted row together.
+                    // At rest it is invisible — the platter above is the selection — and it appears
+                    // as the press clears that platter away.
+                    Box(
+                        modifier = Modifier
+                            .drawBackdrop(
+                                backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                                shape = { NAV_STADIUM },
+                                effects = {
+                                    val progress = dragAnimation.pressProgress
+                                    lens(
+                                        8.dp.toPx() * progress,
+                                        10.dp.toPx() * progress,
+                                        chromaticAberration = true
+                                    )
+                                },
+                                highlight = {
+                                    Highlight.Default.copy(
+                                        alpha = dragAnimation.pressProgress * 0.6f
+                                    )
+                                },
+                                shadow = {
+                                    Shadow(
+                                        alpha = dragAnimation.pressProgress * 0.12f,
+                                        color = shadowColor
+                                    )
+                                },
+                                innerShadow = {
+                                    InnerShadow(
+                                        radius = 8.dp * dragAnimation.pressProgress,
+                                        alpha = dragAnimation.pressProgress * 0.2f
+                                    )
+                                },
+                                layerBlock = {
+                                    val progress = dragAnimation.pressProgress
+                                    val value = dragAnimation.value
+                                    val lens = metricsState.value.lensAt(value)
+                                    val center = metricsState.value.centerAt(value)
+                                    translationX = if (ltrState.value) {
+                                        center - maxLensPx / 2f + panelOffset
+                                    } else {
+                                        contentState.value - center - maxLensPx / 2f + panelOffset
+                                    }
+                                    val growth =
+                                        with(density) { (NAV_LENS_GROWTH * 2f).dp.toPx() } * progress
+                                    scaleX = (lens + growth) / maxLensPx
+                                    scaleY = 1f + growth / innerHeightPx
+                                    alpha = progress
+                                }
+                            )
+                            .width(maxLensDp)
+                            .fillMaxHeight()
+                    )
+                }
             }
         }
     }
@@ -746,15 +1055,16 @@ private fun PlainDockLayout(
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
     val slotShape: Shape = if (floating) NAV_STADIUM else RoundedCornerShape(percent = 34)
     val tapState = rememberUpdatedState(onTap)
+    // The same platter the glass bar rests its selection on: tone 90 of the secondary hue in the
+    // light scheme, tone 4 in the dark one, so switching the glass off does not change where the
+    // selection sits or how strongly it reads.
+    val selectedSlot = remember(scheme.secondary, isDarkTheme) {
+        scheme.secondary.atTone(if (isDarkTheme) 4f else 90f)
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val slotWidthPx = ((constraints.maxWidth.toFloat() - with(density) {
-            (NAV_PADDING * 2).toPx()
-        }) / tabs.size).coerceAtLeast(1f)
-
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -804,7 +1114,7 @@ private fun PlainDockLayout(
                         .padding(1.dp)
                         .then(
                             if (current) {
-                                Modifier.clip(slotShape).background(scheme.secondaryContainer)
+                                Modifier.clip(slotShape).background(selectedSlot)
                             } else {
                                 Modifier
                             }
@@ -815,7 +1125,6 @@ private fun PlainDockLayout(
                         tab = tab,
                         label = labels[index],
                         labelStyle = labelStyle,
-                        slotWidthPx = slotWidthPx,
                         selected = current,
                         clickable = interactive,
                         accessible = interactive,
@@ -830,7 +1139,8 @@ private fun PlainDockLayout(
 }
 
 /**
- * One destination: the glyph over its label, tinted by the theme and scaled while the bar is held.
+ * One destination: the glyph over its label, in the reference dock's neutral tone and scaled while
+ * the bar is held.
  *
  * The visual is shared by both layouts; the press itself is not. The glass bar reads raw pointers on
  * its pill ([clickable] false there), the plain bar uses an ordinary click per slot. Both reach the
@@ -841,8 +1151,6 @@ private fun DockTab(
     tab: MainTab,
     label: String,
     labelStyle: TextStyle,
-    /** The slot this destination is drawn in, in pixels: a label shrinks to it instead of clipping. */
-    slotWidthPx: Float,
     selected: Boolean,
     /** Whether this destination takes its own touch input. False when the pill owns the presses. */
     clickable: Boolean,
@@ -855,7 +1163,9 @@ private fun DockTab(
 ) {
     val scaleProvider = LocalLiquidTabScale.current
     val scheme = MaterialTheme.colorScheme
-    val glyphColor = tint ?: if (selected) scheme.primary else scheme.onSurfaceVariant
+    // The reference keeps every destination in the same neutral tone — the selection is the platter
+    // behind it, not a tinted glyph — so the row does not change colour as it is dragged across.
+    val glyphColor = tint ?: scheme.onSurfaceVariant
     Column(
         modifier = modifier
             .clip(NAV_STADIUM)
@@ -892,7 +1202,9 @@ private fun DockTab(
                 val scale = scaleProvider()
                 scaleX = scale
                 scaleY = scale
-            },
+            }
+            // The reference lifts the glyph pair 1 dp above its cell's centre line.
+            .padding(bottom = NAV_CONTENT_LIFT),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NAV_LABEL_GAP, Alignment.CenterVertically)
     ) {
@@ -906,39 +1218,25 @@ private fun DockTab(
             text = label,
             style = labelStyle,
             color = glyphColor,
-            slotWidthPx = slotWidthPx,
         )
     }
 }
 
 /**
- * A destination label, shrunk to its slot rather than cut off: four slots leave each one fairly
- * narrow in the longer translations.
+ * A destination label. The scale that keeps the longest translation inside its cell is applied once
+ * to the whole row by the layout, so the label itself only draws — no per-label measuring here.
  */
 @Composable
 private fun DockLabel(
     text: String,
     style: TextStyle,
     color: Color,
-    slotWidthPx: Float,
 ) {
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val widest = remember(text, style, measurer) {
-        measurer.measure(AnnotatedString(text), style, maxLines = 1).size.width.toFloat()
-    }
-    // The room a label is measured against: its slot, minus the inset it is drawn inside.
-    val insetPx = with(density) { NAV_LABEL_INSET.toPx() }
-    val room = (slotWidthPx - insetPx * 2f).coerceAtLeast(1f)
-    val scale = when {
-        widest <= room || widest <= 0f -> 1f
-        else -> maxOf(room / widest, NAV_MIN_LABEL_SCALE)
-    }
     Text(
         text = text,
         modifier = Modifier.padding(horizontal = NAV_LABEL_INSET),
         color = color,
-        style = style.copy(fontSize = style.fontSize * scale),
+        style = style,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis
