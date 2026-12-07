@@ -490,13 +490,17 @@ private fun InfoBlock(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
-/** Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text, breathing while live. */
+/**
+ * Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text, breathing while
+ * [dotPulses] and steady otherwise — an idle state keeps its mark, it just stops moving.
+ */
 @Composable
 private fun Chip(
     text: String,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     dot: Boolean = false,
-    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    dotPulses: Boolean = true,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     fontWeight: FontWeight = FontWeight.Medium,
 ) {
     Row(
@@ -507,7 +511,7 @@ private fun Chip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
-            BreathingDot(color = color)
+            if (dotPulses) BreathingDot(color = color) else SteadyDot(color = color)
             Spacer(Modifier.width(6.dp))
         }
         Text(
@@ -517,6 +521,17 @@ private fun Chip(
             maxLines = 1
         )
     }
+}
+
+/** The same 6 dp mark with no animation, for a state that is not moving. */
+@Composable
+private fun SteadyDot(color: Color) {
+    Box(
+        Modifier
+            .size(6.dp)
+            .clip(CircleShape)
+            .background(color)
+    )
 }
 
 /**
@@ -769,8 +784,10 @@ private fun PlayPauseGlyph(
 private const val GLYPH_UNITS = 24f
 
 /**
- * Status capsule: running, stopped, or probing delay. FlClash tints the running capsule's own
- * container with the ok tone, so the chip reads as a state at a glance instead of plain text.
+ * Status capsule: running, stopped, or probing delay. FlClash gives every chip a container of its
+ * own — the ok tone while running, the block tone at rest — so the state reads as a capsule rather
+ * than as plain text; the card's own surface is one step away from that tone, which is why an idle
+ * chip on the card used to look like it had no wrap at all.
  */
 @Composable
 private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
@@ -787,9 +804,9 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
     )
     val container by animateColorAsState(
         targetValue = if (isRunning && !testing) {
-            colorPing.copy(alpha = 0.16f)
+            colorPing.copy(alpha = 0.18f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surfaceContainerHighest
         },
         animationSpec = tween(durationMillis = 260),
         label = "statusChipContainer"
@@ -802,9 +819,10 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
     Chip(
         text = text,
         color = color,
-        dot = isRunning && !testing,
+        dot = !testing,
+        dotPulses = isRunning,
         container = container,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.Bold
     )
 }
 
@@ -823,7 +841,7 @@ private fun DelayLabel(delay: Long?, testing: Boolean) {
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
         color = color,
         maxLines = 1
     )
@@ -990,7 +1008,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                         Chip(
                             text = stringResource(R.string.dashboard_direct),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                     if (exitOrganization.isNullOrBlank()) {
@@ -1216,7 +1234,7 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
         if (typeLabel != null) {
             Text(
                 text = typeLabel,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = color,
                 maxLines = 1
             )
