@@ -170,13 +170,18 @@ object AppUpdateManager {
 
         val proxyPort = runCatching { SettingsManager.getHttpPort() }.getOrDefault(0)
         val ports = buildList {
-            if (proxyPort > 0) add(proxyPort)
+            // 直连在前：浏览器下得快就是这条路，先走它；只有直连整条不通时才退到核心的本地
+            // HTTP 代理（那个端口才可能是慢的那一条）。上一版是「代理优先」，代理慢而不断时
+            // 下载会永远挂在那条慢线上，这是「浏览器快、应用里慢」的直接原因。
             add(0)
+            if (proxyPort > 0) add(proxyPort)
         }
         // Reachability is not probed here: the first round itself is the probe, and a route that
         // answers is simply the one whose bytes arrive. A probe would spend the same timeout twice.
         var reached = UpdateProgress.PROGRESS_UNKNOWN
         var lastFailure = UpdateDownloadFailure.UNKNOWN
+        // 某个端口被判「太慢」时的进度：本轮把其它端口都试完，最后才判慢。
+        var tooSlowAt = UpdateProgress.PROGRESS_UNKNOWN
 
         for (round in 1..UpdatePolicy.DOWNLOAD_ROUNDS) {
             for ((index, route) in usable.withIndex()) {
@@ -227,8 +232,10 @@ object AppUpdateManager {
                             return@withContext UpdateDownloadResult.Done(target, target.length())
                         }
 
-                        is Attempt.TooSlow ->
-                            return@withContext UpdateDownloadResult.TooSlow(attempt.reached)
+                        is Attempt.TooSlow -> {
+                            tooSlowAt = attempt.reached
+                            continue
+                        }
 
                         is Attempt.Failed -> {
                             if (attempt.reached != UpdateProgress.PROGRESS_UNKNOWN) {
@@ -237,6 +244,11 @@ object AppUpdateManager {
                             lastFailure = attempt.failure
                         }
                     }
+                }
+                // 这条线路的哪个端口被判太慢，别的端口也没救回来：别再耗了。已经写下的字节留着，
+                // 下一次续传。
+                if (tooSlowAt != UpdateProgress.PROGRESS_UNKNOWN) {
+                    return@withContext UpdateDownloadResult.TooSlow(tooSlowAt)
                 }
             }
             if (round < UpdatePolicy.DOWNLOAD_ROUNDS) delay(UpdatePolicy.DOWNLOAD_ROUND_DELAY_MILLIS)
