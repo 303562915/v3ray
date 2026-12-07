@@ -111,8 +111,20 @@ object ShizukuInstaller {
         "me.bmax.apatch",
     )
 
-    /** How the last install attempt ended, plus one line per channel that refused. */
-    data class Outcome(val installed: Boolean, val report: String = "")
+    /**
+     * How the last install attempt ended, plus one line per channel that refused.
+     *
+     * [notReady] is the answer to a different question than `installed`: did any channel ever get as
+     * far as running `pm install`? When it did not, `pm` never saw this package — the runtime was
+     * missing, unauthorized, or its user service had not come up yet — so the APK was never judged
+     * and retrying it later is worth doing. When it did, `pm`'s refusal is about the package and
+     * comes back the same whoever asks.
+     */
+    data class Outcome(
+        val installed: Boolean,
+        val report: String = "",
+        val notReady: Boolean = false,
+    )
 
     /**
      * Serialises install attempts; see [installLocked].
@@ -151,6 +163,15 @@ object ShizukuInstaller {
      */
     @Volatile
     private var bindGaveUp = false
+
+    /**
+     * Whether this attempt got as far as running `pm install` on any channel.
+     *
+     * Reset when an install starts. Read at the end to answer [Outcome.notReady]: a package `pm`
+     * never saw has not been refused for what it is.
+     */
+    @Volatile
+    private var pmReached = false
 
     /**
      * Whether a bind ever succeeded in this process.
@@ -283,6 +304,8 @@ object ShizukuInstaller {
 
         val expectedBytes = file.length()
         val attempts = linkedMapOf<String, String>()
+        // See [Outcome.notReady]: a fresh attempt has not reached `pm` yet.
+        pmReached = false
 
         // `auto` walks both privileged routes; an explicit choice limits the walk to that one, so
         // a phone with both root and Shizuku installed does not get an su prompt the user did not ask for.
@@ -394,7 +417,7 @@ object ShizukuInstaller {
             return@withContext Outcome(true, "pm 被切断，包已替换")
         }
 
-        Outcome(false, report(attempts, rootSkipped))
+        Outcome(false, report(attempts, rootSkipped), notReady = !pmReached)
     }
 
     /**
@@ -456,6 +479,7 @@ object ShizukuInstaller {
 
     /** One `pm install -r -d` as root; null on success, otherwise what `pm` printed. */
     private fun installFromRoot(where: String): String? {
+        pmReached = true
         val result = RootShell.runCommand("pm install -r -d ${quote(where)}", ROOT_TIMEOUT_SECONDS)
         if (result.code == 0 && !result.output.contains("Failure", ignoreCase = true)) return null
         return result.output.ifBlank { "pm install 退出码 ${result.code}" }
@@ -600,6 +624,7 @@ object ShizukuInstaller {
         onStage: (UpdateInstallStage, Int) -> Unit,
     ): String? {
         onStage(UpdateInstallStage.INSTALLING, UpdateInstallStage.PROGRESS_UNKNOWN)
+        pmReached = true
         val result = run(context, "pm install -r -d ${quote(where)}", PM_TIMEOUT_MS)
         if (result.exitCode == 0 && !result.output.contains("Failure", ignoreCase = true)) return null
         return result.output.ifBlank { "pm install 退出码 ${result.exitCode}" }

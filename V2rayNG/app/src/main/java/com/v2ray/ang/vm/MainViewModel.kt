@@ -45,6 +45,7 @@ import com.v2ray.ang.handler.PolicyGroupMembers
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.handler.SubscriptionUpdater
+import com.v2ray.ang.handler.UpdateCenter
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
@@ -70,6 +71,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -709,35 +711,49 @@ class MainViewModel(
     val pendingAutoUpdate: StateFlow<PendingAutoUpdate?> = _pendingAutoUpdate.asStateFlow()
 
     /**
-     * Startup auto-update, off by default ([AppConfig.PREF_AUTO_UPDATE]). Runs once per launch and
-     * only when the switch is on: a single check that downloads a newer build, then installs it or —
-     * with "confirm before installing" on — holds it for [confirmAutoUpdate]. No background poll, so
-     * the memory budget is untouched once this coroutine finishes.
+     * 自动更新：应用在前台时轮询（见 [AutoUpdateManager]），查到的版本由 [UpdateCenter] 下载并
+     * 安装，失败/暂停的语义也都在那里。
+     *
+     * 和上一版（启动时查一次）的区别就是「会重复问」：一直开着应用的人不该为了一个新版本而重启。
+     * 开关关着、或者不是开发版通道时，[AutoUpdateManager.startPolling] 直接返回。
      */
-    fun checkAutoUpdate() {
-        viewModelScope.launch(ioDispatcher) {
-            when (val outcome = AutoUpdateManager.checkAndInstall(app)) {
-                is AutoUpdateManager.Outcome.Confirm ->
-                    _pendingAutoUpdate.value =
-                        PendingAutoUpdate(outcome.ready.version, outcome.ready.apkFile)
+    fun startAutoUpdatePolling() {
+        observePendingConfirm()
+        AutoUpdateManager.startPolling(app, viewModelScope)
+    }
 
-                else -> Unit
+    /** 应用离开前台：停止轮询；回到前台会重新起一条。 */
+    fun stopAutoUpdatePolling() {
+        AutoUpdateManager.stopPolling()
+    }
+
+    private var pendingConfirmJob: Job? = null
+
+    private fun observePendingConfirm() {
+        if (pendingConfirmJob?.isActive == true) return
+        pendingConfirmJob = viewModelScope.launch {
+            UpdateCenter.pendingConfirm.collect { ready ->
+                _pendingAutoUpdate.value = ready?.let {
+                    PendingAutoUpdate(it.version, it.apkFile)
+                }
             }
         }
     }
 
     /** The user tapped "install" on the auto-update confirm dialog. */
     fun confirmAutoUpdate() {
-        val pending = _pendingAutoUpdate.value ?: return
+        if (_pendingAutoUpdate.value == null) return
         _pendingAutoUpdate.value = null
         viewModelScope.launch(ioDispatcher) {
-            AutoUpdateManager.install(app, pending.apkFile)
+            UpdateCenter.confirmPending(app, viewModelScope)
         }
     }
 
-    /** The user dismissed the auto-update confirm dialog; the package is left for the next launch. */
+    /** The user dismissed the auto-update confirm dialog: this build is not installed again by itself. */
     fun dismissAutoUpdate() {
+        val pending = _pendingAutoUpdate.value ?: return
         _pendingAutoUpdate.value = null
+        UpdateCenter.postpone(UpdateCenter.State.ReadyToInstall(pending.version, pending.apkFile))
     }
 
     fun refreshUiSettings() {

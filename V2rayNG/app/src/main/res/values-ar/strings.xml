@@ -776,6 +776,14 @@
     <string name="update_source_image_bed">image bed</string>
     <string name="update_source_github">GitHub</string>
     <string name="update_source_line">Download source: %s</string>
+    <string name="update_downloading_started">Downloading update…</string>
+    <string name="update_auto_install_paused">Automatic install of %1$s was paused · install it manually</string>
+    <string name="update_installing_version">Installing %1$s…</string>
+    <string name="update_install_failed_reason">Install failed: %1$s</string>
+    <string name="update_install_handed_off">%1$s handed to the system installer</string>
+    <string name="update_install_kept_local">The package is already on this phone · tap Install to try again</string>
+    <string name="update_install_refused">The system installer refused this package</string>
+    <string name="update_download_too_slow">Download is too slow · open the download page instead</string>
     <string name="update_install_permission_required">Allow installing unknown apps to finish the update</string>
 
     <!-- Region shortcuts shown above the node list. -->

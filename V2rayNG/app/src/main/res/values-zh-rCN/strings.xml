@@ -811,6 +811,14 @@
     <string name="update_source_image_bed">图床</string>
     <string name="update_source_github">GitHub</string>
     <string name="update_source_line">下载来源：%s</string>
+    <string name="update_downloading_started">正在下载更新…</string>
+    <string name="update_auto_install_paused">%1$s 的自动安装已暂停 · 请手动安装</string>
+    <string name="update_installing_version">正在安装 %1$s…</string>
+    <string name="update_install_failed_reason">安装失败：%1$s</string>
+    <string name="update_install_handed_off">%1$s 已交给系统安装器</string>
+    <string name="update_install_kept_local">安装包已在手机里 · 点「安装」再试一次</string>
+    <string name="update_install_refused">系统安装器拒绝了这个安装包</string>
+    <string name="update_download_too_slow">下载太慢 · 改用下载页</string>
     <string name="update_install_permission_required">请允许安装未知来源应用以完成更新</string>
 
     <!-- Region shortcuts shown above the node list. -->
