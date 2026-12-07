@@ -534,6 +534,9 @@
     <string name="connection_test_testing_count">正在測試 %d 個設定…</string>
     <string name="connection_test_available">"連線成功：延遲 %1$s"</string>
     <string name="server_test_delay_value">%1$d ms</string>
+    <string name="server_probe_speed_value">↓ %1$.1fM</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">未做測速</string>
     <string name="connection_test_error">連線測試失敗：%s</string>
     <string name="connection_test_fail">"無法使用網際網路"</string>
     <string name="connection_test_error_status_code">錯誤碼：#%d</string>
