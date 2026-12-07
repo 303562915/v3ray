@@ -183,6 +183,9 @@
     <string name="menu_item_export_proxy_app">匯出至剪貼簿</string>
     <string name="menu_item_import_proxy_app">從剪貼簿匯入</string>
     <string name="per_app_proxy_settings">個別應用程式設定</string>
+    <string name="per_app_proxy_app_list_restricted_title">看不到已安裝的應用程式？</string>
+    <string name="per_app_proxy_app_list_restricted_summary">系統限制了本應用程式讀取應用程式清單。點這裡前往系統設定，把本應用程式的「取得應用程式清單」改為允許，然後返回本頁。</string>
+    <string name="toast_per_app_proxy_permission_settings_unavailable">無法開啟系統權限設定頁。</string>
     <string name="per_app_proxy_settings_enable">啟用個別應用程式代理</string>
     <string name="app_picker_unknown_app">未知應用程式（無法識別 UID）</string>
 
