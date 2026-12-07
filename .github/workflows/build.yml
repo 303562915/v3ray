@@ -184,6 +184,8 @@ jobs:
           ls -l out
 
       - name: Checksum and update manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd out
           sha256sum *.apk > SHA256SUMS.txt
@@ -237,6 +239,54 @@ jobs:
           # can localise it without trusting the runner's timezone.
           generated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+          notes_lines = []
+          try:
+              subjects = subprocess.run(
+                  ["git", "log", "-6", "--pretty=%s"],
+                  capture_output=True, text=True, timeout=60, check=True,
+              ).stdout.splitlines()
+              notes_lines = ["- %s" % s.strip() for s in subjects if s.strip()]
+          except Exception as error:  # noqa: BLE001 - notes are a nicety, not a build input
+              print("git log failed: %s" % error)
+
+          def recent_history(current):
+              """最近几个正式版的要点：客户端关于页那张「最近更新」画的就是它。
+
+              读 GitHub releases 而不是运维一份手写清单：发版说明本来就在那里。拿不到就是空，
+              构建不因此变红 —— 历史只是「最近改了什么」，不是可分发包的一部分。
+              """
+              rows = []
+              try:
+                  out = subprocess.run(
+                      ["gh", "api", "repos/%s/releases?per_page=30" % repo],
+                      capture_output=True, text=True, timeout=180, check=True,
+                  ).stdout
+                  releases = json.loads(out)
+              except Exception as error:  # noqa: BLE001
+                  print("releases query failed: %s" % error)
+                  return [current]
+              for item in releases:
+                  if item.get("draft") or item.get("prerelease"):
+                      continue
+                  tag_name = item.get("tag_name") or ""
+                  # 只认纯数字点分的版本 tag：`dev` 这类滚动 tag 不是一版。
+                  if not re.match(r"^v\d+(\.\d+)*$", tag_name):
+                      continue
+                  if not any(a.get("name", "").lower().endswith(".apk") for a in item.get("assets", [])):
+                      continue
+                  # 当前这一版已经由 current 描述，别在下面再出现一次。
+                  if tag_name.lstrip("v") == current["version_name"]:
+                      continue
+                  rows.append({
+                      "version_name": tag_name[1:],
+                      "build_number": 0,
+                      "published_at": item.get("published_at") or "",
+                      "notes": item.get("body") or "",
+                  })
+                  if len(rows) >= 3:
+                      break
+              return [current] + rows
+
           manifest = {
               "channel": "dev",
               "generatedAt": generated_at,
@@ -259,6 +309,15 @@ jobs:
               ],
               "sha256": sums,
           }
+          # 「最近更新」那张卡片：当前这一版在最前，其后是最近几个正式版。
+          # 构建号只给开发版本写：正式版的标签是 `2.4.10`，带上 run 号会读成「(dev 123)」。
+          is_tag_build = os.environ.get("GITHUB_REF", "").startswith("refs/tags/")
+          manifest["history"] = recent_history({
+              "version_name": os.environ["VERSION_NAME"],
+              "build_number": 0 if is_tag_build else int(os.environ["GITHUB_RUN_NUMBER"]),
+              "published_at": generated_at,
+              "notes": "\n".join(notes_lines),
+          })
           with open("update.json", "w", encoding="utf-8") as fh:
               json.dump(manifest, fh, ensure_ascii=False, indent=2)
               fh.write("\n")

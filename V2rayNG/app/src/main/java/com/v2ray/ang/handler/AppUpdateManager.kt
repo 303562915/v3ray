@@ -15,6 +15,7 @@ import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.dto.UpdateProgress
 import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -77,10 +78,6 @@ object AppUpdateManager {
 
     private const val MIME_APK = "application/vnd.android.package-archive"
     private const val UPDATE_DIR = "update"
-    private const val CONNECT_TIMEOUT_SECONDS = 10L
-
-    /** A socket that moves no bytes for this long is a broken proxy, not a slow server. */
-    private const val READ_TIMEOUT_SECONDS = 20L
     private const val LOOPBACK = "127.0.0.1"
 
     /** Bytes per read: 64 KB keeps syscalls low on a high-latency host. */
@@ -121,12 +118,13 @@ object AppUpdateManager {
     }
 
     /**
-     * Download the release APK, walking the candidate routes in order, in rounds.
+     * Download the release APK, walking the candidate routes in order.
      *
-     * Each route is tried through the local proxy first and directly second: this app's package is
-     * excluded from its own VPN, so a direct request leaves over the carrier network while the
-     * browser leaves through the node. A dead proxy port refuses immediately, so trying it first
-     * costs nothing when the core is off.
+     * Each route is tried directly first and through the core's local HTTP proxy second, rotating
+     * between the two on every retry: this app's package is excluded from its own VPN, so a direct
+     * request leaves over the carrier network while the browser leaves through the node — and
+     * which of the two is faster depends on the network, not on a rule. A dead proxy port refuses
+     * immediately, so trying it costs nothing when the core is off.
      *
      * [onSource] fires before each route is attempted, so the UI can name the source; [onProgress]
      * receives a percentage (or [UpdateProgress.PROGRESS_UNKNOWN]) plus the measured speed, and
@@ -176,82 +174,93 @@ object AppUpdateManager {
             add(0)
             if (proxyPort > 0) add(proxyPort)
         }
-        // Reachability is not probed here: the first round itself is the probe, and a route that
+        // Reachability is not probed here: the first attempt itself is the probe, and a route that
         // answers is simply the one whose bytes arrive. A probe would spend the same timeout twice.
+        //
+        // 重试与参考项目一致：一条线路最多试 [UpdatePolicy.DOWNLOAD_ATTEMPTS] 次，每次都从已落盘的
+        // 字节续传。端口在两次重试之间轮换（直连 → 代理 → 直连 …）：「直连慢、代理通」和「代理慢、
+        // 直连通」这两种网络都存在，固定其中一条就会一直挂在慢的那条上。
         var reached = UpdateProgress.PROGRESS_UNKNOWN
         var lastFailure = UpdateDownloadFailure.UNKNOWN
-        // 某个端口被判「太慢」时的进度：本轮把其它端口都试完，最后才判慢。
-        var tooSlowAt = UpdateProgress.PROGRESS_UNKNOWN
 
-        for (round in 1..UpdatePolicy.DOWNLOAD_ROUNDS) {
-            for ((index, route) in usable.withIndex()) {
+        for ((index, route) in usable.withIndex()) {
+            ensureActive()
+            onSource(route)
+            val target = targetFor(index)
+            val partial = partialFor(index)
+            for (attempt in 1..UpdatePolicy.DOWNLOAD_ATTEMPTS) {
                 ensureActive()
-                onSource(route)
-                val target = targetFor(index)
-                val partial = partialFor(index)
-                for (httpPort in ports) {
-                    ensureActive()
-                    val attempt = runCatching {
-                        transferOnce(route.url, partial, httpPort, onProgress)
-                    }.getOrElse { error ->
-                        if (error is kotlinx.coroutines.CancellationException) throw error
-                        LogUtil.e(
-                            AppConfig.TAG,
-                            "Update download failed from ${route.channel.label} (proxyPort=$httpPort)",
-                            error
-                        )
-                        Attempt.Failed(classify(error), reached)
-                    }
-                    when (attempt) {
-                        is Attempt.Done -> {
-                            reached = 100
-                            // A package whose bytes are not the ones the manifest published is a
-                            // failure the user cannot act on: the installer would only say "can't
-                            // parse the package". The route is dropped, not retried.
-                            if (!matchesSha256(partial, expectedSha256)) {
-                                LogUtil.w(
-                                    AppConfig.TAG,
-                                    "更新包校验值对不上（源 ${route.channel.label}），丢掉换下一个源"
-                                )
-                                partial.delete()
-                                lastFailure = UpdateDownloadFailure.CHECKSUM
-                                break
-                            }
-                            // `settle`: a package under its final name is a finished one, which is
-                            // what makes "reuse what is on disk" safe on the next attempt.
-                            if (target.exists()) target.delete()
-                            if (!partial.renameTo(target)) {
-                                LogUtil.w(AppConfig.TAG, "更新包改名失败：${partial.name}")
-                                partial.copyTo(target, overwrite = true)
-                                partial.delete()
-                            }
-                            LogUtil.i(
-                                AppConfig.TAG,
-                                "Update downloaded from ${route.channel.label} (proxyPort=$httpPort)"
-                            )
-                            return@withContext UpdateDownloadResult.Done(target, target.length())
-                        }
-
-                        is Attempt.TooSlow -> {
-                            tooSlowAt = attempt.reached
-                            continue
-                        }
-
-                        is Attempt.Failed -> {
-                            if (attempt.reached != UpdateProgress.PROGRESS_UNKNOWN) {
-                                reached = attempt.reached
-                            }
-                            lastFailure = attempt.failure
-                        }
-                    }
+                val httpPort = ports[(attempt - 1) % ports.size]
+                val result = runCatching {
+                    transferOnce(route.url, partial, httpPort, onProgress)
+                }.getOrElse { error ->
+                    if (error is CancellationException) throw error
+                    LogUtil.e(
+                        AppConfig.TAG,
+                        "Update download failed from ${route.channel.label} (proxyPort=$httpPort)",
+                        error
+                    )
+                    Attempt.Failed(classify(error), reached)
                 }
-                // 这条线路的哪个端口被判太慢，别的端口也没救回来：别再耗了。已经写下的字节留着，
-                // 下一次续传。
-                if (tooSlowAt != UpdateProgress.PROGRESS_UNKNOWN) {
-                    return@withContext UpdateDownloadResult.TooSlow(tooSlowAt)
+                when (result) {
+                    is Attempt.Done -> {
+                        reached = 100
+                        // A package whose bytes are not the ones the manifest published is a
+                        // failure the user cannot act on: the installer would only say "can't
+                        // parse the package". The route is dropped, not retried.
+                        if (!matchesSha256(partial, expectedSha256)) {
+                            LogUtil.w(
+                                AppConfig.TAG,
+                                "更新包校验值对不上（源 ${route.channel.label}），丢掉换下一个源"
+                            )
+                            partial.delete()
+                            lastFailure = UpdateDownloadFailure.CHECKSUM
+                            break
+                        }
+                        // `settle`: a package under its final name is a finished one, which is
+                        // what makes "reuse what is on disk" safe on the next attempt.
+                        if (target.exists()) target.delete()
+                        if (!partial.renameTo(target)) {
+                            LogUtil.w(AppConfig.TAG, "更新包改名失败：${partial.name}")
+                            partial.copyTo(target, overwrite = true)
+                            partial.delete()
+                        }
+                        LogUtil.i(
+                            AppConfig.TAG,
+                            "Update downloaded from ${route.channel.label} (proxyPort=$httpPort, 第 $attempt 次)"
+                        )
+                        return@withContext UpdateDownloadResult.Done(target, target.length())
+                    }
+
+                    // 太慢就是别再耗着：已经写下的字节留着，下一次续传。换源也一样慢 —— 判慢看的是
+                    // 「这么久只走了这么点」，不是某一个域名。
+                    is Attempt.TooSlow ->
+                        return@withContext UpdateDownloadResult.TooSlow(result.reached)
+
+                    is Attempt.Failed -> {
+                        if (result.reached != UpdateProgress.PROGRESS_UNKNOWN) {
+                            reached = result.reached
+                        }
+                        lastFailure = result.failure
+                        // 磁盘满、目录不可写：等一会儿不会变好。
+                        if (result.failure == UpdateDownloadFailure.STORAGE) {
+                            return@withContext UpdateDownloadResult.Failed(
+                                UpdateDownloadFailure.STORAGE,
+                                reached,
+                            )
+                        }
+                        if (attempt < UpdatePolicy.DOWNLOAD_ATTEMPTS) {
+                            val wait = UpdatePolicy.downloadRetryDelayMillis(attempt)
+                            LogUtil.w(
+                                AppConfig.TAG,
+                                "第 $attempt/${UpdatePolicy.DOWNLOAD_ATTEMPTS} 次失败（${result.failure}），" +
+                                    "${wait} ms 后续传：${route.channel.label}"
+                            )
+                            delay(wait)
+                        }
+                    }
                 }
             }
-            if (round < UpdatePolicy.DOWNLOAD_ROUNDS) delay(UpdatePolicy.DOWNLOAD_ROUND_DELAY_MILLIS)
         }
 
         LogUtil.w(AppConfig.TAG, "Every update route failed (${usable.size} routes)")
@@ -540,8 +549,11 @@ object AppUpdateManager {
 
     private fun buildClient(httpPort: Int): OkHttpClient {
         val builder = OkHttpClient.Builder()
-            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .connectTimeout(UpdatePolicy.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            // A socket that moves no bytes for this long is a broken proxy, not a slow server.
+            .readTimeout(UpdatePolicy.STALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            // 一次下载的总上限：不能让「一直有字节、永远下不完」把界面钉在进度条上。
+            .callTimeout(UpdatePolicy.DOWNLOAD_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
         if (httpPort > 0) {

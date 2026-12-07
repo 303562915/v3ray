@@ -3,8 +3,10 @@ package com.v2ray.ang.ui.mobile
 import android.content.Intent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -28,6 +31,7 @@ import com.v2ray.ang.dto.ContributionCredit
 import com.v2ray.ang.dto.ContributionCreditsParser
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.UpdateCenter
+import com.v2ray.ang.handler.UpdateGate
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -38,6 +42,8 @@ import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.SponsorCodeDialog
+import com.v2ray.ang.ui.mobile.compose.UpdateCard
+import com.v2ray.ang.ui.mobile.compose.UpdateHistoryCard
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.AboutViewModel
@@ -81,12 +87,24 @@ fun AboutScreen(
         }
     }
 
-    val availableVersion by updateViewModel.availableVersion.collectAsStateWithLifecycle()
     val checkPreRelease by updateViewModel.checkPreRelease.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val history by updateViewModel.history.collectAsStateWithLifecycle()
+    // 上次自动安装失败、被放下的那一版：卡片旁边多一行「重新尝试」。
+    val skippedVersion = UpdateGate.skippedVersion()
+    var historyExpanded by rememberSaveable {
+        mutableStateOf(
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_HISTORY_EXPANDED, false)
+        )
+    }
 
-    // The update switches and the update check share one page now, so opening it is the
-    // "check now" event: with auto-update on, one pass runs per page — no second screen, no poll.
-    LaunchedEffect(Unit) { updateViewModel.autoUpdateCheck() }
+    // 进这一页就是那次「查一下」：一分钟内查过就不重复；查到新版本会直接开始下载，所以卡片上立刻
+    // 就是进度条。「最近更新」与 Shizuku 授权状态各读一次，换通道时 `toggleCheckPreRelease` 会重读。
+    LaunchedEffect(Unit) {
+        updateViewModel.refreshInstallAccess()
+        updateViewModel.loadHistory()
+        updateViewModel.autoUpdateCheck()
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -103,16 +121,26 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
-            SettingsGroupCard(title = stringResource(R.string.settings_group_update)) {
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_check_update_24dp),
-                    title = stringResource(R.string.update_check_for_update),
-                    subtitle = availableVersion
-                        .takeIf { it.isNotEmpty() }
-                        ?.let { stringResource(R.string.summary_update_available, it) },
-                    onClick = { updateViewModel.checkForUpdates() },
-                    divider = true,
-                )
+            // 更新这件事的画面就是这张卡：状态、进度、速度、线路、失败原因都在上面。整行可点 ——
+            // 查到新版本时点它就是「开始下载」，下载中点它是「停止」。
+            UpdateCard(
+                state = updateState,
+                onCheck = { updateViewModel.check() },
+                onStartDownload = { updateViewModel.startDownload() },
+                onCancelDownload = { updateViewModel.cancelDownload() },
+            )
+
+            SettingsGroupCard(title = stringResource(R.string.settings_group_update), modifier = Modifier.padding(top = 8.dp)) {
+                // 这一版自动装过、没装上：一行「重新尝试」是回去的路。它同时清掉跳过标记和失败次数，
+                // 否则 `check()` 还会因为次数用尽而拒绝自动下载。
+                if (skippedVersion.isNotBlank()) {
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_cloud_download_24dp),
+                        title = stringResource(R.string.update_retry_skipped, skippedVersion),
+                        onClick = { updateViewModel.retrySkipped() },
+                        divider = true,
+                    )
+                }
                 SettingsSwitchItem(
                     icon = painterResource(R.drawable.ic_explore_24dp),
                     title = stringResource(R.string.update_check_pre_release),
@@ -192,6 +220,23 @@ fun AboutScreen(
                     icon = painterResource(R.drawable.ic_cloud_download_24dp),
                     title = stringResource(R.string.title_download_page),
                     onClick = { viewModel.openDownloadPageUrl(context) }
+                )
+            }
+
+            // 「最近更新」放最下面、默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西。
+            // 展开与否记在设置里，下次进来还是这个样子。
+            if (history.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                UpdateHistoryCard(
+                    entries = history,
+                    expanded = historyExpanded,
+                    onToggle = {
+                        historyExpanded = !historyExpanded
+                        MmkvManager.encodeSettings(
+                            AppConfig.PREF_UPDATE_HISTORY_EXPANDED,
+                            historyExpanded
+                        )
+                    },
                 )
             }
 

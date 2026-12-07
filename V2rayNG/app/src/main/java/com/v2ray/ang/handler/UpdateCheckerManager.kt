@@ -28,8 +28,8 @@ import kotlinx.coroutines.withContext
  * 2. **GitHub releases API** — the stable channel. Used directly when the pre-release switch is
  *    off, and as the fallback whenever the manifest cannot be read.
  *
- * The returned [CheckUpdateResult.downloadUrls] is an ordered list; the download path probes them
- * and switches on failure (see [UpdateSourceProbe] and [AppUpdateManager]).
+ * The returned [CheckUpdateResult.downloadUrls] is an ordered list; the download itself walks it
+ * and switches on failure (see [AppUpdateManager]).
  */
 object UpdateCheckerManager {
 
@@ -48,6 +48,17 @@ object UpdateCheckerManager {
     suspend fun pollForUpdate(): CheckUpdateResult? = withContext(Dispatchers.IO) {
         val manifest = fetchManifest() ?: return@withContext null
         fromManifest(manifest)
+    }
+
+    /**
+     * 最近几个版本的更新要点，读自同一份清单的 `history`。
+     *
+     * 关于页那张「最近更新」用它：静态文件没有 API 配额，所以「想看看最近改了什么」这件事不会因为
+     * 出口 IP 的匿名额度被别人用光而空一片。读不到就是空列表，页面不画那张卡片。
+     */
+    suspend fun releaseHistory(): List<UpdateHistoryEntry> = withContext(Dispatchers.IO) {
+        val manifest = fetchManifest() ?: return@withContext emptyList()
+        manifest.historyEntries()
     }
 
     suspend fun checkForUpdate(includePreRelease: Boolean = false): CheckUpdateResult {

@@ -1,5 +1,7 @@
 package com.v2ray.ang.handler
 
+import com.v2ray.ang.dto.UpdateInstallStage
+
 /**
  * 更新流程里所有「纯判断」都放在这里：没有 Android、没有网络，只有常数和函数。
  *
@@ -16,13 +18,35 @@ internal object UpdatePolicy {
     const val ENTER_CHECK_INTERVAL_MS = 60_000L
 
     /**
-     * 一份包最多下几轮。每轮都从已落盘的字节续传，所以三轮不是「下三遍」，而是三次让代理缓过来的
+     * 一份包最多下几轮。每轮都从已落盘的字节续传，所以几轮不是「下几遍」，而是几次让代理缓过来的
      * 机会。
+     *
+     * 6 与参考项目一致：单条线路的 6 次尝试里，前几次多半是代理节点在重连，真正下完的往往是第
+     * 2–3 次；给到 6 是为了让「网络抖一下」不必变成用户再点一次。
      */
-    const val DOWNLOAD_ROUNDS = 3
+    const val DOWNLOAD_ATTEMPTS = 6
 
-    /** 两轮之间等多久：够代理重连，又不至于让进度条看起来冻住。 */
-    const val DOWNLOAD_ROUND_DELAY_MILLIS = 5_000L
+    /**
+     * 第 [attempt] 次（从 1 起）失败之后等多久再试：`5s → 10s → 20s → 40s → 60s`（封顶 60 s）。
+     *
+     * 递增的理由：断流之后立刻重连通常又断；而等太久会让「网刚才抖了一下」变成一分钟的空白。
+     */
+    fun downloadRetryDelayMillis(attempt: Int): Long {
+        val table = longArrayOf(5_000L, 10_000L, 20_000L, 40_000L, MAX_RETRY_DELAY_MILLIS)
+        return table.getOrElse(attempt - 1) { MAX_RETRY_DELAY_MILLIS }
+    }
+
+    /** 重试间隔的上限：再久就不像「在重连」，像「卡住了」。 */
+    const val MAX_RETRY_DELAY_MILLIS = 60_000L
+
+    /** 一次连接的建立超时：代理端口没开时会立刻拒绝，慢的是节点握手。 */
+    const val CONNECT_TIMEOUT_SECONDS = 20L
+
+    /** 一个 socket 这么久没动静就是断了，不是慢。 */
+    const val STALL_TIMEOUT_SECONDS = 45L
+
+    /** 一次下载的总上限，防止「一直有字节但永远下不完」把界面钉死。 */
+    const val DOWNLOAD_TIMEOUT_MILLIS = 10 * 60 * 1000L
 
     /** 测速取样间隔：400 ms 一次，够稳也够跟手。 */
     const val SPEED_SAMPLE_MILLIS = 400L
@@ -110,4 +134,64 @@ internal object UpdatePolicy {
         val tenths = ((kb / 1024) * 10).toInt()
         return "${tenths / 10}.${tenths % 10} MB/s"
     }
+
+    /**
+     * 安装走到哪一步，折算成一个 0–100 的百分比；`null` 表示这一步自己报不出进度。
+     *
+     * `pm install` 不报进度，所以数字是按阶段折算的。不折算的话，界面上就只有一句「正在安装」和一条
+     * 全程不动的条 —— 用户读到的就是「卡住了」。推送阶段搬的字节最多，所以它占最宽的一段。
+     *
+     * 各段与参考项目一致：准备 5、推送到临时目录 15、推送中 15–85、`pm` 90、root 20。
+     * 交给系统安装器（[UpdateInstallStage.SYSTEM]）不属于本应用能测的阶段，回答 `null`。
+     */
+    fun shownPercent(stage: UpdateInstallStage?, percent: Int): Int? = when (stage) {
+        null -> null
+        UpdateInstallStage.PREPARING -> 5
+        UpdateInstallStage.STAGING -> 15
+        UpdateInstallStage.PUSHING ->
+            if (percent < 0) null else 15 + (percent.coerceIn(0, 100) * 70) / 100
+
+        UpdateInstallStage.INSTALLING -> 90
+        UpdateInstallStage.ROOT -> 20
+        UpdateInstallStage.SYSTEM -> null
+    }
+
+    // ---------------------------------------------------------------- 「最近更新」卡片
+
+    /** 关于页画几个版本。 */
+    const val HISTORY_VERSIONS = 4
+
+    /** 每个版本画几条要点：一条一条都是人话，多了只会变成一屏 commit 标题。 */
+    const val HISTORY_NOTES_PER_VERSION = 6
+
+    /** 一条要点最多这么长，超出截断：commit 标题里的括号说明经常比正文还长。 */
+    const val NOTE_MAX_CHARS = 88
+
+    /** 说明里不带信息量的行：发版提交、回滚、CI 修补，读了等于没读。 */
+    private val NOISE_NOTES = listOf(
+        "chore(release)",
+        "chore: 发版",
+        "Revert ",
+        "fix(ci)",
+        "docs(agents)",
+        "docs: ",
+        "Merge branch",
+        "Merge pull request",
+    )
+
+    /**
+     * 从发布说明里挑要点：只要 `- ` 开头的行，去掉噪音，截断过长的。
+     *
+     * 只认 `- ` 是因为发布说明的正文（发版标题、构建号那一行）不是给人看「改了什么」的；要点一律
+     * 由 CI 或发版脚本写成列表。
+     */
+    fun pickNotes(notes: String?, max: Int = HISTORY_NOTES_PER_VERSION): List<String> =
+        notes.orEmpty().lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("- ") }
+            .map { it.removePrefix("- ") }
+            .filterNot { line -> NOISE_NOTES.any { line.startsWith(it) } }
+            .map { if (it.length > NOTE_MAX_CHARS) it.take(NOTE_MAX_CHARS - 1) + "…" else it }
+            .take(max)
+            .toList()
 }
