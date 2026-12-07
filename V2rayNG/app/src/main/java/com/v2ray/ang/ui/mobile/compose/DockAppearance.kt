@@ -25,14 +25,16 @@ enum class DockStyle(val stored: String) {
 /**
  * How much glass the floating bar draws, and with which numbers.
  *
- * The numbers come from the reference dock this app copies (the workspace's unicanta project,
- * `FloatingPillBar`): a surface tint at ~34 % over a 20 dp frost, a vertical white sheen across the
- * top half and a 1 dp white hairline at the rim. [NONE] paints an opaque surface; [STANDARD] is that
- * pane; [ULTRA] is clearer still (18–22 % tint) with a thicker frost and the colour split on.
+ * The numbers come from the reference dock this app copies (FlClash's `NavigationDock`, whose glass
+ * is `prism_ui`'s `LiquidGlassStyle.pill`): a thick, near-white pane at 57.6 % over a 15.6 dp frost
+ * in the light scheme, and a surface colour lifted seven tone steps at 48 % in the dark one — both
+ * heavily saturated (2.1 / 1.925) rather than merely blurred. [NONE] paints an opaque surface;
+ * [STANDARD] is that pane; [ULTRA] is clearer still (30 / 24 %) with a thicker frost and the colour
+ * split on.
  *
- * [tintAlphaLight] / [tintAlphaDark] are how much of the surface colour stays over the blur. They
- * are deliberately low: a tint at two thirds opacity covers the blurred page almost completely,
- * which is what a "glass" bar looks like when it stops reading as glass.
+ * [tintAlphaLight] / [tintAlphaDark] are how much of the surface colour stays over the blur. The
+ * reference's pane is *deliberately milky*: at ~0.58 the bar reads as one piece of glass rather than
+ * a window cut into the page, which is the look being matched here.
  */
 enum class LiquidGlass(
     val stored: String,
@@ -47,11 +49,10 @@ enum class LiquidGlass(
     val chromaticAberration: Boolean
 ) {
     NONE("none", 0.dp, 0.dp, 1f, 1f, false),
-    // 底色只留三分之一左右：再高一点就把背后的模糊盖成一整块实色，「液态玻璃看不出来」
-    // 最常见的就是这个原因。数值取参考实现（unicanta 的 FloatingPillBar）那一档。
-    STANDARD("standard", 20.dp, 30.dp, 0.34f, 0.30f, false),
+    // 参考实现是「奶白磨砂」：白底压到 57.6%（暗色下表面色 +7 阶、48%），模糊 15.6dp，饱和 2.1。
+    STANDARD("standard", 16.dp, 36.dp, 0.576f, 0.48f, false),
     // Ultra 比 Standard 更透、模糊更厚，色彩分离也开着。
-    ULTRA("ultra", 34.dp, 44.dp, 0.22f, 0.18f, true);
+    ULTRA("ultra", 28.dp, 48.dp, 0.30f, 0.24f, true);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean
