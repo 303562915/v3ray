@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T07:26:21Z",
-  "version": "2.4.4.267",
-  "versionCode": 100267,
+  "generatedAt": "2026-12-07T07:36:42Z",
+  "version": "2.4.4.268",
+  "versionCode": 100268,
   "tag": "dev",
-  "notes": "dev build 267 · 51eeef44\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 268 · d7636d2a\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.267_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.267_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.267_universal.apk",
-    "x86": "v3ray_2.4.4.267_x86.apk",
-    "x86_64": "v3ray_2.4.4.267_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.268_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.268_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.268_universal.apk",
+    "x86": "v3ray_2.4.4.268_x86.apk",
+    "x86_64": "v3ray_2.4.4.268_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100267,
-    "armeabi-v7a": 4100267,
-    "universal": 4100267,
-    "x86": 4100267,
-    "x86_64": 4100267
+    "arm64-v8a": 4100268,
+    "armeabi-v7a": 4100268,
+    "universal": 4100268,
+    "x86": 4100268,
+    "x86_64": 4100268
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.267_arm64-v8a.apk": "e5026b0ff64310e40b6fae9c62a37508a2249cd07340aefb52def953dc94c043",
-    "v3ray_2.4.4.267_armeabi-v7a.apk": "c6912e5f16667270c85b0646e3b2b474bf6efbe8fbee3d21faacd027b04cfe6c",
-    "v3ray_2.4.4.267_universal.apk": "70e2225833e480411fa83fc95e453faa170478ca3f9fa0e4f1847049c7e4bf65",
-    "v3ray_2.4.4.267_x86.apk": "e004b2570991709860ecd00c8db204b7b8167dc670a30b3f6516ad5fbae0db46",
-    "v3ray_2.4.4.267_x86_64.apk": "faee020356f8964aa8473273990ec7220f601173a598957ad5bc805f0a0ede5a"
+    "v3ray_2.4.4.268_arm64-v8a.apk": "8986eb3c788bf3683193175151d2317f21046a7161c1ac25d07459aeeece23c0",
+    "v3ray_2.4.4.268_armeabi-v7a.apk": "f1f9de69ec8295ad6fca56b76a5abf35171027f781228d3ee5c6d5d46d3e2d16",
+    "v3ray_2.4.4.268_universal.apk": "f89f5248f81d1d68c4330459edbcefd58e819cb49df9b4be0cba7bbf7e17015a",
+    "v3ray_2.4.4.268_x86.apk": "e1de89bb6ea5555062b2adc6c28b21b16b8b8f3c9a72881f6dfff288944913c0",
+    "v3ray_2.4.4.268_x86_64.apk": "2d0ff8984c154251fa38bc166cba9ec0d6eaf53637b821b3cb2310b6e958e775"
   },
   "history": [
     {
-      "version_name": "2.4.4.267",
-      "build_number": 267,
-      "published_at": "2026-12-07T07:26:21Z",
-      "notes": "- feat(update): 日志补齐到参考项目粒度（定位「为何不自动安装」） (#35)\n- fix(topology): 放慢拓扑脉冲，满速一圈约 0.85s (#33)\n- feat(nodes): 策略组卡片支持编辑/删除，删掉的机场策略组不再重建 (#31)\n- fix(update): 运行时没在跑就不进重试队列（与参考项目同判）：立刻交给安装器 (#30)\n- fix: 运行时长切 tab 归零；标题与 IP 补宽度保护 (#29)\n- feat(update): 更新日志分区 / 外部私有下载目录 / 装完删包 / InstallerX 投递 / 修「一直等」 (#28)"
+      "version_name": "2.4.4.268",
+      "build_number": 268,
+      "published_at": "2026-12-07T07:36:42Z",
+      "notes": "- Merge pull request #34 from 303562915/fix/per-app-package-visibility\n- feat(per-app): 应用列表被系统限制时给出可点击的修复入口\n- feat(update): 日志补齐到参考项目粒度（定位「为何不自动安装」） (#35)\n- fix(topology): 放慢拓扑脉冲，满速一圈约 0.85s (#33)\n- feat(nodes): 策略组卡片支持编辑/删除，删掉的机场策略组不再重建 (#31)\n- fix(update): 运行时没在跑就不进重试队列（与参考项目同判）：立刻交给安装器 (#30)"
     }
   ]
 }
