@@ -487,7 +487,8 @@ fun MainNavigationBar(
         else -> Color(0xFFF4F4F4).copy(alpha = liquidGlass.tintAlphaLight)
     }
     val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
-    val shadowColor = colors.shadow
+    // Compose's M3 scheme has no `shadow` role (Flutter's has); the reference resolves to black.
+    val shadowColor = Color.Black
 
     // Kept current so the pointer handlers below always call the latest lambdas without being torn
     // down and rebuilt when the host recomposes.
