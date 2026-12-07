@@ -119,6 +119,9 @@ fun AppTopBar(
         ) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
         }
+        // 更新在跑的时候，每一页都看得见它到哪儿了：一次下载/安装跑几分钟，人在别的页面上时不能什么
+        // 都没有。数据只有一份（UpdateCenter.state），关于页的卡片读的也是它。
+        UpdateTopBarProgress()
     }
 }
 

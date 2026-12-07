@@ -1,7 +1,9 @@
 package com.v2ray.ang.handler
 
+import com.v2ray.ang.dto.UpdateInstallStage
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -125,5 +127,77 @@ class UpdatePolicyTest {
         assertEquals("", UpdatePolicy.formatSpeed(0))
         assertEquals("860 KB/s", UpdatePolicy.formatSpeed(880_640))
         assertEquals("2.4 MB/s", UpdatePolicy.formatSpeed(2_600_000))
+    }
+
+    // ---- 重试节奏 ----
+
+    @Test
+    fun `download retry waits grow then stop growing`() {
+        assertEquals(5_000L, UpdatePolicy.downloadRetryDelayMillis(1))
+        assertEquals(10_000L, UpdatePolicy.downloadRetryDelayMillis(2))
+        assertEquals(20_000L, UpdatePolicy.downloadRetryDelayMillis(3))
+        assertEquals(40_000L, UpdatePolicy.downloadRetryDelayMillis(4))
+        assertEquals(UpdatePolicy.MAX_RETRY_DELAY_MILLIS, UpdatePolicy.downloadRetryDelayMillis(5))
+        assertEquals(UpdatePolicy.MAX_RETRY_DELAY_MILLIS, UpdatePolicy.downloadRetryDelayMillis(6))
+    }
+
+    // ---- 安装进度折算 ----
+
+    @Test
+    fun `install stages map onto one progress band`() {
+        assertEquals(5, UpdatePolicy.shownPercent(UpdateInstallStage.PREPARING, -1))
+        assertEquals(15, UpdatePolicy.shownPercent(UpdateInstallStage.STAGING, -1))
+        assertEquals(90, UpdatePolicy.shownPercent(UpdateInstallStage.INSTALLING, -1))
+        assertEquals(20, UpdatePolicy.shownPercent(UpdateInstallStage.ROOT, -1))
+        // 交给系统安装器之后，进度不归本应用管，别编一个数字。
+        assertNull(UpdatePolicy.shownPercent(UpdateInstallStage.SYSTEM, -1))
+        assertNull(UpdatePolicy.shownPercent(null, -1))
+    }
+
+    @Test
+    fun `push stage spreads its own percent over the widest band`() {
+        assertEquals(15, UpdatePolicy.shownPercent(UpdateInstallStage.PUSHING, 0))
+        assertEquals(50, UpdatePolicy.shownPercent(UpdateInstallStage.PUSHING, 50))
+        assertEquals(85, UpdatePolicy.shownPercent(UpdateInstallStage.PUSHING, 100))
+        // 推送阶段报不出百分比（没有 Content-Length）时不显示假数字。
+        assertNull(UpdatePolicy.shownPercent(UpdateInstallStage.PUSHING, -1))
+    }
+
+    // ---- 「最近更新」的要点 ----
+
+    @Test
+    fun `only bullet lines survive and the noise is dropped`() {
+        val notes = """
+            dev build 123 · abcdef12
+            - 卡片：新增「最近更新」
+            - fix(ci): 修补上传
+            ## 标题
+            - 自动更新：前台轮询
+            - chore(release) 2.4.10
+        """.trimIndent()
+        assertEquals(
+            listOf("卡片：新增「最近更新」", "自动更新：前台轮询"),
+            UpdatePolicy.pickNotes(notes),
+        )
+    }
+
+    @Test
+    fun `a version without bullets has nothing to show`() {
+        assertTrue(UpdatePolicy.pickNotes("dev build 123 · abcdef12").isEmpty())
+        assertTrue(UpdatePolicy.pickNotes(null).isEmpty())
+    }
+
+    @Test
+    fun `notes are capped per version`() {
+        val notes = (1..12).joinToString("\n") { "- 第 $it 条" }
+        assertEquals(UpdatePolicy.HISTORY_NOTES_PER_VERSION, UpdatePolicy.pickNotes(notes).size)
+    }
+
+    @Test
+    fun `long notes are truncated with an ellipsis`() {
+        val long = "- " + "很长的说明".repeat(40)
+        val picked = UpdatePolicy.pickNotes(long).single()
+        assertEquals(UpdatePolicy.NOTE_MAX_CHARS, picked.length)
+        assertTrue(picked.endsWith("…"))
     }
 }

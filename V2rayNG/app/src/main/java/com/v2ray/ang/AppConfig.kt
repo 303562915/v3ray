@@ -197,6 +197,9 @@ object AppConfig {
      * installer, which closes this app — an in-memory counter would reset itself every time.
      */
     const val PREF_UPDATE_INSTALL_FAILURES = "pref_update_install_failures"
+
+    /** 关于页那张「最近更新」展开没展开；出厂折叠，重进这一页还是上次选的样子。 */
+    const val PREF_UPDATE_HISTORY_EXPANDED = "pref_update_history_expanded"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"

@@ -3,8 +3,10 @@ package com.v2ray.ang.handler
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.UpdateChannel
@@ -30,11 +32,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 更新这一整块的唯一实现：查、下、装，以及两条路（启动自动更新 / 关于页）共用的那一份状态。
+ * 更新这一整块的唯一实现：查、下、装、留痕，以及关于页与顶栏共用的那一份状态。
  *
- * 为什么要有它：以前启动时的自动更新（`AutoUpdateManager`）和更新页的点击各写了一遍检查、下载和
- * 安装，两边状态互不相通 —— 自动下载时更新页什么也不显示，看起来像「没在更新」；失败之后也没有人
- * 记得这一版已经失败过，于是下一次启动原样再来一遍。现在两条路走的是同一份代码、同一个 [state]。
+ * 为什么要有它：以前启动时的自动更新和更新页的点击各写了一遍检查、下载和安装，两边状态互不相通 ——
+ * 自动下载时页面上什么也不显示，看起来像「没在更新」；失败之后也没有人记得这一版已经失败过，于是
+ * 下一次启动原样再来一遍。现在两条路走的是同一份代码、同一个 [state]。
  *
  * 安装的失败分两种（见 [AppUpdateManager.InstallResult.notReady]）：运行时那一刻没就绪的，这一版
  * **不算装不上** —— 不进「暂停自动安装」、不甩给系统安装器，等一会儿自己再试；只有 `pm` 真的拒绝
@@ -48,11 +50,18 @@ object UpdateCenter {
         data object Checking : State
         data object Latest : State
 
-        /** 查到了新版本，还没开始下。 */
+        /** 查到了新版本，还没开始下；点一下卡片就是「开始下载」。 */
         data class Available(val version: String, val result: CheckUpdateResult) : State
 
         /** 检查失败（网络、清单坏了、没有发布）。 */
         data class Failed(val reason: String) : State
+
+        /**
+         * 这个包由应用商店安装，更新归商店管。
+         *
+         * 商店签的是它自己的证书，本仓库的包盖不上去 —— 这不是「失败」，所以不重试、不下载。
+         */
+        data object StoreManaged : State
 
         data class Downloading(
             val version: String,
@@ -87,6 +96,17 @@ object UpdateCenter {
     /** 下完等一句话的那一版；「安装前确认」开着时由界面弹对话框。 */
     private val _pendingConfirm = MutableStateFlow<State.ReadyToInstall?>(null)
     val pendingConfirm: StateFlow<State.ReadyToInstall?> = _pendingConfirm.asStateFlow()
+
+    /**
+     * 最近几个版本的更新要点，关于页那张「最近更新」画的就是它。
+     *
+     * 空的两种含义：还没读过（[loadHistory] 才会去读），或者这份清单没有发布说明可读。页面在这种
+     * 情况下不画这张卡片，而不是先画一个「正在加载」再换成空白。
+     */
+    private val _history = MutableStateFlow<List<UpdateHistoryEntry>>(emptyList())
+    val history: StateFlow<List<UpdateHistoryEntry>> = _history.asStateFlow()
+
+    private var historyJob: Job? = null
 
     private var downloadJob: Job? = null
 
@@ -125,6 +145,59 @@ object UpdateCenter {
         MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false)
 
     /**
+     * 这个包是不是由应用商店装的，更新该不该交给商店。
+     *
+     * 两条路都要看：本仓库的 `fdroid` flavor 自己就是「由商店分发」的那份包（证书是商店的），而
+     * 一个从 F-Droid 装进来的包即使 flavor 不是它，也同样盖不上本仓库的签名 —— 两种都算「归商店管」。
+     */
+    fun isStoreManaged(context: Context): Boolean {
+        if (BuildConfig.DISTRIBUTION == "F-Droid") return true
+        val installer = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.packageManager.getInstallSourceInfo(context.packageName)
+                    .installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getInstallerPackageName(context.packageName)
+            }
+        }.getOrNull().orEmpty()
+        return installer.startsWith("org.fdroid") || installer.startsWith("com.android.vending")
+    }
+
+    /**
+     * 读最近几个版本的更新要点（关于页打开时调一次，换通道时重读）。
+     *
+     * 只是一个句子列表：读失败就保持空，页面不画这张卡片。这不是更新检查，没有「失败」这个状态
+     * 值得写在屏幕上。
+     */
+    fun loadHistory(scope: CoroutineScope, force: Boolean = false) {
+        if (!force && (historyJob?.isActive == true || _history.value.isNotEmpty())) return
+        historyJob?.cancel()
+        historyJob = scope.launch(Dispatchers.IO) {
+            _history.value = try {
+                UpdateCheckerManager.releaseHistory()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    /**
+     * 换了更新通道：手上这份状态、下到一半的包、等确认的那一版、最近更新，全都是另一个通道的，
+     * 先清掉，别把旧通道的版本装到新通道头上。
+     */
+    fun onChannelChanged() {
+        downloadJob?.cancel()
+        downloadJob = null
+        lastRelease = null
+        _pendingConfirm.value = null
+        _history.value = emptyList()
+        _state.value = State.Idle
+    }
+
+    /**
      * 检查一次。
      *
      * [auto] 说的是这条路径能不能替用户直接下载：启动轮询和「进关于页自己查一次」都是自动的，必须
@@ -141,6 +214,11 @@ object UpdateCenter {
         when (_state.value) {
             is State.Checking, is State.Downloading, is State.Installing -> return _state.value
             else -> Unit
+        }
+        // 商店装的包盖不上本仓库的签名：这不是一次「检查」，也没有可以下载的东西。
+        if (isStoreManaged(context)) {
+            _state.value = State.StoreManaged
+            return _state.value
         }
         lastCheckAt = System.currentTimeMillis()
         _state.value = State.Checking
@@ -355,6 +433,18 @@ object UpdateCenter {
     }
 
     /**
+     * 「重新尝试」：手点这一个，等于用户的明确意图，两道闸门都要放开 —— 跳过标记，以及那个跨进程
+     * 累计的失败次数。只清前一个的话，`check()` 还会因为次数用尽而拒绝自动下载，点了半天还是
+     * 「可以下载」。
+     */
+    suspend fun retrySkipped(context: Context, scope: CoroutineScope) {
+        val label = UpdateGate.skippedVersion()
+        UpdateGate.clearSkipped()
+        if (label.isNotEmpty()) UpdateGate.clearFailure(label)
+        check(context, scope, auto = true, notify = true)
+    }
+
+    /**
      * 装 [ready]：一次安装只在这里，自动和手动都调它。
      *
      * 「运行时没就绪」是唯一会自己再来一次的失败：等一会儿（20 → 30 → 60 → 120 秒）重试，额度
@@ -406,7 +496,7 @@ object UpdateCenter {
             }
 
             result.notReady -> {
-                // 环境没就绪：这个包本身没问题。记一题，等一下自己再来一次。
+                // 环境没就绪：这个包本身没问题。记一笔，等一下自己再来一次。
                 val wait = noteNotReady(ready.version)
                 LogUtil.w(
                     AppConfig.TAG,
@@ -517,7 +607,7 @@ object UpdateCenter {
         cancelDownload()
     }
 
-    private fun openDownloadPage(context: Context) {
+    fun openDownloadPage(context: Context) {
         runCatching {
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.APP_UPDATE_PAGE_URL))

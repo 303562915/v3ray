@@ -41,6 +41,13 @@ data class UpdateManifest(
     val sources: List<UpdateSource> = emptyList(),
     @SerializedName("sha256")
     val sha256: Map<String, String> = emptyMap(),
+    /**
+     * 最近几个版本的更新要点，CI 每次构建前重新生成。
+     *
+     * 关于页的「最近更新」画的就是它；没有这一栏时那张卡片不出现，而不是先画一个「正在加载」。
+     */
+    @SerializedName("history")
+    val history: List<HistoryEntry> = emptyList(),
 ) {
     /**
      * One download root: the client appends `/<file name>` to [base].
@@ -52,5 +59,23 @@ data class UpdateManifest(
         val channel: String = "github",
         @SerializedName("base")
         val base: String = "",
+    )
+
+    /**
+     * One published version in [history]: its label, when it shipped and a few bullet points.
+     *
+     * The field names match what CI writes (`version_name` / `build_number` / `published_at` /
+     * `notes`), the same shape the reference project's site JSON uses, so both writers can be read
+     * by one parser.
+     */
+    data class HistoryEntry(
+        @SerializedName("version_name")
+        val versionName: String = "",
+        @SerializedName("build_number")
+        val buildNumber: Int = 0,
+        @SerializedName("published_at")
+        val publishedAt: String = "",
+        @SerializedName("notes")
+        val notes: String? = null,
     )
 }
