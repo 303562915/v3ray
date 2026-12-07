@@ -50,8 +50,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -89,7 +87,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
@@ -103,6 +100,7 @@ import com.v2ray.ang.ui.mobile.compose.glass.DampedDragAnimation
 import com.v2ray.ang.ui.mobile.compose.glass.InteractiveHighlight
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.cbrt
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -156,6 +154,8 @@ private const val NAV_MIN_FOUR_LENS = 94f
 
 /** How much a lifted lens grows on each axis, in dp: the reference's `_lensGrowth * 2`. */
 private const val NAV_LENS_GROWTH = 8f
+
+
 
 /**
  * How the reference dock sets out its destinations: cells tile the bar inside [insetPx], each cell
@@ -327,34 +327,62 @@ private fun squeeze(rooms: FloatArray, room: Float, cellFloorPx: Float): FloatAr
 /**
  * The same colour at another HCT tone, which is what the reference asks of its scheme when it marks
  * the selection (secondary at tone 90 in the light scheme, tone 4 in the dark one) and lifts its
- * dark glass tint seven tones. Tone is CIE L*, so re-tone by searching the blend toward white (for
- * tones above the colour's own) or black (below it) that lands on the target luminance.
+ * dark glass tint seven tones.
+ *
+ * HCT's tone is CIE L*, and its hue and chroma are close enough to CIE Lab's a/b at these tones that
+ * re-toning in Lab keeps the reference's hue and chroma where a plain blend toward white would wash
+ * them out. That is the difference between the reference's pale-blue platter and a near-white one.
  */
 private fun Color.atTone(tone: Float): Color {
-    val target = if (tone <= 0f) {
-        0f
-    } else {
-        val f = (tone.coerceAtMost(100f) + 16f) / 116f
-        if (f > 6f / 29f) f * f * f else (f - 4f / 29f) * 3f * (6f / 29f) * (6f / 29f)
-    }
-    val towardWhite = target >= luminance()
-    var low = 0f
-    var high = 1f
-    var result = this
-    repeat(12) {
-        val mid = (low + high) / 2f
-        result = lerp(this, if (towardWhite) Color.White else Color.Black, mid)
-        val reached = result.luminance()
-        if ((reached < target) == towardWhite) low = mid else high = mid
-    }
-    return result
+    val (_, a, b) = toLab()
+    return fromLab(tone.coerceIn(0f, 100f), a, b)
 }
 
-/** The colour's own HCT tone, so a tone shift can start from it. */
-private fun Color.toneOf(): Float {
-    val y = luminance()
-    val f = if (y > 0.008856f) y.pow(1f / 3f) else y / (3f * 0.128418f) + 0.137931f
-    return (116f * f - 16f).coerceIn(0f, 100f)
+/** The colour's own tone, so a tone shift can start from it. */
+private fun Color.toneOf(): Float = toLab().first.coerceIn(0f, 100f)
+
+private fun Color.toLab(): Triple<Float, Float, Float> {
+    fun linear(channel: Float): Float =
+        if (channel <= 0.04045f) channel / 12.92f
+        else ((channel + 0.055f) / 1.055f).pow(2.4f)
+
+    val r = linear(red)
+    val g = linear(green)
+    val bl = linear(blue)
+    val x = (0.4124564f * r + 0.3575761f * g + 0.1804375f * bl) / 0.95047f
+    val y = 0.2126729f * r + 0.7151522f * g + 0.0721750f * bl
+    val z = (0.0193339f * r + 0.1191920f * g + 0.9503041f * bl) / 1.08883f
+
+    fun f(t: Float): Float =
+        if (t > 0.008856f) cbrt(t) else (903.2963f * t + 16f) / 116f
+
+    val fx = f(x)
+    val fy = f(y)
+    val fz = f(z)
+    return Triple(116f * fy - 16f, 500f * (fx - fy), 200f * (fy - fz))
+}
+
+private fun fromLab(l: Float, a: Float, b: Float): Color {
+    val fy = (l + 16f) / 116f
+    val fx = fy + a / 500f
+    val fz = fy - b / 200f
+
+    fun inverse(f: Float): Float =
+        if (f * f * f > 0.008856f) f * f * f else (116f * f - 16f) / 903.2963f
+
+    val x = inverse(fx) * 0.95047f
+    val y = inverse(fy)
+    val z = inverse(fz) * 1.08883f
+    val r = 3.2404542f * x - 1.5371385f * y - 0.4985314f * z
+    val g = -0.9692660f * x + 1.8760108f * y + 0.0415560f * z
+    val bl = 0.0556434f * x - 0.2040259f * y + 1.0572252f * z
+
+    fun srgb(channel: Float): Float {
+        val v = channel.coerceIn(0f, 1f)
+        return if (v <= 0.0031308f) 12.92f * v else 1.055f * v.pow(1f / 2.4f) - 0.055f
+    }
+
+    return Color(srgb(r), srgb(g), srgb(bl))
 }
 
 /** How far the whole panel slides when a drag is pulled past either end, in dp. */
@@ -775,6 +803,9 @@ private fun GlassDockLayout(
         val highlight = remember(animationScope) {
             InteractiveHighlight(
                 animationScope = animationScope,
+                // The reference's `_glowPeak` / `_glowReach`: a 6 % light reaching 28 dp.
+                peakAlpha = 0.06f,
+                reachFraction = 0.45f,
                 position = { surface: Size, _: Offset ->
                     // The lens itself is what follows the finger, so the light sits at its centre;
                     // the bar's padding is inside the surface, hence the inset.
@@ -793,62 +824,104 @@ private fun GlassDockLayout(
         // The dock's own surface covers the whole bar — the capsule is as tall as the dock — and the
         // destinations are the only thing inset by [NAV_PADDING]. One pointer handler on this box
         // reads every press, whether it starts on a glyph or on the glass between them.
+        //
+        // The press swells the *whole* bar, destinations included, as the reference's press
+        // transform does: growth is 16 dp of its width, capped at a quarter of it.
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    val grow = with(density) { NAV_PRESS_GROWTH.dp.toPx() } /
+                        size.width.coerceAtLeast(1f)
+                    val scale = 1f + min(grow, 0.25f) * dragAnimation.pressProgress
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .then(if (interactive) highlight.gestureModifier else Modifier)
                 .then(if (interactive) dragAnimation.modifier else Modifier)
         ) {
-            // The pane of glass the destinations sit on, at the full dock height.
+            // The pane of glass. The reference does not frost it outright: its shader mixes 72 % of
+            // the backdrop seen through a 15.6 dp haze with 28 % of the sharp page behind it, so the
+            // dock stays a *window* with something readable under it. Two backdrop passes — the
+            // sharp one, then the frosted one at the haze share — stand in for that two-slot sample,
+            // and the tint and rim go on a third that draws no backdrop at all.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { translationX = panelOffset }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { NAV_STADIUM },
-                        effects = {
-                            // The reference pane is heavily saturated (2.1 in the light scheme,
-                            // 1.925 in the dark one), not merely blurred: without this the frost
-                            // greys out whatever scrolls under it.
-                            colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
-                            blur(glass.blur.toPx())
-                            lens(glass.lens.toPx(), glass.lens.toPx())
-                        },
-                        layerBlock = {
-                            val progress = dragAnimation.pressProgress
-                            val grow = with(density) { NAV_PRESS_GROWTH.dp.toPx() } /
-                                size.width.coerceAtLeast(1f)
-                            val scale = 1f + grow * progress
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                        // One bright rim of the reference's width, and the two soft iOS shadows —
-                        // wide and faint in the light scheme, three times as strong in the dark one.
-                        highlight = { Highlight(width = 1.3.dp, blurRadius = 0.65.dp, alpha = 0.5f) },
-                        shadow = {
-                            Shadow(
-                                radius = 24.dp,
-                                offset = DpOffset(0.dp, 8.dp),
-                                color = shadowColor,
-                                alpha = if (isDarkTheme) 0.24f else 0.08f
+            ) {
+                // The reference's ultra tier keeps the sharp page under the frost; the standard
+                // tier does not, and skips this pass entirely.
+                if (glass.hazeShare < 1f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { NAV_STADIUM },
+                                effects = {
+                                    colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
+                                    lens(glass.lens.toPx(), glass.lens.toPx())
+                                },
+                                highlight = null,
+                                shadow = null
                             )
-                        },
-                        innerShadow = {
-                            InnerShadow(
-                                radius = 20.dp,
-                                offset = DpOffset(0.dp, 10.dp),
-                                alpha = if (isDarkTheme) 0.10f else 0.05f
-                            )
-                        },
-                        onDrawSurface = { drawRect(containerColor) }
                     )
-                    // The touch light is a radial gradient over the node's whole rect. Clipped to
-                    // the capsule it stays a light *on* the glass; unclipped it bleeds past the
-                    // rounded corners and reads as a halo floating outside the dock.
-                    .clip(NAV_STADIUM)
-                    .then(highlight.modifier)
-            )
+                }
+                // The frosted share: all of it in the standard tier, the reference's 72 % in ultra.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { NAV_STADIUM },
+                            effects = {
+                                colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
+                                blur(glass.blur.toPx())
+                                lens(glass.lens.toPx(), glass.lens.toPx())
+                            },
+                            layerBlock = { alpha = glass.hazeShare },
+                            highlight = null,
+                            shadow = null
+                        )
+                )
+                // The tint, the bright rim and the two soft iOS shadows — wide and faint in the
+                // light scheme, three times as strong in the dark one. No backdrop is sampled again.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { NAV_STADIUM },
+                            effects = {},
+                            onDrawBackdrop = {},
+                            highlight = {
+                                Highlight(width = 1.3.dp, blurRadius = 0.65.dp, alpha = 0.5f)
+                            },
+                            shadow = {
+                                Shadow(
+                                    radius = 24.dp,
+                                    offset = DpOffset(0.dp, 8.dp),
+                                    color = shadowColor,
+                                    alpha = if (isDarkTheme) 0.24f else 0.08f
+                                )
+                            },
+                            // The reference's pane has no inner shade: its depth is the rim and
+                            // the drop shadow, so no InnerShadow here.
+                            onDrawSurface = { drawRect(containerColor) }
+                        )
+                )
+                // The touch light is a radial gradient over the node's whole rect. Clipped to the
+                // capsule it stays a light *on* the glass; unclipped it bleeds past the rounded
+                // corners and reads as a halo floating outside the dock. It sits over the tint and
+                // under the destinations, as the reference's glow does.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(NAV_STADIUM)
+                        .then(highlight.modifier)
+                )
+            }
 
             // Everything inside the capsule is clipped to it: the lens grows past the padded row
             // while it is held, and the reference clips that growth at the bar instead of letting
@@ -984,30 +1057,39 @@ private fun GlassDockLayout(
                                 backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                                 shape = { NAV_STADIUM },
                                 effects = {
+                                    // The reference's lens is far subtler than the bar's: a 4.3 dp
+                                    // refraction with a 5.5 dp bevel and a 6.5 dispersion, not a
+                                    // bubble. Keep it small so the glyph reads through, bent only
+                                    // at the rim.
                                     val progress = dragAnimation.pressProgress
                                     lens(
-                                        8.dp.toPx() * progress,
-                                        10.dp.toPx() * progress,
-                                        chromaticAberration = true
+                                        6.dp.toPx() * progress,
+                                        6.dp.toPx() * progress,
+                                        // The standard tier's `_standard` style drops the
+                                        // reference's dispersion; ultra keeps it.
+                                        chromaticAberration = glass.chromaticAberration
                                     )
                                 },
                                 highlight = {
-                                    Highlight.Default.copy(
+                                    // `rimWidth: 1.1`, `rim: 0.6` on the reference's lens.
+                                    Highlight(
+                                        width = 1.1.dp,
+                                        blurRadius = 0.55.dp,
                                         alpha = dragAnimation.pressProgress * 0.6f
                                     )
                                 },
                                 shadow = {
+                                    // `_lensShadows`: 5 dp of blur, 8 dp down, 5.5 % in the light
+                                    // scheme and three times that in the dark one.
                                     Shadow(
-                                        alpha = dragAnimation.pressProgress * 0.12f,
+                                        radius = 5.dp,
+                                        offset = DpOffset(0.dp, 8.dp),
+                                        alpha = dragAnimation.pressProgress *
+                                            (if (isDarkTheme) 0.165f else 0.055f),
                                         color = shadowColor
                                     )
                                 },
-                                innerShadow = {
-                                    InnerShadow(
-                                        radius = 8.dp * dragAnimation.pressProgress,
-                                        alpha = dragAnimation.pressProgress * 0.2f
-                                    )
-                                },
+                                innerShadow = null,
                                 layerBlock = {
                                     val progress = dragAnimation.pressProgress
                                     val value = dragAnimation.value
