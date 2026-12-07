@@ -924,7 +924,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             optimisticRunning = null
         }
     }
-    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 8.dp) {
+    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 0.dp) {
         // FlClash puts the header, exit and metric cells in one column and pins the button to the
         // bottom of that column, so the metric row sits flush with the knob instead of leaving a
         // dead gap under it.
