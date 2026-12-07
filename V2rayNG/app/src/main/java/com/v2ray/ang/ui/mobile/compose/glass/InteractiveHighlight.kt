@@ -33,6 +33,10 @@ import kotlinx.coroutines.launch
  */
 class InteractiveHighlight(
     val animationScope: CoroutineScope,
+    /** The light's peak white alpha at full press; the iOS tab bar's is about 6 %. */
+    private val peakAlpha: Float = 0.15f,
+    /** Its radius as a fraction of the surface's shortest side; the reference reaches 28 dp. */
+    private val reachFraction: Float = 0.9f,
     val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset }
 ) {
 
@@ -55,11 +59,11 @@ class InteractiveHighlight(
                 // A light the size of the surface, not 1.5x it: the old reach overshot the bar,
                 // and any of it that landed on a caller without a matching clip showed up as a
                 // halo outside the glass.
-                val reach = size.minDimension * 0.9f
+                val reach = size.minDimension * reachFraction
                 val target = position(size, positionAnimation.value)
                 drawRect(
                     brush = Brush.radialGradient(
-                        0f to Color.White.copy(alpha = 0.15f * progress),
+                        0f to Color.White.copy(alpha = peakAlpha * progress),
                         1f to Color.Transparent,
                         center = Offset(
                             target.x.coerceIn(0f, size.width),
