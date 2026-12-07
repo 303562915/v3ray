@@ -265,6 +265,7 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val resting = scheme.surfaceContainerHigh
     val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
     val fill = lerp(resting, live, progress)
+    val outline = remember { Path() }
     Canvas(
         modifier = modifier
             .size(FLOWER_SIZE)
@@ -275,32 +276,70 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
                 scaleY = scale
             }
     ) {
-        drawPath(cookiePath(lobes = 12, progress = 1f, size = size), color = fill)
+        CARD_COOKIE.into(
+            out = outline,
+            progress = 1f,
+            size = size,
+            depth = COOKIE_DEPTH,
+            radiusFraction = 0.47f
+        )
+        drawPath(outline, color = fill)
     }
 }
 
 /**
- * A path between a circle ([progress] = 0) and a lobed disc ([progress] = 1): every second vertex
- * is pulled in to [innerRatio] of the radius, which is the "cookie" shape Material uses for a
- * running surface.
+ * The "cookie" outline Material draws for a running surface, sampled densely instead of as one
+ * vertex per lobe: the radius follows a cosine between lobe and valley, so the shape has no
+ * corners at any scale and no facet is ever visible while it turns.
+ *
+ * The trig is evaluated once per lobe count; a frame then only multiplies and translates, which
+ * keeps a 540-point outline cheaper than the old 18-point one that rebuilt its own vertices.
  */
-private fun cookiePath(lobes: Int, progress: Float, size: Size, innerRatio: Float = 0.78f): Path {
-    val centerX = size.width / 2f
-    val centerY = size.height / 2f
-    val outer = size.minDimension * 0.47f
-    val path = Path()
-    val steps = lobes * 2
-    for (index in 0 until steps) {
-        val angle = -PI / 2 + index * PI / lobes
-        val target = if (index % 2 == 0) outer else outer * innerRatio
-        val radius = outer + (target - outer) * progress
-        val x = centerX + cos(angle).toFloat() * radius
-        val y = centerY + sin(angle).toFloat() * radius
-        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+private class CookieTable(lobes: Int, samplesPerLobe: Int) {
+    private val samples = lobes * samplesPerLobe
+    private val cosTable = FloatArray(samples)
+    private val sinTable = FloatArray(samples)
+    /** 0 at a lobe tip, 1 in a valley; the cosine that shapes the outline. */
+    private val lobeTable = FloatArray(samples)
+
+    init {
+        for (index in 0 until samples) {
+            val angle = -PI / 2 + 2.0 * PI * index / samples
+            cosTable[index] = cos(angle).toFloat()
+            sinTable[index] = sin(angle).toFloat()
+            lobeTable[index] = ((1.0 - cos(lobes * angle)) / 2.0).toFloat()
+        }
     }
-    path.close()
-    return path
+
+    /**
+     * Writes the outline for [progress] (0 = circle, 1 = full cookie) into [out] reusing it, so a
+     * per-frame morph allocates nothing. [depth] is how far a valley sits inside a lobe tip.
+     */
+    fun into(out: Path, progress: Float, size: Size, depth: Float, radiusFraction: Float) {
+        out.reset()
+        if (size.width <= 0f || size.height <= 0f) return
+        val centerX = size.width / 2f
+        val centerY = size.height / 2f
+        val outer = size.minDimension * radiusFraction
+        val dip = depth * progress
+        for (index in 0 until samples) {
+            val radius = outer * (1f - dip * lobeTable[index])
+            val x = centerX + radius * cosTable[index]
+            val y = centerY + radius * sinTable[index]
+            if (index == 0) out.moveTo(x, y) else out.lineTo(x, y)
+        }
+        out.close()
+    }
 }
+
+/** How far a valley sits inside a lobe tip — the 0.82 inner radius the old outline used. */
+private const val COOKIE_DEPTH = 0.18f
+
+/** The start button's circle-to-cookie-9: 60 samples a lobe is where the outline stops showing. */
+private val START_COOKIE = CookieTable(lobes = START_LOBES, samplesPerLobe = 60)
+
+/** The card's corner rosette, sampled the same way so its turning edge stays smooth. */
+private val CARD_COOKIE = CookieTable(lobes = 12, samplesPerLobe = 40)
 
 /** Card title row: glyph, title, and an optional chip right after the title, as FlClash does. */
 @Composable
@@ -460,16 +499,10 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
     }
 }
 
-/**
- * FlClash's start button, copied from `views/dashboard/widgets/current_outbound.dart`:
- * a circle carrying a play glyph that morphs into the cookie-9 of a running tunnel, turning
- * `2π / 9` while it grows, on a 450 ms curve that overshoots forwards and settles in cubically on
- * the way back. The glyph is drawn rather than swapped, so the shape and the glyph read as one
- * movement; the shadow is the button's own 30 % accent bloom, painted outside the shape.
- */
+/** FlClash's morph timing, `_morphDuration`; the button and the card decoration share it. */
 private const val START_MORPH_MS = 450
 
-/** The circle the button starts as and the lobed shape it becomes. */
+/** The lobes the start button's cookie has: the circle becomes a cookie-9. */
 private const val START_LOBES = 9
 
 /** FlClash's mobile start button: an 88 dp shape in an 88 dp slot, glyph at 34 % of it. */
@@ -487,6 +520,13 @@ private val EXIT_CHIP_ROW_HEIGHT = 28.dp
 private val EXIT_ORG_ROW_HEIGHT = 16.dp
 private val EXIT_COLUMN_HEIGHT = 94.dp
 
+/**
+ * FlClash's start button, copied from `views/dashboard/widgets/current_outbound.dart`: a circle
+ * carrying a play glyph that morphs into the cookie-9 of a running tunnel, turning `2π / 9` on a
+ * 450 ms curve that overshoots forwards and settles in cubically on the way back. The outline is
+ * sampled densely so no facet shows while it turns, and the shadow is the button's own 30 %
+ * accent bloom painted outside the shape.
+ */
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
@@ -520,6 +560,7 @@ private fun StartToggle(
     }
     val ink = if (isRunning) Color.White else scheme.onSurface
     val shadow = scheme.primary.copy(alpha = 0.3f)
+    val outline = remember { Path() }
     Box(
         modifier = Modifier
             .size(START_BUTTON_SIZE)
@@ -541,7 +582,13 @@ private fun StartToggle(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val progress = morph.value
-            val path = startTogglePath(progress, size)
+            START_COOKIE.into(
+                out = outline,
+                progress = progress,
+                size = size,
+                depth = COOKIE_DEPTH,
+                radiusFraction = 0.5f
+            )
             if (enabled) {
                 // A CSS-style soft shadow needs a blur, which only the framework paint carries.
                 val paint = FrameworkPaint().apply {
@@ -552,12 +599,12 @@ private fun StartToggle(
                 drawContext.canvas.nativeCanvas.apply {
                     save()
                     translate(0f, 6.dp.toPx())
-                    drawPath(path.asAndroidPath(), paint)
+                    drawPath(outline.asAndroidPath(), paint)
                     restore()
                 }
             }
             scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
-                drawPath(path, color = fill)
+                drawPath(outline, color = fill)
             }
         }
         PlayPauseGlyph(
@@ -566,26 +613,6 @@ private fun StartToggle(
             modifier = Modifier.size(START_GLYPH_SIZE)
         )
     }
-}
-
-/** A circle at [progress] 0 and the nine-lobed cookie at 1, the two shapes FlClash morphs between. */
-private fun startTogglePath(progress: Float, size: Size): Path {
-    val centerX = size.width / 2f
-    val centerY = size.height / 2f
-    val outer = size.minDimension * 0.5f
-    val inner = outer * 0.82f
-    val path = Path()
-    val steps = START_LOBES * 2
-    for (index in 0 until steps) {
-        val angle = -PI / 2 + index * PI / START_LOBES
-        val target = if (index % 2 == 0) outer else inner
-        val radius = outer + (target - outer) * progress
-        val x = centerX + cos(angle).toFloat() * radius
-        val y = centerY + sin(angle).toFloat() * radius
-        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
 }
 
 /**
@@ -601,7 +628,7 @@ private fun PlayPauseGlyph(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
-        val unit = size.minDimension / 24f
+        val unit = size.minDimension / GLYPH_UNITS
         fun at(x: Float, y: Float) = Offset(x * unit, y * unit)
         val armOneStart = lerpOffset(at(7f, 4f), at(8.6f, 4f), progress)
         val armOneEnd = lerpOffset(at(19f, 12f), at(8.6f, 20f), progress)
@@ -609,7 +636,9 @@ private fun PlayPauseGlyph(
         val armTwoEnd = lerpOffset(at(7f, 20f), at(15.4f, 20f), progress)
         val baseStart = lerpOffset(at(7f, 20f), at(12f, 12f), progress)
         val baseEnd = lerpOffset(at(7f, 4f), at(12f, 12f), progress)
-        val stroke = 2.6f * unit
+        // The triangle's arms are a touch heavier than the pause bars; the weight follows the same
+        // progress so the two states do not change visual mass as they cross.
+        val stroke = (2.9f - 0.3f * progress) * unit
         drawLine(color, armOneStart, armOneEnd, stroke, StrokeCap.Round)
         drawLine(color, armTwoStart, armTwoEnd, stroke, StrokeCap.Round)
         if (progress < 0.98f) {
@@ -617,6 +646,9 @@ private fun PlayPauseGlyph(
         }
     }
 }
+
+/** The glyph is laid out on the 24-unit grid Material icons use. */
+private const val GLYPH_UNITS = 24f
 
 /**
  * Status capsule: running, stopped, or probing delay. FlClash tints the running capsule's own
