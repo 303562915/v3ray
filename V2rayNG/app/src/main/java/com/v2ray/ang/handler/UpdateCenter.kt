@@ -18,7 +18,6 @@ import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
-import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -224,14 +223,14 @@ object UpdateCenter {
         _state.value = State.Checking
         val includePreRelease =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
-        LogUtil.i(AppConfig.TAG, "检查更新（开发版通道=$includePreRelease）")
+        UpdateLog.i("检查更新（开发版通道=$includePreRelease）")
         val startedAt = System.currentTimeMillis()
         val result = try {
             UpdateCheckerManager.checkForUpdate(includePreRelease)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "检查更新失败", e)
+            UpdateLog.w("检查更新失败", e)
             _state.value = State.Failed(e.message.orEmpty())
             if (notify) withContext(Dispatchers.Main) { context.toastError(R.string.toast_failure) }
             return _state.value
@@ -267,18 +266,18 @@ object UpdateCenter {
 
             // 这一版因为「运行时没就绪」失败够多次了：包可能还在本地，再下一遍没有意义。
             UpdatePolicy.failureGateClosed(UpdateGate.failureCounts(), version) -> {
-                LogUtil.i(AppConfig.TAG, "决定：$version 失败次数到顶，停在「可下载」不自动再下")
+                UpdateLog.i("决定：$version 失败次数到顶，停在「可下载」不自动再下")
                 _state.value = State.Available(version, result)
             }
 
             auto && autoDownloadAllowed() -> {
                 _state.value = State.Available(version, result)
-                LogUtil.i(AppConfig.TAG, "决定：$version 有新版本，自动下载")
+                UpdateLog.i("决定：$version 有新版本，自动下载")
                 startDownload(context, scope, result, auto = true)
             }
 
             else -> {
-                if (auto) LogUtil.i(AppConfig.TAG, "决定：$version 有新版本，自动下载关着，等手点")
+                if (auto) UpdateLog.i("决定：$version 有新版本，自动下载关着，等手点")
                 _state.value = State.Available(version, result)
             }
         }
@@ -307,7 +306,7 @@ object UpdateCenter {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        LogUtil.w(AppConfig.TAG, "轮询更新失败（下一次再试）", e)
+        UpdateLog.w("轮询更新失败（下一次再试）", e)
         null
     }
 
@@ -376,7 +375,7 @@ object UpdateCenter {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "下载更新包失败", e)
+                UpdateLog.e("下载更新包失败", e)
                 UpdateDownloadResult.Failed(UpdateDownloadFailure.UNKNOWN)
             }
 
@@ -396,7 +395,7 @@ object UpdateCenter {
                 }
 
                 is UpdateDownloadResult.TooSlow -> {
-                    LogUtil.w(AppConfig.TAG, "下载太慢，停掉：$version（停在 ${outcome.reachedPercent}%）")
+                    UpdateLog.w("下载太慢，停掉：$version（停在 ${outcome.reachedPercent}%）")
                     _state.value = State.Available(version, result)
                     withContext(Dispatchers.Main) {
                         context.toast(R.string.update_download_too_slow)
@@ -464,15 +463,20 @@ object UpdateCenter {
             context.toast(context.getString(R.string.update_installing_version, ready.version))
         }
         val result = try {
+            var lastStage: UpdateInstallStage? = null
             AppUpdateManager.install(context, ready.apkFile) { stage, percent ->
                 // 只记阶段变化：推送阶段每 18 KB 回调一次，逐条写会把整页日志冲掉。
+                if (stage != lastStage) {
+                    UpdateLog.i("安装阶段：$stage${if (percent >= 0) " $percent%" else ""}")
+                    lastStage = stage
+                }
                 _state.value = State.Installing(ready.version, ready.apkFile, stage, percent)
             }
         } catch (e: CancellationException) {
             installing = false
             throw e
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "安装更新失败", e)
+            UpdateLog.e("安装更新失败", e)
             installing = false
             _state.value = State.FailedWith(e.message.orEmpty())
             return
@@ -484,7 +488,10 @@ object UpdateCenter {
                 UpdateGate.clearFailure(ready.version)
                 UpdateGate.clearSkipped()
                 MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, "")
-                LogUtil.i(AppConfig.TAG, "装上了：${ready.version}")
+                UpdateLog.i("装上了：${ready.version}")
+                // 包已经替换了应用本身，留着只是再占 30–75 MB。失败 / 交给安装器的那两路不删：
+                // 那时它是用户唯一的退路。
+                AppUpdateManager.deleteDownloadedPackage(ready.apkFile)
                 _state.value = State.Idle
                 withContext(Dispatchers.Main) {
                     context.toastSuccess(R.string.update_install_shizuku_done)
@@ -547,11 +554,11 @@ object UpdateCenter {
         ready: State.ReadyToInstall,
         detail: String,
     ) {
-        LogUtil.w(AppConfig.TAG, "没装上（这一版不再自动装）：$detail")
+        UpdateLog.w("没装上（这一版不再自动装）：$detail")
         UpdateGate.markSkipped(ready.version)
         UpdateGate.bumpFailure(ready.version)
         if (AppUpdateManager.requestInstall(context, ready.apkFile)) {
-            LogUtil.i(AppConfig.TAG, "交给系统安装器：${ready.version}")
+            UpdateLog.i("交给系统安装器：${ready.version}")
             _state.value = State.HandedOff(ready.version)
             withContext(Dispatchers.Main) {
                 context.toast(context.getString(R.string.update_install_handed_off, ready.version))
@@ -603,7 +610,7 @@ object UpdateCenter {
      */
     fun onAutoDownloadDisabled() {
         if (!downloadAuto || _state.value !is State.Downloading) return
-        LogUtil.i(AppConfig.TAG, "自动下载已关闭：停掉正在跑的这一趟")
+        UpdateLog.i("自动下载已关闭：停掉正在跑的这一趟")
         cancelDownload()
     }
 
@@ -613,7 +620,7 @@ object UpdateCenter {
                 Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.APP_UPDATE_PAGE_URL))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }.onFailure { LogUtil.w(AppConfig.TAG, "打不开下载页：$it") }
+        }.onFailure { UpdateLog.w("打不开下载页：$it") }
     }
 
     /**

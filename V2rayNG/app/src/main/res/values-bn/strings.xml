@@ -781,6 +781,11 @@
     <string name="update_history_collapse">গুটিয়ে নিন</string>
     <string name="update_history_expand">%1$dটি সংস্করণ</string>
     <string name="update_retry_skipped">আবার চেষ্টা %1$s</string>
+    <string name="update_card_install">ইনস্টল</string>
+    <string name="title_installer">ইনস্টলার</string>
+    <string name="installer_auto">স্বয়ংক্রিয় · থাকলে InstallerX</string>
+    <string name="installer_system">সিস্টেম ইনস্টলার</string>
+    <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>
     <string name="update_auto_install_paused">Automatic install of %1$s was paused · install it manually</string>
     <string name="update_installing_version">Installing %1$s…</string>

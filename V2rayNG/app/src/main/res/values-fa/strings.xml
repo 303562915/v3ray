@@ -781,6 +781,11 @@
     <string name="update_history_collapse">بستن</string>
     <string name="update_history_expand">%1$d نسخه</string>
     <string name="update_retry_skipped">تلاش دوباره %1$s</string>
+    <string name="update_card_install">نصب</string>
+    <string name="title_installer">نصب‌کننده</string>
+    <string name="installer_auto">خودکار · در صورت وجود InstallerX</string>
+    <string name="installer_system">نصب‌کننده سیستم</string>
+    <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>
     <string name="update_auto_install_paused">Automatic install of %1$s was paused · install it manually</string>
     <string name="update_installing_version">Installing %1$s…</string>

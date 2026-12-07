@@ -112,6 +112,17 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         viewModelScope.launch { UpdateCenter.retrySkipped(app, viewModelScope) }
     }
 
+    /**
+     * 卡片上点了「安装」：包已经下完在本地，直接进安装。
+     *
+     * 「已下载」这一行点下去以前是「再查一次」——查完还是同一版，屏幕上什么都没变，读起来就是
+     * 「它一直在这等、也不装」。
+     */
+    fun installReady() {
+        val ready = (state.value as? UpdateCenter.State.ReadyToInstall) ?: return
+        viewModelScope.launch { UpdateCenter.install(app, viewModelScope, ready) }
+    }
+
     /** 读「最近更新」；关于页打开时调一次，换通道时强制重读。 */
     fun loadHistory(force: Boolean = false) {
         UpdateCenter.loadHistory(viewModelScope, force)

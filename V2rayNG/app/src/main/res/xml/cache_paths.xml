@@ -3,4 +3,14 @@
     <cache-path
         name="cache"
         path="/" />
+    <!--
+      更新包下载目录：`getExternalFilesDir("updates")`。
+
+      和参考项目一样放在外部私有目录（`Android/data/<包名>/files/updates`），不放 public 下载目录：
+      public 那边谁都读得到，而且 MIUI 之类的系统会把它当成"用户下载的东西"再拦一次。安装时由
+      Shizuku 通道复制到 `/data/local/tmp`（那里 `pm` 才读得到），或者交给系统安装器 / InstallerX。
+    -->
+    <external-files-path
+        name="updates"
+        path="updates/" />
 </paths>

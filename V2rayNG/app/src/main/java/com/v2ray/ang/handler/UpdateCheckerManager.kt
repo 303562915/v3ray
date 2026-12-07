@@ -12,7 +12,6 @@ import com.v2ray.ang.dto.UpdateRoute
 import com.v2ray.ang.extension.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
-import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -103,7 +102,7 @@ object UpdateCheckerManager {
         val code = manifest.versionCode.takeIf { it > 0 }
             ?: manifest.versionCodes.values.maxOrNull()
             ?: 0
-        LogUtil.i(AppConfig.TAG, "Update manifest ${manifest.version} from $url (code=$code)")
+        UpdateLog.i("Update manifest ${manifest.version} from $url (code=$code)")
         return manifest
     }
 
@@ -114,7 +113,7 @@ object UpdateCheckerManager {
         val picked = pickFile(manifest, Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
         val routes = buildRoutes(manifest, picked?.second)
         if (routes.isEmpty()) {
-            LogUtil.w(AppConfig.TAG, "Update manifest has no usable download route")
+            UpdateLog.w("Update manifest has no usable download route")
             return CheckUpdateResult(hasUpdate = false)
         }
 
@@ -207,7 +206,7 @@ object UpdateCheckerManager {
         // A rolling `dev` prerelease or a suffixed tag must never be read as a stable version.
         val latestVersion = normalizeVersion(latestRelease.tagName)
         if (latestVersion.isEmpty()) {
-            LogUtil.w(AppConfig.TAG, "Ignoring release tag ${latestRelease.tagName}: not a version")
+            UpdateLog.w("Ignoring release tag ${latestRelease.tagName}: not a version")
             return CheckUpdateResult(hasUpdate = false)
         }
 

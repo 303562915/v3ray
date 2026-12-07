@@ -824,6 +824,11 @@
     <string name="update_history_collapse">收合</string>
     <string name="update_history_expand">%1$d 個版本</string>
     <string name="update_retry_skipped">重新嘗試 %1$s</string>
+    <string name="update_card_install">安裝</string>
+    <string name="title_installer">安裝器</string>
+    <string name="installer_auto">自動（裝了 InstallerX 就用它）</string>
+    <string name="installer_system">系統安裝器</string>
+    <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">正在下載更新…</string>
     <string name="update_auto_install_paused">%1$s 的自動安裝已暫停 · 請手動安裝</string>
     <string name="update_installing_version">正在安裝 %1$s…</string>

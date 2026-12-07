@@ -14,7 +14,6 @@ import com.v2ray.ang.dto.UpdateDownloadResult
 import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.dto.UpdateProgress
 import com.v2ray.ang.dto.UpdateRoute
-import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -77,20 +76,52 @@ object AppUpdateManager {
     )
 
     private const val MIME_APK = "application/vnd.android.package-archive"
-    private const val UPDATE_DIR = "update"
+    private const val UPDATE_DIR = "updates"
     private const val LOOPBACK = "127.0.0.1"
 
     /** Bytes per read: 64 KB keeps syscalls low on a high-latency host. */
     private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
 
-    /** Directory holding downloaded update packages. */
-    fun updateDirectory(context: Context): File =
-        File(context.cacheDir, UPDATE_DIR).apply { if (!exists()) mkdirs() }
+    /** 能接「装一个 APK」这件事的第三方安装器（InstallerX 及其社区分支）。 */
+    private val INSTALLER_X_PACKAGES = listOf(
+        "com.rosan.installer.x",
+        "com.rosan.installer.x.revived",
+    )
+
+    /**
+     * 更新包的存放目录：`getExternalFilesDir("updates")`，和参考项目一致。
+     *
+     * 外部私有目录（`Android/data/<包名>/files/updates`）比 cacheDir 好在两处：卸载应用时随应用
+     * 一起清掉、又不会被系统当成缓存随手回收；同时**不是** public 的 `Download/`，别人读不到，
+     * MIUI 之类的系统也不会把它当"用户下的东西"再拦一道。真的拿不到外部目录（少数设备）才退回
+     * cacheDir。
+     */
+    fun updateDirectory(context: Context): File {
+        val directory = context.getExternalFilesDir(UPDATE_DIR) ?: File(context.cacheDir, UPDATE_DIR)
+        if (!directory.exists()) directory.mkdirs()
+        return directory
+    }
 
     /** Remove packages left behind by previous update attempts. */
     fun clearDownloads(context: Context) {
         runCatching {
             updateDirectory(context).listFiles()?.forEach { if (it.isFile) it.delete() }
+        }
+    }
+
+    /**
+     * 清掉上一次留下的包：只留这一次要写的那个（和它的 `.part`）。
+     *
+     * 每下一版都留一个 30–75 MB 的包，目录会随着版本数一直长；而旧包既装不上（签名/版本都不是
+     * 这一版），也没有人再要。参考项目在同一个位置做同样的事。
+     */
+    private fun sweepStale(directory: File, keep: File, keepPartial: File) {
+        runCatching {
+            directory.listFiles()?.forEach { file ->
+                if (file.isFile && file != keep && file != keepPartial && file.name != keep.name + ".part") {
+                    file.delete()
+                }
+            }
         }
     }
 
@@ -113,7 +144,7 @@ object AppUpdateManager {
         runCatching {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
-            LogUtil.e(AppConfig.TAG, "Failed to open unknown-app-source settings", it)
+            UpdateLog.e("Failed to open unknown-app-source settings", it)
         }
     }
 
@@ -145,7 +176,7 @@ object AppUpdateManager {
         }
         val directory = updateDirectory(context)
         if (!directory.isDirectory && !directory.mkdirs()) {
-            LogUtil.e(AppConfig.TAG, "更新目录建不了：${directory.absolutePath}")
+            UpdateLog.e("更新目录建不了：${directory.absolutePath}")
             return@withContext UpdateDownloadResult.Failed(UpdateDownloadFailure.STORAGE)
         }
 
@@ -161,10 +192,13 @@ object AppUpdateManager {
         usable.indices.forEach { index ->
             val candidate = targetFor(index)
             if (isCompleteApk(candidate) && matchesSha256(candidate, expectedSha256)) {
-                LogUtil.i(AppConfig.TAG, "复用已下载的更新包：${candidate.name}")
+                UpdateLog.i("复用已下载的更新包：${candidate.name}（${candidate.absolutePath}）")
+                sweepStale(directory, candidate, partialFor(index))
                 return@withContext UpdateDownloadResult.Done(candidate, candidate.length())
             }
         }
+        // 新的一趟：先把上一版留下的包清掉，只留这一次要写的两个名字。
+        sweepStale(directory, targetFor(0), partialFor(0))
 
         val proxyPort = runCatching { SettingsManager.getHttpPort() }.getOrDefault(0)
         val ports = buildList {
@@ -186,6 +220,8 @@ object AppUpdateManager {
         for ((index, route) in usable.withIndex()) {
             ensureActive()
             onSource(route)
+            // 日志页的「线路」那一行：换源时会连着出现两条，正好说明「图床没成功、掉回 GitHub」。
+            UpdateLog.route("更新包 · " + if (route.channel == UpdateChannel.IMAGE_BED) "国内图床" else "GitHub")
             val target = targetFor(index)
             val partial = partialFor(index)
             for (attempt in 1..UpdatePolicy.DOWNLOAD_ATTEMPTS) {
@@ -221,7 +257,7 @@ object AppUpdateManager {
                         // what makes "reuse what is on disk" safe on the next attempt.
                         if (target.exists()) target.delete()
                         if (!partial.renameTo(target)) {
-                            LogUtil.w(AppConfig.TAG, "更新包改名失败：${partial.name}")
+                            UpdateLog.w("更新包改名失败：${partial.name}")
                             partial.copyTo(target, overwrite = true)
                             partial.delete()
                         }
@@ -263,7 +299,7 @@ object AppUpdateManager {
             }
         }
 
-        LogUtil.w(AppConfig.TAG, "Every update route failed (${usable.size} routes)")
+        UpdateLog.w("Every update route failed (${usable.size} routes)")
         UpdateDownloadResult.Failed(lastFailure, reached)
     }
 
@@ -306,8 +342,15 @@ object AppUpdateManager {
             AppConfig.PREF_SILENT_INSTALL_ROUTE,
             AppConfig.INSTALL_ROUTE_AUTO
         ) ?: AppConfig.INSTALL_ROUTE_AUTO
+        // 这台手机既没有 Shizuku 也没有 root：静默通道一条都走不通。别在这儿等 ——
+        // 等下去只有 20 → 30 → 60 → 120 秒的空转，屏幕上什么都不会弹，读到的就是「它一直在这等」。
+        // 直接交给安装器，那才是这一步真正能做成事的地方。
+        val runtimeThere = ShizukuInstaller.access(context) != ShizukuInstaller.Access.MISSING ||
+            ShizukuInstaller.rootLikely(context)
         var silentReport = ""
-        if (installRoute != AppConfig.INSTALL_ROUTE_OFF) {
+        if (installRoute != AppConfig.INSTALL_ROUTE_OFF && !runtimeThere) {
+            UpdateLog.i("静默安装跳过：这台手机没有 Shizuku、也没有 root，直接交给安装器")
+        } else if (installRoute != AppConfig.INSTALL_ROUTE_OFF) {
             // Authorization is asked for here, but the attempt goes ahead either way: inside
             // `install` an unavailable or unauthorized Shizuku only skips its own channels, so the
             // root route still gets its turn instead of the whole silent path being abandoned.
@@ -319,17 +362,22 @@ object AppUpdateManager {
                 delay(2_500)
             }
             val silent = ShizukuInstaller.install(context, apkFile, onStage)
-            if (silent.installed) return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
+            if (silent.installed) {
+                UpdateLog.i("静默安装完成：${apkFile.name}")
+                return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
+            }
             silentReport = silent.report
             // No channel reached `pm install`: the runtime was not there. The package was never
             // judged, so the caller waits and retries instead of pinning this version.
             if (silent.notReady) {
-                LogUtil.w(AppConfig.TAG, "静默安装没开始（运行时没就绪）：$silentReport")
+                UpdateLog.w("静默安装没开始（运行时没就绪）：$silentReport")
                 return InstallResult(InstallOutcome.FAILED, silentReport, notReady = true)
             }
         }
 
-        if (!canRequestPackageInstalls(context)) {
+        if (!canRequestPackageInstalls(context) && installerXPackage(context) == null) {
+            // InstallerX 自带自己的安装通道（Shizuku / shell），不需要本应用拿到「安装未知应用」
+            // 的授权；只有真的要用系统安装器时，这个权限才是前提。
             openInstallPermissionSettings(context)
             return InstallResult(InstallOutcome.PERMISSION_REQUIRED, silentReport)
         }
@@ -345,11 +393,38 @@ object AppUpdateManager {
         }
     }
 
-    /** Open the system package installer for [apkFile]. */
+    /**
+     * 把包交给一个安装器：[apkFile] 通过 FileProvider 变成 `content://`，再按偏好投递。
+     *
+     * 顺序由 [AppConfig.PREF_INSTALLER] 决定：`auto`（默认）有 InstallerX 就用它，没有就走系统
+     * 安装器；`system` 永远走系统安装器；`installer_x` 只用 InstallerX。InstallerX 的意义在于
+     * 国产 ROM 那一关：MIUI 的安装器会强制停留十秒、还要再确认一次，而 InstallerX 走的是它自己的
+     * 通道（Shizuku / shell），一次点完就装。
+     */
     fun requestInstall(context: Context, apkFile: File): Boolean {
+        val target = MmkvManager.decodeSettingsString(
+            AppConfig.PREF_INSTALLER,
+            AppConfig.INSTALLER_AUTO
+        ) ?: AppConfig.INSTALLER_AUTO
+        val installerX = installerXPackage(context)
+        if (target != AppConfig.INSTALLER_SYSTEM) {
+            if (installerX != null) {
+                if (openInstallerX(context, apkFile, installerX)) {
+                    UpdateLog.i("交给 InstallerX：${apkFile.name}")
+                    return true
+                }
+                UpdateLog.w("InstallerX 没接这个包，改用系统安装器")
+            } else if (target == AppConfig.INSTALLER_X) {
+                UpdateLog.w("设置里选了 InstallerX，但这台手机没装，改用系统安装器")
+            }
+        }
+        return openSystemInstaller(context, apkFile)
+    }
+
+    /** 系统安装器：`ACTION_VIEW` + apk MIME。 */
+    private fun openSystemInstaller(context: Context, apkFile: File): Boolean {
         return runCatching {
-            val authority = "${context.packageName}.cache"
-            val uri = FileProvider.getUriForFile(context, authority, apkFile)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.cache", apkFile)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, MIME_APK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -358,8 +433,55 @@ object AppUpdateManager {
             context.startActivity(intent)
             true
         }.getOrElse {
-            LogUtil.e(AppConfig.TAG, "Failed to launch the package installer", it)
+            UpdateLog.e("Failed to launch the package installer", it)
             false
+        }
+    }
+
+    /**
+     * InstallerX：同一个 `ACTION_VIEW` + apk MIME，但**指定包名**，所以不会被 MIUI 自带的安装器
+     * 抢先接走。它的 manifest 就声明了这个 filter（VIEW / INSTALL_PACKAGE / SEND），所以这是它
+     * 官方支持的那条入口，不需要任何私有 Action。
+     */
+    private fun openInstallerX(context: Context, apkFile: File, packageName: String): Boolean {
+        return runCatching {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.cache", apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, MIME_APK)
+                setPackage(packageName)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrElse {
+            UpdateLog.w("启动 InstallerX 失败：${it.message}")
+            false
+        }
+    }
+
+    /** 这台手机装了哪个 InstallerX（官方或社区分支），没有就是 null。 */
+    private fun installerXPackage(context: Context): String? = INSTALLER_X_PACKAGES.firstOrNull { name ->
+        runCatching { context.packageManager.getLaunchIntentForPackage(name) != null }
+            .getOrDefault(false) ||
+            runCatching {
+                context.packageManager.getPackageInfo(name, 0)
+                true
+            }.getOrDefault(false)
+    }
+
+    /**
+     * 装成功之后删掉下载下来的包。
+     *
+     * 参考项目同样在成功通道上删：包已经替换了应用本身，留着只是再占 30–75 MB。失败/交给安装器
+     * 的那一路**不删** —— 那时包是用户唯一的退路（他可以自己点一次安装）。
+     */
+    fun deleteDownloadedPackage(apkFile: File) {
+        if (!apkFile.exists()) return
+        if (apkFile.delete()) {
+            UpdateLog.i("已删除下载的安装包：${apkFile.name}")
+        } else {
+            UpdateLog.w("装上了但删不掉本地安装包：${apkFile.absolutePath}")
         }
     }
 
@@ -418,7 +540,7 @@ object AppUpdateManager {
         // A leftover that does not start like a ZIP is a proxy's error page, not a prefix worth
         // resuming; keeping it would poison every later attempt.
         if (have > 0L && !isCompleteApk(target)) {
-            LogUtil.w(AppConfig.TAG, "旧的半包不像 APK，丢掉重下：${target.name}")
+            UpdateLog.w("旧的半包不像 APK，丢掉重下：${target.name}")
             target.delete()
             have = 0L
         }
@@ -440,7 +562,7 @@ object AppUpdateManager {
                 return Attempt.Failed(UpdateDownloadFailure.NETWORK, UpdateProgress.PROGRESS_UNKNOWN)
             }
             if (!response.isSuccessful) {
-                LogUtil.w(AppConfig.TAG, "Update download returned code=${response.code}")
+                UpdateLog.w("Update download returned code=${response.code}")
                 return Attempt.Failed(UpdateDownloadFailure.NETWORK, UpdateProgress.PROGRESS_UNKNOWN)
             }
             // 200 to a ranged request means the server ignored it: truncate rather than glue a
@@ -519,7 +641,7 @@ object AppUpdateManager {
                 }
             } catch (e: IOException) {
                 val failure = classify(e)
-                LogUtil.w(AppConfig.TAG, "更新包传输中断（$failure）：$e")
+                UpdateLog.w("更新包传输中断（$failure）：$e")
                 return Attempt.Failed(
                     failure,
                     if (total > 0L) {

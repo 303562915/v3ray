@@ -1,7 +1,6 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.util.LogUtil
 
 /**
  * 自动更新的两道闸门，落盘在设置里。
@@ -20,7 +19,7 @@ object UpdateGate {
         val label = version.trim()
         if (label.isEmpty()) return
         MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_SKIPPED_VERSION, label)
-        LogUtil.i(AppConfig.TAG, "更新：$label 自动安装过但没装上，记下，之后停在「可下载」")
+        UpdateLog.i("更新：$label 自动安装过但没装上，记下，之后停在「可下载」")
     }
 
     fun clearSkipped() {
@@ -41,7 +40,7 @@ object UpdateGate {
         val next = (counts[label] ?: 0) + 1
         counts[label] = next
         persist(counts)
-        LogUtil.w(AppConfig.TAG, "更新：$label 自动安装失败次数 = $next")
+        UpdateLog.w("更新：$label 自动安装失败次数 = $next")
         return next
     }
 
