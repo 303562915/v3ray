@@ -780,7 +780,8 @@ class MainViewModel(
             ServersCache(
                 guid = guid,
                 profile = profile.copy(),
-                testDelayMillis = affiliation?.testDelayMillis ?: 0L
+                testDelayMillis = affiliation?.testDelayMillis ?: 0L,
+                probe = affiliation?.probe
             )
         }
 
@@ -1090,12 +1091,13 @@ class MainViewModel(
                     // lowest measurement, while random and round-robin pick without looking at it.
                     strategy = BalancerStrategyType.from(group.policyGroupType),
                     rows = members.map { (memberGuid, member) ->
+                        val memberAffiliation = MmkvManager.decodeServerAffiliationInfo(memberGuid)
                         buildServerRowUiModel(
                             server = ServersCache(
                                 guid = memberGuid,
                                 profile = member.copy(),
-                                testDelayMillis =
-                                    MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L,
+                                testDelayMillis = memberAffiliation?.testDelayMillis ?: 0L,
+                                probe = memberAffiliation?.probe,
                             ),
                             subscriptionRemarks = "",
                         )
