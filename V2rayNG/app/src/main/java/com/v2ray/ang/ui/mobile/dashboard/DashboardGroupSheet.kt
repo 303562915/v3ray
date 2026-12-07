@@ -1,5 +1,8 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -33,9 +37,25 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +67,8 @@ import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * The policy picker, opened from the status card the way Bettbox opens its proxy sheet.
@@ -71,6 +93,29 @@ internal fun GroupServersSheet(
     onRefresh: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val gridState = rememberLazyGridState()
+
+    // Where the member list should land when it appears: the exit itself when the exit is one of the
+    // members, otherwise the member the group's balancer would pick for itself — the shortest delay
+    // it has measured. A group with no measurement yet has no best member and stays at the top.
+    val focusMember = remember(members, selectedGuid) {
+        val list = members ?: return@remember -1
+        val pinned = list.indexOfFirst { it.guid == selectedGuid }
+        if (pinned >= 0) {
+            pinned
+        } else {
+            list.withIndex()
+                .filter { it.value.delayMillis > 0L }
+                .minByOrNull { it.value.delayMillis }
+                ?.index ?: -1
+        }
+    }
+    // Keyed on the index as well as the list, so switching to a group whose best member sits at the
+    // same position still re-centres instead of inheriting the previous scroll offset.
+    LaunchedEffect(focusMember, members?.size) {
+        if (focusMember >= 0) gridState.animateScrollToItem(focusMember)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -145,21 +190,11 @@ internal fun GroupServersSheet(
             }
 
             if (groups.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    groups.forEach { entry ->
-                        GroupChip(
-                            entry = entry,
-                            selected = entry.id == group.id,
-                            onClick = { onSelectGroup(entry) }
-                        )
-                    }
-                }
+                GroupTabStrip(
+                    groups = groups,
+                    selectedId = group.id,
+                    onSelect = onSelectGroup,
+                )
             }
 
             HorizontalDivider(
@@ -197,6 +232,7 @@ internal fun GroupServersSheet(
 
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(MIN_MEMBER_CARD_WIDTH),
+                    state = gridState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(MEMBER_AREA_HEIGHT),
@@ -218,26 +254,131 @@ internal fun GroupServersSheet(
     }
 }
 
-/** One policy group as a capsule; the selected one is filled with the accent colour. */
+/**
+ * The policy groups as YouTube's top navigation: one grey capsule with a hairline pink outline sits
+ * behind the current tab, is exactly as wide as that tab's label, and slides to whichever tab is
+ * picked next. The other tabs carry no background, border or rounded box — only the label.
+ *
+ * The capsule is painted behind the labels ([drawBehind]) from the boxes each label reports, so it
+ * keeps following while the strip scrolls sideways and never needs a fixed slot per group.
+ */
 @Composable
-private fun GroupChip(
+private fun GroupTabStrip(
+    groups: List<DashboardGroupEntry>,
+    selectedId: String?,
+    onSelect: (DashboardGroupEntry) -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    // Label boxes in strip coordinates; a label reports a new box only when its size or place moves.
+    val boxes = remember { mutableStateMapOf<String, Rect>() }
+    val capsuleX = remember { Animatable(0f) }
+    val capsuleWidth = remember { Animatable(0f) }
+    // False until the capsule has been placed once, which seeds it without a slide from the edge.
+    var anchored by remember { mutableStateOf(false) }
+    // Width of the visible strip; measured before the scroll so it is the viewport, not the content.
+    var viewportWidth by remember { mutableStateOf(0) }
+
+    val target = selectedId?.let { boxes[it] }
+    LaunchedEffect(target, viewportWidth) {
+        val box = target ?: return@LaunchedEffect
+        if (!anchored) {
+            capsuleX.snapTo(box.left)
+            capsuleWidth.snapTo(box.width)
+            anchored = true
+        } else {
+            launch {
+                capsuleX.animateTo(
+                    targetValue = box.left,
+                    animationSpec = tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)
+                )
+            }
+            launch {
+                capsuleWidth.animateTo(
+                    targetValue = box.width,
+                    animationSpec = tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+        // A strip wider than the sheet has to show the tab it just moved to, otherwise the capsule
+        // can slide to a tab nobody can see.
+        if (viewportWidth > 0) {
+            val left = box.left.roundToInt()
+            val right = box.right.roundToInt()
+            when {
+                left < scrollState.value -> scrollState.animateScrollTo(left)
+                right > scrollState.value + viewportWidth ->
+                    scrollState.animateScrollTo(right - viewportWidth)
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .onSizeChanged { viewportWidth = it.width }
+            .horizontalScroll(scrollState)
+            .drawBehind {
+                if (!anchored) return@drawBehind
+                val width = capsuleWidth.value
+                if (width <= 0f) return@drawBehind
+                val left = capsuleX.value
+                val height = size.height
+                val stroke = TAB_OUTLINE_WIDTH.toPx()
+                val radius = height / 2f
+                drawRoundRect(
+                    color = TAB_CAPSULE_FILL,
+                    topLeft = Offset(left, 0f),
+                    size = Size(width, height),
+                    cornerRadius = CornerRadius(radius, radius)
+                )
+                drawRoundRect(
+                    color = TAB_CAPSULE_OUTLINE,
+                    topLeft = Offset(left + stroke / 2f, stroke / 2f),
+                    size = Size(
+                        (width - stroke).coerceAtLeast(0f),
+                        (height - stroke).coerceAtLeast(0f)
+                    ),
+                    cornerRadius = CornerRadius(radius - stroke / 2f, radius - stroke / 2f),
+                    style = Stroke(width = stroke)
+                )
+            },
+        horizontalArrangement = Arrangement.spacedBy(TAB_GAP),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        groups.forEach { entry ->
+            GroupTab(
+                entry = entry,
+                selected = entry.id == selectedId,
+                onMeasured = { boxes[entry.id] = it },
+                onClick = { onSelect(entry) }
+            )
+        }
+    }
+}
+
+/** One tab: just the label, drawn over the moving capsule that the strip owns. */
+@Composable
+private fun GroupTab(
     entry: DashboardGroupEntry,
     selected: Boolean,
+    onMeasured: (Rect) -> Unit,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) colors.primary else colors.surfaceContainerHigh)
+            .height(TAB_CAPSULE_HEIGHT)
+            .onGloballyPositioned { onMeasured(it.boundsInParent()) }
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = TAB_SIDE_PADDING),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = entry.preset?.let { "${it.flag} ${entry.name}" } ?: entry.name,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) colors.onPrimary else colors.onSurface,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) TAB_LABEL_SELECTED else colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -246,7 +387,8 @@ private fun GroupChip(
             Text(
                 text = entry.nodeCount.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) colors.onPrimary.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) TAB_LABEL_SELECTED.copy(alpha = 0.6f) else colors.onSurfaceVariant,
                 maxLines = 1
             )
         }
@@ -254,7 +396,7 @@ private fun GroupChip(
             Icon(
                 painter = painterResource(R.drawable.ic_add_24dp),
                 contentDescription = stringResource(R.string.dashboard_add_widget_hint),
-                tint = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+                tint = if (selected) TAB_LABEL_SELECTED else colors.onSurfaceVariant,
                 modifier = Modifier
                     .padding(start = 4.dp)
                     .size(14.dp)
@@ -262,6 +404,30 @@ private fun GroupChip(
         }
     }
 }
+
+/**
+ * YouTube's current-tab colours, taken from its top navigation: a light grey capsule, a black bold
+ * label, and a 1 dp #FF8FA3 outline drawn on top because the reference has no border. They are fixed
+ * on purpose — the request reproduces a specific look, not the theme's accent — so they do not go
+ * through [MaterialTheme]; an unselected label keeps the themed colour so it stays readable in dark.
+ */
+private val TAB_CAPSULE_FILL = Color(0xFFF2F2F2)
+private val TAB_CAPSULE_OUTLINE = Color(0xFFFF8FA3)
+private val TAB_LABEL_SELECTED = Color(0xFF0F0F0F)
+
+/** Capsule height; taller than the label so the fill reads as a container, not a highlighted word. */
+private val TAB_CAPSULE_HEIGHT = 34.dp
+
+/** Clear space between the label and the capsule edge. */
+private val TAB_SIDE_PADDING = 16.dp
+
+/** Gap between two neighbouring tabs, narrow like the reference strip. */
+private val TAB_GAP = 6.dp
+
+private val TAB_OUTLINE_WIDTH = 1.dp
+
+/** Travel time of the capsule between two tabs. */
+private const val TAB_SLIDE_MS = 260
 
 /** Narrowest a member card may get; the grid then fits as many columns as the sheet allows. */
 private val MIN_MEMBER_CARD_WIDTH = 158.dp
