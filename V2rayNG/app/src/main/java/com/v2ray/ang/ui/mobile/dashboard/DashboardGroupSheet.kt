@@ -341,17 +341,33 @@ private fun GroupTabStrip(
                 .drawWithCache {
                     val radius = size.height / 2f
                     val stroke = TAB_OUTLINE_WIDTH.toPx()
-                    val fill = Brush.linearGradient(
+                    val corner = CornerRadius(radius, radius)
+                    // Corner-to-corner base: most pink at the top-left, fading into the grey base.
+                    val diagonal = Brush.linearGradient(
                         *TAB_GRADIENT_STOPS,
                         start = Offset.Zero,
                         end = Offset(size.width, size.height)
                     )
+                    // A second wash along the top edge keeps the whole upper side pink instead of
+                    // letting the right end fall straight back to grey; it fades out before the
+                    // bottom so the lower half stays the flat light grey.
+                    val topWash = Brush.verticalGradient(
+                        0f to TAB_TOP_PINK.copy(alpha = 0.7f),
+                        1f to TAB_TOP_PINK.copy(alpha = 0f),
+                        endY = size.height * 0.62f
+                    )
                     onDrawBehind {
                         drawRoundRect(
-                            brush = fill,
+                            brush = diagonal,
                             topLeft = Offset.Zero,
                             size = size,
-                            cornerRadius = CornerRadius(radius, radius)
+                            cornerRadius = corner
+                        )
+                        drawRoundRect(
+                            brush = topWash,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = corner
                         )
                         drawRoundRect(
                             color = TAB_CAPSULE_OUTLINE,
@@ -445,11 +461,14 @@ private fun GroupTab(
  * reproduces a specific look, not the theme's accent — so they do not go through [MaterialTheme];
  * an unselected label keeps the themed colour so it stays readable in dark.
  *
- * The gradient runs corner to corner, top-left to bottom-right: the pink sits at the top-left and
- * fades diagonally into the near-grey base, so it covers the whole capsule instead of being a band
- * along the top edge. It is built per capsule size in the draw pass, because the end points follow
- * the capsule's own width and height.
+ * The fill is two layers: a corner-to-corner gradient that is most pink at the top-left, plus a
+ * vertical wash that keeps the whole top edge pink. Both are built per capsule size in the draw
+ * pass, because their end points follow the capsule's own width and height.
  */
+
+/** The pink the capsule starts from; used by both the diagonal stops and the top wash. */
+private val TAB_TOP_PINK = Color(0xFFF5DDE3)
+
 private val TAB_GRADIENT_STOPS: Array<Pair<Float, Color>> = arrayOf(
     0f to Color(0xFFF5DDE3),
     0.45f to Color(0xFFF5EDF0),
