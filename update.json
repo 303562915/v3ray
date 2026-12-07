@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T08:10:26Z",
-  "version": "2.4.4.271",
-  "versionCode": 100271,
+  "generatedAt": "2026-12-07T08:17:45Z",
+  "version": "2.4.4.272",
+  "versionCode": 100272,
   "tag": "dev",
-  "notes": "dev build 271 · 86719c77\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 272 · 0bf84a77\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.271_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.271_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.271_universal.apk",
-    "x86": "v3ray_2.4.4.271_x86.apk",
-    "x86_64": "v3ray_2.4.4.271_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.272_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.272_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.272_universal.apk",
+    "x86": "v3ray_2.4.4.272_x86.apk",
+    "x86_64": "v3ray_2.4.4.272_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100271,
-    "armeabi-v7a": 4100271,
-    "universal": 4100271,
-    "x86": 4100271,
-    "x86_64": 4100271
+    "arm64-v8a": 4100272,
+    "armeabi-v7a": 4100272,
+    "universal": 4100272,
+    "x86": 4100272,
+    "x86_64": 4100272
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.271_arm64-v8a.apk": "f9a1179693a473755caa31395d6ee838d1b5a2860dec6e1cf18c1b4b7e60a87c",
-    "v3ray_2.4.4.271_armeabi-v7a.apk": "7965ca4d7da04378bfe101bb085d17f6b8a7ca2090e072b6313359eb1954cf8e",
-    "v3ray_2.4.4.271_universal.apk": "92e9f89290b9ecc79d20f7a35148f3409042343eec502000eeab98fbf4a906e5",
-    "v3ray_2.4.4.271_x86.apk": "64bf08d4ba6df60c3b72e9976359e9e2e31768fe61fe876b3136ac4b8220bd43",
-    "v3ray_2.4.4.271_x86_64.apk": "d047e0ade6d0a01a5ee9db9c3938d32f07433ba5205440b81ab913fa00d78c39"
+    "v3ray_2.4.4.272_arm64-v8a.apk": "a66592159dbe5dfa7c203e86ff80e62fea529693d041873dd1a5b29ef719a39c",
+    "v3ray_2.4.4.272_armeabi-v7a.apk": "2e51e347a1e4757670e78ae2b0e15060e029c61f05de91025c36a72342429f97",
+    "v3ray_2.4.4.272_universal.apk": "3a497823707606bc4d0f1e1446f5deab39f3a007785632547bac6e6dccf75c4c",
+    "v3ray_2.4.4.272_x86.apk": "e016cb36fff631f53bdc78f920e67bb934cabe53d412cd0f159d20134d772211",
+    "v3ray_2.4.4.272_x86_64.apk": "161289a879dea3ea2702803674309d2e9cc8a8504c2c6cf4f460cbc87e3a7e4a"
   },
   "history": [
     {
-      "version_name": "2.4.4.271",
-      "build_number": 271,
-      "published_at": "2026-12-07T08:10:26Z",
-      "notes": "- Merge pull request #37 from 303562915/fix/group-tab-capsule\n- fix(dashboard): 分类 Tab 选中胶囊改为真实图层绘制，浅灰填充与粉色描边可见\n- feat(dashboard): 策略组切换复刻 YouTube 顶部导航胶囊，成员列表自动定位当前节点 (#36)\n- fix(ui): 开始按钮传目标状态而非取反，快速连点不再反向 (#32)\n- Merge pull request #34 from 303562915/fix/per-app-package-visibility\n- feat(per-app): 应用列表被系统限制时给出可点击的修复入口"
+      "version_name": "2.4.4.272",
+      "build_number": 272,
+      "published_at": "2026-12-07T08:17:45Z",
+      "notes": "- Merge pull request #38 from 303562915/fix/per-app-notice\n- fix(per-app): 提示压成一行，授权返回后自动重读列表\n- Merge pull request #37 from 303562915/fix/group-tab-capsule\n- fix(dashboard): 分类 Tab 选中胶囊改为真实图层绘制，浅灰填充与粉色描边可见\n- feat(dashboard): 策略组切换复刻 YouTube 顶部导航胶囊，成员列表自动定位当前节点 (#36)\n- fix(ui): 开始按钮传目标状态而非取反，快速连点不再反向 (#32)"
     }
   ]
 }
