@@ -26,11 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -63,17 +62,23 @@ import kotlinx.coroutines.withContext
  */
 enum class SettingsPage(
     @StringRes val titleRes: Int,
-    @DrawableRes val iconRes: Int
+    @DrawableRes val iconRes: Int,
+    /**
+     * How far the section sits from the entry list: 1 = opened from the list, 2 = opened from a
+     * section. Only drives the push/pop animation direction; the back target comes from the stack
+     * that [SettingsScreen] keeps, so a page can be reached from more than one parent later.
+     */
+    val depth: Int = 1
 ) {
-    Vpn(R.string.title_vpn_settings, R.drawable.ic_privacy_24dp),
-    LocalProxy(R.string.title_local_proxy_settings, R.drawable.ic_share_24dp),
-    Dns(R.string.title_dns_settings, R.drawable.ic_routing_24dp),
-    Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp),
-    Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp),
+    Vpn(R.string.title_vpn_settings, R.drawable.ic_privacy_24dp, depth = 2),
+    LocalProxy(R.string.title_local_proxy_settings, R.drawable.ic_share_24dp, depth = 2),
+    Dns(R.string.title_dns_settings, R.drawable.ic_routing_24dp, depth = 2),
+    Mode(R.string.title_mode_settings, R.drawable.ic_qu_switch_24dp, depth = 2),
+    Core(R.string.title_core_settings, R.drawable.ic_source_code_24dp, depth = 2),
     Appearance(R.string.title_ui_settings, R.drawable.ic_palette_24dp),
     BuiltinSplit(R.string.settings_builtin_split, R.drawable.ic_routing_24dp),
     PolicyGroup(R.string.title_policy_group, R.drawable.ic_flash_on_24dp),
-    Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp),
+    Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp, depth = 2),
     General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
     Network(R.string.title_network_settings, R.drawable.ic_routing_24dp),
 }
@@ -98,15 +103,28 @@ fun SettingsScreen(
     /** Live core state, so the kernel switch reflects it instead of a local copy. */
     isRunning: Boolean = false
 ) {
-    // -1 is the entry list; any other value indexes [SettingsPage].
-    var pageIndex by rememberSaveable { mutableIntStateOf(NO_PAGE) }
-    val page = SettingsPage.entries.getOrNull(pageIndex)
+    // The navigation stack, top = the page on screen. Empty means the entry list. A stack instead
+    // of a single index, because a section can push another section (network → VPN / DNS / …) and
+    // back has to land on that section rather than jump out to the list.
+    val pageStack = rememberSaveable(
+        saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })
+    ) { mutableStateListOf<Int>() }
+    val page = SettingsPage.entries.getOrNull(pageStack.lastOrNull() ?: NO_PAGE)
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
 
     // The entry list keeps one scroll state across section pushes, and it is reset to the top on
     // the way back: re-creating the list halfway down reads as the page sliding down by itself.
     val homeScrollState = rememberScrollState()
+
+    fun pushPage(target: SettingsPage) {
+        // Tapping the row of the page already on top must not grow the stack.
+        if (pageStack.lastOrNull() != target.ordinal) pageStack.add(target.ordinal)
+    }
+
+    fun popPage() {
+        if (pageStack.isNotEmpty()) pageStack.removeAt(pageStack.lastIndex)
+    }
 
     LaunchedEffect(page) {
         onDetailVisibilityChange(page != null)
@@ -117,7 +135,9 @@ fun SettingsScreen(
     AnimatedContent(
         targetState = page,
         transitionSpec = {
-            if (targetState != null) {
+            // Deeper = pushed forward; shallower (or back to the list) = popped.
+            val forward = (targetState?.depth ?: 0) >= (initialState?.depth ?: 0)
+            if (forward) {
                 (slideInHorizontally(tween(240)) { width -> width / 4 } + fadeIn(tween(180))) togetherWith
                     fadeOut(tween(120))
             } else {
@@ -130,12 +150,12 @@ fun SettingsScreen(
         if (currentPage == null) {
             SettingsHomeScreen(
                 onBackClick = onBackClick,
-                onPageSelected = { pageIndex = it.ordinal },
+                onPageSelected = { pushPage(it) },
                 scrollState = homeScrollState,
                 embedded = embedded
             )
         } else {
-            BackHandler { pageIndex = NO_PAGE }
+            BackHandler { popPage() }
             SettingsSectionScreen(
                 page = currentPage,
                 viewModel = viewModel,
@@ -143,10 +163,10 @@ fun SettingsScreen(
                 systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                 onModeHelpClicked = onModeHelpClicked,
                 onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
-                onPageSelected = { pageIndex = it.ordinal },
+                onPageSelected = { pushPage(it) },
                 embedded = embedded,
                 isRunning = isRunning,
-                onBack = { pageIndex = NO_PAGE }
+                onBack = { popPage() }
             )
         }
     }
