@@ -8,7 +8,9 @@ package com.v2ray.ang.dto
  * blank while `pm install` runs.
  *
  * @param isDownloading true while the release APK is being fetched.
- * @param progressPercent 0..100 download progress; 0 when the total size is unknown.
+ * @param progressPercent 0..100 download progress, or
+ *   [com.v2ray.ang.dto.UpdateProgress.PROGRESS_UNKNOWN] when the server announced no size — the
+ *   dialog then draws an indeterminate bar instead of a frozen 0%.
  * @param failed true when the last download attempt ended without a usable package.
  * @param source channel currently being used (or last used) for the transfer.
  * @param stage which install step is running; null when no install is in flight.

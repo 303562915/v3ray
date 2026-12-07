@@ -27,6 +27,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.ContributionCredit
 import com.v2ray.ang.dto.ContributionCreditsParser
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.UpdateCenter
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -133,7 +134,12 @@ fun AboutScreen(
                         MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, enabled)
                         // Turning it on acts now: the switch is the answer to "check when I open
                         // this page", so waiting for the next visit would look like it did nothing.
-                        if (enabled) updateViewModel.autoUpdateCheck(force = true)
+                        if (enabled) {
+                            updateViewModel.autoUpdateCheck(force = true)
+                        } else {
+                            // 关掉的意思是「别替我下」，包括当下这一份。
+                            UpdateCenter.onAutoDownloadDisabled()
+                        }
                     },
                     divider = true,
                 )

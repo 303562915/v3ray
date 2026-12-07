@@ -40,6 +40,32 @@ fun UpdateDialog(viewModel: CheckUpdateViewModel) {
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val installAccess by viewModel.installAccess.collectAsStateWithLifecycle()
+    val pendingConfirm by viewModel.pendingConfirm.collectAsStateWithLifecycle()
+
+    // 「安装前确认」开着：包已经下完，对话框只等那一次点头。自动和手点共用这一个对话框。
+    val waiting = pendingConfirm
+    if (waiting != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.postponePending() },
+            title = { Text(stringResource(R.string.update_new_version_found, waiting.version)) },
+            text = { Text(stringResource(R.string.update_auto_install_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.installPending()
+                    viewModel.dismissUpdateDialog()
+                }) {
+                    Text(stringResource(R.string.update_now))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.postponePending() }) {
+                    Text(stringResource(R.string.update_later))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+        return
+    }
 
     val result = updateResult
     if (!showUpdateDialog || result == null) return
@@ -67,7 +93,15 @@ fun UpdateDialog(viewModel: CheckUpdateViewModel) {
                     }
                     Text(
                         text = if (downloadState.isDownloading) {
-                            stringResource(R.string.update_downloading, downloadState.progressPercent)
+                            if (downloadState.progressPercent >= 0) {
+                                stringResource(
+                                    R.string.update_downloading,
+                                    downloadState.progressPercent
+                                )
+                            } else {
+                                // 服务器没给长度：说「正在下载」，不编一个 0%。
+                                stringResource(R.string.update_downloading_started)
+                            }
                         } else {
                             installStageText(downloadState.stage, downloadState.stagePercent)
                         },

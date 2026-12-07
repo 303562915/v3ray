@@ -1,0 +1,537 @@
+package com.v2ray.ang.handler
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Process
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
+import com.v2ray.ang.dto.CheckUpdateResult
+import com.v2ray.ang.dto.UpdateChannel
+import com.v2ray.ang.dto.UpdateDownloadFailure
+import com.v2ray.ang.dto.UpdateDownloadResult
+import com.v2ray.ang.dto.UpdateInstallStage
+import com.v2ray.ang.dto.UpdateProgress
+import com.v2ray.ang.dto.UpdateRoute
+import com.v2ray.ang.extension.toast
+import com.v2ray.ang.extension.toastError
+import com.v2ray.ang.extension.toastSuccess
+import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * 更新这一整块的唯一实现：查、下、装，以及两条路（启动自动更新 / 关于页）共用的那一份状态。
+ *
+ * 为什么要有它：以前启动时的自动更新（`AutoUpdateManager`）和更新页的点击各写了一遍检查、下载和
+ * 安装，两边状态互不相通 —— 自动下载时更新页什么也不显示，看起来像「没在更新」；失败之后也没有人
+ * 记得这一版已经失败过，于是下一次启动原样再来一遍。现在两条路走的是同一份代码、同一个 [state]。
+ *
+ * 安装的失败分两种（见 [AppUpdateManager.InstallResult.notReady]）：运行时那一刻没就绪的，这一版
+ * **不算装不上** —— 不进「暂停自动安装」、不甩给系统安装器，等一会儿自己再试；只有 `pm` 真的拒绝
+ * 了这个包，才按旧兜底走。
+ */
+object UpdateCenter {
+
+    /** 更新这件事在界面上能被看到的所有形态。自动路径和手点路径都改这一个。 */
+    sealed interface State {
+        data object Idle : State
+        data object Checking : State
+        data object Latest : State
+
+        /** 查到了新版本，还没开始下。 */
+        data class Available(val version: String, val result: CheckUpdateResult) : State
+
+        /** 检查失败（网络、清单坏了、没有发布）。 */
+        data class Failed(val reason: String) : State
+
+        data class Downloading(
+            val version: String,
+            val percent: Int,
+            val source: UpdateChannel?,
+            val bytesPerSecond: Long = 0L,
+        ) : State
+
+        /** 包已经下完，等一句话（「安装前确认」开着时才这样）。 */
+        data class ReadyToInstall(val version: String, val apkFile: File) : State
+
+        data class Installing(
+            val version: String,
+            val apkFile: File,
+            val stage: UpdateInstallStage?,
+            val percent: Int = UpdateInstallStage.PROGRESS_UNKNOWN,
+        ) : State
+
+        /** 静默安装被拒，包交给了系统安装器。 */
+        data class HandedOff(val version: String) : State
+
+        /** 下载或安装没成；[downloadFailure] 非空表示是下载那一步失败。 */
+        data class FailedWith(
+            val reason: String,
+            val downloadFailure: UpdateDownloadFailure? = null,
+        ) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /** 下完等一句话的那一版；「安装前确认」开着时由界面弹对话框。 */
+    private val _pendingConfirm = MutableStateFlow<State.ReadyToInstall?>(null)
+    val pendingConfirm: StateFlow<State.ReadyToInstall?> = _pendingConfirm.asStateFlow()
+
+    private var downloadJob: Job? = null
+
+    /** 正在下（或刚下完）的那个版本，取消下载之后要退回它，而不是退回一张空白。 */
+    private var lastRelease: CheckUpdateResult? = null
+
+    /** 这一趟下载是谁开的：true = 自动，false = 人手点的。只有自动那趟会跟着开关停。 */
+    private var downloadAuto = false
+
+    /** 同一时刻只允许一次安装：自动路径和手动路径可能同时走到这里。 */
+    private var installing = false
+
+    /** 上一次检查（自动或手动）的时间。 */
+    private var lastCheckAt = 0L
+
+    /** 「运行时没就绪」重试的是哪一版、这一轮启动已经重试了几次；换版本就清零。 */
+    private var notReadyVersion = ""
+    private var notReadyRetries = 0
+
+    /** 自动更新开关；关掉的意思是「别替我下」，包括当下这一份。 */
+    fun autoUpdateEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false)
+
+    /**
+     * 自动下载只属于开发版通道。
+     *
+     * 稳定版的人要的是「有新版本就点一下」，不是被替着装一个包；而这里的开发版就是「检查预发布版本」
+     * 那条通道（它的清单复用同一个 versionName，喂给稳定版通道会装错包）。同一个判断在轮询和关于页
+     * 各用一次，所以放在这里。
+     */
+    fun autoDownloadAllowed(): Boolean =
+        autoUpdateEnabled() &&
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
+
+    private fun confirmBeforeInstall(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false)
+
+    /**
+     * 检查一次。
+     *
+     * [auto] 说的是这条路径能不能替用户直接下载：启动轮询和「进关于页自己查一次」都是自动的，必须
+     * 尊重自动更新开关；人手点「检查更新」永远是明确请求。[notify] 只在人手那次为 true —— 自动那条
+     * 路失败不说话，下一次轮询就是重试。
+     */
+    suspend fun check(
+        context: Context,
+        scope: CoroutineScope,
+        auto: Boolean,
+        notify: Boolean = !auto,
+    ): State {
+        if (installing) return _state.value
+        when (_state.value) {
+            is State.Checking, is State.Downloading, is State.Installing -> return _state.value
+            else -> Unit
+        }
+        lastCheckAt = System.currentTimeMillis()
+        _state.value = State.Checking
+        val includePreRelease =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
+        LogUtil.i(AppConfig.TAG, "检查更新（开发版通道=$includePreRelease）")
+        val startedAt = System.currentTimeMillis()
+        val result = try {
+            UpdateCheckerManager.checkForUpdate(includePreRelease)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "检查更新失败", e)
+            _state.value = State.Failed(e.message.orEmpty())
+            if (notify) withContext(Dispatchers.Main) { context.toastError(R.string.toast_failure) }
+            return _state.value
+        }
+        val version = if (result.hasUpdate) result.latestVersion.orEmpty() else ""
+        // Remembered for the about page, which shows it instead of asking the network again.
+        MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, version)
+        LogUtil.i(
+            AppConfig.TAG,
+            "检查结果：${version.ifEmpty { "已是最新" }}（${System.currentTimeMillis() - startedAt} ms）"
+        )
+
+        when {
+            !result.hasUpdate -> {
+                _state.value = State.Latest
+                if (notify) {
+                    withContext(Dispatchers.Main) {
+                        context.toastSuccess(R.string.update_already_latest_version)
+                    }
+                }
+            }
+
+            // 这一版上次自动安装过、没装上：说一句，停在「可下载」等手点。再自动下一遍只是同一份
+            // 字节、同一个结果 —— 参考项目线上那台「下载 41 次」的机器就是这么转起来的。
+            version == UpdateGate.skippedVersion() -> {
+                _state.value = State.Available(version, result)
+                if (notify) {
+                    withContext(Dispatchers.Main) {
+                        context.toast(context.getString(R.string.update_auto_install_paused, version))
+                    }
+                }
+            }
+
+            // 这一版因为「运行时没就绪」失败够多次了：包可能还在本地，再下一遍没有意义。
+            UpdatePolicy.failureGateClosed(UpdateGate.failureCounts(), version) -> {
+                LogUtil.i(AppConfig.TAG, "决定：$version 失败次数到顶，停在「可下载」不自动再下")
+                _state.value = State.Available(version, result)
+            }
+
+            auto && autoDownloadAllowed() -> {
+                _state.value = State.Available(version, result)
+                LogUtil.i(AppConfig.TAG, "决定：$version 有新版本，自动下载")
+                startDownload(context, scope, result, auto = true)
+            }
+
+            else -> {
+                if (auto) LogUtil.i(AppConfig.TAG, "决定：$version 有新版本，自动下载关着，等手点")
+                _state.value = State.Available(version, result)
+            }
+        }
+        return _state.value
+    }
+
+    /**
+     * 进关于页时调用：手上没有正在跑的事、并且一分钟内没查过，就自己查一次。
+     *
+     * 这样「进这一页就能看到结果」不必先点一下「检查更新」；一分钟的间隔是挡来回切页把检查点光。
+     */
+    suspend fun checkOnEnter(context: Context, scope: CoroutineScope) {
+        when (_state.value) {
+            is State.Checking, is State.Downloading, is State.Installing -> return
+            else -> Unit
+        }
+        if (System.currentTimeMillis() - lastCheckAt < UpdatePolicy.ENTER_CHECK_INTERVAL_MS) return
+        check(context, scope, auto = autoDownloadAllowed(), notify = false)
+    }
+
+    /**
+     * 轮询：只读清单（图床 / gh-pages），不碰 GitHub 的匿名 API 配额；失败吞掉，下一次就是重试。
+     */
+    suspend fun poll(): CheckUpdateResult? = try {
+        UpdateCheckerManager.pollForUpdate()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LogUtil.w(AppConfig.TAG, "轮询更新失败（下一次再试）", e)
+        null
+    }
+
+    /** 开始下载 [result]：自动发现的版本和手点的版本走同一条路。 */
+    fun startDownload(
+        context: Context,
+        scope: CoroutineScope,
+        result: CheckUpdateResult,
+        auto: Boolean = false,
+    ) {
+        if (_state.value is State.Installing) return
+        val version = result.latestVersion.orEmpty()
+        // 这个包自动安装失败过好几次：再下一遍只是同一份字节、同一个结果。手点那次不走这道闸。
+        if (auto && UpdatePolicy.failureGateClosed(UpdateGate.failureCounts(), version)) {
+            _state.value = State.Available(version, result)
+            return
+        }
+        val routes = result.downloadUrls.ifEmpty {
+            listOfNotNull(result.downloadUrl?.let { UpdateRoute(UpdateChannel.GITHUB, it) })
+        }
+        if (routes.isEmpty()) {
+            _state.value = State.FailedWith(context.getString(R.string.toast_invalid_url))
+            return
+        }
+
+        downloadJob?.cancel()
+        lastRelease = result
+        downloadAuto = auto
+        var source: UpdateChannel? = routes.first().channel
+        _state.value = State.Downloading(version, UpdateProgress.PROGRESS_UNKNOWN, source, 0L)
+        LogUtil.i(
+            AppConfig.TAG,
+            "开始下载 $version（自动=$auto，源 ${routes.size} 个：" +
+                routes.joinToString(" | ") { "${it.channel.label}=${it.url}" } + "）"
+        )
+        scope.launch(Dispatchers.Main) {
+            context.toast(context.getString(R.string.update_downloading_started))
+        }
+
+        downloadJob = scope.launch(Dispatchers.IO) {
+            val outcome = try {
+                AppUpdateManager.download(
+                    context = context,
+                    routes = routes,
+                    fileName = AppUpdateManager.apkFileName(version),
+                    expectedSha256 = result.expectedSha256,
+                    onSource = { route ->
+                        source = route.channel
+                        _state.value = State.Downloading(
+                            version,
+                            UpdateProgress.PROGRESS_UNKNOWN,
+                            source,
+                            0L
+                        )
+                    },
+                    onProgress = { progress ->
+                        _state.value = State.Downloading(
+                            version,
+                            progress.percent,
+                            source,
+                            progress.bytesPerSecond
+                        )
+                        true
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "下载更新包失败", e)
+                UpdateDownloadResult.Failed(UpdateDownloadFailure.UNKNOWN)
+            }
+
+            when (outcome) {
+                is UpdateDownloadResult.Done -> {
+                    LogUtil.i(
+                        AppConfig.TAG,
+                        "下载完成：$version → ${outcome.file.name}（${outcome.bytes} 字节）"
+                    )
+                    val ready = State.ReadyToInstall(version, outcome.file)
+                    _state.value = ready
+                    if (confirmBeforeInstall()) {
+                        _pendingConfirm.value = ready
+                    } else {
+                        install(context, scope, ready)
+                    }
+                }
+
+                is UpdateDownloadResult.TooSlow -> {
+                    LogUtil.w(AppConfig.TAG, "下载太慢，停掉：$version（停在 ${outcome.reachedPercent}%）")
+                    _state.value = State.Available(version, result)
+                    withContext(Dispatchers.Main) {
+                        context.toast(R.string.update_download_too_slow)
+                    }
+                    // 自动那趟不跳浏览器 —— 那会在用户没点的时候抢走屏幕；手点那次本来就是他想要的。
+                    if (!auto) openDownloadPage(context)
+                }
+
+                is UpdateDownloadResult.Failed -> {
+                    val reason = context.getString(R.string.update_download_failed)
+                    LogUtil.w(
+                        AppConfig.TAG,
+                        "下载失败：$version（${outcome.failure}，停在 ${outcome.reachedPercent}%）"
+                    )
+                    _state.value = State.FailedWith(reason, outcome.failure)
+                    withContext(Dispatchers.Main) { context.toastError(R.string.update_download_failed) }
+                }
+            }
+        }
+    }
+
+    /** 「安装前确认」对话框里点了「安装」。 */
+    suspend fun confirmPending(context: Context, scope: CoroutineScope) {
+        val ready = _pendingConfirm.value ?: return
+        _pendingConfirm.value = null
+        install(context, scope, ready)
+    }
+
+    /** 「以后再说」：这一版不再自动装，下次启动只提示、不重下。 */
+    fun postpone(ready: State.ReadyToInstall) {
+        _pendingConfirm.value = null
+        _state.value = State.Idle
+        UpdateGate.markSkipped(ready.version)
+    }
+
+    /**
+     * 装 [ready]：一次安装只在这里，自动和手动都调它。
+     *
+     * 「运行时没就绪」是唯一会自己再来一次的失败：等一会儿（20 → 30 → 60 → 120 秒）重试，额度
+     * 跨进程记在 [UpdateGate] 里；额度用完就按「这一版装不上」处理，把包交给系统安装器并记下这一版，
+     * 下一次启动不再自动下它。
+     */
+    suspend fun install(context: Context, scope: CoroutineScope, ready: State.ReadyToInstall) {
+        if (installing) return
+        installing = true
+        _state.value = State.Installing(
+            ready.version,
+            ready.apkFile,
+            UpdateInstallStage.PREPARING,
+            UpdateInstallStage.PROGRESS_UNKNOWN,
+        )
+        withContext(Dispatchers.Main) {
+            context.toast(context.getString(R.string.update_installing_version, ready.version))
+        }
+        val result = try {
+            AppUpdateManager.install(context, ready.apkFile) { stage, percent ->
+                // 只记阶段变化：推送阶段每 18 KB 回调一次，逐条写会把整页日志冲掉。
+                _state.value = State.Installing(ready.version, ready.apkFile, stage, percent)
+            }
+        } catch (e: CancellationException) {
+            installing = false
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "安装更新失败", e)
+            installing = false
+            _state.value = State.FailedWith(e.message.orEmpty())
+            return
+        }
+
+        when {
+            result.outcome == AppUpdateManager.InstallOutcome.INSTALLED_SILENTLY -> {
+                // 装上了：这一版的失败计数立刻清掉，别留到下一次误伤。
+                UpdateGate.clearFailure(ready.version)
+                UpdateGate.clearSkipped()
+                MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, "")
+                LogUtil.i(AppConfig.TAG, "装上了：${ready.version}")
+                _state.value = State.Idle
+                withContext(Dispatchers.Main) {
+                    context.toastSuccess(R.string.update_install_shizuku_done)
+                }
+                installing = false
+                // 这个 APK 已经替换了正在运行的这个包：立刻消失和崩溃在用户眼里没有区别。
+                delay(UpdatePolicy.INSTALL_DONE_LINGER_MILLIS)
+                restartAfterInstall()
+            }
+
+            result.notReady -> {
+                // 环境没就绪：这个包本身没问题。记一题，等一下自己再来一次。
+                val wait = noteNotReady(ready.version)
+                LogUtil.w(
+                    AppConfig.TAG,
+                    if (wait > 0L) {
+                        "没装上（运行时没就绪，${wait} ms 后自己再试）：${result.detail}"
+                    } else {
+                        "没装上（运行时始终没就绪，额度用尽）：${result.detail}"
+                    }
+                )
+                _state.value = State.ReadyToInstall(ready.version, ready.apkFile)
+                installing = false
+                if (wait > 0L) {
+                    // 屏幕上必须给出原因（第一条通道的原话），否则看起来就是「点了安装、什么也没发生」。
+                    val reason = UpdatePolicy.firstReason(result.detail)
+                    if (reason.isNotBlank()) {
+                        withContext(Dispatchers.Main) {
+                            context.toast(
+                                context.getString(R.string.update_install_failed_reason, reason)
+                            )
+                        }
+                    }
+                    scope.launch {
+                        delay(wait)
+                        // 这中间用户可能自己点了「以后再说」，也可能换了版本：只在卡片还停在
+                        // 「已下载」时才续上。
+                        val now = _state.value
+                        if (now is State.ReadyToInstall && now.version == ready.version) {
+                            install(context, scope, ready)
+                        }
+                    }
+                } else {
+                    markSkippedAndHandOff(context, ready, result.detail)
+                }
+            }
+
+            else -> markSkippedAndHandOff(context, ready, result.detail)
+        }
+    }
+
+    /**
+     * 这一版不再自动装：记下来、记一笔失败次数，然后把已经在本地的包交给系统安装器。
+     *
+     * 不再退回「可以下载」那张卡片：包就在手机里，再下一遍只是同一份字节。交给系统安装器也不等于
+     * 装上了，所以状态停在 [State.HandedOff] 或 [State.FailedWith]。
+     */
+    private suspend fun markSkippedAndHandOff(
+        context: Context,
+        ready: State.ReadyToInstall,
+        detail: String,
+    ) {
+        LogUtil.w(AppConfig.TAG, "没装上（这一版不再自动装）：$detail")
+        UpdateGate.markSkipped(ready.version)
+        UpdateGate.bumpFailure(ready.version)
+        if (AppUpdateManager.requestInstall(context, ready.apkFile)) {
+            LogUtil.i(AppConfig.TAG, "交给系统安装器：${ready.version}")
+            _state.value = State.HandedOff(ready.version)
+            withContext(Dispatchers.Main) {
+                context.toast(context.getString(R.string.update_install_handed_off, ready.version))
+            }
+        } else {
+            // 天底下最容易误解的事：以为还得再下一遍。这句要说清「包已经在手机里」。
+            _state.value = State.FailedWith(
+                context.getString(R.string.update_install_kept_local, ready.version)
+            )
+            withContext(Dispatchers.Main) { context.toastError(R.string.update_install_refused) }
+        }
+        installing = false
+    }
+
+    /**
+     * 记一次「运行时没就绪」，回答下一次该等多久；0 表示不再自动试。
+     *
+     * 额度要跨进程算：这一条以前只在内存里数，而「装不上」那条路最后一步恰恰是让应用退出 ——
+     * 用户再打开，计数器又是 0，于是再等一轮、再失败、再退出。
+     */
+    private fun noteNotReady(version: String): Long {
+        if (notReadyVersion != version) {
+            notReadyVersion = version
+            notReadyRetries = 0
+        }
+        val used = UpdateGate.failureCount(version) + notReadyRetries
+        val wait = UpdatePolicy.notReadyRetryDelay(used)
+        if (wait <= 0L) return 0L
+        notReadyRetries += 1
+        return wait
+    }
+
+    /** 停掉正在跑的下载；状态退回「可以下载」那个版本，而不是一张空白。 */
+    fun cancelDownload() {
+        if (_state.value !is State.Downloading) return
+        downloadJob?.cancel()
+        downloadJob = null
+        downloadAuto = false
+        val release = lastRelease
+        _state.value = release?.let {
+            State.Available(it.latestVersion.orEmpty(), it)
+        } ?: State.Idle
+    }
+
+    /**
+     * 自动下载开关被关掉：如果正在下的那一趟就是自动开的，就停下。
+     *
+     * 关开关的意思是「别替我下」，包括当下这一份；人手点的那一趟不受影响。
+     */
+    fun onAutoDownloadDisabled() {
+        if (!downloadAuto || _state.value !is State.Downloading) return
+        LogUtil.i(AppConfig.TAG, "自动下载已关闭：停掉正在跑的这一趟")
+        cancelDownload()
+    }
+
+    private fun openDownloadPage(context: Context) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.APP_UPDATE_PAGE_URL))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure { LogUtil.w(AppConfig.TAG, "打不开下载页：$it") }
+    }
+
+    /**
+     * 安装替换了正在运行的这个包，先让「装上了」那句话被看见，再结束本进程。
+     *
+     * 核心服务跑在 `:daemon` 进程里，结束界面进程不会断掉已经建立的连接。
+     */
+    private fun restartAfterInstall() {
+        Process.killProcess(Process.myPid())
+    }
+}

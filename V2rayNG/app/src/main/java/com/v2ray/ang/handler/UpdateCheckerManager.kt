@@ -36,6 +36,20 @@ object UpdateCheckerManager {
     private const val MANIFEST_TIMEOUT_MS = 6000
     private const val GITHUB_TIMEOUT_MS = 15000
 
+    /**
+     * 轮询用的检查：只读更新清单（图床 → gh-pages 镜像），不问 GitHub API。
+     *
+     * 为什么单开一条：启动后的自动更新每 5 分钟问一次，而 GitHub 的匿名 API 是按出口 IP 计数的
+     * （一小时 60 次）—— 一台手机挂在一个共享节点上，光是别的客户端就能把额度用光。清单是两个静态
+     * 文件，没有配额；轮询失败不说话，下一次就是重试。
+     *
+     * 回答 null 表示清单读不到；回答 [CheckUpdateResult.hasUpdate] = false 表示读到了、但不是新版。
+     */
+    suspend fun pollForUpdate(): CheckUpdateResult? = withContext(Dispatchers.IO) {
+        val manifest = fetchManifest() ?: return@withContext null
+        fromManifest(manifest)
+    }
+
     suspend fun checkForUpdate(includePreRelease: Boolean = false): CheckUpdateResult {
         return withContext(Dispatchers.IO) {
             if (includePreRelease) {

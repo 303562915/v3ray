@@ -170,11 +170,33 @@ object AppConfig {
     const val PREF_KERNEL_AUTO_RESTORE = "pref_kernel_auto_restore"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
 
-    /** Whether the app checks for and installs a newer build on its own once per launch. */
+    /**
+     * Automatic updates: poll while the app is on screen, download a newer dev build and install it.
+     *
+     * The switch answers "do any of this without being asked"; the poll itself only runs on the dev
+     * channel (see [PREF_CHECK_UPDATE_PRE_RELEASE]), the same split the reference project uses —
+     * a stable-channel user gets the "new version available" row and decides.
+     */
     const val PREF_AUTO_UPDATE = "pref_auto_update"
 
     /** With auto-update on, hold a downloaded package until the user taps "install". */
     const val PREF_CONFIRM_INSTALL = "pref_confirm_install"
+
+    /**
+     * The release label whose automatic install already failed on this phone.
+     *
+     * The next launch must not download and try the same build again: it says so once and leaves the
+     * manual retry on the update screen. Empty means nothing is held back.
+     */
+    const val PREF_UPDATE_SKIPPED_VERSION = "pref_update_skipped_version"
+
+    /**
+     * Per-release count of "the runtime was not ready" install failures, one `label=count` per line.
+     *
+     * Kept across processes because the failing install ends by handing the APK to the system
+     * installer, which closes this app — an in-memory counter would reset itself every time.
+     */
+    const val PREF_UPDATE_INSTALL_FAILURES = "pref_update_install_failures"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"

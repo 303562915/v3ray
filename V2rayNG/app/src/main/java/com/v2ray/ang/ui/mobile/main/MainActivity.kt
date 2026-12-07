@@ -94,9 +94,19 @@ open class MainActivity : HelperBaseComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mainViewModel.onAction(MainAction.Initialize)
-        mainViewModel.checkAutoUpdate()
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // 自动更新只在应用可见时轮询：后台没人在看结果，而每 5 分钟一个请求是用户没要求的。
+        mainViewModel.startAutoUpdatePolling()
+    }
+
+    override fun onStop() {
+        mainViewModel.stopAutoUpdatePolling()
+        super.onStop()
     }
 
     override fun onResume() {
