@@ -196,6 +196,7 @@ internal fun DashboardCardShell(
     onClick: (() -> Unit)? = null,
     glow: Boolean = false,
     flower: Boolean = false,
+    bottomPadding: Dp = DashboardMetrics.CARD_PADDING_V.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val top = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
@@ -239,8 +240,10 @@ internal fun DashboardCardShell(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = DashboardMetrics.CARD_PADDING_H.dp,
-                    vertical = DashboardMetrics.CARD_PADDING_V.dp
+                    start = DashboardMetrics.CARD_PADDING_H.dp,
+                    top = DashboardMetrics.CARD_PADDING_V.dp,
+                    end = DashboardMetrics.CARD_PADDING_H.dp,
+                    bottom = bottomPadding
                 ),
             content = content
         )
@@ -921,7 +924,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             optimisticRunning = null
         }
     }
-    DashboardCardShell(glow = shownRunning, flower = true) {
+    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 8.dp) {
         // FlClash puts the header, exit and metric cells in one column and pins the button to the
         // bottom of that column, so the metric row sits flush with the knob instead of leaving a
         // dead gap under it.
