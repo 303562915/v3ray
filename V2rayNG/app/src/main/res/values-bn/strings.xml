@@ -183,6 +183,9 @@
     <string name="menu_item_export_proxy_app">ক্লিপবোর্ডে রপ্তানি করুন</string>
     <string name="menu_item_import_proxy_app">ক্লিপবোর্ড থেকে আমদানি করুন</string>
     <string name="per_app_proxy_settings">অ্যাপভিত্তিক সেটিংস</string>
+    <string name="per_app_proxy_app_list_restricted_title">ইনস্টল করা অ্যাপ দেখছেন না?</string>
+    <string name="per_app_proxy_app_list_restricted_summary">সিস্টেম এই অ্যাপকে অ্যাপ তালিকা পড়তে বাধা দিচ্ছে। এখানে চাপুন, সিস্টেম সেটিংসে অ্যাপ তালিকার অনুমতি দিন, তারপর ফিরে আসুন।</string>
+    <string name="toast_per_app_proxy_permission_settings_unavailable">সিস্টেম অনুমতি সেটিংস খোলা যায়নি।</string>
     <string name="per_app_proxy_settings_enable">অ্যাপভিত্তিক সেটিংস চালু করুন</string>
     <string name="app_picker_unknown_app">অজানা অ্যাপ (UID শনাক্ত করা যায়নি)</string>
 

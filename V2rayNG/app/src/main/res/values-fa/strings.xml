@@ -183,6 +183,9 @@
     <string name="menu_item_export_proxy_app">خروجی گرفتن در کلیپ‌ بورد</string>
     <string name="menu_item_import_proxy_app">وارد کردن از کلیپ‌ بورد</string>
     <string name="per_app_proxy_settings">تنظیمات به تفکیک برنامه</string>
+    <string name="per_app_proxy_app_list_restricted_title">برنامه‌های نصب‌شده را نمی‌بینید؟</string>
+    <string name="per_app_proxy_app_list_restricted_summary">سیستم اجازه خواندن فهرست برنامه‌ها را به این برنامه نمی‌دهد. اینجا را بزنید، دسترسی به فهرست برنامه‌ها را در تنظیمات سیستم فعال کنید و بازگردید.</string>
+    <string name="toast_per_app_proxy_permission_settings_unavailable">صفحه تنظیمات دسترسی سیستم باز نشد.</string>
     <string name="per_app_proxy_settings_enable">فعال‌سازی به تفکیک برنامه</string>
     <string name="app_picker_unknown_app">برنامه ناشناس (UID شناسایی‌نشده)</string>
 
