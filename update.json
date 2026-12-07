@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T06:58:33Z",
-  "version": "2.4.4.264",
-  "versionCode": 100264,
+  "generatedAt": "2026-12-07T07:06:56Z",
+  "version": "2.4.4.265",
+  "versionCode": 100265,
   "tag": "dev",
-  "notes": "dev build 264 · 74bb8ce4\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 265 · 62893450\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.264_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.264_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.264_universal.apk",
-    "x86": "v3ray_2.4.4.264_x86.apk",
-    "x86_64": "v3ray_2.4.4.264_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.265_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.265_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.265_universal.apk",
+    "x86": "v3ray_2.4.4.265_x86.apk",
+    "x86_64": "v3ray_2.4.4.265_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100264,
-    "armeabi-v7a": 4100264,
-    "universal": 4100264,
-    "x86": 4100264,
-    "x86_64": 4100264
+    "arm64-v8a": 4100265,
+    "armeabi-v7a": 4100265,
+    "universal": 4100265,
+    "x86": 4100265,
+    "x86_64": 4100265
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.264_arm64-v8a.apk": "050d509f125798140d39bfafed3fb06cdf42f7e0d4c074b32b6b55dd281c7971",
-    "v3ray_2.4.4.264_armeabi-v7a.apk": "97ebe19af24e8fdc32693602f2c40d9ac1f3bbb6c18f24ac1c43d367a9952315",
-    "v3ray_2.4.4.264_universal.apk": "ad2e1193e83cf380f185145255345cc9a9121d381f34828f805ed254400d30e0",
-    "v3ray_2.4.4.264_x86.apk": "29162b913398f4c3003f1c07ac592668bc563f4deb8c0f9d18da204cf6079d75",
-    "v3ray_2.4.4.264_x86_64.apk": "37fafda30a7a70e28091e7d3d4e69739d828aa96a86ae4c993f05c8cc33f3c17"
+    "v3ray_2.4.4.265_arm64-v8a.apk": "b0efd1f15106f9fb9387025f8a7162d25d8c7d51fa2fdc8a37e79112e0e5e9af",
+    "v3ray_2.4.4.265_armeabi-v7a.apk": "1b29869a9324103df7f17943e12aba2a3a51b60a2c73efd3f5921431fe4cc279",
+    "v3ray_2.4.4.265_universal.apk": "cee7be39bfef5a98cc5913f00e37f24232ab8e00a5ce7aa9360d5f45652046f9",
+    "v3ray_2.4.4.265_x86.apk": "ed16ea28ab52204b37e5a6d7b0a59ace66f437f8f8852565edf19bb8b8a7d197",
+    "v3ray_2.4.4.265_x86_64.apk": "e7f94c7006b23a4b7d27e9e59f6730f7171db1c3a5bfa08acc371909af62d517"
   },
   "history": [
     {
-      "version_name": "2.4.4.264",
-      "build_number": 264,
-      "published_at": "2026-12-07T06:58:33Z",
-      "notes": "- fix(update): 运行时没在跑就不进重试队列（与参考项目同判）：立刻交给安装器 (#30)\n- fix: 运行时长切 tab 归零；标题与 IP 补宽度保护 (#29)\n- feat(update): 更新日志分区 / 外部私有下载目录 / 装完删包 / InstallerX 投递 / 修「一直等」 (#28)\n- fix(subscription): import downloads nodes, cross-process refresh, subscription policy groups (#27)\n- feat(update): 更新形态对齐 unicanta（卡片 / 顶栏进度 / 最近更新 / 商店托管 / 6 次续传） (#26)\n- feat(update): 自动更新对齐 unicanta (#25)"
+      "version_name": "2.4.4.265",
+      "build_number": 265,
+      "published_at": "2026-12-07T07:06:56Z",
+      "notes": "- feat(nodes): 策略组卡片支持编辑/删除，删掉的机场策略组不再重建 (#31)\n- fix(update): 运行时没在跑就不进重试队列（与参考项目同判）：立刻交给安装器 (#30)\n- fix: 运行时长切 tab 归零；标题与 IP 补宽度保护 (#29)\n- feat(update): 更新日志分区 / 外部私有下载目录 / 装完删包 / InstallerX 投递 / 修「一直等」 (#28)\n- fix(subscription): import downloads nodes, cross-process refresh, subscription policy groups (#27)\n- feat(update): 更新形态对齐 unicanta（卡片 / 顶栏进度 / 最近更新 / 商店托管 / 6 次续传） (#26)"
     }
   ]
 }
