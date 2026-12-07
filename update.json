@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T06:27:21Z",
-  "version": "2.4.4.262",
-  "versionCode": 100262,
+  "generatedAt": "2026-12-07T06:37:43Z",
+  "version": "2.4.4.263",
+  "versionCode": 100263,
   "tag": "dev",
-  "notes": "dev build 262 · 4c8b0fd0\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 263 · cebce36c\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.262_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.262_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.262_universal.apk",
-    "x86": "v3ray_2.4.4.262_x86.apk",
-    "x86_64": "v3ray_2.4.4.262_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.263_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.263_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.263_universal.apk",
+    "x86": "v3ray_2.4.4.263_x86.apk",
+    "x86_64": "v3ray_2.4.4.263_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100262,
-    "armeabi-v7a": 4100262,
-    "universal": 4100262,
-    "x86": 4100262,
-    "x86_64": 4100262
+    "arm64-v8a": 4100263,
+    "armeabi-v7a": 4100263,
+    "universal": 4100263,
+    "x86": 4100263,
+    "x86_64": 4100263
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.262_arm64-v8a.apk": "80882b48aa5bfd822dc023900ba55026ef9e85ebfdbc0bf0e770b5ef27682110",
-    "v3ray_2.4.4.262_armeabi-v7a.apk": "4d56721bb3911d72fac8032274e672b76808e013c4cbd6c56ff291abe92fabbe",
-    "v3ray_2.4.4.262_universal.apk": "892affd7748ec25a5dc4fc2851903544eb7383dcb1f7018219c9db0685548d81",
-    "v3ray_2.4.4.262_x86.apk": "9ab31a808cd3dd451ff7d0179ed84fba17fc2af19881f8d955d26d9a5344bc7a",
-    "v3ray_2.4.4.262_x86_64.apk": "4b3b5a44879583d65ea8df8ff352f0a8d22fdccbc4a54f49a451b71995aed77f"
+    "v3ray_2.4.4.263_arm64-v8a.apk": "c5ebe5172055c439de72460cdd52e981ea35d4b34db66414f573ff72e2fdbb05",
+    "v3ray_2.4.4.263_armeabi-v7a.apk": "5e6a9fbb77059c6fcdb771b0b5bd8e0960f7f2c75de0a6cbde891fa2a5a86029",
+    "v3ray_2.4.4.263_universal.apk": "1a97b7a4862405ebf3c5df81fd20bb4bc51b48ff65e8c4e69b5649c26dc50ac6",
+    "v3ray_2.4.4.263_x86.apk": "aca4cc9537187f434e848c94b4d5f9577603ae03632645699b705ef5d4258126",
+    "v3ray_2.4.4.263_x86_64.apk": "2c7987892466c09490aaf8aac97e7d4337a52d8fe9b0881589612a533bd21596"
   },
   "history": [
     {
-      "version_name": "2.4.4.262",
-      "build_number": 262,
-      "published_at": "2026-12-07T06:27:21Z",
-      "notes": "- feat(update): 更新日志分区 / 外部私有下载目录 / 装完删包 / InstallerX 投递 / 修「一直等」 (#28)\n- fix(subscription): import downloads nodes, cross-process refresh, subscription policy groups (#27)\n- feat(update): 更新形态对齐 unicanta（卡片 / 顶栏进度 / 最近更新 / 商店托管 / 6 次续传） (#26)\n- feat(update): 自动更新对齐 unicanta (#25)\n- Merge pull request #22 from 303562915/fix/hev-default-off\n- perf(ui): cookie 轮廓采样提到每瓣 64 点，弦高误差较原折线改善 1021 倍 (#21)"
+      "version_name": "2.4.4.263",
+      "build_number": 263,
+      "published_at": "2026-12-07T06:37:43Z",
+      "notes": "- fix: 运行时长切 tab 归零；标题与 IP 补宽度保护 (#29)\n- feat(update): 更新日志分区 / 外部私有下载目录 / 装完删包 / InstallerX 投递 / 修「一直等」 (#28)\n- fix(subscription): import downloads nodes, cross-process refresh, subscription policy groups (#27)\n- feat(update): 更新形态对齐 unicanta（卡片 / 顶栏进度 / 最近更新 / 商店托管 / 6 次续传） (#26)\n- feat(update): 自动更新对齐 unicanta (#25)\n- Merge pull request #22 from 303562915/fix/hev-default-off"
     }
   ]
 }
