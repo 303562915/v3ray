@@ -1164,9 +1164,9 @@ private fun DockTab(
 ) {
     val scaleProvider = LocalLiquidTabScale.current
     val scheme = MaterialTheme.colorScheme
-    // The reference keeps every destination in the same neutral tone — the selection is the platter
-    // behind it, not a tinted glyph — so the row does not change colour as it is dragged across.
-    val glyphColor = tint ?: scheme.onSurfaceVariant
+    // Every destination carries the accent, selected or not: the selection is the platter behind
+    // it, so the row keeps one colour and does not change tone as it is dragged across.
+    val glyphColor = tint ?: scheme.primary
     Column(
         modifier = modifier
             .clip(NAV_STADIUM)
