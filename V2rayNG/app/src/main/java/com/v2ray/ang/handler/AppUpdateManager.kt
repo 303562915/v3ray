@@ -120,7 +120,11 @@ object AppUpdateManager {
         runCatching {
             directory.listFiles()?.forEach { file ->
                 if (file.isFile && file != keep && file != keepPartial && file.name != keep.name + ".part") {
-                    file.delete()
+                    if (file.delete()) {
+                        UpdateLog.i("清掉旧的更新包 ${file.name}")
+                    } else {
+                        UpdateLog.w("旧的更新包删不掉：${file.name}")
+                    }
                 }
             }
         }
@@ -221,6 +225,8 @@ object AppUpdateManager {
         for ((index, route) in usable.withIndex()) {
             ensureActive()
             onSource(route)
+            // 与参考项目同一形制：`下载源 1/2（imagebed）：<url>`，一眼看出这一趟在哪条线上。
+            UpdateLog.i("下载源 ${index + 1}/${usable.size}（${route.channel.label}）：${route.url}")
             // 日志页的「线路」那一行：换源时会连着出现两条，正好说明「图床没成功、掉回 GitHub」。
             UpdateLog.route("更新包 · " + if (route.channel == UpdateChannel.IMAGE_BED) "国内图床" else "GitHub")
             val target = targetFor(index)
@@ -338,8 +344,15 @@ object AppUpdateManager {
         // 这台手机既没有 Shizuku 也没有 root：静默通道一条都走不通。别在这儿等 ——
         // 等下去只有 20 → 30 → 60 → 120 秒的空转，屏幕上什么都不会弹，读到的就是「它一直在这等」。
         // 直接交给安装器，那才是这一步真正能做成事的地方。
-        val runtimeThere = ShizukuInstaller.access(context) != ShizukuInstaller.Access.MISSING ||
-            ShizukuInstaller.rootLikely(context)
+        // 「为什么不自动装」最先要看的一行：选了哪条通道、运行时在不在、有没有第三方安装器。
+        val access = ShizukuInstaller.access(context)
+        val rootAvailable = ShizukuInstaller.rootLikely(context)
+        val installerX = installerXPackage(context)
+        UpdateLog.i(
+            "安装通道：$installRoute · Shizuku=$access · root=$rootAvailable · " +
+                "InstallerX=${installerX ?: "无"}"
+        )
+        val runtimeThere = access != ShizukuInstaller.Access.MISSING || rootAvailable
         var silentReport = ""
         if (installRoute != AppConfig.INSTALL_ROUTE_OFF && !runtimeThere) {
             UpdateLog.i("静默安装跳过：这台手机没有 Shizuku、也没有 root，直接交给安装器")
@@ -348,6 +361,7 @@ object AppUpdateManager {
             // `install` an unavailable or unauthorized Shizuku only skips its own channels, so the
             // root route still gets its turn instead of the whole silent path being abandoned.
             if (ShizukuInstaller.isAvailable() && !ShizukuInstaller.hasPermission()) {
+                UpdateLog.w("Shizuku 在运行但本应用没被授权：发起授权，等 2.5 秒后再看")
                 ShizukuInstaller.requestPermission()
                 // Give the grant dialog a moment before deciding: continuing immediately reads the
                 // permission as still denied and drops to the system installer over a grant the
@@ -366,11 +380,13 @@ object AppUpdateManager {
                 UpdateLog.w("静默安装没开始（运行时没就绪）：$silentReport")
                 return InstallResult(InstallOutcome.FAILED, silentReport, notReady = true)
             }
+            UpdateLog.w("静默通道全部没成（不再等运行时）：$silentReport")
         }
 
-        if (!canRequestPackageInstalls(context) && installerXPackage(context) == null) {
+        if (!canRequestPackageInstalls(context) && installerX == null) {
             // InstallerX 自带自己的安装通道（Shizuku / shell），不需要本应用拿到「安装未知应用」
             // 的授权；只有真的要用系统安装器时，这个权限才是前提。
+            UpdateLog.w("没有「安装未知应用」权限，也没有 InstallerX：打开系统设置页")
             openInstallPermissionSettings(context)
             return InstallResult(InstallOutcome.PERMISSION_REQUIRED, silentReport)
         }
@@ -537,6 +553,11 @@ object AppUpdateManager {
             target.delete()
             have = 0L
         }
+        // 与参考项目同一形制：地址 → 落盘文件名 → 已有多少字节（续传从哪儿接）。
+        UpdateLog.i(
+            "开始下载 $url → ${target.name}（已有 $have 字节" +
+                if (httpPort > 0) "，走本地代理 :$httpPort）" else "，直连）"
+        )
 
         val requestBuilder = Request.Builder().url(url).get()
         if (have > 0L) requestBuilder.header("Range", "bytes=$have-")

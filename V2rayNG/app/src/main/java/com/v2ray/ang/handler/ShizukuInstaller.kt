@@ -322,6 +322,9 @@ object ShizukuInstaller {
         val allowRoot = route != AppConfig.INSTALL_ROUTE_SHIZUKU
 
         suspend fun attempt(channel: String, block: suspend () -> String?): Boolean {
+            // 与参考项目同一形制：每试一条通道先留一行，成功再说 `更新包由「X」装上`，
+            // 失败再说一句为什么 —— 日志按顺序读下来就是这一趟安装走过的路。
+            UpdateLog.i("试通道：$channel")
             val failure = try {
                 block()
             } catch (e: CancellationException) {
