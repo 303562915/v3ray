@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T12:12:15Z",
-  "version": "2.4.4.279",
-  "versionCode": 100279,
+  "generatedAt": "2026-12-07T12:20:21Z",
+  "version": "2.4.4.280",
+  "versionCode": 100280,
   "tag": "dev",
-  "notes": "dev build 279 · c2673d2a\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 280 · c36d6b71\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.279_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.279_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.279_universal.apk",
-    "x86": "v3ray_2.4.4.279_x86.apk",
-    "x86_64": "v3ray_2.4.4.279_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.280_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.280_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.280_universal.apk",
+    "x86": "v3ray_2.4.4.280_x86.apk",
+    "x86_64": "v3ray_2.4.4.280_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100279,
-    "armeabi-v7a": 4100279,
-    "universal": 4100279,
-    "x86": 4100279,
-    "x86_64": 4100279
+    "arm64-v8a": 4100280,
+    "armeabi-v7a": 4100280,
+    "universal": 4100280,
+    "x86": 4100280,
+    "x86_64": 4100280
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.279_arm64-v8a.apk": "6b2bf6cfe17d01f16ec9010d99ec77768cc4bb2ab9c3a8ff6ea664c9459e600b",
-    "v3ray_2.4.4.279_armeabi-v7a.apk": "553a2f1339daf4a76c1fbf7e33da684bda26c17f7955c68df2d1aa0e38c1a767",
-    "v3ray_2.4.4.279_universal.apk": "3dd5cd8a4e8baf17957f78ae06832ff409bcb70ccf2abac687b7890aaee531cb",
-    "v3ray_2.4.4.279_x86.apk": "8161cc541396bd1c91d3889bfcc510bdc2eb973f59df7737b49feedb4112692f",
-    "v3ray_2.4.4.279_x86_64.apk": "6b44cefd27bee79e4131b47bf7d0e9298141f6f440b4b5f051e23d413db9c644"
+    "v3ray_2.4.4.280_arm64-v8a.apk": "d2d9651cc1a4a25da3c64353f01c7743c2d2c0938d8571099c7bfe4ccf8c6120",
+    "v3ray_2.4.4.280_armeabi-v7a.apk": "0b86edb3b43d2cce7eedcdeaf528cccfc47f19652a493d4a87aef0a241283721",
+    "v3ray_2.4.4.280_universal.apk": "9a267969f3b5d183a3ecdc7d32ae71c0e86353e6158f8740d77dc5205d8b38e4",
+    "v3ray_2.4.4.280_x86.apk": "77854e38d731805627c5199b5523136509713de769f3f24b848be0a8b9e9e727",
+    "v3ray_2.4.4.280_x86_64.apk": "36a193bbe9bec9184ac428bfdcfb7d0a93e68f494947056d45ef342e6ea48c3d"
   },
   "history": [
     {
-      "version_name": "2.4.4.279",
-      "build_number": 279,
-      "published_at": "2026-12-07T12:12:15Z",
-      "notes": "- Merge pull request #47 from 303562915/fix/settings-section-bar\n- fix(settings): 二级页顶栏常驻，列表不再随进退下沉，进退动画方向统一\n- Merge pull request #46 from 303562915/fix/status-chip-wrap\n- feat(dashboard): 状态胶囊未连接也有底色与静态圆点、字重加粗\n- fix(dock): 底栏液态玻璃对齐 FlClash（奶白磨砂 / 选中圆底 / lens 布局）\n- Merge pull request #42 from 303562915/fix/settings-back-stack"
+      "version_name": "2.4.4.280",
+      "build_number": 280,
+      "published_at": "2026-12-07T12:20:21Z",
+      "notes": "- Merge pull request #45 from 303562915/fix/tab-gradient-tl\n- Merge branch 'master' into fix/tab-gradient-tl\n- Merge pull request #47 from 303562915/fix/settings-section-bar\n- fix(settings): 二级页顶栏常驻，列表不再随进退下沉，进退动画方向统一\n- Merge branch 'master' into fix/tab-gradient-tl\n- Merge pull request #46 from 303562915/fix/status-chip-wrap"
     }
   ]
 }
