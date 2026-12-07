@@ -783,6 +783,11 @@
     <string name="update_history_collapse">Yığ</string>
     <string name="update_history_expand">%1$d versiya</string>
     <string name="update_retry_skipped">Yenidən cəhd et %1$s</string>
+    <string name="update_card_install">Quraşdır</string>
+    <string name="title_installer">Quraşdırıcı</string>
+    <string name="installer_auto">Avtomatik · varsa InstallerX</string>
+    <string name="installer_system">Sistem quraşdırıcısı</string>
+    <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>
     <string name="update_auto_install_paused">Automatic install of %1$s was paused · install it manually</string>
     <string name="update_installing_version">Installing %1$s…</string>

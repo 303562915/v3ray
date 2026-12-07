@@ -200,6 +200,18 @@ object AppConfig {
 
     /** 关于页那张「最近更新」展开没展开；出厂折叠，重进这一页还是上次选的样子。 */
     const val PREF_UPDATE_HISTORY_EXPANDED = "pref_update_history_expanded"
+
+    /**
+     * 静默安装全失败之后，把包装给谁。
+     *
+     * `auto` 有 InstallerX 就用它（它自带 Shizuku / shell 通道，也不会被 MIUI 的安装器拦十秒），
+     * 没有就走系统安装器；`system` 永远走系统安装器；`installer_x` 只用 InstallerX（没装时按
+     * `auto` 处理）。见 [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
+     */
+    const val PREF_INSTALLER = "pref_installer"
+    const val INSTALLER_AUTO = "auto"
+    const val INSTALLER_SYSTEM = "system"
+    const val INSTALLER_X = "installer_x"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"

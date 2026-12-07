@@ -48,6 +48,8 @@ fun UpdateCard(
     onCheck: () -> Unit,
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit,
+    /** 「已下载」时点这一行就是安装：包已经在本地，不该让人再点一次「检查」。 */
+    onInstall: () -> Unit = {},
     /** 已知存在更新的构建：在那一行戴上红点，直到它自己说出是哪一版。 */
     fresh: Boolean = false,
 ) {
@@ -83,6 +85,7 @@ fun UpdateCard(
                 when {
                     openable -> onStartDownload()
                     state is UpdateCenter.State.Downloading -> onCancelDownload()
+                    state is UpdateCenter.State.ReadyToInstall -> onInstall()
                     else -> onCheck()
                 }
             }
@@ -140,6 +143,12 @@ fun UpdateCard(
         } else if (state is UpdateCenter.State.Downloading) {
             Text(
                 text = stringResource(R.string.update_card_cancel),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.primary,
+            )
+        } else if (state is UpdateCenter.State.ReadyToInstall) {
+            Text(
+                text = stringResource(R.string.update_card_install),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.primary,
             )

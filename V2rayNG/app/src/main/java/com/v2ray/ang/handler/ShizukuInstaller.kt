@@ -18,7 +18,6 @@ import com.v2ray.ang.dto.UpdateInstallStage
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.root.RootShell
 import com.v2ray.ang.service.UserService
-import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -222,7 +221,7 @@ object ShizukuInstaller {
             val listener = object : Shizuku.OnRequestPermissionResultListener {
                 override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
                     Shizuku.removeRequestPermissionResultListener(this)
-                    LogUtil.i(AppConfig.TAG, "Shizuku permission result: $grantResult")
+                    UpdateLog.i("Shizuku permission result: $grantResult")
                     if (grantResult == PackageManager.PERMISSION_GRANTED) {
                         // The grant arrived: the next attempt can bind without asking again.
                         bindGaveUp = false
@@ -231,7 +230,7 @@ object ShizukuInstaller {
             }
             Shizuku.addRequestPermissionResultListener(listener)
             Shizuku.requestPermission(requestCode)
-        }.onFailure { LogUtil.e(AppConfig.TAG, "Shizuku permission request failed", it) }
+        }.onFailure { UpdateLog.e("Shizuku permission request failed", it) }
     }
 
     /**
@@ -328,7 +327,7 @@ object ShizukuInstaller {
             }
             if (failure == null) return true
             attempts[channel] = failure
-            LogUtil.w(AppConfig.TAG, "更新包通道「$channel」没成：$failure")
+            UpdateLog.w("更新包通道「$channel」没成：$failure")
             return false
         }
 
@@ -338,7 +337,7 @@ object ShizukuInstaller {
             attempts["Shizuku"] = "设置里选的是 root 通道，跳过"
         } else if (!isAvailable() || !hasPermission()) {
             attempts["Shizuku"] = if (!isAvailable()) "没在运行：改用下面的通道" else "没被授权：改用下面的通道"
-            LogUtil.w(AppConfig.TAG, "Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
+            UpdateLog.w("Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             onStage(UpdateInstallStage.STAGING, UpdateInstallStage.PROGRESS_UNKNOWN)
             val staged = stageInDownloads(context, file, onStage)
@@ -413,7 +412,7 @@ object ShizukuInstaller {
         // failed" from "it succeeded and the shell was cut short" — without it the system
         // installer opens over an update that is already in place, which reads as「又弹安装」.
         if (wasReplacedSince(context, startedAt)) {
-            LogUtil.i(AppConfig.TAG, "pm 说失败，但包已经被替换（实际装上了）：${report(attempts, rootSkipped)}")
+            UpdateLog.i("pm 说失败，但包已经被替换（实际装上了）：${report(attempts, rootSkipped)}")
             return@withContext Outcome(true, "pm 被切断，包已替换")
         }
 
@@ -433,14 +432,12 @@ object ShizukuInstaller {
     }.getOrDefault(false)
 
     private fun succeeded(attempts: Map<String, String>, channel: String, file: File): Outcome {
-        LogUtil.i(
-            AppConfig.TAG,
-            "更新包由「$channel」装上；前面失败：${attempts.keys.joinToString().ifBlank { "无" }}"
+        UpdateLog.i("更新包由「$channel」装上；前面失败：${attempts.keys.joinToString().ifBlank { "无" }}"
         )
         // The package is installed, so the copy on disk has no further use. A failure here only
         // leaves a 30 MB file behind; it must never turn a successful install into a failed one.
         if (!file.delete()) {
-            LogUtil.w(AppConfig.TAG, "装上了但删不掉本地安装包：${file.absolutePath}")
+            UpdateLog.w("装上了但删不掉本地安装包：${file.absolutePath}")
         }
         return Outcome(true)
     }
@@ -494,6 +491,8 @@ object ShizukuInstaller {
      * APatch mount `su` only while their daemon runs and inside their own mount namespace, which a
      * plain file check cannot see — the package check is what covers them.
      */
+    fun rootLikely(context: Context): Boolean = rootMayBeAvailable(context)
+
     private fun rootMayBeAvailable(context: Context): Boolean =
         RootManager.cachedRoot() || SU_PATHS.any { File(it).exists() } ||
             ROOT_MANAGER_PACKAGES.any { name ->
@@ -732,7 +731,7 @@ object ShizukuInstaller {
             } else {
                 "Shizuku ${timeoutMs / 1000} 秒内没有回复"
             }
-            LogUtil.w(AppConfig.TAG, why)
+            UpdateLog.w(why)
             return CommandResult(124, why)
         }
         val firstLine = raw.lineSequence().firstOrNull().orEmpty()
@@ -746,7 +745,7 @@ object ShizukuInstaller {
         return runCatching {
             IUserService.Stub.asInterface(remote).exec(command)
         }.getOrElse {
-            LogUtil.e(AppConfig.TAG, "Shizuku user service call failed", it)
+            UpdateLog.e("Shizuku user service call failed", it)
             // The service died under us: drop the binder so the next call rebinds instead of
             // talking to a corpse.
             if (!remote.isBinderAlive) binder = null
@@ -779,7 +778,7 @@ object ShizukuInstaller {
                     // answers with an argument error instead.
                     if (boundOnce) {
                         runCatching { Shizuku.unbindUserService(args, connection, true) }
-                            .onFailure { LogUtil.w(AppConfig.TAG, "Could not drop the user service: $it") }
+                            .onFailure { UpdateLog.w("Could not drop the user service: $it") }
                     }
                     delay(BIND_RETRY_DELAY_MS)
                     if (!isAvailable()) return@withLock null
@@ -789,9 +788,7 @@ object ShizukuInstaller {
                 try {
                     val started = runCatching { Shizuku.bindUserService(args, connection) }
                     if (started.isFailure) {
-                        LogUtil.w(
-                            AppConfig.TAG,
-                            "Failed to bind the Shizuku user service: ${started.exceptionOrNull()}"
+                        UpdateLog.w("Failed to bind the Shizuku user service: ${started.exceptionOrNull()}"
                         )
                     } else {
                         val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }
@@ -800,9 +797,7 @@ object ShizukuInstaller {
                             boundOnce = true
                             return@withLock bound
                         }
-                        LogUtil.w(
-                            AppConfig.TAG,
-                            "Shizuku 用户服务 ${BIND_TIMEOUT_MS / 1000} 秒内没连上（第 ${round + 1} 轮）"
+                        UpdateLog.w("Shizuku 用户服务 ${BIND_TIMEOUT_MS / 1000} 秒内没连上（第 ${round + 1} 轮）"
                         )
                     }
                 } finally {

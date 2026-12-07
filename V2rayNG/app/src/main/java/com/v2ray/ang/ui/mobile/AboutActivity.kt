@@ -128,6 +128,7 @@ fun AboutScreen(
                 onCheck = { updateViewModel.check() },
                 onStartDownload = { updateViewModel.startDownload() },
                 onCancelDownload = { updateViewModel.cancelDownload() },
+                onInstall = { updateViewModel.installReady() },
             )
 
             SettingsGroupCard(title = stringResource(R.string.settings_group_update), modifier = Modifier.padding(top = 8.dp)) {
@@ -213,6 +214,36 @@ fun AboutScreen(
                     onCheckedChange = { enabled ->
                         confirmInstall = enabled
                         MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
+                    },
+                    divider = true,
+                )
+                // 静默安装全部失败之后，把包装给谁。MIUI 之类的系统自带安装器会强制停留十秒再确认，
+                // 而 InstallerX 走它自己的通道（Shizuku / shell），一次点完就装。
+                var installer by remember {
+                    mutableStateOf(
+                        MmkvManager.decodeSettingsString(
+                            AppConfig.PREF_INSTALLER,
+                            AppConfig.INSTALLER_AUTO
+                        ) ?: AppConfig.INSTALLER_AUTO
+                    )
+                }
+                SettingsListItem(
+                    icon = painterResource(R.drawable.ic_system_update_24dp),
+                    title = stringResource(R.string.title_installer),
+                    entries = listOf(
+                        stringResource(R.string.installer_auto),
+                        stringResource(R.string.installer_system),
+                        stringResource(R.string.installer_x),
+                    ),
+                    values = listOf(
+                        AppConfig.INSTALLER_AUTO,
+                        AppConfig.INSTALLER_SYSTEM,
+                        AppConfig.INSTALLER_X,
+                    ),
+                    selectedValue = installer,
+                    onSelected = { route ->
+                        installer = route
+                        MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, route)
                     },
                     divider = true,
                 )

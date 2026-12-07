@@ -789,6 +789,11 @@
     <string name="update_history_collapse">طي</string>
     <string name="update_history_expand">%1$d إصدارات</string>
     <string name="update_retry_skipped">إعادة المحاولة %1$s</string>
+    <string name="update_card_install">تثبيت</string>
+    <string name="title_installer">المثبّت</string>
+    <string name="installer_auto">تلقائي · استخدم InstallerX إن وُجد</string>
+    <string name="installer_system">مثبّت النظام</string>
+    <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>
     <string name="update_auto_install_paused">Automatic install of %1$s was paused · install it manually</string>
     <string name="update_installing_version">Installing %1$s…</string>

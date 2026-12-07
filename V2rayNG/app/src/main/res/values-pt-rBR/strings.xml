@@ -764,6 +764,11 @@
     <string name="update_history_collapse">Recolher</string>
     <string name="update_history_expand">%1$d versões</string>
     <string name="update_retry_skipped">Tentar novamente %1$s</string>
+    <string name="update_card_install">Instalar</string>
+    <string name="title_installer">Instalador</string>
+    <string name="installer_auto">Automático · usa o InstallerX se instalado</string>
+    <string name="installer_system">Instalador do sistema</string>
+    <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>
     <string name="update_auto_install_paused">Automatic install of %1$s was paused · install it manually</string>
     <string name="update_installing_version">Installing %1$s…</string>

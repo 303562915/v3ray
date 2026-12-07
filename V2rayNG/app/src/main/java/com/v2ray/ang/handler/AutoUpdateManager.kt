@@ -4,7 +4,6 @@ import android.content.Context
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.extension.toast
-import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,25 +41,23 @@ object AutoUpdateManager {
     fun startPolling(context: Context, scope: CoroutineScope) {
         if (pollJob?.isActive == true) return
         if (!UpdateCenter.autoDownloadAllowed()) {
-            LogUtil.i(AppConfig.TAG, "启动自动更新：开关关着（或不是开发版通道），不轮询")
+            UpdateLog.i("启动自动更新：开关关着（或不是开发版通道），不轮询")
             return
         }
-        LogUtil.i(
-            AppConfig.TAG,
-            "启动自动更新：开始轮询（每 ${UpdatePolicy.POLL_INTERVAL_MILLIS} ms）"
+        UpdateLog.i("启动自动更新：开始轮询（每 ${UpdatePolicy.POLL_INTERVAL_MILLIS} ms）"
         )
         pollJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 // 开关可能在轮询途中被关掉：每一轮都重新问，而不是只在启动时读一次。
                 if (!UpdateCenter.autoDownloadAllowed()) {
-                    LogUtil.i(AppConfig.TAG, "自动更新已关闭：停止轮询")
+                    UpdateLog.i("自动更新已关闭：停止轮询")
                     return@launch
                 }
                 try {
                     val result = UpdateCenter.poll()
                     if (result != null && result.hasUpdate) {
                         val version = result.latestVersion.orEmpty()
-                        LogUtil.i(AppConfig.TAG, "轮询发现新版本：$version")
+                        UpdateLog.i("轮询发现新版本：$version")
                         if (version == UpdateGate.skippedVersion()) {
                             // 这一版自动装过、没装上：说一句就够，**但不能 return** —— 那会让之后整个
                             // 会话都不再查更新，用户就再也收不到「下一版已经好了」的提示。
@@ -82,9 +79,7 @@ object AutoUpdateManager {
                                 version
                             )
                         ) {
-                            LogUtil.i(
-                                AppConfig.TAG,
-                                "轮询发现 $version，但失败次数到顶：停在「可下载」等手点"
+                            UpdateLog.i("轮询发现 $version，但失败次数到顶：停在「可下载」等手点"
                             )
                             delay(UpdatePolicy.POLL_INTERVAL_MILLIS)
                             continue
@@ -97,7 +92,7 @@ object AutoUpdateManager {
                     throw e
                 } catch (e: Exception) {
                     // 下一次轮询就是重试：自动路径失败不说话。
-                    LogUtil.w(AppConfig.TAG, "轮询更新失败（下一次再试）", e)
+                    UpdateLog.w("轮询更新失败（下一次再试）", e)
                 }
                 delay(UpdatePolicy.POLL_INTERVAL_MILLIS)
             }
@@ -109,6 +104,6 @@ object AutoUpdateManager {
         if (pollJob?.isActive != true) return
         pollJob?.cancel()
         pollJob = null
-        LogUtil.i(AppConfig.TAG, "自动更新：应用不在前台，停止轮询")
+        UpdateLog.i("自动更新：应用不在前台，停止轮询")
     }
 }
