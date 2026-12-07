@@ -268,6 +268,8 @@
     <string name="dashboard_topology_empty">هنوز سیاست مسیریابی‌ای نیست - برای افزودن ضربه بزنید</string>
     <string name="dashboard_topology_hint">برای دیدن عملیات روی گره بزنید · برای جابه‌جایی نگه دارید</string>
     <string name="dashboard_topology_outbound">خروجی</string>
+    <string name="dashboard_topology_active_apps">برنامه‌های فعال</string>
+    <string name="dashboard_topology_all_apps">همه برنامه‌ها</string>
     <string name="title_release_ui_on_connect">آزادسازی رابط پس از اتصال</string>
     <string name="release_ui_off">نگه‌داشتن رابط</string>
     <string name="release_ui_finish">بستن وظیفه</string>
