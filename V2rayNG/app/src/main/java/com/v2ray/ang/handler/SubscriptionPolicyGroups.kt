@@ -39,10 +39,14 @@ internal data class SubscriptionGroupPlan(
  * wrote by hand with the same scope is left alone (the subscription is already covered), and a
  * generated group whose subscription disappeared or was disabled is removed, because a balancer
  * that points at a hidden profile would be both unreachable and misleading.
+ *
+ * [removedScopes] holds subscriptions whose generated group the user deleted on purpose: those are
+ * not recreated until the subscription is saved again.
  */
 internal fun planSubscriptionGroups(
     subscriptions: List<SubscriptionGroupTarget>,
     groups: List<ExistingPolicyGroup>,
+    removedScopes: Set<String> = emptySet(),
 ): SubscriptionGroupPlan {
     val managed = groups.filter { it.managed }
     val manualScopes = groups
@@ -53,7 +57,8 @@ internal fun planSubscriptionGroups(
     val activeScopes = subscriptions.mapTo(HashSet()) { it.subscriptionId }
 
     val create = subscriptions.filter { target ->
-        managed.none { it.scope == target.subscriptionId } &&
+        target.subscriptionId !in removedScopes &&
+            managed.none { it.scope == target.subscriptionId } &&
             target.subscriptionId !in manualScopes
     }
     val rename = subscriptions.mapNotNull { target ->
@@ -83,11 +88,48 @@ object SubscriptionPolicyGroups {
 
     private const val TAG = "SubscriptionPolicyGroups"
 
+    /** MMKV key: subscriptions whose generated group the user deleted from the node page. */
+    private const val KEY_REMOVED_SCOPES = "pref_sub_group_removed_v1"
+
+    /** Scopes are subscription ids (UUIDs), so a comma cannot appear inside one. */
+    private const val SCOPE_SEPARATOR = ","
+
     /**
      * Marks a group as generated. Editing the group in the policy editor rewrites this field, which
      * is what hands the group over to the user: the next sync then leaves it alone.
      */
     const val MARKER = "v3ray:subscription-group"
+
+    /**
+     * Records that the user deleted the generated group of [subId], so the next sync does not put
+     * it back. Saving the subscription again clears the mark.
+     */
+    fun markGroupRemovedByUser(subId: String) {
+        if (subId.isBlank() || subId.contains(SCOPE_SEPARATOR)) return
+        val removed = removedScopes()
+        if (subId in removed) return
+        MmkvManager.encodeSettings(
+            KEY_REMOVED_SCOPES,
+            (removed + subId).joinToString(SCOPE_SEPARATOR)
+        )
+    }
+
+    /** Clears the mark for [subId]; a profile that was saved again should get its group back. */
+    fun clearRemovedByUser(subId: String) {
+        if (subId.isBlank()) return
+        val removed = removedScopes()
+        if (subId !in removed) return
+        MmkvManager.encodeSettings(
+            KEY_REMOVED_SCOPES,
+            removed.filterNot { it == subId }.joinToString(SCOPE_SEPARATOR)
+        )
+    }
+
+    private fun removedScopes(): List<String> =
+        MmkvManager.decodeSettingsString(KEY_REMOVED_SCOPES)
+            .orEmpty()
+            .split(SCOPE_SEPARATOR)
+            .filter { it.isNotBlank() }
 
     /**
      * Applies [planSubscriptionGroups] to the store.
@@ -119,8 +161,17 @@ object SubscriptionPolicyGroups {
                 )
             }
 
-        val plan = planSubscriptionGroups(targets, groups)
-        if (plan.isEmpty) return false
+        val removed = removedScopes()
+        val plan = planSubscriptionGroups(targets, groups, removed.toHashSet())
+        // A mark for a subscription that no longer exists has nothing left to suppress, so it is
+        // dropped here instead of accumulating forever.
+        val activeScopes = targets.mapTo(HashSet()) { it.subscriptionId }
+        val keptRemoved = removed.filter { it in activeScopes }
+        val removedChanged = keptRemoved.size != removed.size
+        if (removedChanged) {
+            MmkvManager.encodeSettings(KEY_REMOVED_SCOPES, keptRemoved.joinToString(SCOPE_SEPARATOR))
+        }
+        if (plan.isEmpty) return removedChanged
 
         var changed = false
         for (target in plan.create) {
