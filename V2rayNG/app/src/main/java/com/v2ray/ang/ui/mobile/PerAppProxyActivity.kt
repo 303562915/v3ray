@@ -1,8 +1,13 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,8 +44,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.AppInfo
+import com.v2ray.ang.extension.toast
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppDivider
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
@@ -49,6 +57,7 @@ import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.vm.PerAppProxyViewModel
 
 private enum class PerAppMenuAction(@StringRes val labelRes: Int) {
@@ -68,10 +77,41 @@ class PerAppProxyActivity : BaseComponentActivity() {
         viewModel.loadApps()
     }
 
+    /**
+     * Opens wherever this build lets the user allow package visibility.
+     *
+     * `QUERY_ALL_PACKAGES` is granted at install time and has no runtime prompt, so when a vendor
+     * build denies it there is nothing to request and the system's own switch is the only fix.
+     * MIUI/HyperOS ships a dedicated permission editor; other builds fall back to the app details
+     * screen, where the same toggle sits under Permissions.
+     */
+    private fun openAppPermissionSettings() {
+        val pkg = packageName
+        val candidates = listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", pkg, null))
+        )
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(intent)
+                return
+            } catch (e: ActivityNotFoundException) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "PerAppProxy: no activity for ${intent.action}, trying the next candidate"
+                )
+            }
+        }
+        toast(R.string.toast_per_app_proxy_permission_settings_unavailable)
+    }
+
     @Composable
     override fun ScreenContent() {
         val apps by viewModel.displayedApps.collectAsStateWithLifecycle()
         val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+        val appListRestricted by viewModel.appListRestricted.collectAsStateWithLifecycle()
         val blacklist by viewModel.blacklist.collectAsStateWithLifecycle()
         val perAppProxyEnabled by viewModel.perAppProxyEnabled.collectAsStateWithLifecycle()
         val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
@@ -80,11 +120,13 @@ class PerAppProxyActivity : BaseComponentActivity() {
         PerAppProxyScreen(
             apps = apps,
             isLoading = isLoading,
+            appListRestricted = appListRestricted,
             blacklist = blacklist,
             perAppProxyEnabled = perAppProxyEnabled,
             bypassApps = bypassApps,
             searchQuery = searchQuery,
             onBackClick = { finish() },
+            onOpenPermissionSettings = ::openAppPermissionSettings,
             onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
             onToggleApp = { viewModel.toggle(it) },
@@ -102,11 +144,13 @@ class PerAppProxyActivity : BaseComponentActivity() {
 fun PerAppProxyScreen(
     apps: List<AppInfo>,
     isLoading: Boolean,
+    appListRestricted: Boolean,
     blacklist: Set<String>,
     perAppProxyEnabled: Boolean,
     bypassApps: Boolean,
     searchQuery: String,
     onBackClick: () -> Unit,
+    onOpenPermissionSettings: () -> Unit,
     onPerAppProxyChanged: (Boolean) -> Unit,
     onBypassAppsChanged: (Boolean) -> Unit,
     onToggleApp: (String) -> Unit,
@@ -245,6 +289,11 @@ fun PerAppProxyScreen(
             }
             AppDivider()
 
+            if (appListRestricted) {
+                AppListRestrictedNotice(onClick = onOpenPermissionSettings)
+                AppDivider()
+            }
+
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -274,5 +323,46 @@ fun PerAppProxyScreen(
             onConfirm = {},
             onDismiss = { showInfoDialog = false },
         )
+    }
+}
+
+/**
+ * Replaces an unexplained one-entry list when the system withheld package visibility.
+ *
+ * Without it the screen looks the same as "this device has no other apps", and the user has no
+ * reason to go looking for a permission that never produced a prompt.
+ */
+@Composable
+private fun AppListRestrictedNotice(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_about_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.per_app_proxy_app_list_restricted_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.per_app_proxy_app_list_restricted_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
     }
 }
