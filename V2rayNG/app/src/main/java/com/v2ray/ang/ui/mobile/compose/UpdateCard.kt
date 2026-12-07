@@ -66,9 +66,9 @@ fun UpdateCard(
         else -> scheme.onSurfaceVariant
     }
     val openable = state is UpdateCenter.State.Available
-    val busy = state is UpdateCenter.State.Checking ||
-        state is UpdateCenter.State.Downloading ||
-        state is UpdateCenter.State.Installing
+    // 下载中可以点 —— 点它就是「停止」。检查中和安装中不给点：那两个阶段由一个协程占着，
+    // 半路再点一次只会把状态和真实的动作错开。
+    val busy = state is UpdateCenter.State.Checking || state is UpdateCenter.State.Installing
     val bar = updateBarFraction(state)
     val showsBar = state is UpdateCenter.State.Downloading ||
         state is UpdateCenter.State.Installing
@@ -219,14 +219,13 @@ private fun updateStatusText(state: UpdateCenter.State): String = when (state) {
     is UpdateCenter.State.Downloading -> {
         // 百分号在代码里拼：资源里的 `%%` 会被打印成两个符号，这一行以前就显示过「42%%」。
         val speed = UpdatePolicy.formatSpeed(state.bytesPerSecond)
-        val speedText = if (speed.isEmpty()) "" else " · $speed"
         val source = updateSourceLabel(state.source)
         val progress = if (state.percent == UpdateProgress.PROGRESS_UNKNOWN) {
             stringResource(R.string.update_downloading_started)
         } else {
             stringResource(R.string.update_downloading, state.percent) + "%"
         }
-        "$source · $progress$speedText"
+        listOf(source, progress, speed).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 
     is UpdateCenter.State.ReadyToInstall ->
