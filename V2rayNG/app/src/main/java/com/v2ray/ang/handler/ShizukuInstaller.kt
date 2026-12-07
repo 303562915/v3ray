@@ -113,11 +113,17 @@ object ShizukuInstaller {
     /**
      * How the last install attempt ended, plus one line per channel that refused.
      *
-     * [notReady] is the answer to a different question than `installed`: did any channel ever get as
-     * far as running `pm install`? When it did not, `pm` never saw this package — the runtime was
-     * missing, unauthorized, or its user service had not come up yet — so the APK was never judged
-     * and retrying it later is worth doing. When it did, `pm`'s refusal is about the package and
-     * comes back the same whoever asks.
+     * [notReady] is the answer to a different question than `installed`: **the runtime was there, but
+     * this attempt never got as far as `pm install`** — the user service did not bind, the call timed
+     * out, the binder was dead. That is worth waiting for: Shizuku is running, so the next bind often
+     * succeeds.
+     *
+     * It is deliberately `false` when Shizuku is **not running / not authorized**: that is the user
+     * having switched it off, and waiting 20 → 30 → 60 → 120 seconds cannot change it. Those go
+     * straight to the installer, exactly like the reference project treats them.
+     *
+     * It is also `false` once any channel reached `pm`: `pm`'s refusal is about the package and comes
+     * back the same whoever asks.
      */
     data class Outcome(
         val installed: Boolean,
@@ -333,9 +339,15 @@ object ShizukuInstaller {
 
         // Shizuku 不在运行、或本应用没被授权：三条静默通道一条都不试。硬试只会每条都回同一句
         // `requires permission`，白等三次超时；运行时不在了就该交给 root / 系统安装器。
+        //
+        // [runtimeAbsent] 与「等一会儿再试」是两件事（参考项目同样是这么分的）：「没在运行」是用户
+        // 把它关了，等 20 → 30 → 60 → 120 秒也不会自己起来，那种要**立刻**交给安装器；只有「在运行、
+        // 但这次没绑上」才值得再试。
+        var runtimeAbsent = false
         if (!allowShizuku) {
             attempts["Shizuku"] = "设置里选的是 root 通道，跳过"
         } else if (!isAvailable() || !hasPermission()) {
+            runtimeAbsent = true
             attempts["Shizuku"] = if (!isAvailable()) "没在运行：改用下面的通道" else "没被授权：改用下面的通道"
             UpdateLog.w("Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -416,7 +428,11 @@ object ShizukuInstaller {
             return@withContext Outcome(true, "pm 被切断，包已替换")
         }
 
-        Outcome(false, report(attempts, rootSkipped), notReady = !pmReached)
+        Outcome(
+            false,
+            report(attempts, rootSkipped),
+            notReady = UpdatePolicy.waitForRuntime(runtimeAbsent, pmReached),
+        )
     }
 
     /**

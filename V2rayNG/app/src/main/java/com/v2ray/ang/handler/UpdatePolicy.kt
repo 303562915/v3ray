@@ -92,6 +92,19 @@ internal object UpdatePolicy {
         (counts[label] ?: 0) >= NOT_READY_RETRY_DELAYS_MILLIS.size
 
     /**
+     * 这次安装失败该不该「等一会儿自己再试」。
+     *
+     * 只有一种情况值得等：**运行时在跑，但这一次没连上**（用户服务还没绑好、调用超时、binder 死了）。
+     * 运行时根本没在（没装 / 被关掉 / 没授权）不属于这一种 —— 等 20 → 30 → 60 → 120 秒也不会把它
+     * 等起来，直接交给安装器才是对的。参考项目把这两种分开，也是因为线上一大半「下载了却不装」就是
+     * 被这一条空转拖出来的。
+     *
+     * [pmReached] 为真时也不必等：`pm` 已经看过这个包并给了答复，再问一次是同一句话。
+     */
+    fun waitForRuntime(runtimeAbsent: Boolean, pmReached: Boolean): Boolean =
+        !pmReached && !runtimeAbsent
+
+    /**
      * 落盘的失败次数表：一行 `label=count`。
      *
      * 用这个格式而不是 JSON：标签里本来就有括号和点，JSON 转义要看两遍才知道读了什么，而这个文件

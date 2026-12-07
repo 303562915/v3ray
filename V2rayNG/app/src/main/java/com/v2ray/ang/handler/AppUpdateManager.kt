@@ -65,9 +65,10 @@ object AppUpdateManager {
      * cause (a signature clash, a version downgrade, a channel that could not read the file) is
      * only visible to someone reading the log.
      *
-     * [notReady] says the privileged runtime was not there to ask: no channel ever reached
-     * `pm install`. That is not a verdict on the package, so the caller waits and tries again
-     * instead of pinning this version as "cannot install".
+     * [notReady] says the privileged runtime answered but this attempt could not reach it: Shizuku is
+     * running and the user service did not bind yet. Only that case is worth waiting for. A runtime
+     * that is **not running / not authorized** is answered as a normal refusal, because waiting
+     * cannot switch it back on — see [ShizukuInstaller.Outcome.notReady].
      */
     data class InstallResult(
         val outcome: InstallOutcome,
