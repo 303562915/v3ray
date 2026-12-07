@@ -48,9 +48,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -322,19 +327,44 @@ private fun GroupTabStrip(
             .onSizeChanged { viewportWidth = it.width }
             .horizontalScroll(scrollState)
     ) {
-        // The capsule is a real composable rather than a hand-drawn shape: a top-to-bottom pink to
-        // grey gradient with a hairline pink border, full-round ends, sized to the tab it sits
-        // under. It reports a zero size to the layout, so it never stretches the strip.
+        // The capsule is drawn as its own layer rather than a Material background: the fill is a
+        // diagonal gradient built from the capsule's own size and the outline is a 1 dp stroke
+        // inset by half its width, so the ends stay clean half-rounds. It reports a zero size to
+        // the layout, so it never stretches the strip.
         Box(
             modifier = Modifier
                 .floatingLayer()
                 .offset { IntOffset(capsuleX.value.roundToInt(), 0) }
                 .width(with(density) { capsuleWidth.value.toDp() })
                 .height(TAB_CAPSULE_HEIGHT)
-                .clip(CircleShape)
-                .background(TAB_CAPSULE_GRADIENT, CircleShape)
-                .border(TAB_OUTLINE_WIDTH, TAB_CAPSULE_OUTLINE, CircleShape)
                 .alpha(if (anchored) 1f else 0f)
+                .drawWithCache {
+                    val radius = size.height / 2f
+                    val stroke = TAB_OUTLINE_WIDTH.toPx()
+                    val fill = Brush.linearGradient(
+                        *TAB_GRADIENT_STOPS,
+                        start = Offset(size.width, size.height / 3f),
+                        end = Offset(0f, size.height)
+                    )
+                    onDrawBehind {
+                        drawRoundRect(
+                            brush = fill,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = CornerRadius(radius, radius)
+                        )
+                        drawRoundRect(
+                            color = TAB_CAPSULE_OUTLINE,
+                            topLeft = Offset(stroke / 2f, stroke / 2f),
+                            size = Size(
+                                (size.width - stroke).coerceAtLeast(0f),
+                                (size.height - stroke).coerceAtLeast(0f)
+                            ),
+                            cornerRadius = CornerRadius(radius - stroke / 2f, radius - stroke / 2f),
+                            style = Stroke(width = stroke)
+                        )
+                    }
+                }
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(TAB_GAP),
@@ -410,13 +440,17 @@ private fun GroupTab(
 }
 
 /**
- * YouTube's current-tab look, taken from its top navigation: a pink-to-grey vertical gradient
- * (180deg, #F5DDE3 → #F5EDF0 → #F2F2F2) inside a 1 dp #FF91A8 outline, with a black bold label.
- * The colours are fixed on purpose — the request reproduces a specific look, not the theme's accent —
- * so they do not go through [MaterialTheme]; an unselected label keeps the themed colour so it stays
- * readable in dark. The brush spans the capsule's own height, never a fixed strip at the top.
+ * YouTube's current-tab look, taken from its top navigation: a pink-to-grey gradient inside a 1 dp
+ * #FF91A8 outline, with a black bold label. The colours are fixed on purpose — the request
+ * reproduces a specific look, not the theme's accent — so they do not go through [MaterialTheme];
+ * an unselected label keeps the themed colour so it stays readable in dark.
+ *
+ * The gradient is diagonal: the pink starts in the top-right corner a third of the way down and
+ * fades down-left into the near-grey base, so it covers the whole capsule instead of being a band
+ * along the top edge. It is built per capsule size in the draw pass, because the start point is a
+ * fraction of the capsule's own width and height.
  */
-private val TAB_CAPSULE_GRADIENT = Brush.verticalGradient(
+private val TAB_GRADIENT_STOPS: Array<Pair<Float, Color>> = arrayOf(
     0f to Color(0xFFF5DDE3),
     0.45f to Color(0xFFF5EDF0),
     1f to Color(0xFFF2F2F2)
