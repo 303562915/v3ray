@@ -1642,6 +1642,42 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Deletes one policy group from the node page.
+     *
+     * Two things have to hold: the selection must never keep pointing at a removed profile, and a
+     * group that was generated from a subscription has to stay deleted — otherwise the sync that
+     * runs right after the deletion would put it back and the button would look broken.
+     */
+    fun removePolicyGroup(guid: String) {
+        viewModelScope.launch(ioDispatcher) {
+            val profile = decodeServerConfig(guid) ?: return@launch
+            if (profile.configType != EConfigType.POLICYGROUP) return@launch
+
+            if (profile.description == SubscriptionPolicyGroups.MARKER) {
+                SubscriptionPolicyGroups.markGroupRemovedByUser(
+                    profile.policyGroupSubscriptionId.orEmpty()
+                )
+            }
+            if (getSelectServer() == guid) {
+                setSelectServer(fallbackSelectedGuid(excluded = guid))
+            }
+            removeServer(guid)
+            SettingsChangeManager.makeSetupGroupTab()
+            SettingsChangeManager.markNodesChanged()
+            cacheMutex.withLock { groupDataCache.clear() }
+            setupGroupTab(forceRefresh = true).join()
+            refreshSelectedGuid()
+        }
+    }
+
+    /** The node the exit falls back to when the current one is deleted: the first plain profile. */
+    private fun fallbackSelectedGuid(excluded: String): String =
+        getServerGuidList(AppConfig.DEFAULT_SUBSCRIPTION_ID).firstOrNull { candidate ->
+            candidate != excluded &&
+                decodeServerConfig(candidate)?.let { !it.configType.isComplexType() } == true
+        }.orEmpty()
+
     private fun moveServer(action: MainAction.MoveServer) {
         val groupId = action.groupId
         val groupFlow = groupUiFlows[groupId] ?: return

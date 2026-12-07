@@ -108,4 +108,40 @@ class SubscriptionPolicyGroupsTest {
         assertEquals(listOf("group-1"), plan.remove)
         assertTrue(plan.create.isEmpty())
     }
+
+    @Test
+    fun `a group the user deleted is not generated again`() {
+        val plan = planSubscriptionGroups(
+            subscriptions = listOf(target("sub-1", "123")),
+            groups = emptyList(),
+            removedScopes = setOf("sub-1")
+        )
+
+        assertTrue(plan.isEmpty)
+    }
+
+    @Test
+    fun `deleting one group leaves the other subscriptions alone`() {
+        val plan = planSubscriptionGroups(
+            subscriptions = listOf(target("sub-1", "123"), target("sub-2", "456")),
+            groups = listOf(managed("group-2", "sub-2", remarks = "456")),
+            removedScopes = setOf("sub-1")
+        )
+
+        assertTrue(plan.create.isEmpty())
+        assertTrue(plan.remove.isEmpty())
+        assertTrue(plan.rename.isEmpty())
+    }
+
+    @Test
+    fun `a generated group that still exists is removed even when the scope was deleted`() {
+        val plan = planSubscriptionGroups(
+            subscriptions = listOf(target("sub-1", "123")),
+            groups = listOf(managed("group-1", "sub-1", remarks = "123")),
+            removedScopes = setOf("sub-1")
+        )
+
+        assertTrue(plan.create.isEmpty())
+        assertTrue(plan.remove.isEmpty())
+    }
 }

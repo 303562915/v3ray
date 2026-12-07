@@ -69,8 +69,10 @@ import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
+import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
+import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
@@ -164,6 +166,10 @@ fun MainScreen(
     var showGroupVisibility by remember { mutableStateOf(false) }
     var showNodePageSettings by remember { mutableStateOf(false) }
     var showRegionGroups by remember { mutableStateOf(false) }
+    // The strategy card's overflow menu: the GUID of the card whose menu is open, and the one
+    // waiting for the delete confirmation.
+    var policyGroupMenuGuid by remember { mutableStateOf<String?>(null) }
+    var policyGroupDeleteGuid by remember { mutableStateOf<String?>(null) }
 
     // The subscription filter decides which entries survive a parse, so it belongs to the node
     // page's own panel instead of a screen under the settings tab. This screen stays composed
@@ -310,6 +316,45 @@ fun MainScreen(
             enabled = managedRegions,
             onToggle = { preset, enabled -> mainViewModel.setRegionManaged(preset, enabled) },
             onDismiss = { showRegionGroups = false }
+        )
+    }
+
+    // A strategy card's overflow menu: the same two actions the editor offers, reachable without
+    // opening the page. Deleting asks first when the confirmation setting is on, like a node does.
+    policyGroupMenuGuid?.let { guid ->
+        val menuOptions = listOf(R.string.acc_edit, R.string.acc_delete)
+        SelectListDialog(
+            options = menuOptions,
+            optionText = { stringResource(it) },
+            onSelected = { labelRes ->
+                policyGroupMenuGuid = null
+                when (labelRes) {
+                    R.string.acc_edit -> MmkvManager.decodeServerConfig(guid)?.let { profile ->
+                        onAction(MainAction.EditServer(guid, profile))
+                    }
+
+                    R.string.acc_delete -> {
+                        if (confirmRemove) {
+                            policyGroupDeleteGuid = guid
+                        } else {
+                            mainViewModel.removePolicyGroup(guid)
+                        }
+                    }
+                }
+            },
+            onDismiss = { policyGroupMenuGuid = null }
+        )
+    }
+
+    policyGroupDeleteGuid?.let { guid ->
+        DeleteConfirmDialog(
+            message = stringResource(R.string.confirm_delete_subscription_group),
+            itemName = policyGroupNodeCards.firstOrNull { it.guid == guid }?.remarks.orEmpty(),
+            onConfirm = {
+                policyGroupDeleteGuid = null
+                mainViewModel.removePolicyGroup(guid)
+            },
+            onDismiss = { policyGroupDeleteGuid = null }
         )
     }
 
@@ -562,6 +607,7 @@ fun MainScreen(
                                         onLocateHandled = {
                                             uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
                                         },
+                                        onMoreGroup = { guid -> policyGroupMenuGuid = guid },
                                         contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
                                     )
                                     }

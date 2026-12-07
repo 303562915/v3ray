@@ -90,6 +90,8 @@ internal fun AllGroupsNodeList(
     onHideServer: (String) -> Unit,
     onApplyPreset: (CountryPreset, String) -> Unit,
     onLocateHandled: () -> Unit,
+    /** Opens the overflow menu of a policy-group card; null leaves the cards without one. */
+    onMoreGroup: ((String) -> Unit)? = null,
     contentPadding: PaddingValues
 ) {
     val visibleGroups = remember(groups, hiddenGroupIds) {
@@ -289,7 +291,8 @@ internal fun AllGroupsNodeList(
                     // The strategy's own card measures its balanced members, scoped to the group.
                     onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
                     onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
-                    detail = delayLabel
+                    detail = delayLabel,
+                    onMore = onMoreGroup?.let { open -> { open(card.guid) } }
                 )
             }
             if (!collapsed) {
@@ -452,7 +455,8 @@ private fun NodeGroupHeader(
     onLocate: () -> Unit,
     onTestToggle: () -> Unit,
     onToggle: () -> Unit,
-    detail: String? = null
+    detail: String? = null,
+    onMore: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -472,7 +476,8 @@ private fun NodeGroupHeader(
             onLocate = onLocate,
             isCurrent = isCurrent,
             onSelectGroup = onSelectGroup,
-            detail = detail
+            detail = detail,
+            onMore = onMore
         )
     }
 }

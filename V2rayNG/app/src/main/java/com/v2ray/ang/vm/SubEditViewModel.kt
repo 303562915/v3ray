@@ -10,6 +10,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SubscriptionPolicyGroups
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,9 @@ class SubEditViewModel(application: Application) : BaseViewModel(application) {
         val subId = editSubId.ifBlank { Utils.getUuid() }
         MmkvManager.encodeSubscription(subId, subItem)
         SubscriptionUpdater.syncOne(subId = subId)
+        // Saving is also how a group the user deleted on the node page comes back: the profile is
+        // new to this screen, so the airport's strategy group is expected again.
+        SubscriptionPolicyGroups.clearRemovedByUser(subId)
         // Saving a profile stores only its name and URL. Without this the node list stays empty
         // until the user runs the update command by hand, and the profile looks imported but dead.
         SettingsChangeManager.markSubscriptionAwaitingUpdate(subId)

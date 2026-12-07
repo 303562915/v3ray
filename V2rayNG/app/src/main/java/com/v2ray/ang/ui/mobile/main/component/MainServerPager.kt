@@ -452,7 +452,9 @@ internal fun GroupHeaderCard(
     /** Tapping the name area makes this the active group; the chevron still folds the card. */
     onSelectGroup: (() -> Unit)? = null,
     /** One more fact for the subtitle, e.g. the measured member a strategy would pick. */
-    detail: String? = null
+    detail: String? = null,
+    /** Opens the card's overflow menu (edit / delete); null keeps the header action-free. */
+    onMore: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val testLabel = stringResource(
@@ -583,6 +585,25 @@ internal fun GroupHeaderCard(
                     ),
                     contentDescription = testLabel,
                     tint = colors.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        if (onMore != null) {
+            // Edit and delete live behind this menu rather than on the card face: the header already
+            // carries fold, test and apply, and a strategy is not deleted often enough to earn a
+            // permanent button next to the ones used on every visit.
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onMore),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.acc_more),
+                    tint = colors.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
             }
