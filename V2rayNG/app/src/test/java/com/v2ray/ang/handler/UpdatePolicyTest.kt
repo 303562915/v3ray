@@ -163,6 +163,25 @@ class UpdatePolicyTest {
         assertNull(UpdatePolicy.shownPercent(UpdateInstallStage.PUSHING, -1))
     }
 
+    // ---- 「该不该等运行时」 ----
+
+    @Test
+    fun `a runtime that is not there is never worth waiting for`() {
+        // Shizuku 没装 / 被关掉 / 没授权：等 20→120 秒也等不起来，直接交给安装器。
+        assertFalse(UpdatePolicy.waitForRuntime(runtimeAbsent = true, pmReached = false))
+    }
+
+    @Test
+    fun `a runtime that answered but did not bind is worth one more round`() {
+        assertTrue(UpdatePolicy.waitForRuntime(runtimeAbsent = false, pmReached = false))
+    }
+
+    @Test
+    fun `pm already judged the package, so waiting cannot change its answer`() {
+        assertFalse(UpdatePolicy.waitForRuntime(runtimeAbsent = false, pmReached = true))
+        assertFalse(UpdatePolicy.waitForRuntime(runtimeAbsent = true, pmReached = true))
+    }
+
     // ---- 「最近更新」的要点 ----
 
     @Test
