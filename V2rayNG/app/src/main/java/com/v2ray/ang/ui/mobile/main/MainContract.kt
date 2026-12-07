@@ -42,6 +42,15 @@ sealed interface MainAction {
     data object Initialize : MainAction
     data object RefreshGroups : MainAction
     data object ToggleService : MainAction
+    /**
+     * Brings the tunnel to [running] rather than flipping whatever the service reports.
+     *
+     * A tap that only flips reads the service state, so two fast taps both see "not running" and
+     * both ask to start: the second one cannot undo the first, and the button ends up showing a
+     * state the user never asked for. Sending the target instead makes a second tap mean "stop",
+     * whatever the first one is still doing.
+     */
+    data class SetServiceRunning(val running: Boolean) : MainAction
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction

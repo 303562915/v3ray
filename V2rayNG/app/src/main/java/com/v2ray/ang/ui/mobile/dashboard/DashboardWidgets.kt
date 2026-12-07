@@ -148,7 +148,8 @@ internal data class DashboardViewState(
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
 internal data class DashboardCallbacks(
-    val onToggle: () -> Unit,
+    /** Carries the target instead of "flip it": a fast second tap has to be able to cancel. */
+    val onToggle: (running: Boolean) -> Unit,
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
@@ -1025,9 +1026,12 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 StartToggle(
                     isRunning = shownRunning,
                     onToggle = {
-                        // The tap is answered on this frame; the tunnel reports in when it does.
-                        optimisticRunning = !shownRunning
-                        callbacks.onToggle()
+                        // The tap names the state it wants. Flipping a flag here and letting the
+                        // activity re-derive the direction from the service is what made two fast
+                        // taps both mean "start".
+                        val target = !shownRunning
+                        optimisticRunning = target
+                        callbacks.onToggle(target)
                     },
                     enabled = callbacks.interactive
                 )
