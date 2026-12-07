@@ -91,6 +91,8 @@ private enum class SubscriptionMenuAction(
 ) {
     Update(R.string.title_sub_update, true),
     RefreshUsage(R.string.sub_info_refresh, false),
+    /** Puts the airport's generated strategy group back; the node page can delete it. */
+    GenerateGroup(R.string.menu_item_import_config_policy_group, false),
     Share(R.string.acc_share_subscription, true),
     Edit(R.string.acc_edit, false),
     Delete(R.string.acc_delete, false),
@@ -127,6 +129,7 @@ class SubSettingActivity : BaseComponentActivity() {
                 startActivity(Intent(this, SubEditActivity::class.java).putExtra("subId", subId))
             },
             onRemoveSub = { subId -> removeSub(subId) },
+            onGenerateGroup = viewModel::ensurePolicyGroup,
             onShareQRCode = viewModel::shareQRCode,
             onShareClipboard = { url -> viewModel.shareClipboard(url) }
         )
@@ -153,6 +156,7 @@ fun SubSettingScreen(
     onSingleSubUpdate: (String) -> Unit,
     onEditSub: (String) -> Unit,
     onRemoveSub: (String) -> Unit,
+    onGenerateGroup: (String) -> Unit = {},
     onShareQRCode: (String) -> Unit,
     onShareClipboard: (String) -> Unit,
     /**
@@ -411,6 +415,7 @@ fun SubSettingScreen(
                     }
                     // Skips the throttle: someone tapping this wants the numbers now.
                     SubscriptionMenuAction.RefreshUsage -> viewModel.refreshUsageInfo(force = true)
+                    SubscriptionMenuAction.GenerateGroup -> onGenerateGroup(target.guid)
                     SubscriptionMenuAction.Share -> {
                         shareTarget = Pair(target.guid, target.url)
                     }

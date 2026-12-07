@@ -14,6 +14,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionInfoParser
+import com.v2ray.ang.handler.SubscriptionPolicyGroups
 import com.v2ray.ang.util.HttpHeaderSnapshot
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
@@ -116,6 +117,26 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
             onLoadingStateChanged = { loading -> setLoading(loading) },
             onUpdated = { reload() }
         )
+    }
+
+    /**
+     * Brings back the generated strategy group of one subscription.
+     *
+     * The node page deletes such a group on request and remembers the choice, so a user who deleted
+     * it — or never got one in the first place — needs an explicit way back. Saving the subscription
+     * does the same thing; this is the one-tap version on its card.
+     */
+    fun ensurePolicyGroup(subId: String) {
+        if (subId.isBlank()) return
+        viewModelScope.launch {
+            val created = withContext(Dispatchers.IO) {
+                SubscriptionPolicyGroups.ensureGroupFor(subId)
+            }
+            if (created) {
+                SettingsChangeManager.makeSetupGroupTab()
+                SettingsChangeManager.markNodesChanged()
+            }
+        }
     }
 
     /**

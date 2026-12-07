@@ -639,6 +639,7 @@ fun MainScreen(
                                         )
                                     },
                                     onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
+                                    onGenerateGroup = { subId -> subscriptionsViewModel.ensurePolicyGroup(subId) },
                                     onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
                                     onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
                                     // The host draws the floating bars over this screen, so its add button
