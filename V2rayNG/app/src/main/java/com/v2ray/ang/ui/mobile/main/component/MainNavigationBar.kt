@@ -2,12 +2,11 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,14 +30,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,12 +48,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,7 +84,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.fastRoundToInt
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -96,15 +103,17 @@ import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.LocalTextScale
 import com.v2ray.ang.ui.mobile.compose.colorOf
-import com.v2ray.ang.ui.mobile.compose.glass.DampedDragAnimation
-import com.v2ray.ang.ui.mobile.compose.glass.InteractiveHighlight
-import kotlinx.coroutines.launch
+import com.v2ray.ang.ui.mobile.compose.glass.DockMotion
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
 import kotlin.math.abs
 import kotlin.math.cbrt
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
@@ -209,7 +218,30 @@ private class DockMetrics(
         while (index < last - 1 && dx > centersPx[index + 1]) index++
         return index + (dx - centersPx[index]) / pitchAt(index.toFloat())
     }
+
+    /** The destination whose cell holds [dx], the reference's `indexAt`. */
+    fun indexAt(dx: Float): Int {
+        var end = insetPx
+        for (index in 0 until last) {
+            end += cellsPx[index]
+            if (dx < end) return index
+        }
+        return max(last, 0)
+    }
 }
+
+/**
+ * The reference's rubber band: [overshoot] past an end is damped so it approaches [limit] and never
+ * passes it. Used both for the lens leaving the bar and for the bar leaning into a pull.
+ */
+private fun rubberBand(overshoot: Float, limit: Float): Float {
+    if (limit <= 0f) return 0f
+    val pull = 1f - 1f / (abs(overshoot) * 0.55f / limit + 1f)
+    return limit * pull * sign(overshoot)
+}
+
+/** The reference's `_saturate`: a soft clamp from 0 for positive inputs, from 0 for negative ones. */
+private fun saturate(value: Float): Float = 1f - 2f / (exp(2f * value) + 1f)
 
 /**
  * The reference dock's cell and lens spread for [titleWidthsPx] across [spanPx] (the bar minus its
@@ -385,22 +417,45 @@ private fun fromLab(l: Float, a: Float, b: Float): Color {
     return Color(srgb(r), srgb(g), srgb(bl))
 }
 
-/** How far the whole panel slides when a drag is pulled past either end, in dp. */
-private const val NAV_PANEL_SLIDE = 4f
-
-/** Press growth of the bar, and how far the destinations swell while it is held. */
+/** How far a full press grows the bar: 16 dp of its width, never more than a quarter of it. */
 private const val NAV_PRESS_GROWTH = 16f
-private const val NAV_PRESSED_SCALE = 78f / 56f
 
 /** The reference magnifies the row under a lifted lens by 16 %. */
 private const val NAV_TAB_PRESS_SCALE = 1.16f
 
-/**
- * Travel, in dp, below which a press on the glass pill counts as a tap rather than a drag. Only the
- * double-tap clock needs the distinction: a drag that happens to end back on the current slot must
- * not arm the reselect timer.
- */
-private const val NAV_TAP_SLOP_DP = 4f
+// The reference's springs, through `SpringDescription`: the lens chases the finger stiffly, flies
+// to a destination on a tap, the bar swells on a softer spring, and the jelly is slow and loose.
+private const val NAV_FOLLOW_STIFFNESS = 1024f
+private const val NAV_FOLLOW_RATIO = 0.9f
+private const val NAV_TRAVEL_STIFFNESS = 260f
+private const val NAV_TRAVEL_RATIO = 0.72f
+private const val NAV_SWELL_STIFFNESS = 311f
+private const val NAV_SWELL_RATIO = 0.593f
+private const val NAV_LIFT_STIFFNESS = 420f
+private const val NAV_TRACK_STIFFNESS = 2000f
+
+/** The lens rides a tap lift until it has risen and arrived, then drops on the lift spring. */
+private const val NAV_LIFT_SNAP = 0.975f
+private const val NAV_LIFT_RELEASE = 0.04f
+
+/** Touch light: a 6 % light that fades in over 100 ms and out over 500 ms, reaching 28 dp. */
+private const val NAV_GLOW_PEAK = 0.06f
+private const val NAV_GLOW_REACH_DP = 28f
+private const val NAV_GLOW_IN_STIFFNESS = 4000f
+private const val NAV_GLOW_OUT_STIFFNESS = 160f
+
+/** Past either end the lens may leave the bar by up to 0.35 of a destination. */
+private const val NAV_OVERDRAG = 0.35f
+
+/** The bar itself stretches by at most 7/32 of its short side when a drag pulls past an end. */
+private const val NAV_PULL_LIMIT = 7f / 32f
+
+// The jelly: a fast lens stretches sideways and squashes vertically; a hard stop squashes it.
+private const val NAV_JELLY_STRETCH = 0.2f
+private const val NAV_JELLY_SQUASH = 0.15f
+private const val NAV_JELLY_ASPECT = 1.4f
+private const val NAV_JELLY_SPEED = 3f
+private const val NAV_JELLY_BRAKE = 25f
 
 /**
  * Window for the second tap on the destination that is already current. The reference bar has no
@@ -647,7 +702,6 @@ private fun GlassDockLayout(
     val density = LocalDensity.current
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val tabsCount = tabs.size
-    val animationScope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
     // The reference's selection platter: the secondary hue at tone 90 (light) or tone 4 (dark).
@@ -698,158 +752,228 @@ private fun GlassDockLayout(
         val innerHeightPx = (constraints.maxHeight - innerPadPx * 2f).coerceAtLeast(1f)
 
         // The panel slides a few dp when a drag is pulled past either end, and comes back on release.
-        val offsetAnimation = remember { Animatable(0f) }
-        val panelOffset by remember(density, barWidthPx) {
-            derivedStateOf {
-                val fraction = (offsetAnimation.value / barWidthPx).fastCoerceIn(-1f, 1f)
-                with(density) {
-                    NAV_PANEL_SLIDE.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
-                }
-            }
-        }
-
         // Read through state so a width change (rotation, split screen) reaches the drag lambdas
-        // without rebuilding the animation and losing the pill mid-flight.
+        // without rebuilding the animation and losing the lens mid-flight.
         val metricsState = rememberUpdatedState(metrics)
         val contentState = rememberUpdatedState(contentWidthPx)
         val innerPadState = rememberUpdatedState(innerPadPx)
         val ltrState = rememberUpdatedState(ltr)
         val tapState = rememberUpdatedState(onTap)
         val selectState = rememberUpdatedState(onSelect)
-        val downX = remember { floatArrayOf(0f) }
-        val travel = remember { floatArrayOf(0f) }
-        // The slot under the finger, kept outside the animation: the release may land before the
-        // last snap coroutine has run, and rounding the animated value then would read one frame
-        // stale.
-        val lastSlot = remember { floatArrayOf(selectedIndex.toFloat()) }
-        val lastTickSlot = remember { intArrayOf(selectedIndex) }
+        val selectedState = rememberUpdatedState(selectedIndex)
         val haptics = LocalHapticFeedback.current
-        val tapSlopPx = with(density) { NAV_TAP_SLOP_DP.dp.toPx() }
         val lastIndex = tabsCount - 1
+        val viewConfiguration = LocalViewConfiguration.current
 
-        // The finger's x maps to the lens's position in destination units, continuously, through the
-        // same cell centres the lenses rest on: whole on a destination, in proportion between two.
-        // RTL mirrors the x against the content's width.
-        val valueAt: (Float) -> Float = { x ->
-            val local = x - innerPadState.value
-            val dx = if (ltrState.value) local else contentState.value - local
-            metricsState.value.positionOf(dx).fastCoerceIn(0f, lastIndex.toFloat())
-        }
+        // One spring per axis of the reference's motion, and one frame loop driving them. The loop
+        // parks on `wake` once every spring has settled, so a still bar costs nothing.
+        val wakeChannel = remember { Channel<Unit>(Channel.CONFLATED) }
+        val motion = remember { DockMotion(selectedIndex.toFloat()) { wakeChannel.trySend(Unit) } }
+        var pressedIndex by remember { mutableIntStateOf(-1) }
+        var dragging by remember { mutableStateOf(false) }
+        var dropping by remember { mutableStateOf(false) }
+        var pressX by remember { mutableFloatStateOf(0f) }
+        val glowX = remember { mutableFloatStateOf(0f) }
+        val glowY = remember { mutableFloatStateOf(0f) }
 
-        val dragAnimation = remember(animationScope, tabsCount) {
-            DampedDragAnimation(
-                animationScope = animationScope,
-                initialValue = selectedIndex.toFloat(),
-                valueRange = 0f..lastIndex.toFloat(),
-                visibilityThreshold = 0.001f,
-                initialScale = 1f,
-                pressedScale = NAV_PRESSED_SCALE,
-                onDragStarted = { down ->
-                    downX[0] = down.x
-                    travel[0] = 0f
-                    lastSlot[0] = valueAt(down.x)
-                    // A press lands the pill under the finger at once, the way the reference bar
-                    // does; waiting for the release is what made the old bar feel like it ignored
-                    // the press until a tap was completed.
-                    snapValue(lastSlot[0])
-                },
-                onDrag = { position ->
-                    travel[0] = maxOf(travel[0], abs(position.x - downX[0]))
-                    lastSlot[0] = valueAt(position.x)
-                    // One to one: the pill is under the finger on the same frame it moves.
-                    snapValue(lastSlot[0])
-                    // The reference dock ticks like a segmented control on every slot the finger
-                    // crosses; without it the pill slides silently and reads as a lagging element.
-                    val slot = lastSlot[0].fastRoundToInt().fastCoerceIn(0, lastIndex)
-                    if (slot != lastTickSlot[0]) {
-                        lastTickSlot[0] = slot
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    }
-                    val local = position.x - innerPadState.value
-                    animationScope.launch {
-                        offsetAnimation.snapTo(local - local.coerceIn(0f, contentState.value))
-                    }
-                },
-                onDragStopped = {
-                    val targetIndex = lastSlot[0].fastRoundToInt().fastCoerceIn(0, lastIndex)
-                    animateToValue(targetIndex.toFloat())
-                    animationScope.launch {
-                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                    }
-                    // The slot the finger finished over is the one either way; only a press that
-                    // never travelled is offered to the bar's double-tap clock.
-                    if (travel[0] < tapSlopPx) {
-                        tapState.value(targetIndex)
+        LaunchedEffect(motion) {
+            var lastFrame = 0L
+            while (isActive) {
+                if (!motion.anyActive()) {
+                    wakeChannel.receive()
+                    lastFrame = 0L
+                }
+                withFrameNanos { now ->
+                    // Clamped at 1/60 so the semi-implicit integration stays stable on a slow
+                    // frame; a clamped frame only slows the motion, it cannot blow it up.
+                    val dt = if (lastFrame == 0L) {
+                        1f / 60f
                     } else {
-                        selectState.value(targetIndex)
+                        ((now - lastFrame) / 1_000_000_000f).coerceIn(1f / 240f, 1f / 60f)
+                    }
+                    lastFrame = now
+                    // The jelly follows the lens's speed and its braking, not the finger.
+                    val velocity = motion.lens.velocity
+                    val braking = max(0f, -motion.lens.acceleration * sign(velocity))
+                    motion.jelly.to(
+                        NAV_JELLY_STRETCH * saturate(abs(velocity) / NAV_JELLY_SPEED) -
+                            NAV_JELLY_SQUASH * saturate(braking / NAV_JELLY_BRAKE),
+                        100f,
+                        0.4f
+                    )
+                    motion.step(dt)
+                    // The reference keeps the lens lifted until it has risen *and* arrived, then
+                    // drops it; a tap is what makes the platter flash into glass.
+                    if (dropping && pressedIndex < 0 && motion.lift.value >= NAV_LIFT_SNAP &&
+                        abs(motion.lens.target - motion.lens.value) <= NAV_LIFT_RELEASE
+                    ) {
+                        dropping = false
+                        motion.lift.to(0f, NAV_LIFT_STIFFNESS, 1f)
                     }
                 }
-            )
-        }
-
-        // A selection made elsewhere slides the pill there. The first pass is skipped: the pill
-        // already sits on the current destination, and animating to it would press the bar for
-        // nothing every time this layout is composed.
-        var selectionSeen by remember { mutableStateOf(false) }
-        LaunchedEffect(selectedIndex) {
-            if (selectionSeen) {
-                dragAnimation.animateToValue(selectedIndex.toFloat())
-            } else {
-                selectionSeen = true
             }
         }
 
-        val positionState = rememberUpdatedState(panelOffset)
-        val highlight = remember(animationScope) {
-            InteractiveHighlight(
-                animationScope = animationScope,
-                // The reference's `_glowPeak` / `_glowReach`: a 6 % light reaching 28 dp.
-                peakAlpha = 0.06f,
-                reachFraction = 0.45f,
-                position = { surface: Size, _: Offset ->
-                    // The lens itself is what follows the finger, so the light sits at its centre;
-                    // the bar's padding is inside the surface, hence the inset.
-                    val inset = innerPadState.value
-                    val center = metricsState.value.centerAt(dragAnimation.value)
-                    val base = if (ltrState.value) {
-                        inset + center
-                    } else {
-                        surface.width - inset - center
+        // The finger's x maps to the lens's position in destination units, continuously, through the
+        // same cell centres the lenses rest on. Past either end the position is rubber-banded, as
+        // the reference lets the lens lean out of the bar.
+        val positionAt: (Float) -> Float = { x ->
+            val local = x - innerPadState.value
+            val dx = if (ltrState.value) local else contentState.value - local
+            val raw = metricsState.value.positionOf(dx)
+            val last = lastIndex.toFloat()
+            when {
+                raw < 0f -> rubberBand(raw, NAV_OVERDRAG)
+                raw > last -> last + rubberBand(raw - last, NAV_OVERDRAG)
+                else -> raw
+            }
+        }
+        val indexAt: (Float) -> Int = { position ->
+            metricsState.value.indexAt(metricsState.value.centerAt(position))
+                .fastCoerceIn(0, lastIndex)
+        }
+
+        // One raw pointer handler for the whole bar: a press lifts the lens on its destination, a
+        // drag past the touch slop hands the lens to the finger on the follow spring, and a release
+        // carries it to the destination under the finger (or one past it on a flick).
+        val gestureModifier = Modifier.pointerInput(interactive, motion, tabsCount) {
+            if (!interactive) return@pointerInput
+            val slop = viewConfiguration.touchSlop
+            val tracker = VelocityTracker()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var pressed = indexAt(positionAt(down.position.x))
+                pressedIndex = pressed
+                pressX = down.position.x
+                dragging = false
+                dropping = false
+                tracker.resetTracking()
+                tracker.addPosition(down.uptimeMillis, down.position)
+                glowX.floatValue = down.position.x
+                glowY.floatValue = down.position.y
+                motion.glowSpread.jumpTo(0f)
+                motion.glow.to(1f, NAV_GLOW_IN_STIFFNESS, 1f)
+                motion.swell.to(1f, NAV_SWELL_STIFFNESS, NAV_SWELL_RATIO)
+                motion.lift.to(1f, NAV_LIFT_STIFFNESS, 1f)
+                motion.lens.to(pressed.toFloat(), NAV_TRAVEL_STIFFNESS, NAV_TRAVEL_RATIO)
+                motion.wake()
+
+                var wasDragging = false
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    val up = change.changedToUpIgnoreConsumed()
+                    if (up || !change.pressed) {
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        val velocityX = tracker.calculateVelocity().x
+                        val target = if (up && wasDragging) {
+                            val pitch = metricsState.value.pitchAt(motion.lens.target)
+                                .coerceAtLeast(1f)
+                            val direction = if (ltrState.value) 1f else -1f
+                            val lead = velocityX / pitch * direction * 0.1f
+                            (motion.lens.target + lead).roundToInt()
+                                .coerceIn(pressed - 1, pressed + 1)
+                                .coerceIn(0, lastIndex)
+                        } else {
+                            pressed
+                        }
+                        pressedIndex = -1
+                        dragging = false
+                        dropping = true
+                        motion.lens.to(
+                            (if (up) target else selectedState.value).toFloat(),
+                            NAV_TRAVEL_STIFFNESS,
+                            NAV_TRAVEL_RATIO
+                        )
+                        motion.swell.to(0f, NAV_SWELL_STIFFNESS, NAV_SWELL_RATIO)
+                        motion.stretch.to(0f, NAV_TRACK_STIFFNESS, 1f)
+                        motion.glow.to(0f, NAV_GLOW_OUT_STIFFNESS, 1f)
+                        motion.glowSpread.to(1f, NAV_GLOW_OUT_STIFFNESS, 1f)
+                        motion.wake()
+                        if (up) {
+                            if (wasDragging) selectState.value(target)
+                            else tapState.value(target)
+                        }
+                        break
                     }
-                    Offset(base + positionState.value, surface.height / 2f)
+
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    glowX.floatValue = change.position.x
+                    glowY.floatValue = change.position.y
+                    if (!dragging && abs(change.position.x - pressX) >= slop) {
+                        dragging = true
+                        wasDragging = true
+                    }
+                    if (dragging) {
+                        val width = size.width.toFloat()
+                        val overshoot = change.position.x -
+                            change.position.x.coerceIn(0f, width)
+                        val limit = minOf(size.width, size.height) * NAV_PULL_LIMIT
+                        motion.stretch.to(rubberBand(overshoot, limit), NAV_TRACK_STIFFNESS, 1f)
+                        val position = positionAt(change.position.x)
+                        motion.lens.to(position, NAV_FOLLOW_STIFFNESS, NAV_FOLLOW_RATIO)
+                        val slot = indexAt(position)
+                        if (slot != pressedIndex) {
+                            pressedIndex = slot
+                            pressed = slot
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
+                    }
+                    motion.wake()
                 }
-            )
+            }
+        }
+
+        // A selection made elsewhere glides the lens there, with no lift. The first pass is
+        // skipped: the lens already rests on the current destination.
+        var selectionSeen by remember { mutableStateOf(false) }
+        LaunchedEffect(selectedIndex) {
+            if (selectionSeen) {
+                if (pressedIndex < 0) {
+                    motion.lens.to(
+                        selectedIndex.toFloat(),
+                        NAV_TRAVEL_STIFFNESS,
+                        NAV_TRAVEL_RATIO
+                    )
+                    motion.wake()
+                }
+            } else {
+                selectionSeen = true
+            }
         }
 
         // The dock's own surface covers the whole bar — the capsule is as tall as the dock — and the
         // destinations are the only thing inset by [NAV_PADDING]. One pointer handler on this box
         // reads every press, whether it starts on a glyph or on the glass between them.
         //
-        // The press swells the *whole* bar, destinations included, as the reference's press
-        // transform does: growth is 16 dp of its width, capped at a quarter of it.
+        // The press swells and stretches the *whole* bar, destinations included, as the reference's
+        // press transform does: growth is 16 dp of its width (capped at a quarter), and a pull past
+        // either end leans the bar into that direction.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val grow = with(density) { NAV_PRESS_GROWTH.dp.toPx() } /
-                        size.width.coerceAtLeast(1f)
-                    val scale = 1f + min(grow, 0.25f) * dragAnimation.pressProgress
-                    scaleX = scale
+                    val width = size.width.coerceAtLeast(1f)
+                    // growthOf(longestSide): `2 * 1/8`, capped so a small bar cannot grow more than
+                    // 16 dp on each side.
+                    val grow = min(
+                        with(density) { NAV_PRESS_GROWTH.dp.toPx() } / width,
+                        0.25f
+                    )
+                    val pull = motion.stretch.value
+                    val scale = 1f + grow * motion.swell.value
+                    scaleX = scale * (1f + abs(pull) / width * 0.5f)
                     scaleY = scale
+                    translationX = pull
                 }
-                .then(if (interactive) highlight.gestureModifier else Modifier)
-                .then(if (interactive) dragAnimation.modifier else Modifier)
+                .then(if (interactive) gestureModifier else Modifier)
         ) {
             // The pane of glass. The reference does not frost it outright: its shader mixes 72 % of
             // the backdrop seen through a 15.6 dp haze with 28 % of the sharp page behind it, so the
             // dock stays a *window* with something readable under it. Two backdrop passes — the
             // sharp one, then the frosted one at the haze share — stand in for that two-slot sample,
             // and the tint and rim go on a third that draws no backdrop at all.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { translationX = panelOffset }
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 // The reference's ultra tier keeps the sharp page under the frost; the standard
                 // tier does not, and skips this pass entirely.
                 if (glass.hazeShare < 1f) {
@@ -885,8 +1009,7 @@ private fun GlassDockLayout(
                             shadow = null
                         )
                 )
-                // The tint, the bright rim and the two soft iOS shadows — wide and faint in the
-                // light scheme, three times as strong in the dark one. No backdrop is sampled again.
+                // The reference casts two shadows: a wide, soft one and a tight one under the bar.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -895,9 +1018,26 @@ private fun GlassDockLayout(
                             shape = { NAV_STADIUM },
                             effects = {},
                             onDrawBackdrop = {},
-                            highlight = {
-                                Highlight(width = 1.3.dp, blurRadius = 0.65.dp, alpha = 0.5f)
-                            },
+                            shadow = {
+                                Shadow(
+                                    radius = 3.dp,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    color = shadowColor,
+                                    alpha = if (isDarkTheme) 0.12f else 0.04f
+                                )
+                            }
+                        )
+                )
+                // The tint, the bright rim and the wide shadow — faint in the light scheme, three
+                // times as strong in the dark one. No backdrop is sampled again.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { NAV_STADIUM },
+                            effects = {},
+                            onDrawBackdrop = {},
                             shadow = {
                                 Shadow(
                                     radius = 24.dp,
@@ -908,7 +1048,37 @@ private fun GlassDockLayout(
                             },
                             // The reference's pane has no inner shade: its depth is the rim and
                             // the drop shadow, so no InnerShadow here.
-                            onDrawSurface = { drawRect(containerColor) }
+                            onDrawSurface = { drawRect(containerColor) },
+                            onDrawFront = {
+                                // The reference's rim (`_paintGlassBar`): white at 35 % at the
+                                // top-left, 5 % through the middle, 17.5 % at the bottom-right,
+                                // stroked 1.3 dp inside the capsule.
+                                val stroke = 1.3.dp.toPx()
+                                val inner = Size(
+                                    (size.width - stroke).coerceAtLeast(1f),
+                                    (size.height - stroke).coerceAtLeast(1f)
+                                )
+                                val densityScope = this
+                                val path = Path()
+                                path.addOutline(
+                                    NAV_STADIUM.createOutline(inner, layoutDirection, densityScope)
+                                )
+                                translate(stroke / 2f, stroke / 2f) {
+                                    drawPath(
+                                        path = path,
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = 0.35f),
+                                                Color.White.copy(alpha = 0.0525f),
+                                                Color.White.copy(alpha = 0.175f)
+                                            ),
+                                            start = Offset.Zero,
+                                            end = Offset(inner.width, inner.height)
+                                        ),
+                                        style = Stroke(width = stroke)
+                                    )
+                                }
+                            }
                         )
                 )
                 // The touch light is a radial gradient over the node's whole rect. Clipped to the
@@ -919,7 +1089,27 @@ private fun GlassDockLayout(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(NAV_STADIUM)
-                        .then(highlight.modifier)
+                        .drawBehind {
+                            val glow = motion.glow.value
+                            if (glow > 0f) {
+                                // `_glowPeak * glow * glow`: the light ramps in with the square of
+                                // the glow spring, at 6 % of white.
+                                val strength = NAV_GLOW_PEAK * glow * glow
+                                val reach = with(density) { NAV_GLOW_REACH_DP.dp.toPx() } *
+                                    (1f + 3f * motion.glowSpread.value)
+                                drawRect(
+                                    Brush.radialGradient(
+                                        0f to Color.White.copy(alpha = strength),
+                                        1f to Color.Transparent,
+                                        center = Offset(
+                                            glowX.floatValue.coerceIn(0f, size.width),
+                                            glowY.floatValue.coerceIn(0f, size.height)
+                                        ),
+                                        radius = reach
+                                    )
+                                )
+                            }
+                        }
                 )
             }
 
@@ -945,16 +1135,19 @@ private fun GlassDockLayout(
                     Box(
                         modifier = Modifier
                             .graphicsLayer {
-                                val value = dragAnimation.value
+                                val value = motion.lens.value
                                 val lens = metricsState.value.lensAt(value)
                                 val center = metricsState.value.centerAt(value)
+                                val jelly = motion.jelly.value
                                 translationX = if (ltrState.value) {
-                                    center - maxLensPx / 2f + panelOffset
+                                    center - maxLensPx / 2f
                                 } else {
-                                    contentState.value - center - maxLensPx / 2f + panelOffset
+                                    contentState.value - center - maxLensPx / 2f
                                 }
-                                scaleX = (lens / maxLensPx).coerceAtLeast(0.001f)
-                                alpha = (1f - dragAnimation.pressProgress).coerceIn(0f, 1f)
+                                scaleX = (lens / maxLensPx).coerceAtLeast(0.001f) *
+                                    (1f + jelly)
+                                scaleY = (1f - jelly * NAV_JELLY_ASPECT).coerceAtLeast(0.2f)
+                                alpha = (1f - motion.lift.value).coerceIn(0f, 1f)
                             }
                             .width(maxLensDp)
                             .fillMaxHeight()
@@ -966,7 +1159,6 @@ private fun GlassDockLayout(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { translationX = panelOffset }
                             .padding(horizontal = with(density) { metrics.insetPx.toDp() }),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -996,7 +1188,7 @@ private fun GlassDockLayout(
                     // finger reads as raised rather than merely re-tinted.
                     CompositionLocalProvider(
                         LocalLiquidTabScale provides {
-                            1f + (NAV_TAB_PRESS_SCALE - 1f) * dragAnimation.pressProgress
+                            1f + (NAV_TAB_PRESS_SCALE - 1f) * motion.lift.value
                         }
                     ) {
                         Row(
@@ -1005,13 +1197,12 @@ private fun GlassDockLayout(
                                 .clearAndSetSemantics {}
                                 .alpha(0f)
                                 .layerBackdrop(tabsBackdrop)
-                                .graphicsLayer { translationX = panelOffset }
                                 .padding(horizontal = with(density) { metrics.insetPx.toDp() })
                                 .drawBackdrop(
                                     backdrop = backdrop,
                                     shape = { NAV_STADIUM },
                                     effects = {
-                                        val progress = dragAnimation.pressProgress
+                                        val progress = motion.lift.value
                                         colorControls(
                                             saturation = if (isDarkTheme) 1.925f else 2.1f
                                         )
@@ -1023,7 +1214,7 @@ private fun GlassDockLayout(
                                     },
                                     highlight = {
                                         Highlight.Default.copy(
-                                            alpha = dragAnimation.pressProgress
+                                            alpha = motion.lift.value
                                         )
                                     },
                                     onDrawSurface = { drawRect(containerColor) }
@@ -1061,7 +1252,7 @@ private fun GlassDockLayout(
                                     // refraction with a 5.5 dp bevel and a 6.5 dispersion, not a
                                     // bubble. Keep it small so the glyph reads through, bent only
                                     // at the rim.
-                                    val progress = dragAnimation.pressProgress
+                                    val progress = motion.lift.value
                                     lens(
                                         6.dp.toPx() * progress,
                                         6.dp.toPx() * progress,
@@ -1075,7 +1266,7 @@ private fun GlassDockLayout(
                                     Highlight(
                                         width = 1.1.dp,
                                         blurRadius = 0.55.dp,
-                                        alpha = dragAnimation.pressProgress * 0.6f
+                                        alpha = motion.lift.value * 0.6f
                                     )
                                 },
                                 shadow = {
@@ -1084,26 +1275,28 @@ private fun GlassDockLayout(
                                     Shadow(
                                         radius = 5.dp,
                                         offset = DpOffset(0.dp, 8.dp),
-                                        alpha = dragAnimation.pressProgress *
+                                        alpha = motion.lift.value *
                                             (if (isDarkTheme) 0.165f else 0.055f),
                                         color = shadowColor
                                     )
                                 },
                                 innerShadow = null,
                                 layerBlock = {
-                                    val progress = dragAnimation.pressProgress
-                                    val value = dragAnimation.value
+                                    val progress = motion.lift.value
+                                    val value = motion.lens.value
                                     val lens = metricsState.value.lensAt(value)
                                     val center = metricsState.value.centerAt(value)
+                                    val jelly = motion.jelly.value
                                     translationX = if (ltrState.value) {
-                                        center - maxLensPx / 2f + panelOffset
+                                        center - maxLensPx / 2f
                                     } else {
-                                        contentState.value - center - maxLensPx / 2f + panelOffset
+                                        contentState.value - center - maxLensPx / 2f
                                     }
                                     val growth =
                                         with(density) { (NAV_LENS_GROWTH * 2f).dp.toPx() } * progress
-                                    scaleX = (lens + growth) / maxLensPx
-                                    scaleY = 1f + growth / innerHeightPx
+                                    scaleX = (lens + growth) / maxLensPx * (1f + jelly)
+                                    scaleY = ((innerHeightPx + growth) / innerHeightPx) *
+                                        (1f - jelly * NAV_JELLY_ASPECT).coerceAtLeast(0.2f)
                                     alpha = progress
                                 }
                             )
