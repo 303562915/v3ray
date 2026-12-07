@@ -48,11 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -1048,37 +1044,9 @@ private fun GlassDockLayout(
                             },
                             // The reference's pane has no inner shade: its depth is the rim and
                             // the drop shadow, so no InnerShadow here.
-                            onDrawSurface = { drawRect(containerColor) },
-                            onDrawFront = {
-                                // The reference's rim (`_paintGlassBar`): white at 35 % at the
-                                // top-left, 5 % through the middle, 17.5 % at the bottom-right,
-                                // stroked 1.3 dp inside the capsule.
-                                val stroke = 1.3.dp.toPx()
-                                val inner = Size(
-                                    (size.width - stroke).coerceAtLeast(1f),
-                                    (size.height - stroke).coerceAtLeast(1f)
-                                )
-                                val densityScope = this
-                                val path = Path()
-                                path.addOutline(
-                                    NAV_STADIUM.createOutline(inner, layoutDirection, densityScope)
-                                )
-                                translate(stroke / 2f, stroke / 2f) {
-                                    drawPath(
-                                        path = path,
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = 0.35f),
-                                                Color.White.copy(alpha = 0.0525f),
-                                                Color.White.copy(alpha = 0.175f)
-                                            ),
-                                            start = Offset.Zero,
-                                            end = Offset(inner.width, inner.height)
-                                        ),
-                                        style = Stroke(width = stroke)
-                                    )
-                                }
-                            }
+                            // No white ring around the capsule: the tint and the two shadows carry
+                            // the edge on their own.
+                            onDrawSurface = { drawRect(containerColor) }
                         )
                 )
                 // The touch light is a radial gradient over the node's whole rect. Clipped to the
@@ -1439,9 +1407,9 @@ private fun DockTab(
 ) {
     val scaleProvider = LocalLiquidTabScale.current
     val scheme = MaterialTheme.colorScheme
-    // Every destination carries the accent, selected or not: the selection is the platter behind
-    // it, so the row keeps one colour and does not change tone as it is dragged across.
-    val glyphColor = tint ?: scheme.primary
+    // Only the current destination takes the accent; the others keep the bar's neutral ink. The
+    // invisible, tinted copy the lens refracts still passes `tint` = primary explicitly.
+    val glyphColor = tint ?: if (selected) scheme.primary else scheme.onSurfaceVariant
     Column(
         modifier = modifier
             .clip(NAV_STADIUM)
