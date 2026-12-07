@@ -292,8 +292,15 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
  * vertex per lobe: the radius follows a cosine between lobe and valley, so the shape has no
  * corners at any scale and no facet is ever visible while it turns.
  *
- * The trig is evaluated once per lobe count; a frame then only multiplies and translates, which
- * keeps a 540-point outline cheaper than the old 18-point one that rebuilt its own vertices.
+ * Sampling density is chosen by geometry, not by feel. A chord across the old one-vertex-per-lobe
+ * polygon misses the true arc by `R(1 - cos(π/lobes))` — 1.52 % of the radius at 18 points, which
+ * is a visible flat side on an 88 dp button. The table is [samplesPerLobe] points a lobe, and the
+ * sagitta there is `R(1 - cos(π/(lobes * samplesPerLobe)))`: at 64 points a lobe that is 1021 times
+ * smaller for the nine-lobe button and 1022 times for the twelve-lobe rosette, which puts the worst
+ * error under a hundredth of a pixel at any density. Past that the outline is only limited by the
+ * float grid, which is why the table is not denser.
+ *
+ * The trig is evaluated once at construction; a frame then only multiplies and translates.
  */
 private class CookieTable(lobes: Int, samplesPerLobe: Int) {
     private val samples = lobes * samplesPerLobe
@@ -335,11 +342,15 @@ private class CookieTable(lobes: Int, samplesPerLobe: Int) {
 /** How far a valley sits inside a lobe tip — the 0.82 inner radius the old outline used. */
 private const val COOKIE_DEPTH = 0.18f
 
-/** The start button's circle-to-cookie-9: 60 samples a lobe is where the outline stops showing. */
-private val START_COOKIE = CookieTable(lobes = START_LOBES, samplesPerLobe = 60)
+/**
+ * The start button's circle-to-cookie-9. 64 samples a lobe is the density at which the outline's
+ * worst error is 1021 times smaller than the 18-point polygon it replaced — every point of which
+ * still costs one multiply per frame, so this is the flat part of the curve.
+ */
+private val START_COOKIE = CookieTable(lobes = START_LOBES, samplesPerLobe = 64)
 
-/** The card's corner rosette, sampled the same way so its turning edge stays smooth. */
-private val CARD_COOKIE = CookieTable(lobes = 12, samplesPerLobe = 40)
+/** The card's corner rosette: 768 points, 1022 times the precision of its 24-point predecessor. */
+private val CARD_COOKIE = CookieTable(lobes = 12, samplesPerLobe = 64)
 
 /** Card title row: glyph, title, and an optional chip right after the title, as FlClash does. */
 @Composable
