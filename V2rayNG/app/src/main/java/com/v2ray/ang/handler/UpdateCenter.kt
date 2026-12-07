@@ -223,22 +223,27 @@ object UpdateCenter {
         _state.value = State.Checking
         val includePreRelease =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
-        UpdateLog.i("检查更新（开发版通道=$includePreRelease）")
+        // 日志形制与参考项目一致：渠道 → 结果（含「是否比当前新」和耗时）→ 决定。
+        // 「为什么不自动装」这类问题，靠的就是这三行能连起来读。
+        val channelName = if (includePreRelease) "dev" else "stable"
+        UpdateLog.i("检查更新（渠道 $channelName）")
         val startedAt = System.currentTimeMillis()
         val result = try {
             UpdateCheckerManager.checkForUpdate(includePreRelease)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            UpdateLog.w("检查更新失败", e)
+            UpdateLog.w("检查失败：${e.javaClass.simpleName}（${System.currentTimeMillis() - startedAt} ms）：${e.message}")
             _state.value = State.Failed(e.message.orEmpty())
             if (notify) withContext(Dispatchers.Main) { context.toastError(R.string.toast_failure) }
             return _state.value
         }
         val version = if (result.hasUpdate) result.latestVersion.orEmpty() else ""
+        val label = version.ifEmpty { "已是最新" }
         // Remembered for the about page, which shows it instead of asking the network again.
         MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, version)
-        UpdateLog.i("检查结果：${version.ifEmpty { "已是最新" }}（${System.currentTimeMillis() - startedAt} ms）"
+        UpdateLog.i(
+            "检查结果：$label（是否比当前新：${result.hasUpdate}，${System.currentTimeMillis() - startedAt} ms）"
         )
 
         when {
@@ -304,7 +309,8 @@ object UpdateCenter {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        UpdateLog.w("轮询更新失败（下一次再试）", e)
+        // 轮询失败每次都会说：一条 5 分钟一次的后台请求，失败时一句话都没有，排查时就只剩「它没动静」。
+        UpdateLog.w("轮询失败（下一次再试）：${e.javaClass.simpleName}：${e.message}")
         null
     }
 
@@ -335,7 +341,8 @@ object UpdateCenter {
         downloadAuto = auto
         var source: UpdateChannel? = routes.first().channel
         _state.value = State.Downloading(version, UpdateProgress.PROGRESS_UNKNOWN, source, 0L)
-        UpdateLog.i("开始下载 $version（自动=$auto，源 ${routes.size} 个：" +
+        UpdateLog.i(
+            "开始下载 $version（自动=$auto，源 ${routes.size} 个：" +
                 routes.joinToString(" | ") { "${it.channel.label}=${it.url}" } + "）"
         )
         scope.launch(Dispatchers.Main) {
@@ -377,14 +384,15 @@ object UpdateCenter {
 
             when (outcome) {
                 is UpdateDownloadResult.Done -> {
-                    UpdateLog.i("下载完成：$version → ${outcome.file.name}（${outcome.bytes} 字节）"
-                    )
+                    UpdateLog.i("下载完成：${outcome.bytes} 字节 → ${outcome.file.absolutePath}")
+                    UpdateLog.i("下载完成：$version（${outcome.bytes} 字节）")
                     val ready = State.ReadyToInstall(version, outcome.file)
                     _state.value = ready
                     if (confirmBeforeInstall()) {
+                        UpdateLog.i("「安装前确认」开着：等用户点安装（$version）")
                         _pendingConfirm.value = ready
                     } else {
-                        install(context, scope, ready)
+                        install(context, scope, ready, auto = auto)
                     }
                 }
 
@@ -442,9 +450,18 @@ object UpdateCenter {
      * 跨进程记在 [UpdateGate] 里；额度用完就按「这一版装不上」处理，把包交给系统安装器并记下这一版，
      * 下一次启动不再自动下它。
      */
-    suspend fun install(context: Context, scope: CoroutineScope, ready: State.ReadyToInstall) {
+    suspend fun install(
+        context: Context,
+        scope: CoroutineScope,
+        ready: State.ReadyToInstall,
+        /** 这一趟是自动那条路起的（自动下载 / 轮询）；只用于日志与「开始自动安装」那一行。 */
+        auto: Boolean = false,
+    ) {
         if (installing) return
         installing = true
+        // 「为什么不自动装」的第一条线索就是这里：谁发起的、包在哪、走哪条通道、运行时什么状态。
+        UpdateLog.i("开始安装 ${ready.version}：${ready.apkFile.absolutePath}")
+        if (auto) UpdateLog.i("开始自动安装：${ready.apkFile.absolutePath}")
         _state.value = State.Installing(
             ready.version,
             ready.apkFile,
@@ -521,7 +538,7 @@ object UpdateCenter {
                         // 「已下载」时才续上。
                         val now = _state.value
                         if (now is State.ReadyToInstall && now.version == ready.version) {
-                            install(context, scope, ready)
+                            install(context, scope, ready, auto = auto)
                         }
                     }
                 } else {
@@ -544,11 +561,11 @@ object UpdateCenter {
         ready: State.ReadyToInstall,
         detail: String,
     ) {
-        UpdateLog.w("没装上（这一版不再自动装）：$detail")
+        UpdateLog.w("决定：${ready.version} 不再自动装，交给安装器（原因见上）")
         UpdateGate.markSkipped(ready.version)
         UpdateGate.bumpFailure(ready.version)
         if (AppUpdateManager.requestInstall(context, ready.apkFile)) {
-            UpdateLog.i("交给系统安装器：${ready.version}")
+            UpdateLog.i("交给安装器：${ready.version}")
             _state.value = State.HandedOff(ready.version)
             withContext(Dispatchers.Main) {
                 context.toast(context.getString(R.string.update_install_handed_off, ready.version))
