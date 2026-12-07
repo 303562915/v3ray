@@ -343,8 +343,8 @@ private fun GroupTabStrip(
                     val stroke = TAB_OUTLINE_WIDTH.toPx()
                     val fill = Brush.linearGradient(
                         *TAB_GRADIENT_STOPS,
-                        start = Offset(size.width, size.height / 3f),
-                        end = Offset(0f, size.height)
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
                     )
                     onDrawBehind {
                         drawRoundRect(
@@ -445,10 +445,10 @@ private fun GroupTab(
  * reproduces a specific look, not the theme's accent — so they do not go through [MaterialTheme];
  * an unselected label keeps the themed colour so it stays readable in dark.
  *
- * The gradient is diagonal: the pink starts in the top-right corner a third of the way down and
- * fades down-left into the near-grey base, so it covers the whole capsule instead of being a band
- * along the top edge. It is built per capsule size in the draw pass, because the start point is a
- * fraction of the capsule's own width and height.
+ * The gradient runs corner to corner, top-left to bottom-right: the pink sits at the top-left and
+ * fades diagonally into the near-grey base, so it covers the whole capsule instead of being a band
+ * along the top edge. It is built per capsule size in the draw pass, because the end points follow
+ * the capsule's own width and height.
  */
 private val TAB_GRADIENT_STOPS: Array<Pair<Float, Color>> = arrayOf(
     0f to Color(0xFFF5DDE3),
