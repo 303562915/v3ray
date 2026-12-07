@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
@@ -321,9 +322,9 @@ private fun GroupTabStrip(
             .onSizeChanged { viewportWidth = it.width }
             .horizontalScroll(scrollState)
     ) {
-        // The capsule is a real composable rather than a hand-drawn shape: a grey fill with a
-        // hairline pink border, full-round ends, sized to the tab it sits under. It reports a zero
-        // size to the layout, so it never stretches the strip or shifts the labels.
+        // The capsule is a real composable rather than a hand-drawn shape: a top-to-bottom pink to
+        // grey gradient with a hairline pink border, full-round ends, sized to the tab it sits
+        // under. It reports a zero size to the layout, so it never stretches the strip.
         Box(
             modifier = Modifier
                 .floatingLayer()
@@ -331,7 +332,7 @@ private fun GroupTabStrip(
                 .width(with(density) { capsuleWidth.value.toDp() })
                 .height(TAB_CAPSULE_HEIGHT)
                 .clip(CircleShape)
-                .background(TAB_CAPSULE_FILL)
+                .background(TAB_CAPSULE_GRADIENT, CircleShape)
                 .border(TAB_OUTLINE_WIDTH, TAB_CAPSULE_OUTLINE, CircleShape)
                 .alpha(if (anchored) 1f else 0f)
         )
@@ -409,13 +410,18 @@ private fun GroupTab(
 }
 
 /**
- * YouTube's current-tab colours, taken from its top navigation: a light grey capsule, a black bold
- * label, and a 1 dp #FF8FA3 outline drawn on top because the reference has no border. They are fixed
- * on purpose — the request reproduces a specific look, not the theme's accent — so they do not go
- * through [MaterialTheme]; an unselected label keeps the themed colour so it stays readable in dark.
+ * YouTube's current-tab look, taken from its top navigation: a pink-to-grey vertical gradient
+ * (180deg, #F5DDE3 → #F5EDF0 → #F2F2F2) inside a 1 dp #FF91A8 outline, with a black bold label.
+ * The colours are fixed on purpose — the request reproduces a specific look, not the theme's accent —
+ * so they do not go through [MaterialTheme]; an unselected label keeps the themed colour so it stays
+ * readable in dark. The brush spans the capsule's own height, never a fixed strip at the top.
  */
-private val TAB_CAPSULE_FILL = Color(0xFFF2F2F2)
-private val TAB_CAPSULE_OUTLINE = Color(0xFFFF8FA3)
+private val TAB_CAPSULE_GRADIENT = Brush.verticalGradient(
+    0f to Color(0xFFF5DDE3),
+    0.45f to Color(0xFFF5EDF0),
+    1f to Color(0xFFF2F2F2)
+)
+private val TAB_CAPSULE_OUTLINE = Color(0xFFFF91A8)
 private val TAB_LABEL_SELECTED = Color(0xFF0F0F0F)
 
 /** Capsule height; taller than the label so the fill reads as a container, not a highlighted word. */
