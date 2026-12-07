@@ -80,6 +80,9 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
                 }
                 if (result.configCount > 0) {
                     SettingsChangeManager.makeSetupGroupTab()
+                    // Read from MMKV by every UI process: the node list may be owned by a screen
+                    // that is not the one that started this update.
+                    SettingsChangeManager.markNodesChanged()
                 }
                 onUpdated?.invoke()
             } catch (cancelled: CancellationException) {

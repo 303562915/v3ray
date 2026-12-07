@@ -50,8 +50,14 @@ class SubEditViewModel(application: Application) : BaseViewModel(application) {
             return
         }
 
-        MmkvManager.encodeSubscription(editSubId, subItem)
-        SubscriptionUpdater.syncOne(subId = editSubId)
+        // A brand-new subscription has no id yet; generating it here keeps the id known to the
+        // caller, which needs it to register the download below.
+        val subId = editSubId.ifBlank { Utils.getUuid() }
+        MmkvManager.encodeSubscription(subId, subItem)
+        SubscriptionUpdater.syncOne(subId = subId)
+        // Saving a profile stores only its name and URL. Without this the node list stays empty
+        // until the user runs the update command by hand, and the profile looks imported but dead.
+        SettingsChangeManager.markSubscriptionAwaitingUpdate(subId)
         SettingsChangeManager.makeSetupGroupTab()
         toastSuccess(R.string.toast_success)
         viewModelScope.launch {

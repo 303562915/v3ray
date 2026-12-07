@@ -504,7 +504,12 @@ object SettingsManager {
         // Remove the subscription
         removeSubscription(subid)
 
-        // After removal, check if there are any subscriptions left. If not, create a default subscription.
+        // The default subscription only exists to carry profiles that belong to no group. Creating
+        // it unconditionally left an empty "Default" profile behind, which reads as a broken
+        // subscription on the subscriptions page and as an empty group on the nodes page.
+        if (MmkvManager.decodeServerList(DEFAULT_SUBSCRIPTION_ID).isEmpty()) {
+            return
+        }
         val subsList2 = decodeSubsList()
         if (subsList2.isNotEmpty()) {
             return
@@ -889,6 +894,15 @@ object SettingsManager {
      * Made public for migration in SettingsManager.
      */
     private fun ensureDefaultSubscription() {
+        // Nothing ungrouped to hold: an empty default subscription is noise on the subscriptions
+        // page, so drop a stale one instead of recreating it. The check runs before the early
+        // return below so a store upgraded from a version that always created it gets cleaned up.
+        if (MmkvManager.decodeServerList(DEFAULT_SUBSCRIPTION_ID).isEmpty()) {
+            if (decodeSubscription(DEFAULT_SUBSCRIPTION_ID) != null && decodeSubsList().size > 1) {
+                removeSubscription(DEFAULT_SUBSCRIPTION_ID)
+            }
+            return
+        }
         if (decodeSubscription(DEFAULT_SUBSCRIPTION_ID) == null) {
             val defaultSub = SubscriptionItem(
                 remarks = "Default",

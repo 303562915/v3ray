@@ -42,8 +42,10 @@ import com.v2ray.ang.handler.AutoUpdateManager
 import com.v2ray.ang.handler.ManagedRegionGroups
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.PolicyGroupMembers
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.handler.SubscriptionPolicyGroups
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.handler.UpdateCenter
 import com.v2ray.ang.helper.MessageHelper
@@ -361,6 +363,9 @@ class MainViewModel(
     private var reloadJob: Job? = null
     private var testResultFlushJob: Job? = null
     private val pendingTestResults = linkedMapOf<String, Long>()
+
+    /** Last node-set change this view model has already loaded; see [consumeNodesChanged]. */
+    private var lastSeenNodesChangeAt = SettingsChangeManager.nodesChangedAt()
 
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
@@ -881,6 +886,13 @@ class MainViewModel(
                 if (forceRefresh) {
                     cacheMutex.withLock { groupDataCache.clear() }
                 }
+                // Every enabled subscription needs a strategy group of its own, so the home page's
+                // picker and the policy-group cards can switch to an airport as a whole. Runs before
+                // the groups are read, so a group created here is drawn by this same pass.
+                val groupsChanged = SubscriptionPolicyGroups.sync()
+                if (groupsChanged) {
+                    cacheMutex.withLock { groupDataCache.clear() }
+                }
                 val groups = getSubscriptions().map {
                     GroupMapItem(
                         id = it.guid,
@@ -1351,6 +1363,34 @@ class MainViewModel(
             onLoadingStateChanged = { loading -> setLoading(loading) },
             onUpdated = { setupGroupTab(forceRefresh = true) }
         )
+    }
+
+    /**
+     * Loads a just-saved subscription right away.
+     *
+     * Saving a profile only writes its name and URL; the nodes are stored by the update. Doing it
+     * here — instead of leaving it to the periodic worker — is what makes an import show its nodes
+     * on the way back. The direct path is used on purpose: it does not depend on the auto-update
+     * switch and it does not start a background test the user never asked for.
+     */
+    fun updateSubscriptionNow(subId: String) {
+        if (subId.isBlank()) return
+        SubscriptionUpdateViewModel(app).updateSubscriptionsOnly(
+            subId = subId,
+            onLoadingStateChanged = { loading -> setLoading(loading) },
+            onUpdated = { setupGroupTab(forceRefresh = true) }
+        )
+    }
+
+    /**
+     * True when a node-set change happened since the last call, including one written by another
+     * process. The caller reloads its lists in that case.
+     */
+    fun consumeNodesChanged(): Boolean {
+        val at = SettingsChangeManager.nodesChangedAt()
+        if (at <= lastSeenNodesChangeAt) return false
+        lastSeenNodesChangeAt = at
+        return true
     }
 
     private fun exportAllAsync() {

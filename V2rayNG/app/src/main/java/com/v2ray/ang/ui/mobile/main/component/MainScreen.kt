@@ -26,6 +26,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
@@ -136,9 +137,12 @@ fun MainScreen(
         // The settings tab writes things this page lists — a region switch creates or deletes a
         // policy group, an edit adds a subscription. Nobody else consumes that flag while the
         // settings screen is embedded here, so the return to either list is when it is picked up.
-        if (SettingsChangeManager.consumeSetupGroupTab()) {
+        // A subscription update may also finish in another process, which the in-memory flag cannot
+        // carry; that path is recorded in MMKV and read through consumeNodesChanged().
+        if (SettingsChangeManager.consumeSetupGroupTab() || mainViewModel.consumeNodesChanged()) {
             mainViewModel.reloadManagedRegions()
             onAction(MainAction.RefreshGroups)
+            subscriptionsViewModel.reload()
         }
         when (currentTab) {
             MainTab.Subscriptions -> subscriptionsViewModel.reload()
@@ -487,6 +491,19 @@ fun MainScreen(
                         }
 
                         MainTab.Nodes -> {
+                            // A pull re-reads the profiles; the reload itself has no completion
+                            // callback, so the indicator is released by the list changing or by a
+                            // short timeout, whichever happens first.
+                            var pullRefreshing by remember { mutableStateOf(false) }
+                            LaunchedEffect(pullRefreshing) {
+                                if (pullRefreshing) {
+                                    kotlinx.coroutines.delay(PULL_REFRESH_INDICATOR_MS)
+                                    pullRefreshing = false
+                                }
+                            }
+                            LaunchedEffect(groups, policyGroupNodeCards) {
+                                if (pullRefreshing) pullRefreshing = false
+                            }
                             // The page lists subscription cards and, below them, the policy groups as
                             // cards of their own: with no subscription at all the page still renders
                             // the strategies the user built.
@@ -504,6 +521,17 @@ fun MainScreen(
                                     // region cards come first with exactly the same shape as a
                                     // group card. The group tab bar, its pager and the region
                                     // strip above the list were all removed with this.
+                                    // Pull-to-refresh re-reads the stored profiles, which is the
+                                    // gesture that used to be missing when an update landed after
+                                    // this page was already composed.
+                                    PullToRefreshBox(
+                                        isRefreshing = pullRefreshing || isLoading,
+                                        onRefresh = {
+                                            pullRefreshing = true
+                                            onAction(MainAction.RefreshGroups)
+                                        },
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
                                     AllGroupsNodeList(
                                         groups = groups,
                                         presetGroups = countryPresets,
@@ -536,6 +564,7 @@ fun MainScreen(
                                         },
                                         contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
                                     )
+                                    }
                                 }
                             }
                         }
@@ -664,6 +693,9 @@ fun MainScreen(
 
 /** Distance the floating bars slide down when they retreat. */
 private val BARS_HIDE_SHIFT = 140.dp
+
+/** Longest the pull-to-refresh indicator stays up when the reload produces no visible change. */
+private const val PULL_REFRESH_INDICATOR_MS = 1_200L
 
 /**
  * Tab switch lengths. Both stay well under a fifth of a second: an [AnimatedContent] transition keeps

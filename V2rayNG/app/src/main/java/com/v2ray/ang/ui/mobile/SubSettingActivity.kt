@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -138,6 +142,7 @@ class SubSettingActivity : BaseComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubSettingScreen(
     viewModel: SubscriptionsViewModel,
@@ -165,6 +170,10 @@ fun SubSettingScreen(
     // arrive only on a full update. The list asks for those headers when it opens instead, so a
     // card never sits on a quota from days ago — the view model throttles the repeated calls.
     LaunchedEffect(Unit) { viewModel.refreshUsageInfo() }
+    // Coming back from the editor is how a profile is added here; without this the list kept the
+    // snapshot it was composed with and the new card only appeared after a tab switch.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.reload() }
+    var pullRefreshing by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdateSubId by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -223,11 +232,20 @@ fun SubSettingScreen(
                     modifier = Modifier.weight(1f)
                 )
             } else {
+                PullToRefreshBox(
+                    isRefreshing = pullRefreshing,
+                    onRefresh = {
+                        pullRefreshing = true
+                        viewModel.reload()
+                        // The header read is the slow half; the spinner stays until it answers.
+                        viewModel.refreshUsageInfo(force = true) { pullRefreshing = false }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .verticalScrollbar(lazyListState),
                     // The floating add button reserves 96dp, so the last card stays reachable.
                     contentPadding = PaddingValues(
@@ -371,6 +389,7 @@ fun SubSettingScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
