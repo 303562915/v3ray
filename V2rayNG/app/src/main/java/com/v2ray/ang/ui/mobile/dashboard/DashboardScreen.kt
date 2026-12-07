@@ -170,7 +170,9 @@ internal fun DashboardScreen(
             .getOrDefault(-1)
 
     val callbacks = DashboardCallbacks(
-        onToggle = { onAction(MainAction.ToggleService) },
+        // The card works out which state the tap wants; the service is asked for that state
+        // directly, so a second tap during a slow start still means "stop".
+        onToggle = { running -> onAction(MainAction.SetServiceRunning(running)) },
         // With the tunnel down there is no delay to measure, so the badge re-reads the DIRECT exit.
         onTestCurrent = {
             if (isRunning) onAction(MainAction.TestCurrentServer) else onRefreshDirectExit()

@@ -151,6 +151,11 @@ open class MainActivity : HelperBaseComponentActivity() {
     private fun handleMainAction(action: MainAction) {
         when (action) {
             MainAction.ToggleService -> handleFabAction()
+            is MainAction.SetServiceRunning -> {
+                // The target comes from the tap, not from the service: a fast second tap must be
+                // able to cancel a start that has not landed yet.
+                if (action.running) requestServiceStart() else LauncherManager.stopService(this)
+            }
             MainAction.TestCurrentServer -> handleLayoutTestClick()
             MainAction.ImportQRcode -> importQRcode()
             MainAction.ImportConfigLocal -> importConfigLocal()
