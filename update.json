@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-07T15:01:59Z",
-  "version": "2.4.4.288",
-  "versionCode": 100288,
+  "generatedAt": "2026-12-07T15:41:18Z",
+  "version": "2.4.4.289",
+  "versionCode": 100289,
   "tag": "dev",
-  "notes": "dev build 288 · aca36cb7\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 289 · 3516064c\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.288_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.288_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.288_universal.apk",
-    "x86": "v3ray_2.4.4.288_x86.apk",
-    "x86_64": "v3ray_2.4.4.288_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.289_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.289_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.289_universal.apk",
+    "x86": "v3ray_2.4.4.289_x86.apk",
+    "x86_64": "v3ray_2.4.4.289_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100288,
-    "armeabi-v7a": 4100288,
-    "universal": 4100288,
-    "x86": 4100288,
-    "x86_64": 4100288
+    "arm64-v8a": 4100289,
+    "armeabi-v7a": 4100289,
+    "universal": 4100289,
+    "x86": 4100289,
+    "x86_64": 4100289
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.288_arm64-v8a.apk": "a20e3ce92b426fea2b4ca9cb366fb391499d5a8614a471b93a9e7bc88831b6f5",
-    "v3ray_2.4.4.288_armeabi-v7a.apk": "a817081a22957cc77bcc8b48ff5ea476092d8abb9bc10eb417aa18ec8aa83840",
-    "v3ray_2.4.4.288_universal.apk": "7cf9cb2c14eca08a77b785fb32370fa30c9b6189b8e49d20f4b553f4fb483aae",
-    "v3ray_2.4.4.288_x86.apk": "4cbf5fcdafbbe46106ec714b5396ee38b5946238d5572a41177bec0641a60193",
-    "v3ray_2.4.4.288_x86_64.apk": "66dabdd5cb65f0cb5fe5f1a4387e52d562fd597cf237b93430c8f18b32ba2226"
+    "v3ray_2.4.4.289_arm64-v8a.apk": "2e04d13ca1e1405779df5b092661e74695f100fab24e41433c6ce011cdf828cd",
+    "v3ray_2.4.4.289_armeabi-v7a.apk": "f4f729c22be153ee9b4c8d4a9e0547ef06a0ffff3c233c5d27cbed19ae86d573",
+    "v3ray_2.4.4.289_universal.apk": "b2fddd07d034df2a45e2b3f0f84b16229382fb12590ecadb87a741ecc1ca1402",
+    "v3ray_2.4.4.289_x86.apk": "27d76a082d208bcd346d8e40fa6f35760b53a47db873018160337e6959f6002c",
+    "v3ray_2.4.4.289_x86_64.apk": "85a34ce6173cf1a0ceeae4084bc6a378dfa0eb3a8aebbaa5c25f8a901ba82fcc"
   },
   "history": [
     {
-      "version_name": "2.4.4.288",
-      "build_number": 288,
-      "published_at": "2026-12-07T15:01:59Z",
-      "notes": "- Merge pull request #56 from 303562915/fix/dashboard-bottom-padding\n- fix(dashboard): 状态卡底部内边距归零、卡片间距收到 6dp，去掉首卡下方空白\n- Merge pull request #55 from 303562915/fix/dashboard-bottom-padding\n- fix(dashboard): 状态卡底部内边距减到 8dp，去掉运行时长/当前策略下方距离\n- Merge pull request #54 from 303562915/fix/dashboard-metrics-gap\n- Merge branch 'master' into fix/dashboard-metrics-gap"
+      "version_name": "2.4.4.289",
+      "build_number": 289,
+      "published_at": "2026-12-07T15:41:18Z",
+      "notes": "- Merge pull request #57 from 303562915/feat/dashboard-active-apps\n- feat(dashboard): 路由拓扑下新增实时活动应用栏，按流量排序并加热度框\n- Merge pull request #56 from 303562915/fix/dashboard-bottom-padding\n- fix(dashboard): 状态卡底部内边距归零、卡片间距收到 6dp，去掉首卡下方空白\n- Merge pull request #55 from 303562915/fix/dashboard-bottom-padding\n- fix(dashboard): 状态卡底部内边距减到 8dp，去掉运行时长/当前策略下方距离"
     }
   ]
 }
