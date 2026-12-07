@@ -47,10 +47,19 @@ class DockAppearanceTest {
         assertTrue(LiquidGlass.ULTRA.isGlass)
     }
 
+    /**
+     * The two glass tiers are the reference's own *qualities*, not two panes: both are the same
+     * 15.6 dp frost and the same rim, but ultra keeps the sharp page under 72 % of the frost and
+     * splits the rim's light, while standard frosts the whole pane and drops the dispersion.
+     */
     @Test
-    fun ultraIsThickerThanStandardOnBothRadii() {
-        assertTrue(LiquidGlass.ULTRA.blur > LiquidGlass.STANDARD.blur)
-        assertTrue(LiquidGlass.ULTRA.lens > LiquidGlass.STANDARD.lens)
+    fun ultraKeepsTheHazeMixAndDispersion() {
+        assertEquals(LiquidGlass.STANDARD.blur, LiquidGlass.ULTRA.blur)
+        assertEquals(LiquidGlass.STANDARD.lens, LiquidGlass.ULTRA.lens)
+        assertEquals(1f, LiquidGlass.STANDARD.hazeShare, 0f)
+        assertEquals(0.72f, LiquidGlass.ULTRA.hazeShare, 0f)
+        assertFalse(LiquidGlass.STANDARD.chromaticAberration)
+        assertTrue(LiquidGlass.ULTRA.chromaticAberration)
         assertEquals(0f, LiquidGlass.NONE.blur.value, 0f)
         assertEquals(0f, LiquidGlass.NONE.lens.value, 0f)
     }
