@@ -145,6 +145,7 @@ internal fun DashboardScreen(
         ipOrganization = test?.ipOrganization,
         profileName = profile?.remarks.orEmpty(),
         profileServer = profile?.server.orEmpty(),
+        profileType = profile?.configType,
         selectedGuid = selectedGuid,
         direct = directExit,
         tick = tick,

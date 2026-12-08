@@ -270,6 +270,7 @@
     <string name="dashboard_topology_outbound">Đầu ra</string>
     <string name="dashboard_topology_active_apps">Ứng dụng đang hoạt động</string>
     <string name="dashboard_topology_all_apps">Tất cả ứng dụng</string>
+    <string name="dashboard_topology_default_proxy">Proxy mặc định</string>
     <string name="title_release_ui_on_connect">Giải phóng giao diện sau khi kết nối</string>
     <string name="release_ui_off">Giữ giao diện</string>
     <string name="release_ui_finish">Đóng tác vụ</string>

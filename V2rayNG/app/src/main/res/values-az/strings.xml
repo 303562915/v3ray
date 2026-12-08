@@ -270,6 +270,7 @@
     <string name="dashboard_topology_outbound">Çıxış</string>
     <string name="dashboard_topology_active_apps">Aktiv tətbiqlər</string>
     <string name="dashboard_topology_all_apps">Bütün tətbiqlər</string>
+    <string name="dashboard_topology_default_proxy">Standart proksi</string>
     <string name="title_release_ui_on_connect">Qoşulduqdan sonra interfeysi azad et</string>
     <string name="release_ui_off">İnterfeysi saxla</string>
     <string name="release_ui_finish">Tapşırığı bağla</string>

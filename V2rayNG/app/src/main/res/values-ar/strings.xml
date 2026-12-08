@@ -270,6 +270,7 @@
     <string name="dashboard_topology_outbound">المخرج</string>
     <string name="dashboard_topology_active_apps">التطبيقات النشطة</string>
     <string name="dashboard_topology_all_apps">جميع التطبيقات</string>
+    <string name="dashboard_topology_default_proxy">الوكيل الافتراضي</string>
     <string name="title_release_ui_on_connect">تحرير الواجهة بعد الاتصال</string>
     <string name="release_ui_off">إبقاء الواجهة</string>
     <string name="release_ui_finish">إنهاء المهمة</string>

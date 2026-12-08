@@ -270,6 +270,7 @@
     <string name="dashboard_topology_outbound">Outbound</string>
     <string name="dashboard_topology_active_apps">Active apps</string>
     <string name="dashboard_topology_all_apps">All apps</string>
+    <string name="dashboard_topology_default_proxy">Default proxy</string>
     <string name="title_release_ui_on_connect">Release the UI after connecting</string>
     <string name="release_ui_off">Keep the window</string>
     <string name="release_ui_finish">Finish the task</string>
