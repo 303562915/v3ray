@@ -270,6 +270,7 @@
     <string name="dashboard_topology_outbound">আউটবাউন্ড</string>
     <string name="dashboard_topology_active_apps">সক্রিয় অ্যাপ</string>
     <string name="dashboard_topology_all_apps">সব অ্যাপ</string>
+    <string name="dashboard_topology_default_proxy">ডিফল্ট প্রক্সি</string>
     <string name="title_release_ui_on_connect">সংযোগের পরে ইন্টারফেস ছেড়ে দিন</string>
     <string name="release_ui_off">ইন্টারফেস রাখুন</string>
     <string name="release_ui_finish">টাস্ক বন্ধ করুন</string>

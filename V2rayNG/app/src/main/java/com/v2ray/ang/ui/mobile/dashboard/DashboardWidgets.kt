@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -86,12 +87,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -99,6 +102,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.RouteTargetStatus
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
@@ -128,6 +132,7 @@ internal data class DashboardViewState(
     val ipOrganization: String?,
     val profileName: String,
     val profileServer: String,
+    val profileType: EConfigType? = null,
     /** The outbound the app is currently on; a group row marks itself when its id matches. */
     val selectedGuid: String? = null,
     /** Exit address read over the system network; the page shows this while the tunnel is off. */
@@ -1603,8 +1608,7 @@ private val TOPOLOGY_QUICK_TARGETS = listOf(
  * another priority slot, while an outbound node highlights the edges ending on it. Both callbacks
  * write through the same handlers the policy page uses, so the sketch never holds a second copy.
  *
- * No app icons and no exit probe are read here: the sketch must stay cheap, and the page behind it
- * resolves both on demand.
+ * The default branch reuses the dashboard traffic sample without starting another monitor.
  */
 @Composable
 private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
@@ -1620,6 +1624,8 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 fontWeight = FontWeight.SemiBold
             )
         )
+        Spacer(Modifier.height(10.dp))
+        DefaultProxyTopology(view, callbacks)
         Spacer(Modifier.height(10.dp))
         val sketched = nodes.take(MAX_HOME_TOPOLOGY_NODES)
         if (nodes.isEmpty()) {
@@ -1661,11 +1667,7 @@ private fun TopologyGraph(
     onMove: (fromPolicyId: String, toPolicyId: String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    // With no per-app policy on, every app rides the proxy: one aggregate node keeps the sketch from
-    // going empty in the default state. Otherwise the stored policies are the nodes.
-    val displayNodes = remember(nodes) {
-        if (nodes.none { it.enabled }) listOf(allAppsNode()) else nodes
-    }
+    val displayNodes = nodes
     // Live rate per node, from the same per-tag counters the edges read. A tag with no per-policy
     // copy is reported on every node pointing at it, so each node shows only its own share.
     val sharedBy = remember(displayNodes) { displayNodes.groupingBy { it.tag }.eachCount() }
@@ -2137,6 +2139,206 @@ private fun activityHeat(bps: Long): Float {
     val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
     val busy = TOPOLOGY_FLOW_BUSY_MILLIS.toFloat()
     return ((quiet - cycle) / (quiet - busy)).coerceIn(0f, 1f)
+}
+
+/** A measured outbound rate and, for a group, its sole member observed in this sample. */
+internal data class DefaultProxySample(val rateBps: Long, val observedMember: String? = null)
+
+internal fun defaultProxySample(group: Boolean, byTag: Map<String, Long>): DefaultProxySample? {
+    val proxy = AppConfig.TAG_PROXY
+    if (!group) return byTag[proxy]?.let { DefaultProxySample(it) }
+
+    // Group members use proxy-proxy-<ordinal>-<remarks>. Chain hops have no remarks suffix;
+    // other policy groups and app-policy clones have different prefixes.
+    val prefix = "$proxy-$proxy-"
+    var seen = false
+    var rate = 0L
+    var activeCount = 0
+    var member: String? = null
+    byTag.forEach { (tag, bps) ->
+        if (!tag.startsWith(prefix)) return@forEach
+        val separator = tag.indexOf('-', prefix.length)
+        if (separator < 0 || (tag.substring(prefix.length, separator).toIntOrNull() ?: 0) <= 0) {
+            return@forEach
+        }
+        seen = true
+        rate += bps
+        if (bps > 0L) {
+            activeCount++
+            member = tag.substring(separator + 1).takeIf { it.isNotBlank() }
+        }
+    }
+    return if (seen) DefaultProxySample(rate, member.takeIf { activeCount == 1 }) else null
+}
+
+@Composable
+private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    val scheme = MaterialTheme.colorScheme
+    val isGroup = view.profileType == EConfigType.POLICYGROUP
+    val isKnownProfile = view.profileType != null && view.profileType != EConfigType.CUSTOM &&
+        view.profileType != EConfigType.CUSTOM_OUTBOUND
+    val sample = remember(view.isRunning, view.profileType, view.trafficByTag) {
+        if (view.isRunning && isKnownProfile) defaultProxySample(isGroup, view.trafficByTag) else null
+    }
+    // A lone counted group member is an observation, not a pinned selection. Probes can also
+    // contribute bytes. The separate dashboard connection test is not bound to a member tag.
+    val singleNode = isKnownProfile && !isGroup && view.profileType != EConfigType.PROXYCHAIN
+    val nodeName = if (singleNode) view.profileName.takeIf { it.isNotBlank() } else sample?.observedMember
+    val rate = sample?.rateBps
+    val activity by animateFloatAsState(
+        targetValue = if (rate == null || rate <= 0L) 0f else {
+            (ln(1f + rate / 16_384f) / ln(65f)).coerceIn(0f, 1f)
+        },
+        animationSpec = tween(420),
+        label = "defaultProxyActivity"
+    )
+    val color = scheme.primary
+    val shape = RoundedCornerShape(18.dp)
+    val tile = Modifier
+        .clip(shape)
+        .background(scheme.surface)
+        .border(0.6.dp, scheme.outlineVariant, shape)
+    val hasGroupDetails = isGroup && view.groups.any { it.id == view.selectedGuid }
+    val selectGroup = if (hasGroupDetails) callbacks.onOpenGroupSheet else callbacks.onOpenNodes
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = minOf(maxWidth * 0.05f, 24.dp)
+        val contentWidth = maxWidth - gap * 2f
+        val clusterWidth = contentWidth * 0.36f
+        val groupWidth = contentWidth * 0.30f
+        val exitWidth = contentWidth - clusterWidth - groupWidth
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Box(Modifier.fillMaxWidth().height(88.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                fun x(logical: Float) = if (rtl) size.width - logical else logical
+                val y = size.height / 2f
+                val start = clusterWidth.toPx()
+                val spacing = gap.toPx()
+                val groupEnd = start + spacing + groupWidth.toPx()
+                val lineColor = color.copy(alpha = 0.28f + activity * 0.42f)
+                val bend = 9.dp.toPx()
+                val path = Path().apply {
+                    moveTo(x(start), y - bend)
+                    cubicTo(x(start + spacing * 0.52f), y - bend,
+                        x(start + spacing * 0.34f), y, x(start + spacing), y)
+                }
+                drawPath(path, lineColor, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+                drawLine(lineColor, Offset(x(groupEnd), y), Offset(x(groupEnd + spacing), y),
+                    strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+                // Inset the dots slightly into each gap so the tile backgrounds do not cover them.
+                val inset = minOf(2.dp.toPx(), spacing / 4f)
+                drawCircle(lineColor, inset, Offset(x(start + spacing - inset), y))
+                drawCircle(lineColor, inset, Offset(x(groupEnd + spacing - inset), y))
+            }
+            Row(
+                Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // The daemon exposes outbound counters only, with no UID/package attribution.
+                // Until it can report apps on this branch, show an aggregate glyph, not fake icons.
+                Column(
+                    modifier = Modifier.size(clusterWidth, 88.dp)
+                        .clip(shape)
+                        .background(Brush.verticalGradient(listOf(
+                            scheme.primaryContainer.copy(alpha = 0.42f), scheme.surface
+                        )))
+                        .border(0.8.dp, color.copy(alpha = 0.32f), shape)
+                        .padding(horizontal = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                ) {
+                    Box(
+                        Modifier.size(36.dp).drawBehind {
+                            if (activity > 0f) {
+                                drawCircle(Brush.radialGradient(listOf(
+                                    color.copy(alpha = activity * 0.26f), Color.Transparent
+                                ), center = center, radius = size.minDimension / 2f))
+                            }
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_per_apps_24dp),
+                            contentDescription = stringResource(R.string.dashboard_traffic_title),
+                            tint = color,
+                            modifier = Modifier.size(24.dp).graphicsLayer {
+                                scaleX = 0.82f + activity * 0.30f
+                                scaleY = scaleX
+                            }
+                        )
+                    }
+                    if (rate != null) {
+                        Text(
+                            text = formatRateValue(rate) + " " + formatRateUnit(rate),
+                            color = color,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_FIGURES),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.width(gap))
+                Column(
+                    modifier = Modifier.size(groupWidth, 68.dp).then(tile)
+                        .clickable(enabled = callbacks.interactive, onClick = selectGroup)
+                        .padding(horizontal = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                ) {
+                    Icon(painterResource(R.drawable.ic_promotion_24dp), null, tint = color,
+                        modifier = Modifier.size(17.dp))
+                    Text(
+                        stringResource(R.string.dashboard_topology_default_proxy),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isGroup && view.profileName.isNotBlank()) {
+                        Text(view.profileName, color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.width(gap))
+                Row(
+                    modifier = Modifier.size(exitWidth, 62.dp).then(tile)
+                        .clickable(enabled = callbacks.interactive, onClick = selectGroup)
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.dashboard_topology_outbound),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = nodeName ?: stringResource(
+                                if (view.profileType == null) R.string.dashboard_no_profile else R.string.value_unknown
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (callbacks.interactive) {
+                        val chevronColor = scheme.onSurfaceVariant
+                        Canvas(Modifier.size(12.dp)) {
+                            val near = size.width * if (rtl) 0.65f else 0.35f
+                            val far = size.width - near
+                            val middle = Offset(far, size.height / 2f)
+                            drawLine(chevronColor, Offset(near, size.height * 0.25f), middle,
+                                strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+                            drawLine(chevronColor, middle, Offset(near, size.height * 0.75f),
+                                strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 //region formatting
