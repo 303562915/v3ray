@@ -960,4 +960,7 @@
     <string name="logcat_category_update">Update</string>
     <string name="logcat_category_core">Core</string>
     <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">روشن/خاموش</string>
+    <string name="logcat_category_switch">تغییر گره</string>
+    <string name="logcat_category_strategy">استراتژی</string>
 </resources>

@@ -991,4 +991,7 @@
     <string name="logcat_category_update">更新</string>
     <string name="logcat_category_core">内核</string>
     <string name="logcat_category_error">错误</string>
+    <string name="logcat_category_power">开关</string>
+    <string name="logcat_category_switch">切换节点</string>
+    <string name="logcat_category_strategy">策略</string>
 </resources>

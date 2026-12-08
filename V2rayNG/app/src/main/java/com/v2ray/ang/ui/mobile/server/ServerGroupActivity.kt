@@ -57,6 +57,7 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -196,6 +197,10 @@ class ServerGroupActivity : BaseComponentActivity() {
         val savedGuid = MmkvManager.encodeServerConfig(
             editGuid,
             config
+        )
+
+        SwitchLog.strategy(
+            "${config.remarks} → $typeDisplay (${BalancerStrategyType.from(config.policyGroupType).policyGroupType})"
         )
 
         toastSuccess(R.string.toast_success)

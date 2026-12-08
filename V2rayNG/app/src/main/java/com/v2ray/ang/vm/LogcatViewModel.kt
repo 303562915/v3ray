@@ -69,7 +69,7 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
                 // `PackageInstaller` / `InstallPackageHelper` 是系统安装器在拒绝一个包时打
                 // `INSTALL_FAILED_*` 的地方。
                 lst.add(
-                    "GoLog,${AppConfig.ANG_PACKAGE},Update,Route," +
+                    "GoLog,${AppConfig.ANG_PACKAGE},Update,Route,Switch," +
                         "AndroidRuntime,System.err,PackageInstaller,InstallPackageHelper"
                 )
                 val process = Runtime.getRuntime().exec(lst.toTypedArray())
@@ -161,6 +161,9 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
  */
 enum class LogCategory(@StringRes val labelRes: Int) {
     All(R.string.logcat_category_all),
+    Power(R.string.logcat_category_power),
+    Switch(R.string.logcat_category_switch),
+    Strategy(R.string.logcat_category_strategy),
     Subscription(R.string.logcat_category_subscription),
     Update(R.string.logcat_category_update),
     Core(R.string.logcat_category_core),
@@ -168,6 +171,9 @@ enum class LogCategory(@StringRes val labelRes: Int) {
 
     fun matches(line: String): Boolean = when (this) {
         All -> true
+        Power -> line.contains("[POWER]", ignoreCase = true)
+        Switch -> line.contains("[NODE]", ignoreCase = true)
+        Strategy -> line.contains("[STRATEGY]", ignoreCase = true)
         Subscription -> SUBSCRIPTION_KEYS.any { line.contains(it, ignoreCase = true) }
         Update -> UPDATE_KEYS.any { line.contains(it, ignoreCase = true) }
         Core -> CORE_KEYS.any { line.contains(it, ignoreCase = true) }
