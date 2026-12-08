@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T11:36:53Z",
-  "version": "2.4.4.309",
-  "versionCode": 100309,
+  "generatedAt": "2026-12-08T12:26:21Z",
+  "version": "2.4.4.310",
+  "versionCode": 100310,
   "tag": "dev",
-  "notes": "dev build 309 · f47fcf61\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 310 · ecc908c1\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.309_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.309_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.310_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.310_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100309,
-    "armeabi-v7a": 4100309
+    "arm64-v8a": 4100310,
+    "armeabi-v7a": 4100310
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.309_arm64-v8a.apk": "e4b15082e863dbe50bd310972a58d1d49c158f56600ea8472c2cd1b96d95152f",
-    "v3ray_2.4.4.309_armeabi-v7a.apk": "7b3d26718c258a6b100e0b3ee28b9bb3b5dae8f3466f76387b86042dafd4f250"
+    "v3ray_2.4.4.310_arm64-v8a.apk": "d3b1be62ffcb10ebd96bbe1a52876c3358f2ec8009b0e84d67700db68c338fdf",
+    "v3ray_2.4.4.310_armeabi-v7a.apk": "0d4b551be77660789858310943665c225da3fed128bcc3271051a20ae1c8b42f"
   },
   "history": [
     {
-      "version_name": "2.4.4.309",
-      "build_number": 309,
-      "published_at": "2026-12-08T11:36:53Z",
-      "notes": "- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes\n- Merge remote-tracking branch 'origin/master' into feat/node-display-modes\n- feat(nodes): keep measurements on refresh, split the test buttons, list policy members (#75)\n- fix(nodes): import fillMaxWidth for the group-tab pager\n- feat(nodes): add list/grid/waterfall/tabs display modes for the node page"
+      "version_name": "2.4.4.310",
+      "build_number": 310,
+      "published_at": "2026-12-08T12:26:21Z",
+      "notes": "- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes\n- Merge remote-tracking branch 'origin/master' into feat/node-display-modes\n- feat(nodes): keep measurements on refresh, split the test buttons, list policy members (#75)\n- fix(nodes): import fillMaxWidth for the group-tab pager"
     }
   ]
 }
