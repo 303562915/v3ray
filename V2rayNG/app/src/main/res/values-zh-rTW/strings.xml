@@ -582,6 +582,8 @@
     <string name="title_policy_group_test_outbounds">測試出站 (outbounds)</string>
     <string name="title_policy_group_fallback">備用出站 (outbound，選填)</string>
     <string name="title_policy_group_criteria">檢測篩選條件</string>
+    <string name="policy_group_criteria_stats">已探測 %1$d / %2$d 個候選，符合目前條件 %3$d 個</string>
+    <string name="policy_group_member_no_data">—</string>
     <string name="summary_policy_group_criteria">地區按檢測得到的出口國家判斷，取不到國家時按節點備註匹配；線路類型與速度條件只認已檢測的節點。</string>
     <string name="title_policy_group_line_types">線路類型</string>
     <string name="title_policy_group_min_mbps">最低下行速度</string>

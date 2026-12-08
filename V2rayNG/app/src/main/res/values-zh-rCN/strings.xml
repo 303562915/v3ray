@@ -582,6 +582,8 @@
     <string name="title_policy_group_test_outbounds">测试出站 (outbounds)</string>
     <string name="title_policy_group_fallback">备用出站 (outbound，可选)</string>
     <string name="title_policy_group_criteria">体检筛选条件</string>
+    <string name="policy_group_criteria_stats">已探测 %1$d / %2$d 个候选，满足当前条件 %3$d 个</string>
+    <string name="policy_group_member_no_data">—</string>
     <string name="summary_policy_group_criteria">地区按体检得到的出口国家判断，取不到国家时按节点备注匹配；线路类型和速度条件只认已体检的节点。</string>
     <string name="title_policy_group_line_types">线路类型</string>
     <string name="title_policy_group_min_mbps">最低下行速度</string>

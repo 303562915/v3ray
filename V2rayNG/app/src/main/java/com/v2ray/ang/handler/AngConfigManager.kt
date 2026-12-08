@@ -312,11 +312,24 @@ object AngConfigManager {
         subid: String,
         append: Boolean,
     ) {
+        // A refresh used to mint a fresh GUID per profile, and both the delay and the probe are
+        // stored under that GUID, so every subscription update erased every measurement. Reuse the
+        // GUID of a profile whose configuration did not change, so a refresh only replaces what
+        // actually changed and the numbers survive it.
+        val reusable = if (append) {
+            emptyMap()
+        } else {
+            MmkvManager.decodeServerList(subid).mapNotNull { guid ->
+                MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+            }.associate { (guid, profile) -> profileFingerprint(profile) to guid }
+        }
         val keyToProfile = linkedMapOf<String, ProfileItem>()
         val rawConfigs = mutableMapOf<String, String>()
+        val taken = HashSet<String>()
 
         configs.forEach { parsed ->
-            val key = Utils.getUuid()
+            val reused = reusable[profileFingerprint(parsed.profile)]?.takeIf { taken.add(it) }
+            val key = reused ?: Utils.getUuid()
             keyToProfile[key] = parsed.profile
             parsed.rawConfig?.let { raw -> rawConfigs[key] = raw }
         }
@@ -328,6 +341,14 @@ object AngConfigManager {
             append = append,
         )
     }
+
+    /**
+     * Identity of a profile independent of its GUID: the same subscription line has to fingerprint
+     * the same on every refresh. Two different nodes always differ in server/port/credentials, so a
+     * collision would mean the subscription really is the same entry twice.
+     */
+    private fun profileFingerprint(profile: ProfileItem): String =
+        JsonUtil.toJson(profile).orEmpty()
 
     /**
      * Parses a custom configuration server.

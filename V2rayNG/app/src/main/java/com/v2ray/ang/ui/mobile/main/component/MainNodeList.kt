@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -321,6 +322,7 @@ internal fun AllGroupsNodeList(
                     onLocate = {},
                     // The strategy's own card measures its balanced members, scoped to the group.
                     onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
+                    testIconRes = R.drawable.ic_flash_on_24dp,
                     onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
                     detail = delayLabel,
                     onMore = onMoreGroup?.let { open -> { open(card.guid) } },
@@ -366,6 +368,8 @@ internal fun AllGroupsNodeList(
                             if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
                         )
                     },
+                    onRealPingTest = { mainViewModel.onAction(MainAction.TestRealAllServers) },
+                    onProbeTest = { mainViewModel.onAction(MainAction.ProbeAllServers) },
                     onToggle = onToggle,
                     testProgress = if (isSelectedGroup) testProgress else null
                 )
@@ -683,7 +687,10 @@ private fun NodeGroupHeader(
     onToggle: () -> Unit,
     detail: String? = null,
     onMore: (() -> Unit)? = null,
-    testProgress: String? = null
+    testProgress: String? = null,
+    onRealPingTest: (() -> Unit)? = null,
+    onProbeTest: (() -> Unit)? = null,
+    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp
 ) {
     Box(
         modifier = Modifier
@@ -696,6 +703,9 @@ private fun NodeGroupHeader(
             isTesting = isTesting,
             canTest = canTest,
             onTestToggle = onTestToggle,
+            onRealPingTest = onRealPingTest,
+            onProbeTest = onProbeTest,
+            testIconRes = testIconRes,
             collapsed = collapsed,
             onToggle = onToggle,
             selectedRemarks = selectedRemarks,

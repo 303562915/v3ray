@@ -41,7 +41,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -462,6 +464,12 @@ internal fun GroupHeaderCard(
     isTesting: Boolean,
     canTest: Boolean,
     onTestToggle: () -> Unit,
+    /** Real connection through the node: delay only. Null hides the button. */
+    onRealPingTest: (() -> Unit)? = null,
+    /** The probe: the only measurement that reports bandwidth. Null hides the button. */
+    onProbeTest: (() -> Unit)? = null,
+    /** Glyph of the primary test button: TCPing for a node group, a real connection for a strategy. */
+    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp,
     collapsed: Boolean = false,
     onToggle: (() -> Unit)? = null,
     selectedRemarks: String? = null,
@@ -621,32 +629,27 @@ internal fun GroupHeaderCard(
             }
         }
         if (canTest) {
-            // While a batch is running the card carries a live wave: the probe is sequential, so a
-            // still icon with no feedback reads as "nothing happened".
-            if (isTesting) {
-                ProbeWave(
-                    color = colors.primary,
-                    modifier = Modifier
-                        .width(40.dp)
-                        .height(16.dp)
-                )
-                Spacer(Modifier.width(2.dp))
-            }
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary.copy(alpha = 0.12f))
-                    .clickable(onClick = onTestToggle),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(
-                        if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_stopwatch_24dp
-                    ),
-                    contentDescription = testLabel,
+            // Three measurements, three buttons: the icon alone never said which one it ran.
+            HeaderTestButton(
+                iconRes = if (isTesting) R.drawable.ic_stop_24dp else testIconRes,
+                label = testLabel,
+                tint = colors.primary,
+                onClick = onTestToggle
+            )
+            if (onRealPingTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_flash_on_24dp,
+                    label = stringResource(R.string.title_real_ping_all_server),
                     tint = colors.primary,
-                    modifier = Modifier.size(18.dp)
+                    onClick = onRealPingTest
+                )
+            }
+            if (onProbeTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_speed_24dp,
+                    label = stringResource(R.string.title_probe_all_nodes),
+                    tint = colors.primary,
+                    onClick = onProbeTest
                 )
             }
         }
@@ -667,6 +670,31 @@ internal fun GroupHeaderCard(
     }
 }
 
+/** One of the group header's measurement buttons; the label is what tells them apart. */
+@Composable
+private fun HeaderTestButton(
+    @DrawableRes iconRes: Int,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
 /**
  * The running batch's heartbeat: a thin wave flowing rightward while a test is in flight.
  *
@@ -674,7 +702,7 @@ internal fun GroupHeaderCard(
  * animates — and nothing keeps a frame clock alive — once the batch ends.
  */
 @Composable
-private fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
+internal fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "probeWave")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -701,6 +729,54 @@ private fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
             color = color,
             style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
         )
+    }
+}
+
+/**
+ * The batch bar that sits over the node list while a test runs: the live wave, how far the batch
+ * got, and a way out.
+ *
+ * It is a floating strip rather than a card in the list, so nothing shifts when the run starts and
+ * the list is exactly as it was once the bar disappears again.
+ */
+@Composable
+internal fun TestOverlay(
+    progress: String?,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 3.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ProbeWave(
+                color = colors.primary,
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.connection_test_testing) +
+                    (progress?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
     }
 }
 
