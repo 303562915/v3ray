@@ -2176,25 +2176,16 @@ internal fun defaultProxySample(group: Boolean, byTag: Map<String, Long>): Defau
 private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardCallbacks) {
     val scheme = MaterialTheme.colorScheme
     val isGroup = view.profileType == EConfigType.POLICYGROUP
-    val isKnownProfile = view.profileType != null && view.profileType != EConfigType.CUSTOM &&
-        view.profileType != EConfigType.CUSTOM_OUTBOUND
-    val activeApps = remember(view.defaultProxyApps) { view.defaultProxyApps.filter { it.rateBps > 0L } }
-    val observedTag = remember(activeApps) {
-        activeApps.firstOrNull()?.outboundTag?.takeIf { tag -> activeApps.all { it.outboundTag == tag } }
-    }
-    // Only traffic from attributed default flows drives this branch; probes and other rules can
-    // share the same outbound counters but must not light up this section.
-    val singleNode = isKnownProfile && !isGroup && view.profileType != EConfigType.PROXYCHAIN
-    val nodeName = if (singleNode) {
-        view.profileName.takeIf { it.isNotBlank() }
-    } else if (isGroup && observedTag != null) {
-        defaultProxySample(true, mapOf(observedTag to 1L))?.observedMember
-    } else {
-        null
-    }
-    val rate = view.defaultProxyApps.takeIf { it.isNotEmpty() }?.sumOf { it.rateBps }
+    val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
+        ?.takeIf { it.isNotBlank() }
+        ?: view.profileName.ifBlank { stringResource(R.string.dashboard_no_profile) }
+    // These are the same probe and aggregate proxy counters as the status/traffic cards.
+    val testedIp = view.ipAddress?.takeIf { view.isRunning && it.isNotBlank() }
+    val testedCountry = view.country.takeIf { view.isRunning }
+    val flag = remember(testedCountry) { countryCodeOf(testedCountry)?.let(::flagEmoji) }
+    val rate = if (view.isRunning) view.tick.upBps + view.tick.downBps else 0L
     val activity by animateFloatAsState(
-        targetValue = if (rate == null || rate <= 0L) 0f else {
+        targetValue = if (rate <= 0L) 0f else {
             (ln(1f + rate / 16_384f) / ln(65f)).coerceIn(0f, 1f)
         },
         animationSpec = tween(420),
@@ -2254,7 +2245,7 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
                     DefaultProxyAppCluster(view.defaultProxyApps, clusterWidth - 10.dp)
-                    if (rate != null) {
+                    if (view.isRunning) {
                         Text(
                             text = formatRateValue(rate) + " " + formatRateUnit(rate),
                             color = color,
@@ -2287,41 +2278,28 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                     }
                 }
                 Spacer(Modifier.width(gap))
-                Row(
-                    modifier = Modifier.size(exitWidth, 62.dp).then(tile)
-                        .clickable(enabled = callbacks.interactive, onClick = selectGroup)
+                Column(
+                    modifier = Modifier.size(exitWidth, 72.dp).then(tile)
+                        .clickable(
+                            enabled = callbacks.interactive && view.isRunning && !view.testing,
+                            onClickLabel = stringResource(R.string.dashboard_test_current),
+                            onClick = callbacks.onTestCurrent
+                        )
                         .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.dashboard_topology_outbound),
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = nodeName ?: stringResource(
-                                if (view.profileType == null) R.string.dashboard_no_profile else R.string.value_unknown
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Text(
+                        text = if (flag != null) "$flag $activePolicy" else activePolicy,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (testedIp != null) {
+                        Text(testedIp, style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
                     }
-                    if (callbacks.interactive) {
-                        val chevronColor = scheme.onSurfaceVariant
-                        Canvas(Modifier.size(12.dp)) {
-                            val near = size.width * if (rtl) 0.65f else 0.35f
-                            val far = size.width - near
-                            val middle = Offset(far, size.height / 2f)
-                            drawLine(chevronColor, Offset(near, size.height * 0.25f), middle,
-                                strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(chevronColor, middle, Offset(near, size.height * 0.75f),
-                                strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
-                        }
-                    }
+                    if (view.isRunning) DelayLabel(view.delayMillis, view.testing)
                 }
             }
         }

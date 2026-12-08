@@ -1277,10 +1277,10 @@ object CoreConfigManager {
         val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
         val budget = OutboundCopyBudget(MAX_APP_POLICY_CLONED_OUTBOUNDS)
 
-        AppPolicyExpander.expand(policies).forEach { expanded ->
+        AppPolicyExpander.expand(policies).forEachIndexed { index, expanded ->
             if (expanded.packages.isEmpty()) {
                 LogUtil.w(AppConfig.TAG, "App policy '${expanded.remarks}' skipped: it binds no app")
-                return@forEach
+                return@forEachIndexed
             }
             val uids = PackageUidResolver.packageNamesToUids(configContext.context, expanded.packages)
             if (uids.isEmpty()) {
@@ -1288,7 +1288,7 @@ object CoreConfigManager {
                     AppConfig.TAG,
                     "App policy '${expanded.remarks}' skipped: none of its apps is installed"
                 )
-                return@forEach
+                return@forEachIndexed
             }
 
             val rule = V2rayConfig.RoutingBean.RulesBean(
@@ -1299,6 +1299,10 @@ object CoreConfigManager {
                 protocol = expanded.protocol,
                 process = uids,
                 outboundTag = expanded.outboundTag,
+                // Record app overrides targeting the same default selection, even when cloned.
+                ruleTag = if (expanded.outboundTag == AppConfig.TAG_PROXY ||
+                    expanded.outboundTag == configContext.resolvedOutbounds.firstOrNull()?.entry?.profile?.remarks
+                ) "v3ray.dashboard.default-app-$index" else null,
             )
             val route = policyRoutes.getOrPut(expanded.policyId) {
                 cloneOutboundForAppPolicy(

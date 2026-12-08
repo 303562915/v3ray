@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"sort"
 	"sync"
-	"sync/atomic"
+	"strings"
 	"time"
 
 	"github.com/xtls/xray-core/common"
@@ -31,6 +31,7 @@ type defaultProxyApp struct {
 	Tag string `json:"tag,omitempty"`
 	last time.Time
 	mixed bool
+	connections int
 }
 
 func (d *DefaultDispatcher) EnableDefaultProxyTelemetry() *DefaultProxyTelemetry {
@@ -48,9 +49,9 @@ func (t *DefaultProxyTelemetry) add(uid int, tag string, up, down int64) {
 	if !ok && len(t.apps) >= 32 {
 		var oldest defaultProxyApp
 		for _, entry := range t.apps {
-			if oldest.last.IsZero() || entry.last.Before(oldest.last) { oldest = entry }
+			if entry.connections == 0 && (oldest.last.IsZero() || entry.last.Before(oldest.last)) { oldest = entry }
 		}
-		delete(t.apps, oldest.UID)
+		if oldest.last.IsZero() { return }; delete(t.apps, oldest.UID)
 	}
 	a.UID = uid
 	if a.Up+a.Down == 0 { a.Tag = tag } else if a.Tag != tag { a.mixed = true }
@@ -66,7 +67,7 @@ func (t *DefaultProxyTelemetry) Drain() string {
 	t.mu.Lock()
 	var snapshot []defaultProxyApp
 	for uid, entry := range t.apps {
-		if now.Sub(entry.last) > 6*time.Second {
+		if entry.connections == 0 && now.Sub(entry.last) > 45*time.Second {
 			delete(t.apps, uid)
 			continue
 		}
@@ -93,7 +94,7 @@ const defaultProxyDashboardRule = "v3ray.dashboard.default-proxy"
 func isDefaultProxyRoute(pick int, rule, tag string) bool {
 	if pick == 1 { return false }
 	if pick == 0 { return tag == "proxy" }
-	return pick == 2 && rule == defaultProxyDashboardRule && tag != "" && tag != "direct" && tag != "block"
+	return pick == 2 && (rule == defaultProxyDashboardRule || strings.HasPrefix(rule, "v3ray.dashboard.default-app-")) && tag != "" && tag != "direct" && tag != "block"
 }
 
 func isProxyHandler(handler outbound.Handler) bool {
@@ -114,37 +115,87 @@ func (t *DefaultProxyTelemetry) observe(ctx context.Context, ob *session.Outboun
 	case net.Network_UDP: network = "udp"
 	default: return
 	}
-	// Never make forwarding wait for the platform Binder lookup. Under pressure skip telemetry,
-	// and do not attribute any payload transferred before the UID is confirmed.
+	// Resolve asynchronously: don't delay any packet on Android's Binder service. A short retry
+	// handles sockets not yet visible to the first lookup. Keep pre-lookup byte totals on the
+	// connection (not payloads), and publish them only after its owner is verified.
 	select {
 	case t.lookups <- struct{}{}:
 	default:
 		return
 	}
-	owner := new(atomic.Int32)
-	started := time.Now()
+	flow := &defaultProxyFlow{telemetry: t, tag: tag}
+	link.Reader = &defaultProxyReader{Reader: link.Reader, flow: flow}
+	link.Writer = &defaultProxyWriter{Writer: link.Writer, flow: flow}
 	go func() {
 		defer func() { <-t.lookups }()
-		if ctx.Err() != nil || time.Since(started) > time.Second { return }
-		uid, _, _, err := net.FindProcess(network, src.Address.IP().String(), uint16(src.Port), dst.Address.IP().String(), uint16(dst.Port))
-		if err == nil && uid >= 10000 && ctx.Err() == nil && time.Since(started) <= time.Second {
-			owner.Store(int32(uid))
+		started := time.Now()
+		for i := 0; i < 3; i++ {
+			if ctx.Err() != nil || time.Since(started) > time.Second { return }
+			uid, _, _, err := net.FindProcess(network, src.Address.IP().String(), uint16(src.Port), dst.Address.IP().String(), uint16(dst.Port))
+			if err == nil && uid >= 10000 && ctx.Err() == nil && time.Since(started) <= time.Second {
+				flow.bind(uid)
+				context.AfterFunc(ctx, func() { t.connection(uid, -1) })
+				return
+			}
+			if i < 2 {
+				select {
+				case <-ctx.Done(): return
+				case <-time.After(80 * time.Millisecond):
+				}
+			}
 		}
 	}()
-	link.Reader = &defaultProxyReader{Reader: link.Reader, t: t, owner: owner, tag: tag}
-	link.Writer = &defaultProxyWriter{Writer: link.Writer, t: t, owner: owner, tag: tag}
+}
+
+func (t *DefaultProxyTelemetry) connection(uid, delta int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	a, exists := t.apps[uid]
+	if !exists && delta < 0 { return }
+	if t.apps == nil { t.apps = make(map[int]defaultProxyApp) }
+	if !exists && len(t.apps) >= 32 { return }
+	a.UID, a.last = uid, time.Now()
+	a.connections = max(0, a.connections + delta)
+	t.apps[uid] = a
+}
+
+type defaultProxyFlow struct {
+	mu sync.Mutex
+	telemetry *DefaultProxyTelemetry
+	tag string
+	uid int
+	up, down int64
+}
+
+func (f *defaultProxyFlow) bind(uid int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.uid = uid
+	f.telemetry.connection(uid, 1)
+	f.telemetry.add(uid, f.tag, f.up, f.down)
+	f.up, f.down = 0, 0
+}
+
+func (f *defaultProxyFlow) add(up, down int64) {
+	if up == 0 && down == 0 { return }
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.uid == 0 {
+		f.up += up
+		f.down += down
+	} else {
+		f.telemetry.add(f.uid, f.tag, up, down)
+	}
 }
 
 type defaultProxyReader struct {
 	buf.Reader
-	t *DefaultProxyTelemetry
-	owner *atomic.Int32
-	tag string
+	flow *defaultProxyFlow
 }
 
 func (r *defaultProxyReader) ReadMultiBuffer() (buf.MultiBuffer, error) {
 	mb, err := r.Reader.ReadMultiBuffer()
-	if uid := r.owner.Load(); uid > 0 { r.t.add(int(uid), r.tag, int64(mb.Len()), 0) }
+	r.flow.add(int64(mb.Len()), 0)
 	return mb, err
 }
 
@@ -152,7 +203,7 @@ func (r *defaultProxyReader) ReadMultiBufferTimeout(timeout time.Duration) (buf.
 	reader, ok := r.Reader.(buf.TimeoutReader)
 	if !ok { return nil, buf.ErrReadTimeout }
 	mb, err := reader.ReadMultiBufferTimeout(timeout)
-	if uid := r.owner.Load(); uid > 0 { r.t.add(int(uid), r.tag, int64(mb.Len()), 0) }
+	r.flow.add(int64(mb.Len()), 0)
 	return mb, err
 }
 
@@ -160,15 +211,13 @@ func (r *defaultProxyReader) Interrupt() { _ = common.Interrupt(r.Reader) }
 
 type defaultProxyWriter struct {
 	buf.Writer
-	t *DefaultProxyTelemetry
-	owner *atomic.Int32
-	tag string
+	flow *defaultProxyFlow
 }
 
 func (w *defaultProxyWriter) WriteMultiBuffer(mb buf.MultiBuffer) error {
 	size := int64(mb.Len())
 	err := w.Writer.WriteMultiBuffer(mb)
-	if uid := w.owner.Load(); err == nil && uid > 0 { w.t.add(int(uid), w.tag, 0, size) }
+	if err == nil { w.flow.add(0, size) }
 	return err
 }
 

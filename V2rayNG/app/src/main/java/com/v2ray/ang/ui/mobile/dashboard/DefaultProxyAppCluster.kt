@@ -1,6 +1,5 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -71,11 +70,10 @@ internal fun DefaultProxyAppCluster(apps: List<DefaultProxyAppTraffic>, width: D
                                 animationSpec = tween(450), label = "defaultProxyAppHeat"
                             )
                             icon?.let { bitmap ->
-                                val presence = remember(app.packageName) { Animatable(0f) }
-                                val active = app.rateBps > 0L
-                                LaunchedEffect(active) {
-                                    presence.animateTo(if (active) 1f else 0.22f, tween(450))
-                                }
+                                val presence by animateFloatAsState(
+                                    targetValue = if (app.rateBps > 0L) 1f else 0.72f,
+                                    animationSpec = tween(450), label = "defaultProxyAppVisibility"
+                                )
                                 Box(Modifier.size(cell).drawBehind {
                                     if (heat > 0f) drawCircle(Brush.radialGradient(
                                         listOf(color.copy(alpha = heat * 0.48f), Color.Transparent),
@@ -84,8 +82,8 @@ internal fun DefaultProxyAppCluster(apps: List<DefaultProxyAppTraffic>, width: D
                                 }, contentAlignment = Alignment.Center) {
                                     Image(bitmap, contentDescription = app.packageName,
                                         modifier = Modifier.size(20.dp).graphicsLayer {
-                                            alpha = presence.value
-                                            scaleX = 0.68f + 0.32f * heat
+                                            alpha = presence
+                                            scaleX = 0.82f + 0.18f * heat
                                             scaleY = scaleX
                                         })
                                 }
