@@ -32,6 +32,7 @@ type defaultProxyApp struct {
 	last time.Time
 	mixed bool
 	connections int
+	Connected bool `json:"connected"`
 }
 
 func (d *DefaultDispatcher) EnableDefaultProxyTelemetry() *DefaultProxyTelemetry {
@@ -44,15 +45,8 @@ func (t *DefaultProxyTelemetry) add(uid int, tag string, up, down int64) {
 	if up == 0 && down == 0 { return }
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.apps == nil { t.apps = make(map[int]defaultProxyApp) }
 	a, ok := t.apps[uid]
-	if !ok && len(t.apps) >= 32 {
-		var oldest defaultProxyApp
-		for _, entry := range t.apps {
-			if entry.connections == 0 && (oldest.last.IsZero() || entry.last.Before(oldest.last)) { oldest = entry }
-		}
-		if oldest.last.IsZero() { return }; delete(t.apps, oldest.UID)
-	}
+	if !ok { return }
 	a.UID = uid
 	if a.Up+a.Down == 0 { a.Tag = tag } else if a.Tag != tag { a.mixed = true }
 	a.Up += up
@@ -72,6 +66,7 @@ func (t *DefaultProxyTelemetry) Drain() string {
 			continue
 		}
 		if entry.mixed { entry.Tag = "" }
+		entry.Connected = entry.connections > 0
 		snapshot = append(snapshot, entry)
 		entry.Up, entry.Down, entry.Tag, entry.mixed = 0, 0, "", false
 		t.apps[uid] = entry
@@ -133,8 +128,7 @@ func (t *DefaultProxyTelemetry) observe(ctx context.Context, ob *session.Outboun
 			if ctx.Err() != nil || time.Since(started) > time.Second { return }
 			uid, _, _, err := net.FindProcess(network, src.Address.IP().String(), uint16(src.Port), dst.Address.IP().String(), uint16(dst.Port))
 			if err == nil && uid >= 10000 && ctx.Err() == nil && time.Since(started) <= time.Second {
-				flow.bind(uid)
-				context.AfterFunc(ctx, func() { t.connection(uid, -1) })
+				if flow.bind(uid) { context.AfterFunc(ctx, func() { t.close(uid) }) }
 				return
 			}
 			if i < 2 {
@@ -147,15 +141,32 @@ func (t *DefaultProxyTelemetry) observe(ctx context.Context, ob *session.Outboun
 	}()
 }
 
-func (t *DefaultProxyTelemetry) connection(uid, delta int) {
+func (t *DefaultProxyTelemetry) open(uid int) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.apps == nil { t.apps = make(map[int]defaultProxyApp) }
+	a, exists := t.apps[uid]
+	if !exists && len(t.apps) >= 32 {
+		var oldest defaultProxyApp
+		for _, entry := range t.apps {
+			if entry.connections == 0 && (oldest.last.IsZero() || entry.last.Before(oldest.last)) { oldest = entry }
+		}
+		if oldest.last.IsZero() { return false }
+		delete(t.apps, oldest.UID)
+	}
+	a.UID, a.last = uid, time.Now()
+	a.connections++
+	t.apps[uid] = a
+	return true
+}
+
+func (t *DefaultProxyTelemetry) close(uid int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	a, exists := t.apps[uid]
-	if !exists && delta < 0 { return }
-	if t.apps == nil { t.apps = make(map[int]defaultProxyApp) }
-	if !exists && len(t.apps) >= 32 { return }
-	a.UID, a.last = uid, time.Now()
-	a.connections = max(0, a.connections + delta)
+	if !exists || a.connections == 0 { return }
+	a.last = time.Now()
+	a.connections--
 	t.apps[uid] = a
 }
 
@@ -167,13 +178,14 @@ type defaultProxyFlow struct {
 	up, down int64
 }
 
-func (f *defaultProxyFlow) bind(uid int) {
+func (f *defaultProxyFlow) bind(uid int) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if !f.telemetry.open(uid) { return false }
 	f.uid = uid
-	f.telemetry.connection(uid, 1)
 	f.telemetry.add(uid, f.tag, f.up, f.down)
 	f.up, f.down = 0, 0
+	return true
 }
 
 func (f *defaultProxyFlow) add(up, down int64) {

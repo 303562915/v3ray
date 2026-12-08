@@ -32,6 +32,8 @@ func TestDashboardDefaultRouteClassification(t *testing.T) {
 
 func TestDashboardTrafficDrainUsesIndependentUIDCounters(t *testing.T) {
 	tel := &DefaultProxyTelemetry{}
+	tel.open(10001)
+	tel.open(10002)
 	tel.add(10001, "member-a", 5, 0)
 	tel.add(10001, "member-b", 0, 12)
 	tel.add(10002, "member-b", 0, 24)
@@ -55,7 +57,7 @@ func TestDashboardActiveConnectionSurvivesBufferingPause(t *testing.T) {
 	flow := &defaultProxyFlow{telemetry: tel, tag: "proxy"}
 	flow.add(8, 12)
 	if got := tel.Drain(); got != "" { t.Fatalf("unverified flow published: %s", got) }
-	flow.bind(10001)
+	if !flow.bind(10001) { t.Fatal("flow registration failed") }
 	var items []defaultProxyApp
 	if err := json.Unmarshal([]byte(tel.Drain()), &items); err != nil || len(items) != 1 || items[0].Up != 8 || items[0].Down != 12 {
 		t.Fatalf("buffered counters missing: %+v, %v", items, err)
@@ -64,7 +66,7 @@ func TestDashboardActiveConnectionSurvivesBufferingPause(t *testing.T) {
 	a.last = time.Now().Add(-time.Minute)
 	tel.apps[10001] = a
 	if got := tel.Drain(); got == "" { t.Fatal("idle open connection lost") }
-	tel.connection(10001, -1)
+	tel.close(10001)
 	a = tel.apps[10001]
 	a.last = time.Now().Add(-time.Minute)
 	tel.apps[10001] = a

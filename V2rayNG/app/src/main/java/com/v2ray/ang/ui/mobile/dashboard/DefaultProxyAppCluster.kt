@@ -14,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -37,7 +39,18 @@ import kotlin.math.ln
 internal fun DefaultProxyAppCluster(apps: List<DefaultProxyAppTraffic>, width: Dp) {
     val cell = 23.dp
     val columns = (width.value / cell.value).toInt().coerceIn(1, 4)
-    val visible = remember(apps, columns) { apps.take(columns * 2) }
+    val capacity = columns * 2
+    val byPackage = remember(apps) { apps.associateBy { it.packageName } }
+    var previousSlots by remember(capacity) { mutableStateOf(emptyList<String>()) }
+    val currentSlots = remember(apps, previousSlots, capacity) {
+        val retained = previousSlots.filter { byPackage[it]?.connected == true }.toSet()
+        val ranked = apps.sortedWith(compareByDescending<DefaultProxyAppTraffic> { it.rateBps > 0L }
+            .thenByDescending { it.connected }.thenByDescending { it.rateBps })
+        val wanted = (retained + ranked.map { it.packageName }).take(capacity)
+        previousSlots.filter { it in wanted } + wanted.filter { it !in previousSlots }
+    }
+    LaunchedEffect(currentSlots) { previousSlots = currentSlots }
+    val visible = currentSlots.mapNotNull(byPackage::get)
     val color = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val px = with(LocalDensity.current) { cell.roundToPx() }.coerceAtMost(96)

@@ -140,6 +140,7 @@ object TrafficMonitor {
                         upBps = (row.getLong("up") / seconds).toLong(),
                         downBps = (row.getLong("down") / seconds).toLong(),
                         outboundTag = row.optString("tag").takeIf { it.isNotBlank() },
+                        connected = row.optBoolean("connected"),
                     ))
                 }
             }
