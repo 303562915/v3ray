@@ -56,6 +56,9 @@ object TrafficMonitor {
             var totalUp = 0L
             var totalDown = 0L
             var first = true
+            // Cumulative bytes per outbound tag, accumulated here across samples and reset with the
+            // loop: the core counter is read-and-reset, so only this reader can hold a session total.
+            val totalByTag = HashMap<String, Long>()
 
             while (isActive) {
                 val now = SystemClock.elapsedRealtime()
@@ -107,6 +110,9 @@ object TrafficMonitor {
                 val seconds = (elapsedMs / 1000.0).coerceAtLeast(0.5)
                 totalUp += up
                 totalDown += down
+                tagBytes.forEach { (tag, bytes) ->
+                    totalByTag[tag] = (totalByTag[tag] ?: 0L) + bytes
+                }
                 val next = TrafficSample(
                     proxyUpBps = (up / seconds).toLong(),
                     proxyDownBps = (down / seconds).toLong(),
@@ -115,6 +121,7 @@ object TrafficMonitor {
                     totalUp = totalUp,
                     totalDown = totalDown,
                     proxyByTagBps = tagBytes.mapValues { (_, bytes) -> (bytes / seconds).toLong() },
+                    proxyByTagTotal = totalByTag.toMap(),
                     defaultProxyApps = resolveDefaultProxyApps(appContext, appCounters, seconds),
                 )
                 sample = next
