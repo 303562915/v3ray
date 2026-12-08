@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T12:38:11Z",
-  "version": "2.4.4.311",
-  "versionCode": 100311,
+  "generatedAt": "2026-12-08T12:46:54Z",
+  "version": "2.4.4.312",
+  "versionCode": 100312,
   "tag": "dev",
-  "notes": "dev build 311 · 6e40e141\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 312 · 849f9a7f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.311_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.311_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.312_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.312_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100311,
-    "armeabi-v7a": 4100311
+    "arm64-v8a": 4100312,
+    "armeabi-v7a": 4100312
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.311_arm64-v8a.apk": "fb2e716acfe6f33887f5ef456ba3607ec0916f65fe4a7f91960428497f0612cc",
-    "v3ray_2.4.4.311_armeabi-v7a.apk": "4763e1eaa7bfb0f841e4943572c80a4d65e6b53b585b15d45b7cbf16556692a5"
+    "v3ray_2.4.4.312_arm64-v8a.apk": "7166ef43bf77e8f5f2038009e84a6a74b945bf602a16c8972eb8d36a969e2c78",
+    "v3ray_2.4.4.312_armeabi-v7a.apk": "c94291f97268832cf1026ef8ac50c6fd7c9462bc5b9000d35c53b067a6ffd88b"
   },
   "history": [
     {
-      "version_name": "2.4.4.311",
-      "build_number": 311,
-      "published_at": "2026-12-08T12:38:11Z",
-      "notes": "- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes\n- Merge remote-tracking branch 'origin/master' into feat/node-display-modes\n- feat(nodes): keep measurements on refresh, split the test buttons, list policy members (#75)"
+      "version_name": "2.4.4.312",
+      "build_number": 312,
+      "published_at": "2026-12-08T12:46:54Z",
+      "notes": "- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes\n- Merge remote-tracking branch 'origin/master' into feat/node-display-modes"
     }
   ]
 }
