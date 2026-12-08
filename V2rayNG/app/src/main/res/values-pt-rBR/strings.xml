@@ -530,6 +530,8 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Velocidade não medida</string>
+    <string name="nodes_speed_badge">Etiquetas de velocidade</string>
+    <string name="nodes_speed_badge_hint">↓ 12.3M no cartão é a banda medida por um download real, ↓ – significa que foi sondado sem leitura e um ponto cinza significa que nunca foi sondado. Só "Testar todos os nós" (menu ⋮) gera esse número; TCPing e o atraso de conexão real informam apenas latência.</string>
     <string name="connection_test_error">Falha no teste de conexão: %s</string>
     <string name="connection_test_fail">Internet indisponível</string>
     <string name="connection_test_error_status_code">Código de erro: #%d</string>

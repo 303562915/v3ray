@@ -141,6 +141,15 @@ internal fun NodePageSettingsDialog(
                     trailing = null,
                     onClick = onOpenGroupVisibility
                 )
+                // The card badges are the only place the two kinds of measurement show up, and a
+                // delay asked for by the group header's button never produces a bandwidth. Saying
+                // which entry does, here, is cheaper than a second control on the page.
+                SectionLabel(R.string.nodes_speed_badge)
+                Text(
+                    text = stringResource(R.string.nodes_speed_badge_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         },
         confirmButton = {

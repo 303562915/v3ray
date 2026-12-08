@@ -546,6 +546,8 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Скорость не измерялась</string>
+    <string name="nodes_speed_badge">Метки скорости</string>
+    <string name="nodes_speed_badge_hint">↓ 12.3M на карточке — пропускная способность, измеренная реальной загрузкой; ↓ – значит зонд прошёл без результата; серая точка — узел не проверялся. Это число даёт только «Проверить все узлы» (меню ⋮); TCPing и задержка реального соединения показывают только задержку.</string>
     <string name="connection_test_error">Ошибка проверки соединения: %s</string>
     <string name="connection_test_fail">Интернет недоступен</string>
     <string name="connection_test_error_status_code">Код ошибки: #%d</string>
