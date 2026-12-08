@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 
@@ -212,7 +213,8 @@ fun <T> SelectListDialog(
     onDismiss: () -> Unit,
     title: String? = null,
     selectedOption: T? = null,
-    showRadio: Boolean = false
+    showRadio: Boolean = false,
+    optionSummary: ((T) -> String)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -246,6 +248,17 @@ fun <T> SelectListDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f)
                         )
+                        optionSummary?.invoke(option)?.let { summary ->
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

@@ -723,6 +723,11 @@
     <string name="install_route_auto">Automático</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
