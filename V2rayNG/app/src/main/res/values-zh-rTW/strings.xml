@@ -540,6 +540,7 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">未做測速</string>
+    <string name="menu_probe_server_speed">體檢此節點（測出頻寬）</string>
     <string name="nodes_speed_badge">測速標記</string>
     <string name="nodes_speed_badge_hint">卡片上的 ↓ 12.3M 是真實下載測出的頻寬，↓ – 表示探測過但沒讀到速度，灰點表示從未探測。頻寬只由「⋮ → 一次體檢全部節點」產生；TCPing 與真連線延遲只給延遲。</string>
     <string name="connection_test_error">連線測試失敗：%s</string>
