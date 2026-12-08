@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T10:25:51Z",
-  "version": "2.4.4.306",
-  "versionCode": 100306,
+  "generatedAt": "2026-12-08T10:51:10Z",
+  "version": "2.4.4.307",
+  "versionCode": 100307,
   "tag": "dev",
-  "notes": "dev build 306 · c440054d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 307 · 2ba62103\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.306_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.306_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.307_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.307_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100306,
-    "armeabi-v7a": 4100306
+    "arm64-v8a": 4100307,
+    "armeabi-v7a": 4100307
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.306_arm64-v8a.apk": "992a0fc12da2fbbbd38df66c881e8c0f9c52cb180cf17a1eb1923f13dccb08f8",
-    "v3ray_2.4.4.306_armeabi-v7a.apk": "57e46722ede7618087946bfdf9d6092809e90b73fac9213171fcd7ca6f86d70b"
+    "v3ray_2.4.4.307_arm64-v8a.apk": "0287c36dffad07e8d07e54bc9b46398c8f7fd08f52773a6c2bb473f12fd314a1",
+    "v3ray_2.4.4.307_armeabi-v7a.apk": "d377f9a38f910d3b61fe335c167584b4491117182d69e48b645d3c7a7ba7e0f5"
   },
   "history": [
     {
-      "version_name": "2.4.4.306",
-      "build_number": 306,
-      "published_at": "2026-12-08T10:25:51Z",
-      "notes": "- feat(nodes): float the test wave over the node list and show probe coverage in the policy group editor (#72)\n- build: ship only arm64-v8a and armeabi-v7a APKs (#71)\n- feat(nodes): wave while testing and show speed in M/s (#70)\n- fix(nodes): keep the stats feature so the probe core can start (#69)\n- feat(nodes): probe one node on demand and show each speed as it lands (#68)\n- feat(logs): trace session on/off, node switch and strategy (#67)"
+      "version_name": "2.4.4.307",
+      "build_number": 307,
+      "published_at": "2026-12-08T10:51:10Z",
+      "notes": "- feat(nodes): keep measurements on refresh, split the test buttons, list policy members (#75)\n- feat(nodes): float the test wave over the node list and show probe coverage in the policy group editor (#72)\n- build: ship only arm64-v8a and armeabi-v7a APKs (#71)\n- feat(nodes): wave while testing and show speed in M/s (#70)\n- fix(nodes): keep the stats feature so the probe core can start (#69)\n- feat(nodes): probe one node on demand and show each speed as it lands (#68)"
     }
   ]
 }
