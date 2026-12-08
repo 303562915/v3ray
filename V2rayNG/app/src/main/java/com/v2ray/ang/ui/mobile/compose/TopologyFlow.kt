@@ -88,7 +88,13 @@ internal fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>,
     clonedTotal?.let { return it }
 
     var shared = byTag[node.tag] ?: 0L
-    val memberPrefix = AppConfig.TAG_PROXY + "-" + node.tag + "-"
+    // The bare proxy rides whatever group the tunnel picked, so its members (`proxy-…`) are summed
+    // in too; a concrete outbound only sums its own members (`proxy-<tag>-…`).
+    val memberPrefix = if (node.tag == AppConfig.TAG_PROXY) {
+        "${AppConfig.TAG_PROXY}-"
+    } else {
+        "${AppConfig.TAG_PROXY}-${node.tag}-"
+    }
     byTag.forEach { (key, value) ->
         if (key.startsWith(memberPrefix)) shared += value
     }
