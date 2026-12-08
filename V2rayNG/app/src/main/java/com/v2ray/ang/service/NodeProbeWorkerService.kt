@@ -1,9 +1,11 @@
 package com.v2ray.ang.service
 
 import android.content.Context
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NodeProbeManager
+import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +40,11 @@ class NodeProbeWorkerService(
                     if (!isActive) return@launch
                     // A probe that throws (allocation, port, native start) must not take the batch
                     // process down with it: one node failing is one node fewer, not a dead run.
-                    val probe = runCatching { NodeProbeManager.probe(context, guid) }.getOrNull()
+                    val probe = runCatching { NodeProbeManager.probe(context, guid) }
+                        .onFailure { error ->
+                            LogUtil.e(AppConfig.TAG, "Probe failed for profile $guid", error)
+                        }
+                        .getOrNull()
                     if (probe != null) {
                         // Cancelled while this probe was running: the batch owner already answered
                         // the cancel and the UI has been reset, so nothing may be written now.

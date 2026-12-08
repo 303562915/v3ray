@@ -463,12 +463,17 @@ internal fun GroupHeaderCard(
     /** One more fact for the subtitle, e.g. the measured member a strategy would pick. */
     detail: String? = null,
     /** Opens the card's overflow menu (edit / delete); null keeps the header action-free. */
-    onMore: (() -> Unit)? = null
+    onMore: (() -> Unit)? = null,
+    /** The running batch's "i / n", shown beside the test label while it lands. */
+    testProgress: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
-    val testLabel = stringResource(
-        if (isTesting) R.string.connection_test_testing else R.string.dashboard_test_all
-    )
+    val testingLabel = stringResource(R.string.connection_test_testing)
+    val testLabel = when {
+        isTesting && !testProgress.isNullOrBlank() -> "$testingLabel $testProgress"
+        isTesting -> testingLabel
+        else -> stringResource(R.string.dashboard_test_all)
+    }
     val kindLabel = stringResource(R.string.dashboard_groups_title)
     val countLabel = stringResource(R.string.dashboard_group_nodes, nodeCount)
     val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel) +
