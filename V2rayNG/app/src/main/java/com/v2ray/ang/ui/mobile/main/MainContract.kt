@@ -32,7 +32,11 @@ data class MainUiState(
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
-    val shareQRCodeBitmap: Bitmap? = null
+    val shareQRCodeBitmap: Bitmap? = null,
+    /** Node the running probe is measuring right now; null when nothing is being probed. */
+    val testingGuid: String? = null,
+    /** Live downstream of that probe in Mbit/s; 0 until the first sample lands. */
+    val testingMbps: Double = 0.0
 )
 
 /**
@@ -113,7 +117,12 @@ sealed class MainServiceEvent {
     data class MeasureDelayResult(val result: ConnectionTestResult, val requestId: String) : MainServiceEvent()
     data class MeasureDelayCancelled(val requestId: String) : MainServiceEvent()
     data class MeasureConfigSuccess(val result: RealPingResult, val requestId: String) : MainServiceEvent()
-    data class MeasureConfigNotify(val progress: String, val requestId: String) : MainServiceEvent()
+    data class MeasureConfigNotify(
+        val progress: String,
+        val requestId: String,
+        val guid: String? = null,
+        val mbps: Double = 0.0,
+    ) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()
 }

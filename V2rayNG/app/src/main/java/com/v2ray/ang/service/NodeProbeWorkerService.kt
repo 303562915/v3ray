@@ -38,9 +38,19 @@ class NodeProbeWorkerService(
             try {
                 guids.forEachIndexed { index, guid ->
                     if (!isActive) return@launch
+                    // The card being measured gets the live badge from this event: the batch is
+                    // sequential, so exactly one node is "current" at any moment.
+                    val progressText = "${index + 1} / ${guids.size}"
+                    onEvent(RealPingEvent.Progress(progressText, guid = guid))
                     // A probe that throws (allocation, port, native start) must not take the batch
                     // process down with it: one node failing is one node fewer, not a dead run.
-                    val probe = runCatching { NodeProbeManager.probe(context, guid) }
+                    val probe = runCatching {
+                        NodeProbeManager.probe(context, guid) { mbps ->
+                            if (isActive) {
+                                onEvent(RealPingEvent.Progress(progressText, guid = guid, mbps = mbps))
+                            }
+                        }
+                    }
                         .onFailure { error ->
                             LogUtil.e(AppConfig.TAG, "Probe failed for profile $guid", error)
                         }

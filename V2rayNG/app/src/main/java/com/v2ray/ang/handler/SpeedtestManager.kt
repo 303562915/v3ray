@@ -210,6 +210,8 @@ object SpeedtestManager {
         url: String = AppConfig.PROBE_SPEED_URL,
         budgetMs: Long = PROBE_SPEED_BUDGET_MS,
         maxBytes: Long = PROBE_SPEED_MAX_BYTES,
+        /** Called with the running downstream in Mbit/s, throttled; null keeps the run silent. */
+        onSample: ((Double) -> Unit)? = null,
     ): Double {
         if (httpPort == 0) return 0.0
         val client = OkHttpClient.Builder()
@@ -220,6 +222,8 @@ object SpeedtestManager {
             .build()
 
         var read = 0L
+        var reportedAt = 0L
+        var reportedBytes = 0L
         val start = System.nanoTime()
         try {
             val request = Request.Builder()
@@ -236,6 +240,15 @@ object SpeedtestManager {
                         if (count <= 0) break
                         read += count
                         val elapsedMs = (System.nanoTime() - start) / 1_000_000
+                        if (onSample != null &&
+                            elapsedMs - reportedAt >= PROBE_SPEED_SAMPLE_MS &&
+                            read - reportedBytes >= PROBE_SPEED_SAMPLE_BYTES
+                        ) {
+                            reportedAt = elapsedMs
+                            reportedBytes = read
+                            val sample = read * 8.0 / (elapsedMs / 1000.0) / 1_000_000
+                            onSample(sample)
+                        }
                         if (elapsedMs >= budgetMs || read >= maxBytes) break
                     }
                 }
@@ -251,4 +264,8 @@ object SpeedtestManager {
     private const val PROBE_SPEED_BUDGET_MS = 5_000L
     private const val PROBE_SPEED_MAX_BYTES = 8L * 1024 * 1024
     private const val PROBE_SPEED_BUFFER_BYTES = 16 * 1024
+
+    /** A running sample is reported at most this often, so the UI is not flooded per read. */
+    private const val PROBE_SPEED_SAMPLE_MS = 250L
+    private const val PROBE_SPEED_SAMPLE_BYTES = 256L * 1024
 }
