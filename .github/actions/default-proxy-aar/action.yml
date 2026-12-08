@@ -1,0 +1,14 @@
+name: Build dashboard-enabled Android core
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: AndroidLibXrayLite/go.mod
+        cache-dependency-path: AndroidLibXrayLite/go.sum
+    - name: Install Android NDK for gomobile
+      shell: bash
+      run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'ndk;29.0.14206865'"
+    - name: Build and verify native AAR
+      shell: bash
+      run: bash "$GITHUB_WORKSPACE/tools/default-proxy-native/build.sh"
