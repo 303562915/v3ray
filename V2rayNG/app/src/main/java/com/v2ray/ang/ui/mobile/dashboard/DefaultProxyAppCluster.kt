@@ -1,6 +1,5 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -15,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -38,7 +39,18 @@ import kotlin.math.ln
 internal fun DefaultProxyAppCluster(apps: List<DefaultProxyAppTraffic>, width: Dp) {
     val cell = 23.dp
     val columns = (width.value / cell.value).toInt().coerceIn(1, 4)
-    val visible = remember(apps, columns) { apps.take(columns * 2) }
+    val capacity = columns * 2
+    val byPackage = remember(apps) { apps.associateBy { it.packageName } }
+    var previousSlots by remember(capacity) { mutableStateOf(emptyList<String>()) }
+    val currentSlots = remember(apps, previousSlots, capacity) {
+        val retained = previousSlots.filter { byPackage[it]?.connected == true }.toSet()
+        val ranked = apps.sortedWith(compareByDescending<DefaultProxyAppTraffic> { it.rateBps > 0L }
+            .thenByDescending { it.connected }.thenByDescending { it.rateBps })
+        val wanted = (retained + ranked.map { it.packageName }).take(capacity)
+        previousSlots.filter { it in wanted } + wanted.filter { it !in previousSlots }
+    }
+    LaunchedEffect(currentSlots) { previousSlots = currentSlots }
+    val visible = currentSlots.mapNotNull(byPackage::get)
     val color = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val px = with(LocalDensity.current) { cell.roundToPx() }.coerceAtMost(96)
@@ -71,11 +83,10 @@ internal fun DefaultProxyAppCluster(apps: List<DefaultProxyAppTraffic>, width: D
                                 animationSpec = tween(450), label = "defaultProxyAppHeat"
                             )
                             icon?.let { bitmap ->
-                                val presence = remember(app.packageName) { Animatable(0f) }
-                                val active = app.rateBps > 0L
-                                LaunchedEffect(active) {
-                                    presence.animateTo(if (active) 1f else 0.22f, tween(450))
-                                }
+                                val presence by animateFloatAsState(
+                                    targetValue = if (app.rateBps > 0L) 1f else 0.72f,
+                                    animationSpec = tween(450), label = "defaultProxyAppVisibility"
+                                )
                                 Box(Modifier.size(cell).drawBehind {
                                     if (heat > 0f) drawCircle(Brush.radialGradient(
                                         listOf(color.copy(alpha = heat * 0.48f), Color.Transparent),
@@ -84,8 +95,8 @@ internal fun DefaultProxyAppCluster(apps: List<DefaultProxyAppTraffic>, width: D
                                 }, contentAlignment = Alignment.Center) {
                                     Image(bitmap, contentDescription = app.packageName,
                                         modifier = Modifier.size(20.dp).graphicsLayer {
-                                            alpha = presence.value
-                                            scaleX = 0.68f + 0.32f * heat
+                                            alpha = presence
+                                            scaleX = 0.82f + 0.18f * heat
                                             scaleY = scaleX
                                         })
                                 }

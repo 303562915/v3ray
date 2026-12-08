@@ -39,6 +39,7 @@ data class DefaultProxyAppTraffic(
     val downBps: Long,
     /** Null if no bytes were sampled or the application's traffic used multiple members. */
     val outboundTag: String? = null,
+    val connected: Boolean = false,
 ) : Serializable {
     val rateBps: Long get() = upBps + downBps
 }
