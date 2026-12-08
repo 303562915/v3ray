@@ -157,6 +157,7 @@ internal fun DashboardScreen(
         // when it stops and says so on its last message, so a stopped tunnel never keeps drawing
         // whatever it was carrying a second before.
         trafficByTag = if (isRunning && traffic.running) traffic.proxyByTagBps else emptyMap(),
+        defaultProxyApps = if (isRunning && traffic.running) traffic.defaultProxyApps else emptyList(),
     )
     // The routing sketch edits the stored policies in place: a node action is the same write the
     // policy page performs, followed by one reload so the card and the page never disagree. The

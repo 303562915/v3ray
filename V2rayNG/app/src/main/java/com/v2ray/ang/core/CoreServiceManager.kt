@@ -18,6 +18,7 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
@@ -154,7 +155,13 @@ object CoreServiceManager {
         if (dialerAddr.isNotNullEmpty()) {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
-        coreController.startLoop(result.content, tunFd)
+        if (tunFd > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            config.configType != EConfigType.CUSTOM
+        ) {
+            coreController.startLoopWithDashboardTraffic(result.content, tunFd)
+        } else {
+            coreController.startLoop(result.content, tunFd)
+        }
 
         if (!isRunning()) {
             error("Core failed to start")
@@ -316,6 +323,9 @@ object CoreServiceManager {
         return result
     }
 
+    /** Read by the existing daemon sampler only; native counters are reset on each read. */
+    internal fun drainDefaultProxyApps(): String = coreController.queryDefaultProxyApps()
+
     /**
      * Measures the connection delay for the current V2Ray configuration.
      * Tests with primary URL first, then falls back to alternative URL if needed.
@@ -451,21 +461,14 @@ object CoreServiceManager {
                 else -> return -1L
             }
 
-            if (destIP.isBlank() || destPort == 0L) {
-                LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to :$destPort, (no dest)")
-                return -1L
-            }
+            if (destIP.isBlank() || destPort == 0L) return -1L
 
             return try {
-                val uid = cm.getConnectionOwnerUid(
+                cm.getConnectionOwnerUid(
                     proto,
                     InetSocketAddress(srcIP, srcPort.toInt()),
                     InetSocketAddress(destIP, destPort.toInt())
                 ).toLong()
-                LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to $destIP:$destPort, uid=$uid")
-                //LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to $destIP:$destPort, uid=$uid,${PackageUidResolver.uidToPackageName(uid.toString())}")
-
-                uid
             } catch (_: Exception) {
                 -1L
             }

@@ -53,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +102,7 @@ import kotlinx.coroutines.delay
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
+import com.v2ray.ang.dto.DefaultProxyAppTraffic
 import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.IpQuality
@@ -150,6 +152,7 @@ internal data class DashboardViewState(
      * each edge by the entry for that edge's tag, so an app that is idle stops moving.
      */
     val trafficByTag: Map<String, Long> = emptyMap(),
+    val defaultProxyApps: List<DefaultProxyAppTraffic> = emptyList(),
 )
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
@@ -1667,12 +1670,11 @@ private fun TopologyGraph(
     onMove: (fromPolicyId: String, toPolicyId: String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val displayNodes = nodes
     // Live rate per node, from the same per-tag counters the edges read. A tag with no per-policy
     // copy is reported on every node pointing at it, so each node shows only its own share.
-    val sharedBy = remember(displayNodes) { displayNodes.groupingBy { it.tag }.eachCount() }
-    val nodeBps = remember(displayNodes, trafficByTag, running) {
-        displayNodes.associate { node ->
+    val sharedBy = remember(nodes) { nodes.groupingBy { it.tag }.eachCount() }
+    val nodeBps = remember(nodes, trafficByTag, running) {
+        nodes.associate { node ->
             node.policyId to if (running) {
                 topologyEdgeBps(node, trafficByTag, sharedBy[node.tag] ?: 1)
             } else {
@@ -1680,24 +1682,19 @@ private fun TopologyGraph(
             }
         }
     }
-    // While the tunnel runs the busiest nodes lead; stopped, the sketch keeps the priority order the
-    // drag gesture edits.
-    val orderedNodes = if (running) {
-        displayNodes.sortedByDescending { nodeBps[it.policyId] ?: 0L }
-    } else {
-        displayNodes
-    }
-    val tags = remember(orderedNodes) { orderedNodes.map { it.tag }.distinct() }
+    val tags = remember(nodes) { nodes.map { it.tag }.distinct() }
+    // Keep positions in saved rule order. Rates may affect styling, never placement.
     // The outbound one tap is holding open: its edges stay bright while the rest fade back.
-    var highlightedTag by remember(orderedNodes) { mutableStateOf<String?>(null) }
+    var highlightedTag by remember(nodes) { mutableStateOf<String?>(null) }
     // Reorder state: which node is held and how far it has travelled on this gesture.
-    var draggingIndex by remember(orderedNodes) { mutableStateOf(-1) }
-    var dragDelta by remember(orderedNodes) { mutableStateOf(0f) }
+    var draggingIndex by remember(nodes) { mutableStateOf(-1) }
+    var dragDelta by remember(nodes) { mutableStateOf(0f) }
+    val movePolicy by rememberUpdatedState(onMove)
 
     // The same travelling packet the policy page draws, from the same clock: one packet per edge at
     // the rate that edge is really carrying, parked the moment the tunnel stops.
     val flow = rememberTopologyFlow(
-        nodes = orderedNodes,
+        nodes = nodes,
         trafficByTag = trafficByTag,
         running = running
     )
@@ -1715,7 +1712,7 @@ private fun TopologyGraph(
         val leftWidth = (graphWidth - rightWidth - connector).coerceAtLeast(96.dp)
         val row = TOPOLOGY_NODE_HEIGHT + TOPOLOGY_NODE_GAP
         val rowPx = with(density) { row.toPx() }
-        val leftHeight = row * orderedNodes.size.toFloat() - TOPOLOGY_NODE_GAP
+        val leftHeight = row * nodes.size.toFloat() - TOPOLOGY_NODE_GAP
         val rightHeight = row * tags.size.toFloat() - TOPOLOGY_NODE_GAP
         val graphHeight = maxOf(leftHeight, rightHeight)
         val rightTop = (graphHeight - rightHeight) / 2f
@@ -1731,7 +1728,7 @@ private fun TopologyGraph(
                 val control = connector.toPx() * 0.5f
                 // One path reused per edge keeps the draw pass allocation-free.
                 val path = Path()
-                orderedNodes.forEachIndexed { index, node ->
+                nodes.forEachIndexed { index, node ->
                     val targetIndex = tags.indexOf(node.tag)
                     if (targetIndex < 0) return@forEachIndexed
                     val pinned = highlightedTag == node.tag
@@ -1775,7 +1772,7 @@ private fun TopologyGraph(
                     }
                 }
             }
-            orderedNodes.forEachIndexed { index, node ->
+            nodes.forEachIndexed { index, node ->
                 val dragging = index == draggingIndex
                 var menuOpen by remember(node.policyId) { mutableStateOf(false) }
                 Box(
@@ -1799,8 +1796,8 @@ private fun TopologyGraph(
                         onClick = if (interactive) ({ menuOpen = true }) else null,
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(node.policyId, rowPx, interactive, running) {
-                                if (!interactive || running) return@pointerInput
+                            .pointerInput(node.policyId, nodes, rowPx, interactive) {
+                                if (!interactive) return@pointerInput
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggingIndex = index
@@ -1817,9 +1814,9 @@ private fun TopologyGraph(
                                             0
                                         }
                                         val target = (index + shift)
-                                            .coerceIn(0, orderedNodes.lastIndex)
+                                            .coerceIn(0, nodes.lastIndex)
                                         if (target != index) {
-                                            onMove(node.policyId, orderedNodes[target].policyId)
+                                            movePolicy(node.policyId, nodes[target].policyId)
                                         }
                                         draggingIndex = -1
                                         dragDelta = 0f
@@ -2177,14 +2174,21 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
     val isGroup = view.profileType == EConfigType.POLICYGROUP
     val isKnownProfile = view.profileType != null && view.profileType != EConfigType.CUSTOM &&
         view.profileType != EConfigType.CUSTOM_OUTBOUND
-    val sample = remember(view.isRunning, view.profileType, view.trafficByTag) {
-        if (view.isRunning && isKnownProfile) defaultProxySample(isGroup, view.trafficByTag) else null
+    val activeApps = remember(view.defaultProxyApps) { view.defaultProxyApps.filter { it.rateBps > 0L } }
+    val observedTag = remember(activeApps) {
+        activeApps.firstOrNull()?.outboundTag?.takeIf { tag -> activeApps.all { it.outboundTag == tag } }
     }
-    // A lone counted group member is an observation, not a pinned selection. Probes can also
-    // contribute bytes. The separate dashboard connection test is not bound to a member tag.
+    // Only traffic from attributed default flows drives this branch; probes and other rules can
+    // share the same outbound counters but must not light up this section.
     val singleNode = isKnownProfile && !isGroup && view.profileType != EConfigType.PROXYCHAIN
-    val nodeName = if (singleNode) view.profileName.takeIf { it.isNotBlank() } else sample?.observedMember
-    val rate = sample?.rateBps
+    val nodeName = if (singleNode) {
+        view.profileName.takeIf { it.isNotBlank() }
+    } else if (isGroup && observedTag != null) {
+        defaultProxySample(true, mapOf(observedTag to 1L))?.observedMember
+    } else {
+        null
+    }
+    val rate = view.defaultProxyApps.takeIf { it.isNotEmpty() }?.sumOf { it.rateBps }
     val activity by animateFloatAsState(
         targetValue = if (rate == null || rate <= 0L) 0f else {
             (ln(1f + rate / 16_384f) / ln(65f)).coerceIn(0f, 1f)
@@ -2234,8 +2238,6 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                 Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // The daemon exposes outbound counters only, with no UID/package attribution.
-                // Until it can report apps on this branch, show an aggregate glyph, not fake icons.
                 Column(
                     modifier = Modifier.size(clusterWidth, 88.dp)
                         .clip(shape)
@@ -2247,26 +2249,7 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
-                    Box(
-                        Modifier.size(36.dp).drawBehind {
-                            if (activity > 0f) {
-                                drawCircle(Brush.radialGradient(listOf(
-                                    color.copy(alpha = activity * 0.26f), Color.Transparent
-                                ), center = center, radius = size.minDimension / 2f))
-                            }
-                        },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_per_apps_24dp),
-                            contentDescription = stringResource(R.string.dashboard_traffic_title),
-                            tint = color,
-                            modifier = Modifier.size(24.dp).graphicsLayer {
-                                scaleX = 0.82f + activity * 0.30f
-                                scaleY = scaleX
-                            }
-                        )
-                    }
+                    DefaultProxyAppCluster(view.defaultProxyApps, clusterWidth - 10.dp)
                     if (rate != null) {
                         Text(
                             text = formatRateValue(rate) + " " + formatRateUnit(rate),

@@ -228,11 +228,14 @@ object CoreConfigManager {
         // (added by getDns / getCustomLocalDns) to use the balancer, then add
         // the catch-all balancer rule.
         if (primaryResolvedOutbound.resolvedType == CoreResolvedType.POLICYGROUP) {
+            // The native dashboard observer distinguishes this generated catch-all from explicit rules.
+            val dashboardDefaultRule = "v3ray.dashboard.default-proxy"
             if (v2rayConfig.routing.domainStrategy == "IPIfNonMatch") {
                 v2rayConfig.routing.rules.add(
                     V2rayConfig.RoutingBean.RulesBean(
                         ip = arrayListOf("0.0.0.0/0", "::/0"),
                         balancerTag = AppConfig.TAG_BALANCER,
+                        ruleTag = dashboardDefaultRule,
                     )
                 )
             } else {
@@ -240,6 +243,7 @@ object CoreConfigManager {
                     V2rayConfig.RoutingBean.RulesBean(
                         network = "tcp,udp",
                         balancerTag = AppConfig.TAG_BALANCER,
+                        ruleTag = dashboardDefaultRule,
                     )
                 )
             }
