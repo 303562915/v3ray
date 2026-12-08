@@ -1710,10 +1710,16 @@ class MainViewModel(
             val profile = decodeServerConfig(guid) ?: return@launch
             if (profile.configType != EConfigType.POLICYGROUP) return@launch
 
-            if (profile.description == SubscriptionPolicyGroups.MARKER) {
-                SubscriptionPolicyGroups.markGroupRemovedByUser(
-                    profile.policyGroupSubscriptionId.orEmpty()
-                )
+            // A group generated from a subscription has to stay deleted. The marker alone is not
+            // enough: opening the group in the editor and saving it rewrites the profile, so the
+            // marker is gone by the time the user deletes it — and the sync would then put the same
+            // group straight back, which reads as "delete does nothing". Scope plus an empty filter
+            // is the shape of a generated group whoever last saved it.
+            val generatedScope = profile.policyGroupSubscriptionId?.takeIf { it.isNotBlank() }
+            if (profile.description == SubscriptionPolicyGroups.MARKER ||
+                (generatedScope != null && profile.policyGroupFilter.isNullOrBlank())
+            ) {
+                SubscriptionPolicyGroups.markGroupRemovedByUser(generatedScope.orEmpty())
             }
             if (getSelectServer() == guid) {
                 setSelectServer(fallbackSelectedGuid(excluded = guid))
