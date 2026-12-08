@@ -278,6 +278,10 @@ class MainViewModel(
     private val _nodesStickyHeader = MutableStateFlow(SettingsManager.isNodesStickyHeaderEnabled())
     val nodesStickyHeader: StateFlow<Boolean> = _nodesStickyHeader.asStateFlow()
 
+    /** Node page display mode: list / grid / waterfall / tabs. */
+    private val _nodesDisplayMode = MutableStateFlow(SettingsManager.nodesDisplayMode())
+    val nodesDisplayMode: StateFlow<String> = _nodesDisplayMode.asStateFlow()
+
     /** Servers hidden from the node page; their profiles stay stored. */
     private val _hiddenServerGuids = MutableStateFlow(SettingsManager.hiddenServerGuids())
     val hiddenServerGuids: StateFlow<Set<String>> = _hiddenServerGuids.asStateFlow()
@@ -563,6 +567,12 @@ class MainViewModel(
         if (_nodesStickyHeader.value == enabled) return
         SettingsManager.setNodesStickyHeaderEnabled(enabled)
         _nodesStickyHeader.value = enabled
+    }
+
+    fun setNodesDisplayMode(value: String) {
+        if (_nodesDisplayMode.value == value) return
+        SettingsManager.setNodesDisplayMode(value)
+        _nodesDisplayMode.value = SettingsManager.nodesDisplayMode()
     }
 
     fun setServerHidden(guid: String, hidden: Boolean) {
