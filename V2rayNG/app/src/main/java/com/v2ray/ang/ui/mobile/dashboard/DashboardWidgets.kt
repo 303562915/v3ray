@@ -103,8 +103,12 @@ import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_BUSY_MILLIS
+import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_QUIET_MILLIS
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
+import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
+import com.v2ray.ang.ui.mobile.compose.topologyEdgeCycleMillis
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
@@ -1617,6 +1621,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
             )
         )
         Spacer(Modifier.height(10.dp))
+        val sketched = nodes.take(MAX_HOME_TOPOLOGY_NODES)
         if (nodes.isEmpty()) {
             Text(
                 text = stringResource(R.string.dashboard_topology_empty),
@@ -1625,7 +1630,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
             )
         } else {
             TopologyGraph(
-                nodes = nodes.take(MAX_HOME_TOPOLOGY_NODES),
+                nodes = sketched,
                 appIcons = view.topologyIcons,
                 targetStatus = view.topologyTargets,
                 trafficByTag = view.trafficByTag,
@@ -1635,6 +1640,22 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 onSetOutbound = callbacks.onTopologySetOutbound,
                 onToggleEnabled = callbacks.onTopologyToggleEnabled,
                 onMove = callbacks.onTopologyMove
+            )
+        }
+        // Live activity under the static map: the apps the kernel is carrying right now, ranked by
+        // rate with the busiest glowing. Only shown while the tunnel is up — an idle tunnel has no
+        // activity to rank.
+        if (view.isRunning) {
+            AppActivityRail(
+                nodes = sketched,
+                trafficByTag = view.trafficByTag,
+                appIcons = view.topologyIcons,
+                targetStatus = view.topologyTargets,
+                currentNodeName = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
+                    ?.takeIf { it.isNotBlank() }
+                    ?: view.profileName.ifBlank { stringResource(R.string.dashboard_no_profile) },
+                onOpenPolicy = callbacks.onTopologyOpenPolicy,
+                onOpenAllApps = callbacks.onOpenGroupSheet,
             )
         }
     }
@@ -2036,6 +2057,207 @@ private fun TopologyTargetBox(
             }
         }
     }
+}
+
+/** Row shape of the activity rail, a touch tighter than the map nodes above it. */
+private val ACTIVITY_ROW_SHAPE = RoundedCornerShape(12.dp)
+private val ACTIVITY_ICON_SHAPE = RoundedCornerShape(10.dp)
+
+/**
+ * Live per-app activity under the static map: the apps the kernel is carrying right now, ranked so
+ * the busiest lead and idle ones fade back. When no per-app policy is on every app rides the
+ * current node, so one "all apps" row stands for the whole tunnel.
+ *
+ * The rail reuses the same per-tag counters the map's edges already read, so it costs nothing
+ * extra: no polling, no icon probe, no second copy of the policy list. Heat is the same log scale
+ * the edge animation uses, so a busy app glows exactly when its edge is visibly moving.
+ */
+@Composable
+private fun AppActivityRail(
+    nodes: List<AppPolicyRouteNode>,
+    trafficByTag: Map<String, Long>,
+    appIcons: Map<String, ImageBitmap>,
+    targetStatus: Map<String, RouteTargetStatus>,
+    /** The exit everything rides when no per-app policy is set, for the "all apps" row. */
+    currentNodeName: String,
+    onOpenPolicy: (String) -> Unit,
+    onOpenAllApps: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // A tag with no per-policy copy is reported on every node pointing at it; each shows its share.
+    val sharedBy = remember(nodes) { nodes.groupingBy { it.tag }.eachCount() }
+    // Enabled policies ranked by the rate their own outbound is carrying, busiest first.
+    val ranked = remember(nodes, trafficByTag) {
+        nodes.filter { it.enabled }
+            .map { node -> node to topologyEdgeBps(node, trafficByTag, sharedBy[node.tag] ?: 1) }
+            .sortedByDescending { it.second }
+    }
+    val aggregateBps = if (ranked.isEmpty()) aggregateProxyBps(trafficByTag) else 0L
+
+    Column(modifier = Modifier.padding(top = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.dashboard_topology_active_apps),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (ranked.isEmpty()) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = formatRateValue(aggregateBps) + formatRateUnit(aggregateBps),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = TABULAR_FIGURES
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (ranked.isEmpty()) {
+            ActivityRow(
+                node = null,
+                label = stringResource(R.string.dashboard_topology_all_apps),
+                heat = activityHeat(aggregateBps),
+                color = scheme.primary,
+                appIcons = emptyMap(),
+                target = currentNodeName,
+                onClick = onOpenAllApps
+            )
+        } else {
+            ranked.forEach { (node, bps) ->
+                ActivityRow(
+                    node = node,
+                    label = node.title.ifBlank {
+                        stringResource(R.string.app_policy_route_map_untitled)
+                    },
+                    heat = activityHeat(bps),
+                    color = topologyColor(node.tag, scheme),
+                    appIcons = appIcons,
+                    target = targetLabel(node.tag, targetStatus, currentNodeName),
+                    onClick = { onOpenPolicy(node.policyId) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One app of the activity rail: its icon cluster on the left, the exit it rides on the right, and a
+ * heat ring around the cluster whose intensity follows the rate that app is carrying.
+ */
+@Composable
+private fun ActivityRow(
+    node: AppPolicyRouteNode?,
+    label: String,
+    heat: Float,
+    color: Color,
+    appIcons: Map<String, ImageBitmap>,
+    target: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // Heat eases toward the measured rate and back; the row fades while idle so a quiet app sinks
+    // visually without disappearing, and a busy one snaps to full presence.
+    val glow by animateFloatAsState(
+        targetValue = heat,
+        animationSpec = tween(durationMillis = 500),
+        label = "activityHeat"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (heat <= 0f) 0.45f else 1f,
+        animationSpec = tween(durationMillis = 700),
+        label = "activityAlpha"
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(alpha)
+            .clip(ACTIVITY_ROW_SHAPE)
+            .background(scheme.surface.copy(alpha = 0.6f))
+            .border(0.6.dp, scheme.outlineVariant.copy(alpha = 0.6f), ACTIVITY_ROW_SHAPE)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(ACTIVITY_ICON_SHAPE)
+                .background(scheme.surfaceContainerHigh)
+                .border(
+                    width = if (glow > 0.01f) 1.6.dp else 0.8.dp,
+                    color = lerp(
+                        scheme.outlineVariant,
+                        color,
+                        (glow * glow).coerceIn(0f, 1f)
+                    ),
+                    shape = ACTIVITY_ICON_SHAPE
+                )
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (node == null) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_per_apps_24dp),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(16.dp)
+                )
+            } else {
+                AppIconRow(node = node, appIcons = appIcons, colorScheme = scheme, iconSize = 14.dp)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier.widthIn(max = 140.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                text = target,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Log-scaled heat 0..1 matching the edge animation, so a hot app glows exactly as its edge moves. */
+private fun activityHeat(bps: Long): Float {
+    if (bps <= 0L) return 0f
+    val cycle = topologyEdgeCycleMillis(bps)
+    val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
+    val busy = TOPOLOGY_FLOW_BUSY_MILLIS.toFloat()
+    return ((quiet - cycle) / (quiet - busy)).coerceIn(0f, 1f)
+}
+
+/** The whole tunnel's proxy rate, for the "all apps" row when no per-app policy is set. */
+private fun aggregateProxyBps(byTag: Map<String, Long>): Long {
+    var total = byTag[AppConfig.TAG_PROXY] ?: 0L
+    val prefix = "${AppConfig.TAG_PROXY}-"
+    byTag.forEach { (key, value) -> if (key.startsWith(prefix)) total += value }
+    return total
+}
+
+/** The exit a rail row points at: the resolved member for a group, the current node for the proxy. */
+private fun targetLabel(
+    tag: String,
+    targetStatus: Map<String, RouteTargetStatus>,
+    currentNodeName: String,
+): String {
+    val nodeName = targetStatus[tag]?.nodeName?.takeIf { it.isNotBlank() && it != tag }
+    if (nodeName != null) return nodeName
+    if (tag == AppConfig.TAG_PROXY) return currentNodeName
+    return tag
 }
 
 //region formatting
