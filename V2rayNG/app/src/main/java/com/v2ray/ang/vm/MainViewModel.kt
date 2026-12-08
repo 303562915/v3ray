@@ -24,6 +24,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TrafficSample
+import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
@@ -134,24 +135,28 @@ private fun policyGroupHasMember(group: ProfileItem, nodes: List<ProfileItem>): 
 private fun applyTestDelayResults(
     servers: List<ServersCache>,
     updates: Map<String, Long>,
+    probes: Map<String, NodeProbe>,
 ): List<ServersCache> = servers.map { server ->
-    val delayMillis = updates[server.guid]
-    if (delayMillis == null || delayMillis == server.testDelayMillis) {
+    val delayMillis = updates[server.guid] ?: server.testDelayMillis
+    val probe = probes[server.guid] ?: server.probe
+    if (delayMillis == server.testDelayMillis && probe === server.probe) {
         server
     } else {
-        server.copy(testDelayMillis = delayMillis)
+        server.copy(testDelayMillis = delayMillis, probe = probe)
     }
 }
 
 private fun applyTestDelayResultsToRows(
     rows: List<ServerRowUiModel>,
     updates: Map<String, Long>,
+    probes: Map<String, NodeProbe>,
 ): List<ServerRowUiModel> = rows.map { row ->
-    val delayMillis = updates[row.guid]
-    if (delayMillis == null || delayMillis == row.testDelayMillis) {
+    val delayMillis = updates[row.guid] ?: row.testDelayMillis
+    val probe = probes[row.guid] ?: row.probe
+    if (delayMillis == row.testDelayMillis && probe === row.probe) {
         row
     } else {
-        row.copy(testDelayMillis = delayMillis)
+        row.copy(testDelayMillis = delayMillis, probe = probe)
     }
 }
 
@@ -467,17 +472,28 @@ class MainViewModel(
         val updates = cacheMutex.withLock {
             val drained = pendingTestResults.toMap()
             pendingTestResults.clear()
-            groupDataCache[request.groupId]?.let { cached ->
-                groupDataCache[request.groupId] = applyTestDelayResults(cached, drained)
-            }
             drained
         }
         if (updates.isEmpty()) return
+        // A probe writes its measurement before it reports, so the row can pick up the speed it
+        // just measured instead of waiting for the batch to end: one node measured is one node
+        // shown. A plain delay batch has no probe to read, and the lookup then just returns the
+        // value the row already had.
+        val probes = withContext(ioDispatcher) {
+            updates.keys.mapNotNull { guid ->
+                MmkvManager.decodeServerProbe(guid)?.let { guid to it }
+            }.toMap()
+        }
+        cacheMutex.withLock {
+            groupDataCache[request.groupId]?.let { cached ->
+                groupDataCache[request.groupId] = applyTestDelayResults(cached, updates, probes)
+            }
+        }
         if (testRequests.bulk?.id != request.id) return
         mutableServerGroupState(request.groupId).update { current ->
             current.copy(
-                servers = applyTestDelayResults(current.servers, updates),
-                rows = applyTestDelayResultsToRows(current.rows, updates),
+                servers = applyTestDelayResults(current.servers, updates, probes),
+                rows = applyTestDelayResultsToRows(current.rows, updates, probes),
             )
         }
         // A strategy card carries the same measurements: its header names the member the balancer
@@ -488,7 +504,7 @@ class MainViewModel(
                 if (card.guid != request.groupId) {
                     card
                 } else {
-                    card.copy(rows = applyTestDelayResultsToRows(card.rows, updates))
+                    card.copy(rows = applyTestDelayResultsToRows(card.rows, updates, probes))
                 }
             }
         }
