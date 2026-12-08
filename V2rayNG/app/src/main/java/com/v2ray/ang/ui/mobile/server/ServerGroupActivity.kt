@@ -487,6 +487,19 @@ fun ServerGroupScreen(
                     onCheckedChange = { testOutbounds = it }
                 )
                 if (testOutbounds) {
+                    // What "it did not switch" actually means: the probe decides health on a
+                    // schedule, and Xray only picks the next node for *new* connections.
+                    val probeInterval = remember {
+                        MmkvManager.decodeSettingsString(
+                            AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL
+                        )?.takeIf { it.isNotBlank() } ?: AppConfig.OBSERVATORY_LEAST_PING_INTERVAL
+                    }
+                    Text(
+                        text = stringResource(R.string.policy_group_probe_interval_hint, probeInterval),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
                     val fallbackLabel = stringResource(R.string.title_policy_group_fallback)
                     val fallbackDisplay = fallbackTag.ifBlank { stringResource(R.string.server_proxy_chain_member_unselected) }
                     Text(
