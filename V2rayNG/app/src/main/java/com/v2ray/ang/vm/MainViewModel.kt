@@ -1627,6 +1627,11 @@ class MainViewModel(
     fun updateSelectedGuid(guid: String) {
         setSelectServer(guid)
         _uiState.update { it.copy(selectedGuid = guid) }
+        // The previous exit's latency/IP no longer applies once the selection changes. Drop it now
+        // so the status card and topology exit clear immediately instead of showing the old node's
+        // figures until the post-restart probe lands.
+        testRequests.invalidateCurrent()
+        resetTestStatus()
     }
 
     fun refreshSelectedGuid() {
