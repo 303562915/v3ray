@@ -78,6 +78,7 @@ import com.v2ray.ang.ui.mobile.compose.TabAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.RoutingSettingsViewModel
 import com.v2ray.ang.vm.SettingsViewModel
@@ -599,47 +600,58 @@ fun MainScreen(
                                     // Pull-to-refresh re-reads the stored profiles, which is the
                                     // gesture that used to be missing when an update landed after
                                     // this page was already composed.
-                                    PullToRefreshBox(
-                                        isRefreshing = pullRefreshing || isLoading,
-                                        onRefresh = {
-                                            pullRefreshing = true
-                                            onAction(MainAction.RefreshGroups)
-                                        },
-                                        modifier = Modifier.fillMaxSize()
-                                    ) {
-                                    AllGroupsNodeList(
-                                        groups = groups,
-                                        presetGroups = countryPresets,
-                                        policyGroups = policyGroupNodeCards,
-                                        mainViewModel = mainViewModel,
-                                        selectedGuid = selectedGuid,
-                                        locateTarget = uiState.locateTarget,
-                                        hiddenGroupIds = hiddenGroupIds,
-                                        cardDensity = nodesCardDensity,
-                                        stickyHeader = nodesStickyHeader,
-                                        hiddenServerGuids = hiddenServerGuids,
-                                        showHiddenServers = showHiddenServers,
-                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                        onEditServer = { guid, profile ->
-                                            onAction(MainAction.EditServer(guid, profile))
-                                        },
-                                        onShareServer = { guid, profile ->
-                                            shareTarget = Triple(guid, profile, false)
-                                        },
-                                        onMoreServer = { guid, profile ->
-                                            shareTarget = Triple(guid, profile, true)
-                                        },
-                                        onRemoveServer = removeServer,
-                                        onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
-                                        onApplyPreset = { preset, label ->
-                                            onAction(MainAction.ApplyCountryPreset(preset, label))
-                                        },
-                                        onLocateHandled = {
-                                            uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
-                                        },
-                                        onMoreGroup = { guid -> policyGroupMenuGuid = guid },
-                                        contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                    )
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        PullToRefreshBox(
+                                            isRefreshing = pullRefreshing || isLoading,
+                                            onRefresh = {
+                                                pullRefreshing = true
+                                                onAction(MainAction.RefreshGroups)
+                                            },
+                                            modifier = Modifier.fillMaxSize()
+                                        ) {
+                                        AllGroupsNodeList(
+                                            groups = groups,
+                                            presetGroups = countryPresets,
+                                            policyGroups = policyGroupNodeCards,
+                                            mainViewModel = mainViewModel,
+                                            selectedGuid = selectedGuid,
+                                            locateTarget = uiState.locateTarget,
+                                            hiddenGroupIds = hiddenGroupIds,
+                                            cardDensity = nodesCardDensity,
+                                            stickyHeader = nodesStickyHeader,
+                                            hiddenServerGuids = hiddenServerGuids,
+                                            showHiddenServers = showHiddenServers,
+                                            onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                            onEditServer = { guid, profile ->
+                                                onAction(MainAction.EditServer(guid, profile))
+                                            },
+                                            onShareServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, false)
+                                            },
+                                            onMoreServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, true)
+                                            },
+                                            onRemoveServer = removeServer,
+                                            onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
+                                            onApplyPreset = { preset, label ->
+                                                onAction(MainAction.ApplyCountryPreset(preset, label))
+                                            },
+                                            onLocateHandled = {
+                                                uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                            },
+                                            onMoreGroup = { guid -> policyGroupMenuGuid = guid },
+                                            contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                        )
+                                        }
+                                        if (uiState.isTesting) {
+                                            TestOverlay(
+                                                progress = (uiState.status as? MainStatus.TestProgress)?.progress,
+                                                onCancel = { onAction(MainAction.CancelTesting) },
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .padding(horizontal = SERVER_CARD_MARGIN, vertical = 6.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
