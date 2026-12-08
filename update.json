@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T12:46:54Z",
-  "version": "2.4.4.312",
-  "versionCode": 100312,
+  "generatedAt": "2026-12-08T13:11:25Z",
+  "version": "2.4.4.313",
+  "versionCode": 100313,
   "tag": "dev",
-  "notes": "dev build 312 · 849f9a7f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 313 · 0c65c006\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.312_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.312_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.313_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.313_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100312,
-    "armeabi-v7a": 4100312
+    "arm64-v8a": 4100313,
+    "armeabi-v7a": 4100313
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.312_arm64-v8a.apk": "7166ef43bf77e8f5f2038009e84a6a74b945bf602a16c8972eb8d36a969e2c78",
-    "v3ray_2.4.4.312_armeabi-v7a.apk": "c94291f97268832cf1026ef8ac50c6fd7c9462bc5b9000d35c53b067a6ffd88b"
+    "v3ray_2.4.4.313_arm64-v8a.apk": "9020d4220324a01b262b331ec0e41ece6a5bddd331f13ca87b62f8dd0b3fbdcb",
+    "v3ray_2.4.4.313_armeabi-v7a.apk": "5229a1b2d1bcb6dc7a715d34813460343c308d762293e12fa13dd657d342b6a2"
   },
   "history": [
     {
-      "version_name": "2.4.4.312",
-      "build_number": 312,
-      "published_at": "2026-12-08T12:46:54Z",
-      "notes": "- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes\n- Merge remote-tracking branch 'origin/master' into feat/node-display-modes"
+      "version_name": "2.4.4.313",
+      "build_number": 313,
+      "published_at": "2026-12-08T13:11:25Z",
+      "notes": "- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes"
     }
   ]
 }
