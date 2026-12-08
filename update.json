@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T10:51:10Z",
-  "version": "2.4.4.307",
-  "versionCode": 100307,
+  "generatedAt": "2026-12-08T11:29:07Z",
+  "version": "2.4.4.308",
+  "versionCode": 100308,
   "tag": "dev",
-  "notes": "dev build 307 · 2ba62103\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 308 · 76326613\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.307_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.307_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.308_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.308_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100307,
-    "armeabi-v7a": 4100307
+    "arm64-v8a": 4100308,
+    "armeabi-v7a": 4100308
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.307_arm64-v8a.apk": "0287c36dffad07e8d07e54bc9b46398c8f7fd08f52773a6c2bb473f12fd314a1",
-    "v3ray_2.4.4.307_armeabi-v7a.apk": "d377f9a38f910d3b61fe335c167584b4491117182d69e48b645d3c7a7ba7e0f5"
+    "v3ray_2.4.4.308_arm64-v8a.apk": "cb1cdb2f28920509052cc2524d4090c20cac2fca39dccf307635d89ceb76e811",
+    "v3ray_2.4.4.308_armeabi-v7a.apk": "8efcf9f32c7a0917cb1465ebf86c782c609ff18b4d2a4cff6952e94d9eb25927"
   },
   "history": [
     {
-      "version_name": "2.4.4.307",
-      "build_number": 307,
-      "published_at": "2026-12-08T10:51:10Z",
-      "notes": "- feat(nodes): keep measurements on refresh, split the test buttons, list policy members (#75)\n- feat(nodes): float the test wave over the node list and show probe coverage in the policy group editor (#72)\n- build: ship only arm64-v8a and armeabi-v7a APKs (#71)\n- feat(nodes): wave while testing and show speed in M/s (#70)\n- fix(nodes): keep the stats feature so the probe core can start (#69)\n- feat(nodes): probe one node on demand and show each speed as it lands (#68)"
+      "version_name": "2.4.4.308",
+      "build_number": 308,
+      "published_at": "2026-12-08T11:29:07Z",
+      "notes": "- Merge pull request #73 from 303562915/feat/node-display-modes\n- Merge remote-tracking branch 'origin/master' into feat/node-display-modes\n- feat(nodes): keep measurements on refresh, split the test buttons, list policy members (#75)\n- fix(nodes): import fillMaxWidth for the group-tab pager\n- feat(nodes): add list/grid/waterfall/tabs display modes for the node page\n- feat(nodes): float the test wave over the node list and show probe coverage in the policy group editor (#72)"
     }
   ]
 }
