@@ -628,6 +628,8 @@ private fun WaterfallGroups(
                             if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
                         )
                     },
+                    onRealPingTest = { mainViewModel.onAction(MainAction.TestRealAllServers) },
+                    onProbeTest = { mainViewModel.onAction(MainAction.ProbeAllServers) },
                     onToggle = { mainViewModel.setGroupCollapsed(group.id, !collapsed) },
                     testProgress = if (isSelectedGroup) testProgress else null
                 )
