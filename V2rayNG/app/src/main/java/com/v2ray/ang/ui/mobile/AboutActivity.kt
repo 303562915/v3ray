@@ -93,6 +93,8 @@ fun AboutScreen(
     val checkPreRelease by updateViewModel.checkPreRelease.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val history by updateViewModel.history.collectAsStateWithLifecycle()
+    // Shizuku 授权状态：进页面读一次，点「授权」后由 ViewModel 重读。
+    val installAccess by updateViewModel.installAccess.collectAsStateWithLifecycle()
     // 上次自动安装失败、被放下的那一版：卡片旁边多一行「重新尝试」。
     val skippedVersion = UpdateGate.skippedVersion()
     var historyExpanded by rememberSaveable {
@@ -178,22 +180,22 @@ fun AboutScreen(
                 // 安装通道：把「静默通道」和「兜底安装器」合成一个选择，每项右侧带实时检测结果，
                 // 哪个能用一眼就知道。切换只写两个 pref 的组合，安装逻辑不变。
                 var installChannel by remember { mutableStateOf(currentInstallChannel()) }
-                val channelDetection by produceState(initialValue = ChannelDetection()) {
-                    value = withContext(Dispatchers.IO) { detectChannels(context) }
+                val envDetection by produceState(initialValue = EnvDetection()) {
+                    value = withContext(Dispatchers.IO) { detectEnv(context) }
                 }
-                val shizukuSummary = when (channelDetection.shizuku) {
+                val shizukuSummary = when (installAccess) {
                     ShizukuInstaller.Access.READY -> stringResource(R.string.shizuku_state_ready)
                     ShizukuInstaller.Access.UNAUTHORIZED -> stringResource(R.string.shizuku_state_unauthorized)
                     ShizukuInstaller.Access.NOT_RUNNING -> stringResource(R.string.shizuku_state_not_running)
                     ShizukuInstaller.Access.MISSING -> stringResource(R.string.shizuku_state_missing)
                     null -> ""
                 }
-                val rootSummary = if (channelDetection.root) {
+                val rootSummary = if (envDetection.root) {
                     stringResource(R.string.install_route_root_present)
                 } else {
                     stringResource(R.string.install_route_root_absent)
                 }
-                val installerXSummary = if (channelDetection.installerX) {
+                val installerXSummary = if (envDetection.installerX) {
                     stringResource(R.string.install_route_installer_x_present)
                 } else {
                     stringResource(R.string.install_route_installer_x_absent)
@@ -230,6 +232,15 @@ fun AboutScreen(
                     ),
                     divider = true,
                 )
+                // Shizuku 未授权时给一个「点这里授权」的入口，点它弹出 Shizuku 的授权框。
+                if (installAccess == ShizukuInstaller.Access.UNAUTHORIZED) {
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_lock_24dp),
+                        title = stringResource(R.string.shizuku_state_unauthorized),
+                        onClick = { updateViewModel.requestInstallAccess() },
+                        divider = true,
+                    )
+                }
                 var confirmInstall by remember {
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
                 }
@@ -318,14 +329,12 @@ private const val CHANNEL_INSTALLER_X = "installer_x"
 private const val CHANNEL_SYSTEM = "system"
 
 /** 各通道此刻能不能用，进页面读一次；检测的是环境，不是选择。 */
-private data class ChannelDetection(
-    val shizuku: ShizukuInstaller.Access? = null,
+private data class EnvDetection(
     val root: Boolean = false,
     val installerX: Boolean = false,
 )
 
-private fun detectChannels(context: Context): ChannelDetection = ChannelDetection(
-    shizuku = ShizukuInstaller.access(context),
+private fun detectEnv(context: Context): EnvDetection = EnvDetection(
     root = ShizukuInstaller.rootLikely(context),
     installerX = AppUpdateManager.installerXPresent(context),
 )
