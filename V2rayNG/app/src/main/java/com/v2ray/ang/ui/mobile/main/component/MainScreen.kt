@@ -608,7 +608,6 @@ fun MainScreen(
                                             end = innerPadding.calculateEndPadding(layoutDirection)
                                         )
                                 ) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
                                         if (useTabs) {
                                             NodeTabsLayout(
                                                 groups = groups,
@@ -675,16 +674,6 @@ fun MainScreen(
                                                 )
                                             }
                                         }
-                                        if (uiState.isTesting) {
-                                            TestOverlay(
-                                                progress = (uiState.status as? MainStatus.TestProgress)?.progress,
-                                                onCancel = { onAction(MainAction.CancelTesting) },
-                                                modifier = Modifier
-                                                    .align(Alignment.TopCenter)
-                                                    .padding(horizontal = SERVER_CARD_MARGIN, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }

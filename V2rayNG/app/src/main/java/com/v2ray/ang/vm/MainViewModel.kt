@@ -22,6 +22,7 @@ import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
+import com.v2ray.ang.dto.TestProgressInfo
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.dto.entities.NodeProbe
@@ -195,9 +196,15 @@ class MainViewModel(
                     .serializable<RealPingResult>("content")
                     ?.let { MainServiceEvent.MeasureConfigSuccess(it, requestId) }
 
-                AppConfig.MSG_MEASURE_CONFIG_NOTIFY -> MainServiceEvent.MeasureConfigNotify(
-                    safeIntent.getStringExtra("content").orEmpty(), requestId
-                )
+                AppConfig.MSG_MEASURE_CONFIG_NOTIFY -> {
+                    val info = safeIntent.serializable<TestProgressInfo>("content")
+                    MainServiceEvent.MeasureConfigNotify(
+                        progress = info?.text ?: safeIntent.getStringExtra("content").orEmpty(),
+                        requestId = requestId,
+                        guid = info?.guid,
+                        mbps = info?.mbps ?: 0.0,
+                    )
+                }
 
                 AppConfig.MSG_MEASURE_CONFIG_FINISH -> MainServiceEvent.MeasureConfigFinish(
                     requestId
@@ -429,7 +436,13 @@ class MainViewModel(
 
             is MainServiceEvent.MeasureConfigNotify -> {
                 if (event.requestId == testRequests.bulk?.id) {
-                    _uiState.update { it.copy(status = MainStatus.TestProgress(event.progress)) }
+                    _uiState.update {
+                        it.copy(
+                            status = MainStatus.TestProgress(event.progress),
+                            testingGuid = event.guid,
+                            testingMbps = event.mbps,
+                        )
+                    }
                 }
             }
 
@@ -1771,7 +1784,9 @@ class MainViewModel(
             it.copy(
                 isTesting = testRequests.isTesting,
                 status = if (testRequests.isTesting) MainStatus.Testing
-                else if (it.isRunning) MainStatus.Connected else MainStatus.Disconnected
+                else if (it.isRunning) MainStatus.Connected else MainStatus.Disconnected,
+                testingGuid = null,
+                testingMbps = 0.0,
             )
         }
     }

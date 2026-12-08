@@ -268,7 +268,9 @@ internal fun AllGroupsNodeList(
                     selectedGuid = selectedGuid,
                     actions = actions,
                     cardDensity = cardDensity,
-                    onMoreServer = onMoreServer
+                    onMoreServer = onMoreServer,
+                    testingGuid = uiState.testingGuid,
+                    testingMbps = uiState.testingMbps
                 )
             }
         }
@@ -337,7 +339,9 @@ internal fun AllGroupsNodeList(
                     selectedGuid = selectedGuid,
                     actions = actions,
                     cardDensity = cardDensity,
-                    onMoreServer = onMoreServer
+                    onMoreServer = onMoreServer,
+                    testingGuid = uiState.testingGuid,
+                    testingMbps = uiState.testingMbps
                 )
             }
         }
@@ -387,7 +391,9 @@ internal fun AllGroupsNodeList(
                     selectedGuid = selectedGuid,
                     actions = actions,
                     cardDensity = cardDensity,
-                    onMoreServer = onMoreServer
+                    onMoreServer = onMoreServer,
+                    testingGuid = uiState.testingGuid,
+                    testingMbps = uiState.testingMbps
                 )
             }
         }
@@ -404,7 +410,9 @@ private fun NodeCardRow(
     selectedGuid: String?,
     actions: ServerRowActions,
     cardDensity: String,
-    onMoreServer: (String, ProfileItem) -> Unit
+    onMoreServer: (String, ProfileItem) -> Unit,
+    testingGuid: String? = null,
+    testingMbps: Double = 0.0
 ) {
     Row(
         modifier = Modifier
@@ -422,7 +430,9 @@ private fun NodeCardRow(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                actionsInFooter = true
+                actionsInFooter = true,
+                testing = item.guid == testingGuid,
+                testingMbps = if (item.guid == testingGuid) testingMbps else 0.0
             )
         }
         if (row.size < NODE_GRID_COLUMNS) {
@@ -442,7 +452,9 @@ private fun LazyListScope.nodeItems(
     selectedGuid: String?,
     actions: ServerRowActions,
     cardDensity: String,
-    onMoreServer: (String, ProfileItem) -> Unit
+    onMoreServer: (String, ProfileItem) -> Unit,
+    testingGuid: String? = null,
+    testingMbps: Double = 0.0
 ) {
     if (displayMode == AppConfig.NODES_DISPLAY_LIST) {
         items(items = rows, key = { "$keyPrefix:${it.guid}" }) { row ->
@@ -452,7 +464,9 @@ private fun LazyListScope.nodeItems(
                 compact = false,
                 actions = actions,
                 density = cardDensity,
-                onLongClick = { onMoreServer(row.guid, row.profile) }
+                onLongClick = { onMoreServer(row.guid, row.profile) },
+                testing = row.guid == testingGuid,
+                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0
             )
         }
     } else {
@@ -463,7 +477,9 @@ private fun LazyListScope.nodeItems(
                 selectedGuid = selectedGuid,
                 actions = actions,
                 cardDensity = cardDensity,
-                onMoreServer = onMoreServer
+                onMoreServer = onMoreServer,
+                testingGuid = testingGuid,
+                testingMbps = testingMbps
             )
         }
     }
@@ -527,7 +543,9 @@ private fun WaterfallGroups(
                         actions = actions,
                         density = cardDensity,
                         onLongClick = { onMoreServer(row.guid, row.profile) },
-                        actionsInFooter = true
+                        actionsInFooter = true,
+                        testing = row.guid == uiState.testingGuid,
+                        testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0
                     )
                 }
             }
@@ -582,7 +600,9 @@ private fun WaterfallGroups(
                         actions = actions,
                         density = cardDensity,
                         onLongClick = { onMoreServer(row.guid, row.profile) },
-                        actionsInFooter = true
+                        actionsInFooter = true,
+                        testing = row.guid == uiState.testingGuid,
+                        testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0
                     )
                 }
             }
@@ -621,7 +641,9 @@ private fun WaterfallGroups(
                         actions = actions,
                         density = cardDensity,
                         onLongClick = { onMoreServer(row.guid, row.profile) },
-                        actionsInFooter = true
+                        actionsInFooter = true,
+                        testing = row.guid == uiState.testingGuid,
+                        testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0
                     )
                 }
             }

@@ -43,7 +43,12 @@ object NodeProbeManager {
      * @return null when the node cannot even be reached: a profile that never answered must stay
      *   "not probed" rather than enter a group claiming a measurement it does not have.
      */
-    fun probe(context: Context, guid: String): NodeProbe? {
+    fun probe(
+        context: Context,
+        guid: String,
+        /** Running downstream samples of the speed phase, so the caller can show it live. */
+        onSpeedSample: ((Double) -> Unit)? = null,
+    ): NodeProbe? {
         if (guid.isBlank()) return null
         // A group or a chain is not a node: there is no single exit to describe, and its profile
         // carries no server of its own.
@@ -73,7 +78,7 @@ object NodeProbeManager {
             }
             val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
             val roundTripMillis = System.currentTimeMillis() - startedAt
-            val mbps = SpeedtestManager.measureDownloadMbps(port)
+            val mbps = SpeedtestManager.measureDownloadMbps(port, onSample = onSpeedSample)
             return NodeProbe(
                 country = endpoint.country,
                 ip = endpoint.ipAddress,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -696,6 +697,44 @@ private fun HeaderTestButton(
 }
 
 /**
+ * The live badge of the node being probed: a translucent cover over that card, the running wave and
+ * the downstream sample just read. It replaces the card's own content instead of pushing it, so the
+ * grid never reflows while the batch moves from one node to the next.
+ */
+@Composable
+private fun BoxScope.ProbeLiveOverlay(mbps: Double) {
+    val colors = MaterialTheme.colorScheme
+    val speedText = if (mbps > 0.0) {
+        stringResource(R.string.server_probe_speed_value, mbps / 8.0)
+    } else {
+        stringResource(R.string.connection_test_testing)
+    }
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .clip(SERVER_CARD_SHAPE)
+            .background(colors.surface.copy(alpha = 0.78f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ProbeWave(
+                color = colors.primary,
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(16.dp)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = speedText,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.primary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
  * The running batch's heartbeat: a thin wave flowing rightward while a test is in flight.
  *
  * Drawn instead of shipped as an asset, and composed only while the card is testing, so nothing
@@ -901,7 +940,11 @@ internal fun ServerListItem(
     density: String = AppConfig.NODES_DENSITY_STANDARD,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    actionsInFooter: Boolean = false
+    actionsInFooter: Boolean = false,
+    /** True while this exact node is the one being probed; the card carries the live badge. */
+    testing: Boolean = false,
+    /** Live downstream of that probe in Mbit/s (0 before the first sample). */
+    testingMbps: Double = 0.0
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
@@ -932,7 +975,7 @@ internal fun ServerListItem(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             // A grid card sits beside another one, so its own margin is only half of the gap the
@@ -967,12 +1010,16 @@ internal fun ServerListItem(
                     Modifier.clickable { actions.select(row.guid) }
                 }
             )
-            .padding(
-                start = if (compact) 12.dp else 14.dp,
-                top = serverCardVerticalPadding(density),
-                bottom = serverCardVerticalPadding(density)
-            )
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (compact) 12.dp else 14.dp,
+                    top = serverCardVerticalPadding(density),
+                    bottom = serverCardVerticalPadding(density)
+                )
+        ) {
         Column(Modifier.weight(1f)) {
             Text(
                 row.remarks,
@@ -1108,6 +1155,12 @@ internal fun ServerListItem(
                     Modifier.size(if (compact) 18.dp else 20.dp)
                 )
             }
+        }
+        }
+        // The probe runs on one node at a time, so the live badge belongs on that card and nowhere
+        // else: the list keeps its size, and the number shown is the sample just read off the wire.
+        if (testing) {
+            ProbeLiveOverlay(mbps = testingMbps)
         }
     }
 }
