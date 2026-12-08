@@ -114,6 +114,7 @@ import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_BUSY_MILLIS
 import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_QUIET_MILLIS
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
+import com.v2ray.ang.ui.mobile.compose.topologyEdgeTotal
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeCycleMillis
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
@@ -1678,7 +1679,7 @@ private fun TopologyGraph(
     val nodeTotal = remember(nodes, trafficByTagTotal, running) {
         nodes.associate { node ->
             node.policyId to if (running) {
-                topologyEdgeBps(node, trafficByTagTotal, sharedBy[node.tag] ?: 1)
+                topologyEdgeTotal(node, trafficByTagTotal)
             } else {
                 0L
             }
