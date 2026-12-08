@@ -40,6 +40,7 @@ import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
 
 /**
@@ -113,6 +114,9 @@ internal fun AllGroupsNodeList(
         )
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    // The batch reports "i / n" as it lands; the header shows it, so a long probe run is not a
+    // silent "testing…" with no sign of how far it got.
+    val testProgress = (uiState.status as? MainStatus.TestProgress)?.progress
     // Fold state lives in the view model: the settings panel can fold or unfold everything, and a
     // fold has to survive leaving the tab.
     val collapsedGroupIds by mainViewModel.collapsedGroupIds.collectAsStateWithLifecycle()
@@ -292,7 +296,8 @@ internal fun AllGroupsNodeList(
                     onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
                     onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
                     detail = delayLabel,
-                    onMore = onMoreGroup?.let { open -> { open(card.guid) } }
+                    onMore = onMoreGroup?.let { open -> { open(card.guid) } },
+                    testProgress = testProgress
                 )
             }
             if (!collapsed) {
@@ -335,7 +340,8 @@ internal fun AllGroupsNodeList(
                             if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
                         )
                     },
-                    onToggle = onToggle
+                    onToggle = onToggle,
+                    testProgress = if (isSelectedGroup) testProgress else null
                 )
             }
             if (stickyHeader) {
@@ -456,7 +462,8 @@ private fun NodeGroupHeader(
     onTestToggle: () -> Unit,
     onToggle: () -> Unit,
     detail: String? = null,
-    onMore: (() -> Unit)? = null
+    onMore: (() -> Unit)? = null,
+    testProgress: String? = null
 ) {
     Box(
         modifier = Modifier
@@ -477,7 +484,8 @@ private fun NodeGroupHeader(
             isCurrent = isCurrent,
             onSelectGroup = onSelectGroup,
             detail = detail,
-            onMore = onMore
+            onMore = onMore,
+            testProgress = testProgress
         )
     }
 }

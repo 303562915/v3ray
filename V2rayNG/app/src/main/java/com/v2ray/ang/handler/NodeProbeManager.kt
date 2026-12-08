@@ -110,6 +110,12 @@ object NodeProbeManager {
         root.remove("burstObservatory")
         root.remove("balancers")
         root.remove("reverse")
+        // The native start loop reads the stats feature with an unchecked assertion, and Xray only
+        // registers it when the config enables stats. The speed-test config drops every stats
+        // section, so the probe core panicked before it ever listened — the batch reported nothing
+        // and the app saw no probe at all. An empty stats block keeps the feature present without
+        // collecting anything the probe would never read.
+        root.add("stats", JsonObject())
     }
 
     /** Waits for the inbound to accept connections; the core reports readiness asynchronously. */
