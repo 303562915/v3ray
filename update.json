@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T08:19:46Z",
-  "version": "2.4.4.297",
-  "versionCode": 100297,
+  "generatedAt": "2026-12-08T08:29:13Z",
+  "version": "2.4.4.298",
+  "versionCode": 100298,
   "tag": "dev",
-  "notes": "dev build 297 · 8ee51420\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 298 · 068b463a\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.297_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.297_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.297_universal.apk",
-    "x86": "v3ray_2.4.4.297_x86.apk",
-    "x86_64": "v3ray_2.4.4.297_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.298_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.298_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.298_universal.apk",
+    "x86": "v3ray_2.4.4.298_x86.apk",
+    "x86_64": "v3ray_2.4.4.298_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100297,
-    "armeabi-v7a": 4100297,
-    "universal": 4100297,
-    "x86": 4100297,
-    "x86_64": 4100297
+    "arm64-v8a": 4100298,
+    "armeabi-v7a": 4100298,
+    "universal": 4100298,
+    "x86": 4100298,
+    "x86_64": 4100298
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.297_arm64-v8a.apk": "5306f405947444ebb67db51ce4e31f927ca144a204bfe861f5c4449a730fa3bc",
-    "v3ray_2.4.4.297_armeabi-v7a.apk": "f6b53e63639efcb1618c5ea3f69a567b24ac97aa131a033a75e4092a9ca28544",
-    "v3ray_2.4.4.297_universal.apk": "9330c60f782d018abd07bfd1a06c421fa443596f1721987164ae6a4f09f87582",
-    "v3ray_2.4.4.297_x86.apk": "70acc8f06b902639387d4a153fc46880b5aea9fcf76eab84f8abcf16eb7349e0",
-    "v3ray_2.4.4.297_x86_64.apk": "cfbd80c4cb6b24e9e1b6d67b6c54eb9d63397f1ef685c711b52bd7d53a01507d"
+    "v3ray_2.4.4.298_arm64-v8a.apk": "7f794233ab1f14303acac702d858d8ec455bc7c2fefb4f3861fc29933e1ebfca",
+    "v3ray_2.4.4.298_armeabi-v7a.apk": "42bb5876bd8c7effb5cde32790e30f3bfe507425bba36f9afe9a5de57e07505a",
+    "v3ray_2.4.4.298_universal.apk": "0ffe17494167c64ae84e4e3b60533c6fb9213c19a16a796141c79633786bd26e",
+    "v3ray_2.4.4.298_x86.apk": "7003ac6987c6caec5a537eff21a0e3d0216825d893e2f33c0593bf79dc5ae18c",
+    "v3ray_2.4.4.298_x86_64.apk": "e7ecac0ce3230c8d483fa4ff403b019dbacd114e3e1f1656a64239dc7788eeeb"
   },
   "history": [
     {
-      "version_name": "2.4.4.297",
-      "build_number": 297,
-      "published_at": "2026-12-08T08:19:46Z",
-      "notes": "- feat(nodes): explain the speed badges in the node page settings (#64)\n- fix(dashboard): 居中连接按钮并调整花边\n- fix(dashboard): 收起状态卡底部留白\n- feat(dashboard): show real default-proxy app traffic (#62)\n- feat(dashboard): add default proxy route topology (#61)\n- feat(logs): 日志入口移到设置主页，进入即加载并加分类筛选 (#60)"
+      "version_name": "2.4.4.298",
+      "build_number": 298,
+      "published_at": "2026-12-08T08:29:13Z",
+      "notes": "- fix(dashboard): retain proxied app icons and refresh exit latency (#63)\n- feat(nodes): explain the speed badges in the node page settings (#64)\n- fix(dashboard): 居中连接按钮并调整花边\n- fix(dashboard): 收起状态卡底部留白\n- feat(dashboard): show real default-proxy app traffic (#62)\n- feat(dashboard): add default proxy route topology (#61)"
     }
   ]
 }
