@@ -153,6 +153,8 @@ internal data class DashboardViewState(
      * each edge by the entry for that edge's tag, so an app that is idle stops moving.
      */
     val trafficByTag: Map<String, Long> = emptyMap(),
+    /** Cumulative bytes per outbound tag since connect; drives the per-policy "used" figures. */
+    val trafficByTagTotal: Map<String, Long> = emptyMap(),
     val defaultProxyApps: List<DefaultProxyAppTraffic> = emptyList(),
 )
 
@@ -1575,7 +1577,7 @@ private fun QuickCard(callbacks: DashboardCallbacks) {
 }
 
 /** A node of the dashboard's routing sketch; the policy page draws the full map. */
-private val TOPOLOGY_NODE_HEIGHT = 56.dp
+private val TOPOLOGY_NODE_HEIGHT = 68.dp
 private val TOPOLOGY_NODE_GAP = 8.dp
 private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 
@@ -1630,6 +1632,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 appIcons = view.topologyIcons,
                 targetStatus = view.topologyTargets,
                 trafficByTag = view.trafficByTag,
+                trafficByTagTotal = view.trafficByTagTotal,
                 running = view.isRunning,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
@@ -1648,6 +1651,8 @@ private fun TopologyGraph(
     targetStatus: Map<String, RouteTargetStatus>,
     /** Live bytes per second per outbound tag: each edge travels at the rate it is carrying. */
     trafficByTag: Map<String, Long>,
+    /** Cumulative bytes per outbound tag since connect, for the per-policy "used" figures. */
+    trafficByTagTotal: Map<String, Long>,
     /** False while the tunnel is down: no packets then, because nothing is being carried. */
     running: Boolean,
     interactive: Boolean,
@@ -1664,6 +1669,16 @@ private fun TopologyGraph(
         nodes.associate { node ->
             node.policyId to if (running) {
                 topologyEdgeBps(node, trafficByTag, sharedBy[node.tag] ?: 1)
+            } else {
+                0L
+            }
+        }
+    }
+    // Same clone-tag lookup, over the cumulative counters: this is the policy's own "used" total.
+    val nodeTotal = remember(nodes, trafficByTagTotal, running) {
+        nodes.associate { node ->
+            node.policyId to if (running) {
+                topologyEdgeBps(node, trafficByTagTotal, sharedBy[node.tag] ?: 1)
             } else {
                 0L
             }
@@ -1780,6 +1795,8 @@ private fun TopologyGraph(
                         node = node,
                         appIcons = appIcons,
                         heat = activityHeat(nodeBps[node.policyId] ?: 0L),
+                        rateBps = nodeBps[node.policyId] ?: 0L,
+                        totalBytes = nodeTotal[node.policyId] ?: 0L,
                         onClick = if (interactive) ({ menuOpen = true }) else null,
                         modifier = Modifier
                             .fillMaxSize()
@@ -1941,6 +1958,10 @@ private fun TopologyPolicyBox(
     onClick: (() -> Unit)? = null,
     /** 0..1 how busy this node's outbound is right now; drives the heat ring and the idle fade. */
     heat: Float = 0f,
+    /** Bytes per second this policy's own outbound is carrying right now. */
+    rateBps: Long = 0L,
+    /** Bytes this policy's own outbound has carried since the tunnel came up. */
+    totalBytes: Long = 0L,
 ) {
     val scheme = MaterialTheme.colorScheme
     val tagColor = topologyColor(node.tag, scheme)
@@ -2015,6 +2036,17 @@ private fun TopologyPolicyBox(
                 } else {
                     scheme.onSurface.copy(alpha = 0.5f)
                 }
+            )
+            Spacer(Modifier.height(2.dp))
+            // Per-policy traffic: live speed and the session's running total, both cleared the
+            // moment the tunnel stops. Shares the clone-tag lookup the edge animation uses.
+            Text(
+                text = formatRateValue(rateBps) + " " + formatRateUnit(rateBps) +
+                    " · " + formatBytes(totalBytes),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_FIGURES),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (rateBps > 0L) colorPing else scheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }
