@@ -959,6 +959,7 @@
     <string name="title_policy_group_criteria">Probe conditions</string>
     <string name="policy_group_criteria_stats">%2$d namizəddən %1$d yoxlanılıb; %3$d şərtə uyğundur</string>
     <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">Sağlamlıq yoxlaması hər %1$s aparılır; cavab verməyən qovşaq yalnız yeni bağlantı almır, mövcud bağlantılar köçürülmür. Aralığı Ayarlar → Qabaqcıl → Müşahidəçi bölməsində dəyişin.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
