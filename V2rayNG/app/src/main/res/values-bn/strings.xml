@@ -542,6 +542,7 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">গতি মাপা হয়নি</string>
+    <string name="menu_probe_server_speed">এই নোড পরীক্ষা করুন (গতি মাপুন)</string>
     <string name="nodes_speed_badge">গতির চিহ্ন</string>
     <string name="nodes_speed_badge_hint">কার্ডে ↓ 12.3M হলো সত্যিকারের ডাউনলোডে মাপা ব্যান্ডউইথ, ↓ – মানে পরীক্ষা হয়েছে কিন্তু সংখ্যা পাওয়া যায়নি, ধূসর বিন্দু মানে কখনো পরীক্ষা হয়নি। এই সংখ্যা কেবল «সব নোড পরীক্ষা» (⋮ মেনু) থেকেই আসে; TCPing ও আসল সংযোগের বিলম্ব শুধু বিলম্ব দেয়।</string>
     <string name="connection_test_error">সংযোগ পরীক্ষা ব্যর্থ: %s</string>

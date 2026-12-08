@@ -94,6 +94,7 @@ internal enum class ServerMenuAction(
     ShareClipboard(R.string.share_method_clipboard, isShareAction = true, supportsComplexProfiles = false),
     ShareFullContent(R.string.share_method_full_content, isShareAction = true, supportsComplexProfiles = true),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
+    ProbeSpeed(R.string.menu_probe_server_speed, isShareAction = false, supportsComplexProfiles = false),
     HideServer(R.string.nodes_hide_server, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
@@ -192,6 +193,7 @@ internal fun ServerMenuAction.dispatch(
         ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
         ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
+        ServerMenuAction.ProbeSpeed -> onAction(MainAction.ProbeServer(guid))
         ServerMenuAction.HideServer -> onHide(guid)
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }

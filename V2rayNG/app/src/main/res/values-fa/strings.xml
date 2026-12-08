@@ -542,6 +542,7 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">سرعت اندازه‌گیری نشده</string>
+    <string name="menu_probe_server_speed">بررسی این گره (اندازه‌گیری سرعت)</string>
     <string name="nodes_speed_badge">نشانه‌های سرعت</string>
     <string name="nodes_speed_badge_hint">↓ 12.3M روی کارت، پهنای باندی است که با دانلود واقعی اندازه‌گیری شده؛ ↓ – یعنی بررسی شد ولی عددی خوانده نشد؛ نقطه خاکستری یعنی هرگز بررسی نشده. این عدد فقط از «بررسی همه گره‌ها» (منوی ⋮) می‌آید؛ TCPing و تأخیر اتصال واقعی فقط تأخیر می‌دهند.</string>
     <string name="connection_test_error">آزمایش اتصال ناموفق بود: %s</string>
