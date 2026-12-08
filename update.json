@@ -1,23 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T10:07:12Z",
-  "version": "2.4.4.304",
-  "versionCode": 100304,
+  "generatedAt": "2026-12-08T10:16:38Z",
+  "version": "2.4.4.305",
+  "versionCode": 100305,
   "tag": "dev",
-  "notes": "dev build 304 · 379dcf7a\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 305 · 093d3afb\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.304_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.304_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.304_universal.apk",
-    "x86": "v3ray_2.4.4.304_x86.apk",
-    "x86_64": "v3ray_2.4.4.304_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.305_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.305_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100304,
-    "armeabi-v7a": 4100304,
-    "universal": 4100304,
-    "x86": 4100304,
-    "x86_64": 4100304
+    "arm64-v8a": 4100305,
+    "armeabi-v7a": 4100305
   },
   "sources": [
     {
@@ -30,18 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.304_arm64-v8a.apk": "7881c6cea5dad978d59187f3612d07a05e7b425e551d0a19589cf1a5a8c3a604",
-    "v3ray_2.4.4.304_armeabi-v7a.apk": "cf0af3bf7eeb4b1e8538ae32977f2e4da4db23b498173a586088eeb8bdb99592",
-    "v3ray_2.4.4.304_universal.apk": "87737a4b131926b74b546a114798805629bc438ff9107925ab7e4f86a46d897c",
-    "v3ray_2.4.4.304_x86.apk": "cb99621a437cbfd9b053f5b8dae2f759324b87a3f250a7e5aae42e5943e3431e",
-    "v3ray_2.4.4.304_x86_64.apk": "9b468962c46eb17c1019554196ddf5ac1fd11d9e4b0dcfcc73b56234124d9e00"
+    "v3ray_2.4.4.305_arm64-v8a.apk": "5a573248ebba837999f03ec395a7436355b602c79d81e26de82e5fcc4a9a8406",
+    "v3ray_2.4.4.305_armeabi-v7a.apk": "e5f1a3e0cc4adbc23a4b130e7746c61a0de8638a2dc4e40d7170918201dcc364"
   },
   "history": [
     {
-      "version_name": "2.4.4.304",
-      "build_number": 304,
-      "published_at": "2026-12-08T10:07:12Z",
-      "notes": "- feat(nodes): wave while testing and show speed in M/s (#70)\n- fix(nodes): keep the stats feature so the probe core can start (#69)\n- feat(nodes): probe one node on demand and show each speed as it lands (#68)\n- feat(logs): trace session on/off, node switch and strategy (#67)\n- feat: 安装通道合并为单一选择，各通道显示实时检测结果\n- fix(dashboard): clear stale exit test when switching node (#66)"
+      "version_name": "2.4.4.305",
+      "build_number": 305,
+      "published_at": "2026-12-08T10:16:38Z",
+      "notes": "- build: ship only arm64-v8a and armeabi-v7a APKs (#71)\n- feat(nodes): wave while testing and show speed in M/s (#70)\n- fix(nodes): keep the stats feature so the probe core can start (#69)\n- feat(nodes): probe one node on demand and show each speed as it lands (#68)\n- feat(logs): trace session on/off, node switch and strategy (#67)\n- feat: 安装通道合并为单一选择，各通道显示实时检测结果"
     }
   ]
 }
