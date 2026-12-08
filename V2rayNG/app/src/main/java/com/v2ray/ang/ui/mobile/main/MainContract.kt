@@ -56,6 +56,8 @@ sealed interface MainAction {
     data object TestRealAllServers : MainAction
     /** Probes every node of the current group once: exit country, line type, downstream speed. */
     data object ProbeAllServers : MainAction
+    /** Probes one node: the same measurement as the batch, scoped to a single row. */
+    data class ProbeServer(val guid: String) : MainAction
     data object CancelTesting : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction

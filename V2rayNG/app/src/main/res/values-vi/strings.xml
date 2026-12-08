@@ -540,6 +540,7 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Chưa đo tốc độ</string>
+    <string name="menu_probe_server_speed">Dò nút này (đo tốc độ)</string>
     <string name="nodes_speed_badge">Nhãn đo tốc độ</string>
     <string name="nodes_speed_badge_hint">↓ 12.3M trên thẻ là băng thông đo bằng tải thật, ↓ – nghĩa là đã dò nhưng không đọc được số, chấm xám nghĩa là chưa từng dò. Chỉ mục "Kiểm tra toàn bộ node" (menu ⋮) mới tạo ra con số này; TCPing và độ trễ kết nối thật chỉ trả về độ trễ.</string>
     <string name="connection_test_error">Kiểm tra kết nối thất bại: %s</string>

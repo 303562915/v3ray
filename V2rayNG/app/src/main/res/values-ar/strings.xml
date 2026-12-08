@@ -550,6 +550,7 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">لم تُقس سرعة الخط</string>
+    <string name="menu_probe_server_speed">فحص هذه العقدة (قياس السرعة)</string>
     <string name="nodes_speed_badge">شارات السرعة</string>
     <string name="nodes_speed_badge_hint">قيمة ↓ 12.3M على البطاقة هي عرض النطاق المقاس بتنزيل حقيقي، و↓ – تعني أنه جُسّ دون قراءة، والنقطة الرمادية تعني أنه لم يُجس قط. هذا الرقم يأتي فقط من «فحص كل العقد» (قائمة ⋮); أما TCPing وتأخير الاتصال الحقيقي فيعطيان التأخير فقط.</string>
     <string name="connection_test_error">فشل اختبار الاتصال: %s</string>

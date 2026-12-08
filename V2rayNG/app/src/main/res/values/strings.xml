@@ -542,6 +542,7 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Not speed-tested</string>
+    <string name="menu_probe_server_speed">Probe this node (measure speed)</string>
     <string name="nodes_speed_badge">Speed badges</string>
     <string name="nodes_speed_badge_hint">↓ 12.3M on a card is the bandwidth a real download measured, ↓ – means it was probed without a reading, and a dim dot means it was never probed. Only &quot;Test every node&quot; (⋮ menu) produces that number; TCPing and real-connection delay report latency only.</string>
     <string name="connection_test_error">Connection test failed: %s</string>

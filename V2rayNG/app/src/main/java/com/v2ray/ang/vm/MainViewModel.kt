@@ -620,6 +620,7 @@ class MainViewModel(
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
             MainAction.ProbeAllServers -> probeAllServers()
+            is MainAction.ProbeServer -> probeServer(action.guid)
             MainAction.CancelTesting -> cancelAllPing()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
@@ -1838,6 +1839,36 @@ class MainViewModel(
      * Old delays stay visible while the batch runs: a probe replaces them one node at a time, so
      * clearing them first would only blank the list for minutes.
      */
+    /**
+     * Probes a single node, so one slow or suspicious entry can be re-measured without paying for
+     * the whole group.
+     *
+     * The batch id stays the selected group's (the list to refresh), while the message carries no
+     * subscription id: a one-node probe must never trigger the post-batch cleanup that deletes
+     * "invalid" nodes or re-sorts a subscription on the strength of a single measurement.
+     */
+    fun probeServer(guid: String) {
+        if (guid.isBlank()) return
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val request = testRequests.beginBulk(groupId)
+        val message = TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START,
+            subscriptionId = "",
+            serverGuids = listOf(guid),
+            probe = true,
+        )
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                status = MainStatus.Testing
+            )
+        }
+        viewModelScope.launch(ioDispatcher) {
+            sendMsg2TestService(message, request.id)
+        }
+    }
+
     fun probeAllServers() {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
