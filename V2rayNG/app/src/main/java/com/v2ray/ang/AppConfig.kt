@@ -39,6 +39,7 @@ object AppConfig {
     const val PREF_NODES_LIST_VIEW = "pref_nodes_list_view"
     const val PREF_NODES_CARD_DENSITY = "pref_nodes_card_density"
     const val PREF_NODES_STICKY_HEADER = "pref_nodes_sticky_header"
+    const val PREF_NODES_DISPLAY_MODE = "pref_nodes_display_mode"
     const val PREF_HIDDEN_SERVER_GUIDS = "pref_hidden_server_guids"
     const val PREF_SHOW_HIDDEN_SERVERS = "pref_show_hidden_servers"
     const val PREF_HIDDEN_GROUP_IDS = "pref_hidden_group_ids"
@@ -47,6 +48,12 @@ object AppConfig {
     const val NODES_DENSITY_LOOSE = "loose"
     const val NODES_DENSITY_STANDARD = "standard"
     const val NODES_DENSITY_TIGHT = "tight"
+
+    /** Node page display modes for [PREF_NODES_DISPLAY_MODE]. */
+    const val NODES_DISPLAY_LIST = "list"
+    const val NODES_DISPLAY_GRID = "grid"
+    const val NODES_DISPLAY_WATERFALL = "waterfall"
+    const val NODES_DISPLAY_TABS = "tabs"
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"

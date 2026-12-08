@@ -931,6 +931,11 @@
     <string name="settings_node_filter_delete">刪除</string>
     <string name="settings_node_filter_empty">還沒有規則</string>
     <string name="nodes_page_settings">策略組頁設定</string>
+    <string name="nodes_display_style">顯示方式</string>
+    <string name="nodes_display_list">清單</string>
+    <string name="nodes_display_grid">方塊</string>
+    <string name="nodes_display_waterfall">瀑布</string>
+    <string name="nodes_display_tabs">分組標籤</string>
     <string name="nodes_view_tab">分組檢視</string>
     <string name="nodes_card_density">卡片密度</string>
     <string name="nodes_density_loose">寬鬆</string>

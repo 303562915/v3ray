@@ -934,6 +934,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>

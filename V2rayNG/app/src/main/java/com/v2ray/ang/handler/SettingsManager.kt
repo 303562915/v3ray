@@ -43,6 +43,13 @@ object SettingsManager {
         AppConfig.NODES_DENSITY_TIGHT,
     )
 
+    private val NODE_DISPLAY_VALUES = setOf(
+        AppConfig.NODES_DISPLAY_LIST,
+        AppConfig.NODES_DISPLAY_GRID,
+        AppConfig.NODES_DISPLAY_WATERFALL,
+        AppConfig.NODES_DISPLAY_TABS,
+    )
+
     /** Storage key for the node page's folded groups; UI-only state, so it stays out of AppConfig. */
     private const val PREF_COLLAPSED_GROUP_IDS = "pref_nodes_collapsed_groups"
 
@@ -308,6 +315,20 @@ object SettingsManager {
 
     fun setNodesListView(listView: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_NODES_LIST_VIEW, listView)
+    }
+
+    /**
+     * Node page display mode: [AppConfig.NODES_DISPLAY_LIST] (single column), GRID (two-column
+     * grid, the default), WATERFALL (two-column staggered grid) or TABS (horizontal group tabs).
+     */
+    fun nodesDisplayMode(): String {
+        val value = MmkvManager.decodeSettingsString(AppConfig.PREF_NODES_DISPLAY_MODE)
+        return value?.takeIf { it in NODE_DISPLAY_VALUES } ?: AppConfig.NODES_DISPLAY_GRID
+    }
+
+    fun setNodesDisplayMode(value: String) {
+        if (value !in NODE_DISPLAY_VALUES) return
+        MmkvManager.encodeSettings(AppConfig.PREF_NODES_DISPLAY_MODE, value)
     }
 
     /** Card density of the node page: [AppConfig.NODES_DENSITY_LOOSE] / STANDARD / TIGHT. */

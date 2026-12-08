@@ -88,6 +88,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.LocateTarget
+import kotlinx.coroutines.launch
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +121,7 @@ fun MainScreen(
     val hiddenGroupIds by mainViewModel.hiddenGroupIds.collectAsStateWithLifecycle()
     val nodesCardDensity by mainViewModel.nodesCardDensity.collectAsStateWithLifecycle()
     val nodesStickyHeader by mainViewModel.nodesStickyHeader.collectAsStateWithLifecycle()
+    val nodesDisplayMode by mainViewModel.nodesDisplayMode.collectAsStateWithLifecycle()
     val hiddenServerGuids by mainViewModel.hiddenServerGuids.collectAsStateWithLifecycle()
     val showHiddenServers by mainViewModel.showHiddenServers.collectAsStateWithLifecycle()
     val pendingAutoUpdate by mainViewModel.pendingAutoUpdate.collectAsStateWithLifecycle()
@@ -371,6 +379,7 @@ fun MainScreen(
     if (showNodePageSettings) {
         NodePageSettingsDialog(
             cardDensity = nodesCardDensity,
+            displayMode = nodesDisplayMode,
             stickyHeader = nodesStickyHeader,
             showHiddenServers = showHiddenServers,
             nodeFilterEnabled = nodeFilterEnabled.value,
@@ -378,6 +387,7 @@ fun MainScreen(
             nodeFilterTotal = nodeFilterRules.size,
             regionCount = managedRegions.size,
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
+            onDisplayModeChange = { mode -> mainViewModel.setNodesDisplayMode(mode) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
             onShowHiddenServersChange = { enabled -> mainViewModel.setShowHiddenServers(enabled) },
             onNodeFilterChange = { enabled -> nodeFilterEnabled.value = enabled },
@@ -583,6 +593,10 @@ fun MainScreen(
                             // cards of their own: with no subscription at all the page still renders
                             // the strategies the user built.
                             if (groups.isNotEmpty() || policyGroupNodeCards.isNotEmpty()) {
+                                // The tab pager needs at least one subscription group; a page with
+                                // only policy groups keeps the stacked list.
+                                val useTabs = nodesDisplayMode == AppConfig.NODES_DISPLAY_TABS &&
+                                    groups.isNotEmpty()
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -592,54 +606,76 @@ fun MainScreen(
                                             end = innerPadding.calculateEndPadding(layoutDirection)
                                         )
                                 ) {
-                                    // One layout only: the page is the stack of cards, and the
-                                    // region cards come first with exactly the same shape as a
-                                    // group card. The group tab bar, its pager and the region
-                                    // strip above the list were all removed with this.
-                                    // Pull-to-refresh re-reads the stored profiles, which is the
-                                    // gesture that used to be missing when an update landed after
-                                    // this page was already composed.
-                                    PullToRefreshBox(
-                                        isRefreshing = pullRefreshing || isLoading,
-                                        onRefresh = {
-                                            pullRefreshing = true
-                                            onAction(MainAction.RefreshGroups)
-                                        },
-                                        modifier = Modifier.fillMaxSize()
-                                    ) {
-                                    AllGroupsNodeList(
-                                        groups = groups,
-                                        presetGroups = countryPresets,
-                                        policyGroups = policyGroupNodeCards,
-                                        mainViewModel = mainViewModel,
-                                        selectedGuid = selectedGuid,
-                                        locateTarget = uiState.locateTarget,
-                                        hiddenGroupIds = hiddenGroupIds,
-                                        cardDensity = nodesCardDensity,
-                                        stickyHeader = nodesStickyHeader,
-                                        hiddenServerGuids = hiddenServerGuids,
-                                        showHiddenServers = showHiddenServers,
-                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                        onEditServer = { guid, profile ->
-                                            onAction(MainAction.EditServer(guid, profile))
-                                        },
-                                        onShareServer = { guid, profile ->
-                                            shareTarget = Triple(guid, profile, false)
-                                        },
-                                        onMoreServer = { guid, profile ->
-                                            shareTarget = Triple(guid, profile, true)
-                                        },
-                                        onRemoveServer = removeServer,
-                                        onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
-                                        onApplyPreset = { preset, label ->
-                                            onAction(MainAction.ApplyCountryPreset(preset, label))
-                                        },
-                                        onLocateHandled = {
-                                            uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
-                                        },
-                                        onMoreGroup = { guid -> policyGroupMenuGuid = guid },
-                                        contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                    )
+                                    if (useTabs) {
+                                        NodeTabsLayout(
+                                            groups = groups,
+                                            mainViewModel = mainViewModel,
+                                            selectedGuid = selectedGuid,
+                                            locateTarget = uiState.locateTarget,
+                                            searchQuery = searchQuery,
+                                            doubleColumn = nodesDisplayMode != AppConfig.NODES_DISPLAY_LIST,
+                                            onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                            onEditServer = { guid, profile ->
+                                                onAction(MainAction.EditServer(guid, profile))
+                                            },
+                                            onShareServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, false)
+                                            },
+                                            onMoreServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, true)
+                                            },
+                                            onRemoveServer = removeServer,
+                                            contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                        )
+                                    } else {
+                                        // One layout only: the page is the stack of cards, and the
+                                        // region cards come first with exactly the same shape as a
+                                        // group card. Pull-to-refresh re-reads the stored profiles,
+                                        // which is the gesture that used to be missing when an update
+                                        // landed after this page was already composed.
+                                        PullToRefreshBox(
+                                            isRefreshing = pullRefreshing || isLoading,
+                                            onRefresh = {
+                                                pullRefreshing = true
+                                                onAction(MainAction.RefreshGroups)
+                                            },
+                                            modifier = Modifier.fillMaxSize()
+                                        ) {
+                                            AllGroupsNodeList(
+                                                groups = groups,
+                                                presetGroups = countryPresets,
+                                                policyGroups = policyGroupNodeCards,
+                                                mainViewModel = mainViewModel,
+                                                selectedGuid = selectedGuid,
+                                                locateTarget = uiState.locateTarget,
+                                                hiddenGroupIds = hiddenGroupIds,
+                                                cardDensity = nodesCardDensity,
+                                                displayMode = nodesDisplayMode,
+                                                stickyHeader = nodesStickyHeader,
+                                                hiddenServerGuids = hiddenServerGuids,
+                                                showHiddenServers = showHiddenServers,
+                                                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                                onEditServer = { guid, profile ->
+                                                    onAction(MainAction.EditServer(guid, profile))
+                                                },
+                                                onShareServer = { guid, profile ->
+                                                    shareTarget = Triple(guid, profile, false)
+                                                },
+                                                onMoreServer = { guid, profile ->
+                                                    shareTarget = Triple(guid, profile, true)
+                                                },
+                                                onRemoveServer = removeServer,
+                                                onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
+                                                onApplyPreset = { preset, label ->
+                                                    onAction(MainAction.ApplyCountryPreset(preset, label))
+                                                },
+                                                onLocateHandled = {
+                                                    uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                                },
+                                                onMoreGroup = { guid -> policyGroupMenuGuid = guid },
+                                                contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -765,6 +801,65 @@ fun MainScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The group-tab layout: a horizontal group bar on top, and one page per subscription group below.
+ * Clicking a tab flips the pager; swiping flips the tab. Region and policy cards live in the
+ * stacked layout instead, so this view lists only subscription groups.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NodeTabsLayout(
+    groups: List<GroupMapItem>,
+    mainViewModel: MainViewModel,
+    selectedGuid: String?,
+    locateTarget: LocateTarget?,
+    searchQuery: String,
+    doubleColumn: Boolean,
+    onSelectServer: (String) -> Unit,
+    onEditServer: (String, ProfileItem) -> Unit,
+    onShareServer: (String, ProfileItem) -> Unit,
+    onMoreServer: (String, ProfileItem) -> Unit,
+    onRemoveServer: (String, String) -> Unit,
+    contentPadding: PaddingValues
+) {
+    val pagerState = rememberPagerState(pageCount = { groups.size })
+    val scope = rememberCoroutineScope()
+    val selectedIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex)
+
+    Column(Modifier.fillMaxSize()) {
+        GroupTabBar(
+            groups = groups,
+            selectedTabIndex = selectedIndex,
+            mainViewModel = mainViewModel,
+            onTabClick = { index ->
+                scope.launch { pagerState.animateScrollToPage(index) }
+            }
+        )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { page ->
+            val group = groups[page]
+            GroupPagerPage(
+                groupId = group.id,
+                mainViewModel = mainViewModel,
+                selectedGuid = selectedGuid,
+                locateTarget = locateTarget,
+                doubleColumnDisplay = doubleColumn,
+                searchQuery = searchQuery,
+                onSelectServer = onSelectServer,
+                onEditServer = onEditServer,
+                onShareServer = onShareServer,
+                onMoreServer = onMoreServer,
+                onRemoveServer = onRemoveServer,
+                contentPadding = contentPadding
+            )
         }
     }
 }
