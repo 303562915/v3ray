@@ -539,7 +539,7 @@
     <string name="connection_test_testing_count">%dটি কনফিগারেশন পরীক্ষা করা হচ্ছে…</string>
     <string name="connection_test_available">সংযোগ সফল হয়েছে; সময় লেগেছে %1$s</string>
     <string name="server_test_delay_value">%1$d মিলিসেকেন্ড</string>
-    <string name="server_probe_speed_value">↓ %1$.1fM</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">গতি মাপা হয়নি</string>
     <string name="menu_probe_server_speed">এই নোড পরীক্ষা করুন (গতি মাপুন)</string>

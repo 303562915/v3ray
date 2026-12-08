@@ -537,7 +537,7 @@
     <string name="connection_test_testing_count">测试 %d 个配置中…</string>
     <string name="connection_test_available">"连接成功：延时 %1$s"</string>
     <string name="server_test_delay_value">%1$d ms</string>
-    <string name="server_probe_speed_value">↓ %1$.1fM</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">未做测速</string>
     <string name="menu_probe_server_speed">体检此节点（测出带宽）</string>
