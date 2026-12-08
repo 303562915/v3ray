@@ -464,6 +464,12 @@ internal fun GroupHeaderCard(
     isTesting: Boolean,
     canTest: Boolean,
     onTestToggle: () -> Unit,
+    /** Real connection through the node: delay only. Null hides the button. */
+    onRealPingTest: (() -> Unit)? = null,
+    /** The probe: the only measurement that reports bandwidth. Null hides the button. */
+    onProbeTest: (() -> Unit)? = null,
+    /** Glyph of the primary test button: TCPing for a node group, a real connection for a strategy. */
+    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp,
     collapsed: Boolean = false,
     onToggle: (() -> Unit)? = null,
     selectedRemarks: String? = null,
@@ -623,21 +629,27 @@ internal fun GroupHeaderCard(
             }
         }
         if (canTest) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary.copy(alpha = 0.12f))
-                    .clickable(onClick = onTestToggle),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(
-                        if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_stopwatch_24dp
-                    ),
-                    contentDescription = testLabel,
+            // Three measurements, three buttons: the icon alone never said which one it ran.
+            HeaderTestButton(
+                iconRes = if (isTesting) R.drawable.ic_stop_24dp else testIconRes,
+                label = testLabel,
+                tint = colors.primary,
+                onClick = onTestToggle
+            )
+            if (onRealPingTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_flash_on_24dp,
+                    label = stringResource(R.string.title_real_ping_all_server),
                     tint = colors.primary,
-                    modifier = Modifier.size(18.dp)
+                    onClick = onRealPingTest
+                )
+            }
+            if (onProbeTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_speed_24dp,
+                    label = stringResource(R.string.title_probe_all_nodes),
+                    tint = colors.primary,
+                    onClick = onProbeTest
                 )
             }
         }
@@ -655,6 +667,31 @@ internal fun GroupHeaderCard(
                     .rotate(if (collapsed) 0f else 180f)
             )
         }
+    }
+}
+
+/** One of the group header's measurement buttons; the label is what tells them apart. */
+@Composable
+private fun HeaderTestButton(
+    @DrawableRes iconRes: Int,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 
