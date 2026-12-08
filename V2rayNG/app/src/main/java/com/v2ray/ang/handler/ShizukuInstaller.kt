@@ -141,19 +141,28 @@ object ShizukuInstaller {
     private val installLock = Mutex()
 
     /** Rounds a bind is retried before the verdict is "the runtime is not there". */
-    private const val BIND_ROUNDS = 2
+    private const val BIND_ROUNDS = 3
 
     /**
      * How long one bind may take to come up before the round counts as failed.
      *
-     * Kept short on purpose: this wait is repeated per round and sits inside every channel's own
-     * timeout, so a long one turns "nothing happened" into a two-minute silent stall before the
-     * system installer is even reached.
+     * 与参考项目（unicanta）同一套节奏：Shizuku 的用户服务第一次常常起不来（进程被杀、管理器
+     * 刚启动），给满 10 秒 × 3 轮，而不是 5 秒 × 2 轮就放弃去弹系统安装器。多出的那一轮还是
+     * 给「权限被拒 → 重新申请授权」留的（见 [ensureBinder]）。
      */
-    private const val BIND_TIMEOUT_MS = 5_000L
+    private const val BIND_TIMEOUT_MS = 10_000L
 
     /** Wait between two bind attempts; the previous one is dropped first. */
     private const val BIND_RETRY_DELAY_MS = 1_000L
+
+    /**
+     * 重新申请 Shizuku 授权后给用户多久去点「允许」。
+     *
+     * 绑定被拒（`addUserService … requires permission`）时重新发起授权，这 6 秒是留给用户点
+     * 确认框的：不给这段等待就是白弹一次框，下一轮 `bindUserService` 会在用户点之前发出，
+     * 服务端仍然认为本应用没授权，这次安装就以「还是没授权」收场，然后退到系统安装器。
+     */
+    private const val PERMISSION_PROMPT_WAIT_MS = 6_000L
 
     /** The user service binder, reused by every channel; see [ensureBinder]. */
     @Volatile
@@ -207,6 +216,16 @@ object ShizukuInstaller {
 
     /** True when the Shizuku server is installed and reachable. */
     fun isAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+
+    /**
+     * Shizuku 的 binder 在、且本应用能读到自己的 uid（即已被授权）。
+     *
+     * 与 [isAvailable] 的区别：`pingBinder` 只看 binder 在不在，`getUid()` 在没授权时返回 -1。
+     * 「binder 在但没授权」正是绑定会抛 `requires permission` 的那一种，它值得重新申请授权；
+     * 而「binder 都不在」（Shizuku 没开）再去弹授权框只是白弹。参考项目靠这条区分两者。
+     */
+    private fun runtimeAlive(): Boolean =
+        runCatching { Shizuku.pingBinder() && Shizuku.getUid() != -1 }.getOrDefault(false)
 
     /** True when this app has already been granted Shizuku access. */
     fun hasPermission(): Boolean = runCatching {
@@ -537,6 +556,20 @@ object ShizukuInstaller {
         ).any { it in text }
     }
 
+    /**
+     * 「Shizuku 说本应用没被授权」的那句异常。
+     *
+     * 服务端 `enforceCallingPermission("addUserService")` 在 `clientRecord.allowed == false` 时抛
+     * `SecurityException("Permission Denial: addUserService from pid=… requires permission")`。
+     * 它与「用户没开 Shizuku」「管理器版本太老」是不同的两件事，处理方式也不同：这一种只需要在
+     * 管理器里把本应用的授权重新确认一次。
+     */
+    private fun isPermissionDenial(e: Throwable?): Boolean {
+        if (e == null) return false
+        val text = (e.message ?: e.toString()).lowercase()
+        return "requires permission" in text || "permission denial" in text
+    }
+
     /** One line that names the cause without filling the toast; the whole text stays in the log. */
     private fun summarized(text: String): String {
         val line = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
@@ -807,8 +840,21 @@ object ShizukuInstaller {
                 try {
                     val started = runCatching { Shizuku.bindUserService(args, connection) }
                     if (started.isFailure) {
-                        UpdateLog.w("Failed to bind the Shizuku user service: ${started.exceptionOrNull()}"
-                        )
+                        val why = started.exceptionOrNull()
+                        UpdateLog.w("Failed to bind the Shizuku user service: $why")
+                        // 「requires permission」不是"服务起不来"，是 Shizuku 认为本应用没被授权：
+                        // 服务端 `enforceCallingPermission("addUserService")` 查到
+                        // `clientRecord.allowed=false` 就抛这句。这个 allowed 只在 attachApplication
+                        // 那一刻从配置里读一次，本应用后来在管理器里获得授权，也不会自动同步到已
+                        // attach 的 ClientRecord 上 —— 必须主动重新走一次授权确认，让服务端重建
+                        // ClientRecord，而不是傻等重试（参考项目同样这么处理）。
+                        if (isPermissionDenial(why) && runtimeAlive()) {
+                            withContext(Dispatchers.Main) { requestPermission() }
+                            // 弹框之后不能立刻重绑：用户还在看管理器的确认框，这一刻服务端仍然
+                            // 认为本应用没授权。给一段真的等待，用户点完「允许」再重试才有意义。
+                            delay(PERMISSION_PROMPT_WAIT_MS)
+                            if (!runtimeAlive()) return@withLock null
+                        }
                     } else {
                         val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }
                         if (bound != null) {
