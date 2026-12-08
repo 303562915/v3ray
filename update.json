@@ -1,23 +1,23 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T08:04:27Z",
-  "version": "2.4.4.296",
-  "versionCode": 100296,
+  "generatedAt": "2026-12-08T08:19:46Z",
+  "version": "2.4.4.297",
+  "versionCode": 100297,
   "tag": "dev",
-  "notes": "dev build 296 · c1b5f8f3\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
+  "notes": "dev build 297 · 8ee51420\narm64-v8a, armeabi-v7a, universal, x86, x86_64",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.296_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.296_armeabi-v7a.apk",
-    "universal": "v3ray_2.4.4.296_universal.apk",
-    "x86": "v3ray_2.4.4.296_x86.apk",
-    "x86_64": "v3ray_2.4.4.296_x86_64.apk"
+    "arm64-v8a": "v3ray_2.4.4.297_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.297_armeabi-v7a.apk",
+    "universal": "v3ray_2.4.4.297_universal.apk",
+    "x86": "v3ray_2.4.4.297_x86.apk",
+    "x86_64": "v3ray_2.4.4.297_x86_64.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100296,
-    "armeabi-v7a": 4100296,
-    "universal": 4100296,
-    "x86": 4100296,
-    "x86_64": 4100296
+    "arm64-v8a": 4100297,
+    "armeabi-v7a": 4100297,
+    "universal": 4100297,
+    "x86": 4100297,
+    "x86_64": 4100297
   },
   "sources": [
     {
@@ -30,18 +30,18 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.296_arm64-v8a.apk": "db3e25729f9a57626ead0db0f84b704327b79844573b2ad0b098ebc9171a883b",
-    "v3ray_2.4.4.296_armeabi-v7a.apk": "b38e4f765d20755043210aecb63c90d5f4e2579c70548aedd28d0acdbc38c60d",
-    "v3ray_2.4.4.296_universal.apk": "a3305a2e5c1781aceebb46d99635e6a136a1fe818954d872616ec73269c14f4e",
-    "v3ray_2.4.4.296_x86.apk": "7da782da5f75d2ff6ff92c4e863705710875784adbae3599791b7cabae81d8d2",
-    "v3ray_2.4.4.296_x86_64.apk": "3685d063e674967a31df22f023198840f4995fdd0fa4561a55ee3ae028bc828b"
+    "v3ray_2.4.4.297_arm64-v8a.apk": "5306f405947444ebb67db51ce4e31f927ca144a204bfe861f5c4449a730fa3bc",
+    "v3ray_2.4.4.297_armeabi-v7a.apk": "f6b53e63639efcb1618c5ea3f69a567b24ac97aa131a033a75e4092a9ca28544",
+    "v3ray_2.4.4.297_universal.apk": "9330c60f782d018abd07bfd1a06c421fa443596f1721987164ae6a4f09f87582",
+    "v3ray_2.4.4.297_x86.apk": "70acc8f06b902639387d4a153fc46880b5aea9fcf76eab84f8abcf16eb7349e0",
+    "v3ray_2.4.4.297_x86_64.apk": "cfbd80c4cb6b24e9e1b6d67b6c54eb9d63397f1ef685c711b52bd7d53a01507d"
   },
   "history": [
     {
-      "version_name": "2.4.4.296",
-      "build_number": 296,
-      "published_at": "2026-12-08T08:04:27Z",
-      "notes": "- fix(dashboard): 居中连接按钮并调整花边\n- fix(dashboard): 收起状态卡底部留白\n- feat(dashboard): show real default-proxy app traffic (#62)\n- feat(dashboard): add default proxy route topology (#61)\n- feat(logs): 日志入口移到设置主页，进入即加载并加分类筛选 (#60)\n- Merge pull request #58 from 303562915/fix/shizuku-install-permission-retry"
+      "version_name": "2.4.4.297",
+      "build_number": 297,
+      "published_at": "2026-12-08T08:19:46Z",
+      "notes": "- feat(nodes): explain the speed badges in the node page settings (#64)\n- fix(dashboard): 居中连接按钮并调整花边\n- fix(dashboard): 收起状态卡底部留白\n- feat(dashboard): show real default-proxy app traffic (#62)\n- feat(dashboard): add default proxy route topology (#61)\n- feat(logs): 日志入口移到设置主页，进入即加载并加分类筛选 (#60)"
     }
   ]
 }
