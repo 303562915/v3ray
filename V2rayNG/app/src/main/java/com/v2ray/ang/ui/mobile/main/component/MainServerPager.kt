@@ -1,6 +1,13 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +86,9 @@ import com.v2ray.ang.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
 internal data class ServerRowUiModel(
     val guid: String,
@@ -477,7 +490,8 @@ internal fun GroupHeaderCard(
     val kindLabel = stringResource(R.string.dashboard_groups_title)
     val countLabel = stringResource(R.string.dashboard_group_nodes, nodeCount)
     val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel) +
-        (detail?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "")
+        (detail?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
+        (if (isTesting && !testProgress.isNullOrBlank()) " · $testProgress" else "")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -607,6 +621,17 @@ internal fun GroupHeaderCard(
             }
         }
         if (canTest) {
+            // While a batch is running the card carries a live wave: the probe is sequential, so a
+            // still icon with no feedback reads as "nothing happened".
+            if (isTesting) {
+                ProbeWave(
+                    color = colors.primary,
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(16.dp)
+                )
+                Spacer(Modifier.width(2.dp))
+            }
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -639,6 +664,43 @@ internal fun GroupHeaderCard(
                     .rotate(if (collapsed) 0f else 180f)
             )
         }
+    }
+}
+
+/**
+ * The running batch's heartbeat: a thin wave flowing rightward while a test is in flight.
+ *
+ * Drawn instead of shipped as an asset, and composed only while the card is testing, so nothing
+ * animates — and nothing keeps a frame clock alive — once the batch ends.
+ */
+@Composable
+private fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "probeWave")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "probeWavePhase"
+    )
+    Canvas(modifier = modifier) {
+        val path = Path()
+        val midY = size.height / 2f
+        val amplitude = size.height * 0.3f
+        val wavelength = (size.width / 2.4f).coerceAtLeast(1f)
+        var x = 0f
+        while (x <= size.width) {
+            val y = midY + sin((x / wavelength) * 2f * PI.toFloat() + phase) * amplitude
+            if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+            x += 1.5f
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+        )
     }
 }
 
@@ -777,7 +839,9 @@ internal fun ServerListItem(
     val probeMbps = probe?.downMbps ?: 0.0
     val probeSpeedText = when {
         probe == null -> ""
-        probeMbps > 0.0 -> stringResource(R.string.server_probe_speed_value, probeMbps)
+        // Stored as Mbit/s because that is what the download measures; shown as M/s (MB/s) because
+        // that is the number a user compares against a file transfer.
+        probeMbps > 0.0 -> stringResource(R.string.server_probe_speed_value, probeMbps / 8.0)
         else -> stringResource(R.string.server_probe_speed_unknown)
     }
     val probeUnmeasured = probe == null

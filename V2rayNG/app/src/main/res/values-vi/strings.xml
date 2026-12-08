@@ -537,7 +537,7 @@
     <string name="connection_test_testing_count">Đang kiểm tra %d cấu hình…</string>
     <string name="connection_test_available">Kết nối thành công sau %1$s</string>
     <string name="server_test_delay_value">%1$d mili giây</string>
-    <string name="server_probe_speed_value">↓ %1$.1fM</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Chưa đo tốc độ</string>
     <string name="menu_probe_server_speed">Dò nút này (đo tốc độ)</string>

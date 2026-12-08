@@ -540,7 +540,7 @@
     <string name="connection_test_testing_count">%d konfiqurasiya yoxlanılır…</string>
     <string name="connection_test_available">Bağlantı %1$s ərzində uğurla quruldu</string>
     <string name="server_test_delay_value">%1$d ms</string>
-    <string name="server_probe_speed_value">↓ %1$.1fM</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Sürət ölçülməyib</string>
     <string name="menu_probe_server_speed">Bu qovşağı yoxla (sürəti ölç)</string>

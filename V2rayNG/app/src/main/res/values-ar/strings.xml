@@ -547,7 +547,7 @@
     <string name="connection_test_testing_count">جارٍ اختبار %d من التكوينات…</string>
     <string name="connection_test_available">تم الاتصال بنجاح خلال %1$s</string>
     <string name="server_test_delay_value">%1$d ملي ثانية</string>
-    <string name="server_probe_speed_value">↓ %1$.1fM</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">لم تُقس سرعة الخط</string>
     <string name="menu_probe_server_speed">فحص هذه العقدة (قياس السرعة)</string>
