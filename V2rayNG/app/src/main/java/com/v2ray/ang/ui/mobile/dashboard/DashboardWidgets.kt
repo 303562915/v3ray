@@ -248,7 +248,7 @@ internal fun DashboardCardShell(
                     // The decoration follows the content bounds without contributing to card height.
                     .matchParentSize()
                     .wrapContentSize(align = Alignment.TopEnd, unbounded = true)
-                    .offset(x = 74.dp, y = (-78).dp)
+                    .offset(x = 60.dp, y = (-66).dp)
             )
         }
         Column(
@@ -266,14 +266,9 @@ internal fun DashboardCardShell(
 }
 
 /** Size of the corner rosette; large enough that only one corner of it sits inside the card. */
-private val FLOWER_SIZE = 250.dp
+private val FLOWER_SIZE = 240.dp
 
-/**
- * FlClash's card decoration, with its own numbers: a twelve-lobed rosette pinned past the card's
- * top-end corner. It rests as a plain disc in the card's tone and, while the tunnel is up, turns
- * `2π / 12` and grows 12 % on a 450 ms overshooting curve, picking up 12 % of the accent colour
- * (`current_outbound.dart`: `_decorationTurn`, `_decorationGrowth`, `_morphDuration`).
- */
+/** A twelve-lobed backdrop in both states; running adds accent tint, rotation and scale. */
 @Composable
 private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val progress by animateFloatAsState(
@@ -287,7 +282,7 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
     val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
-    val fill = lerp(resting, live, progress)
+    val fill = lerp(resting, live, progress.coerceIn(0f, 1f))
     val outline = remember { Path() }
     Canvas(
         modifier = modifier
@@ -366,7 +361,7 @@ private class CookieTable(lobes: Int, samplesPerLobe: Int) {
 private const val COOKIE_DEPTH = 0.18f
 
 /**
- * The start button's circle-to-cookie-9. 64 samples a lobe is the density at which the outline's
+ * The start button's cookie-9. 64 samples a lobe is the density at which the outline's
  * worst error is 1021 times smaller than the 18-point polygon it replaced — every point of which
  * still costs one multiply per frame, so this is the flat part of the curve.
  */
@@ -641,7 +636,7 @@ private const val START_MORPH_MS = 450
  */
 private const val START_OPTIMISTIC_MS = 6_000L
 
-/** The lobes the start button's cookie has: the circle becomes a cookie-9. */
+/** The number of lobes on the start button. */
 private const val START_LOBES = 9
 
 /** FlClash's mobile start button: an 88 dp shape in an 88 dp slot, glyph at 34 % of it. */
@@ -651,8 +646,7 @@ private val START_GLYPH_SIZE = 30.dp
 
 /**
  * The exit column's rows are given their heights rather than measured: IP 34, gap 4, the strip 26.
- * A skeleton and the figure that replaces it therefore occupy the same box, and the 64 dp column is
- * what the start button centres in.
+ * A skeleton and the figure that replaces it therefore occupy the same box.
  */
 private val EXIT_IP_ROW_HEIGHT = 34.dp
 private val EXIT_CHIP_ROW_HEIGHT = 26.dp
@@ -661,13 +655,7 @@ private val EXIT_COLUMN_HEIGHT = 64.dp
 /** Width of the placeholder that stands in for an unknown organisation on the strip. */
 private val EXIT_ORG_SKELETON_WIDTH = 52.dp
 
-/**
- * FlClash's start button, copied from `views/dashboard/widgets/current_outbound.dart`: a circle
- * carrying a play glyph that morphs into the cookie-9 of a running tunnel, turning `2π / 9` on a
- * 450 ms curve that overshoots forwards and settles in cubically on the way back. The outline is
- * sampled densely so no facet shows while it turns, and the shadow is the button's own 30 %
- * accent bloom painted outside the shape.
- */
+/** A circular play button that morphs into a softly scalloped pause button while running. */
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
@@ -733,7 +721,7 @@ private fun StartToggle(
                 out = outline,
                 progress = progress,
                 size = size,
-                depth = COOKIE_DEPTH,
+                depth = 0.08f,
                 radiusFraction = 0.5f
             )
             if (enabled) {
@@ -941,10 +929,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     }
     // Keep room for the toggle shadow now that the background no longer sets the card height.
     DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 12.dp) {
-        // FlClash puts the header, exit and metric cells in one column and pins the button to the
-        // bottom of that column, so the metric row sits flush with the knob instead of leaving a
-        // dead gap under it.
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 CardHeader(
                     iconRes = R.drawable.ic_activity_24dp,
@@ -1069,8 +1054,6 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 }
             }
             Spacer(Modifier.width(10.dp))
-            // The button answers the tap and is pinned to the column's bottom so it lines up with
-            // the metric row — the same 88 dp slot FlClash uses on mobile.
             Box(
                 modifier = Modifier.width(START_BUTTON_SLOT),
                 contentAlignment = Alignment.Center
