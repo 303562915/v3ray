@@ -41,7 +41,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -621,17 +623,6 @@ internal fun GroupHeaderCard(
             }
         }
         if (canTest) {
-            // While a batch is running the card carries a live wave: the probe is sequential, so a
-            // still icon with no feedback reads as "nothing happened".
-            if (isTesting) {
-                ProbeWave(
-                    color = colors.primary,
-                    modifier = Modifier
-                        .width(40.dp)
-                        .height(16.dp)
-                )
-                Spacer(Modifier.width(2.dp))
-            }
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -674,7 +665,7 @@ internal fun GroupHeaderCard(
  * animates — and nothing keeps a frame clock alive — once the batch ends.
  */
 @Composable
-private fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
+internal fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "probeWave")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -701,6 +692,54 @@ private fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
             color = color,
             style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
         )
+    }
+}
+
+/**
+ * The batch bar that sits over the node list while a test runs: the live wave, how far the batch
+ * got, and a way out.
+ *
+ * It is a floating strip rather than a card in the list, so nothing shifts when the run starts and
+ * the list is exactly as it was once the bar disappears again.
+ */
+@Composable
+internal fun TestOverlay(
+    progress: String?,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 3.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ProbeWave(
+                color = colors.primary,
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.connection_test_testing) +
+                    (progress?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
     }
 }
 

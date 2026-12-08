@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -128,6 +129,7 @@ class ServerGroupActivity : BaseComponentActivity() {
             editGuid = editGuid,
             isRunning = isRunning,
             subDisplay = subDisplay,
+            subIds = subIds,
             initialRemarks = initialRemarks,
             initialFilter = initialFilter,
             initialCriteria = initialCriteria,
@@ -259,6 +261,7 @@ fun ServerGroupScreen(
     editGuid: String,
     isRunning: Boolean,
     subDisplay: List<String>,
+    subIds: List<String>,
     initialRemarks: String,
     initialFilter: String,
     initialCriteria: String,
@@ -358,6 +361,45 @@ fun ServerGroupScreen(
                 onValueChange = { subValue = it }
             )
             FormTextField(stringResource(R.string.title_policy_group_subscription_filter), filter, { filter = it })
+            // What the conditions can actually see right now: bandwidth and line type come only
+            // from the probe, so a group asking for ">= 20 Mbit/s" has to say how many of its
+            // candidates were ever probed — otherwise an empty group looks like a bug.
+            val criteriaStats = remember(subValue, filter, criteria) {
+                val selectedSubId = subIds.getOrNull(subDisplay.indexOf(subValue)).orEmpty()
+                val all = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+                    MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+                }
+                val regex = filter.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { Regex(it) }.getOrNull() }
+                val candidates = all.filter { (_, profile) ->
+                    (selectedSubId.isBlank() || profile.subscriptionId == selectedSubId) &&
+                        (regex == null || regex.containsMatchIn(profile.remarks))
+                }
+                val probed = candidates.count { MmkvManager.decodeServerProbe(it.first) != null }
+                val matched = if (criteria.isEmpty()) {
+                    candidates.size
+                } else {
+                    candidates.count { (guid, profile) ->
+                        criteria.matches(
+                            remarks = profile.remarks,
+                            probe = MmkvManager.decodeServerProbe(guid),
+                            delayMillis = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L,
+                        )
+                    }
+                }
+                Triple(candidates.size, probed, matched)
+            }
+            Text(
+                text = stringResource(
+                    R.string.policy_group_criteria_stats,
+                    criteriaStats.second,
+                    criteriaStats.first,
+                    criteriaStats.third,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
+            )
             PolicyGroupCriteriaSection(
                 criteria = criteria,
                 lineTypeLabels = lineTypeLabels,
