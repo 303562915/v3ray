@@ -965,4 +965,7 @@
     <string name="logcat_category_update">Update</string>
     <string name="logcat_category_core">Core</string>
     <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">চালু/বন্ধ</string>
+    <string name="logcat_category_switch">নোড পরিবর্তন</string>
+    <string name="logcat_category_strategy">কৌশল</string>
 </resources>

@@ -967,4 +967,7 @@
     <string name="logcat_category_update">Update</string>
     <string name="logcat_category_core">Core</string>
     <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">Aç/Söndür</string>
+    <string name="logcat_category_switch">Düyün dəyiş</string>
+    <string name="logcat_category_strategy">Strategiya</string>
 </resources>

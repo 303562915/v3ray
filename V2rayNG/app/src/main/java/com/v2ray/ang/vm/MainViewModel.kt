@@ -25,6 +25,7 @@ import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.dto.entities.SubscriptionCache
@@ -397,6 +398,7 @@ class MainViewModel(
             MainServiceEvent.StateStartSuccess -> updateRunningState(true)
 
             is MainServiceEvent.StateStartFailure -> {
+                SwitchLog.error("start failed: ${event.message.orEmpty()}")
                 if (!event.message.isNullOrBlank()) {
                     toastError(event.message)
                 } else {
@@ -1632,6 +1634,12 @@ class MainViewModel(
         // figures until the post-restart probe lands.
         testRequests.invalidateCurrent()
         resetTestStatus()
+        // Session trace: which exit the user just picked, and whether it is a plain node or a
+        // balancing policy group. The remarks plus the type is enough to correlate the later switch.
+        decodeServerConfig(guid)?.let { profile ->
+            val kind = if (profile.configType.isComplexType()) "policy-group" else "node"
+            SwitchLog.node("$kind · ${profile.remarks.ifBlank { guid }}")
+        }
     }
 
     fun refreshSelectedGuid() {
@@ -1912,7 +1920,8 @@ class MainViewModel(
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         if (!running) autoDelayTestJob?.cancel()
-        val becameRunning = running && !uiState.value.isRunning
+        val wasRunning = uiState.value.isRunning
+        val becameRunning = running && !wasRunning
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
@@ -1921,8 +1930,16 @@ class MainViewModel(
                 else if (running) MainStatus.Connected else MainStatus.Disconnected
             )
         }
-        if (becameRunning) scheduleDelayTestAfterConnect()
+        if (becameRunning) {
+            scheduleDelayTestAfterConnect()
+            SwitchLog.power(true, currentProfileName())
+        } else if (!running && wasRunning) {
+            SwitchLog.power(false)
+        }
     }
+
+    private fun currentProfileName(): String =
+        getSelectServer()?.let { decodeServerConfig(it)?.remarks }.orEmpty()
 
     /**
      * Probes the current node once on its own right after the tunnel comes up, so the home dashboard
