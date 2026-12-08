@@ -543,6 +543,8 @@
     <string name="server_probe_speed_value">↓ %1$.1fM</string>
     <string name="server_probe_speed_unknown">↓ –</string>
     <string name="acc_node_probe_unmeasured">Sürət ölçülməyib</string>
+    <string name="nodes_speed_badge">Sürət nişanları</string>
+    <string name="nodes_speed_badge_hint">Kartdakı ↓ 12.3M real yükləmə ilə ölçülmüş bant genişliyidir, ↓ – yoxlanılıb amma rəqəm oxunmayıb, boz nöqtə isə heç vaxt yoxlanmadığını bildirir. Bu rəqəmi yalnız «Bütün qovşaqları yoxla» (⋮ menyusu) verir; TCPing və real bağlantı gecikməsi yalnız gecikmə bildirir.</string>
     <string name="connection_test_error">Bağlantı sınağı uğursuz oldu: %s</string>
     <string name="connection_test_fail">İnternet əlçatmazdır</string>
     <string name="connection_test_error_status_code">Xəta kodu: #%d</string>
