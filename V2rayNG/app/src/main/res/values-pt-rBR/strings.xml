@@ -440,7 +440,7 @@
     <string name="title_root_lan_sharing">Compartilhar VPN com a LAN / dispositivos vinculados (usuários root)</string>
     <string name="summary_root_lan_sharing">Roteia o tráfego de dispositivos conectados ao ponto de acesso Wi-Fi e por tethering USB através da VPN.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">Copiar</string>
     <string name="logcat_clear">Limpar</string>
     <string name="logcat_share">Compartilhar log</string>
@@ -934,4 +934,10 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
 </resources>

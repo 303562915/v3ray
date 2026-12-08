@@ -7,25 +7,29 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +50,7 @@ import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
+import com.v2ray.ang.vm.LogCategory
 import com.v2ray.ang.vm.LogcatViewModel
 import kotlinx.coroutines.launch
 
@@ -111,10 +116,15 @@ fun LogcatScreen(
     val logs by viewModel.logEntries.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val category by viewModel.category.collectAsStateWithLifecycle()
 
     var showSearch by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
+
+    // Opening the page is the request to see the log: read the buffer once here instead of asking
+    // the user to press a refresh button before anything appears.
+    LaunchedEffect(Unit) { viewModel.loadLogcat() }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -162,17 +172,6 @@ fun LogcatScreen(
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { viewModel.loadLogcat() },
-                modifier = Modifier.navigationBarsPadding()
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_restore_24dp),
-                    contentDescription = stringResource(R.string.acc_refresh)
-                )
-            }
         }
     ) { innerPadding ->
         Column(
@@ -180,6 +179,23 @@ fun LogcatScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            // One row of categories: the app logs under a single tag, so the useful split is by
+            // subject (what the line is about), not by logcat tag.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LogCategory.entries.forEach { entry ->
+                    FilterChip(
+                        selected = entry == category,
+                        onClick = { viewModel.selectCategory(entry) },
+                        label = { Text(stringResource(entry.labelRes)) }
+                    )
+                }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier

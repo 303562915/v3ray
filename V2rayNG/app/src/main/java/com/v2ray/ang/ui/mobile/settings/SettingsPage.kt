@@ -42,6 +42,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.ui.mobile.AboutActivity
+import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.AppPolicyActivity
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -377,6 +378,17 @@ private fun SettingsHomeScreen(
                     title = stringResource(R.string.title_general_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.General) },
+                    divider = true,
+                )
+                // The log lives on the tab itself: finding it used to mean two levels down (general
+                // settings → other), which is the wrong depth for the screen a bug report starts from.
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_logcat_24dp),
+                    title = stringResource(R.string.title_logcat),
+                    showChevron = true,
+                    onClick = {
+                        context.startActivity(Intent(context, LogcatActivity::class.java))
+                    },
                     divider = true,
                 )
                 SettingsMenuItem(

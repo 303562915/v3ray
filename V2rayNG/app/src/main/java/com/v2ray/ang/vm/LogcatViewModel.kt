@@ -2,6 +2,7 @@ package com.v2ray.ang.vm
 
 import android.app.Application
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
@@ -41,6 +42,16 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
         .map(::createLogcatEntries)
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _category = MutableStateFlow(LogCategory.All)
+    val category: StateFlow<LogCategory> = _category.asStateFlow()
+
+    /** Switches the tag category; the search box narrows the same list on top of it. */
+    fun selectCategory(category: LogCategory) {
+        if (_category.value == category) return
+        _category.value = category
+        applyFilter()
+    }
 
     fun loadLogcat() {
         launchLoading {
@@ -132,11 +143,44 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private fun applyFilter() {
-        _filteredLogs.value = if (currentFilter.isEmpty()) {
-            logsetsAll.toList()
-        } else {
-            logsetsAll.filter { it.contains(currentFilter) }
+        val category = _category.value
+        val query = currentFilter
+        _filteredLogs.value = logsetsAll.filter { line ->
+            category.matches(line) &&
+                (query.isEmpty() || line.contains(query, ignoreCase = true))
         }
+    }
+}
+
+/**
+ * Tag categories shown as chips on the log screen.
+ *
+ * The app's own lines all carry one tag (`com.v2ray.ang`), so a category is a keyword filter over
+ * the line text rather than a second logcat query: switching one must be instant and must also
+ * narrow the copy/share result, because what the user copies is what they send back for diagnosis.
+ */
+enum class LogCategory(@StringRes val labelRes: Int) {
+    All(R.string.logcat_category_all),
+    Subscription(R.string.logcat_category_subscription),
+    Update(R.string.logcat_category_update),
+    Core(R.string.logcat_category_core),
+    Error(R.string.logcat_category_error);
+
+    fun matches(line: String): Boolean = when (this) {
+        All -> true
+        Subscription -> SUBSCRIPTION_KEYS.any { line.contains(it, ignoreCase = true) }
+        Update -> UPDATE_KEYS.any { line.contains(it, ignoreCase = true) }
+        Core -> CORE_KEYS.any { line.contains(it, ignoreCase = true) }
+        Error -> ERROR_LEVEL_PATTERN.containsMatchIn(line)
+    }
+
+    private companion object {
+        val SUBSCRIPTION_KEYS = listOf("Subscription", "PolicyGroup")
+        val UPDATE_KEYS = listOf("Update", "Route", "PackageInstaller", "InstallPackageHelper")
+        val CORE_KEYS = listOf("GoLog", "kernel")
+
+        /** logcat's `time` format prints ` E/tag` for error and ` F/tag` for fatal. */
+        val ERROR_LEVEL_PATTERN = Regex("\\s[EF]/")
     }
 }
 
