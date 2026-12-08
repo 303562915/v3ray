@@ -452,7 +452,7 @@
     <string name="title_root_lan_sharing">與區域網路 / 熱點裝置共用 VPN (僅限 Root 使用者)</string>
     <string name="summary_root_lan_sharing">熱點與共享網路走 VPN</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">日誌</string>
     <string name="logcat_copy">複製</string>
     <string name="logcat_clear">清除</string>
     <string name="logcat_share">分享日誌</string>
@@ -982,4 +982,10 @@
     <string name="managed_mode_service_target">服務分流出口</string>
     <string name="managed_mode_target_follow">跟隨目前選擇</string>
     <string name="managed_mode_target_summary">出口：%1$s</string>
+
+    <string name="logcat_category_all">全部</string>
+    <string name="logcat_category_subscription">訂閱</string>
+    <string name="logcat_category_update">更新</string>
+    <string name="logcat_category_core">核心</string>
+    <string name="logcat_category_error">錯誤</string>
 </resources>
