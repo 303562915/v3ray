@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -244,7 +245,9 @@ internal fun DashboardCardShell(
             CardFlower(
                 active = glow,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    // The decoration follows the content bounds without contributing to card height.
+                    .matchParentSize()
+                    .wrapContentSize(align = Alignment.TopEnd, unbounded = true)
                     .offset(x = 74.dp, y = (-78).dp)
             )
         }
@@ -936,7 +939,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             optimisticRunning = null
         }
     }
-    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 0.dp) {
+    // Keep room for the toggle shadow now that the background no longer sets the card height.
+    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 12.dp) {
         // FlClash puts the header, exit and metric cells in one column and pins the button to the
         // bottom of that column, so the metric row sits flush with the knob instead of leaving a
         // dead gap under it.
