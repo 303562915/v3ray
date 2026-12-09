@@ -1012,6 +1012,7 @@
     <string name="logcat_category_subscription">訂閱</string>
     <string name="logcat_category_update">更新</string>
     <string name="logcat_category_core">核心</string>
+    <string name="logcat_category_probe">測速</string>
     <string name="logcat_category_error">錯誤</string>
     <string name="logcat_category_power">開關</string>
     <string name="logcat_category_switch">切換節點</string>

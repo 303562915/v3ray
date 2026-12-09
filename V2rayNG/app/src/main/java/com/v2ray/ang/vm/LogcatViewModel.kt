@@ -166,6 +166,7 @@ enum class LogCategory(@StringRes val labelRes: Int) {
     Strategy(R.string.logcat_category_strategy),
     Subscription(R.string.logcat_category_subscription),
     Update(R.string.logcat_category_update),
+    Probe(R.string.logcat_category_probe),
     Core(R.string.logcat_category_core),
     Error(R.string.logcat_category_error);
 
@@ -174,6 +175,7 @@ enum class LogCategory(@StringRes val labelRes: Int) {
         Power -> line.contains("[POWER]", ignoreCase = true)
         Switch -> line.contains("[NODE]", ignoreCase = true)
         Strategy -> line.contains("[STRATEGY]", ignoreCase = true)
+        Probe -> line.contains("[PROBE]", ignoreCase = true)
         Subscription -> SUBSCRIPTION_KEYS.any { line.contains(it, ignoreCase = true) }
         Update -> UPDATE_KEYS.any { line.contains(it, ignoreCase = true) }
         Core -> CORE_KEYS.any { line.contains(it, ignoreCase = true) }

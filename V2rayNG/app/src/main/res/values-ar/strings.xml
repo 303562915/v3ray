@@ -989,6 +989,7 @@
     <string name="logcat_category_subscription">Subscription</string>
     <string name="logcat_category_update">Update</string>
     <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_probe">قياس السرعة</string>
     <string name="logcat_category_error">Error</string>
     <string name="logcat_category_power">تشغيل/إيقاف</string>
     <string name="logcat_category_switch">تبديل العقدة</string>

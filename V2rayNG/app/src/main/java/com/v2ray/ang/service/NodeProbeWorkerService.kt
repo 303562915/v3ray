@@ -5,6 +5,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NodeProbeManager
+import com.v2ray.ang.handler.ProbeLog
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
@@ -42,7 +43,11 @@ class NodeProbeWorkerService(
         scope.launch {
             try {
                 val total = guids.size
+                val batchStartedAt = System.currentTimeMillis()
+                ProbeLog.batch("start", total)
                 val done = AtomicInteger(0)
+                val succeeded = AtomicInteger(0)
+                val failed = AtomicInteger(0)
                 // Two at a time: enough to halve a large group's wall time, small enough that two
                 // core instances and two downloads still fit the memory rule.
                 val permits = Semaphore(PROBE_CONCURRENCY)
@@ -81,6 +86,7 @@ class NodeProbeWorkerService(
                                     }
                                     .getOrNull()
                                 if (probe != null) {
+                                    succeeded.incrementAndGet()
                                     // Cancelled while this probe was running: the batch owner already
                                     // answered the cancel, so nothing may be written now.
                                     if (!isActive) return@withPermit
@@ -100,6 +106,8 @@ class NodeProbeWorkerService(
                                             )
                                         )
                                     }
+                                } else {
+                                    failed.incrementAndGet()
                                 }
                                 val finished = done.incrementAndGet()
                                 if (isActive) {
@@ -110,6 +118,13 @@ class NodeProbeWorkerService(
                     }
                 }
                 if (isActive) {
+                    ProbeLog.summary(
+                        success = succeeded.get(),
+                        failed = failed.get(),
+                        total = total,
+                        elapsedMs = System.currentTimeMillis() - batchStartedAt,
+                    )
+                    ProbeLog.batch("finish", done.get(), "total=$total")
                     onEvent(RealPingEvent.Finish("0"))
                 }
             } catch (_: CancellationException) {
@@ -121,6 +136,7 @@ class NodeProbeWorkerService(
     }
 
     override fun cancel() {
+        ProbeLog.batch("cancel", guids.size)
         job.cancel()
     }
 
