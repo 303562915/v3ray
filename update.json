@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T07:48:15Z",
-  "version": "2.4.4.324",
-  "versionCode": 100324,
+  "generatedAt": "2026-12-09T07:54:50Z",
+  "version": "2.4.4.325",
+  "versionCode": 100325,
   "tag": "dev",
-  "notes": "dev build 324 · 69bfc9b6\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 325 · 2dd206e8\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.324_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.324_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.325_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.325_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100324,
-    "armeabi-v7a": 4100324
+    "arm64-v8a": 4100325,
+    "armeabi-v7a": 4100325
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.324_arm64-v8a.apk": "65668a9950c545cff14028483a2043ff8d8b9319539369c204d3f3e66868b0a7",
-    "v3ray_2.4.4.324_armeabi-v7a.apk": "2eefaca4ee9729e5f44511e53b74ff785f7a8987bdf8ccfb2ffa580faad2698b"
+    "v3ray_2.4.4.325_arm64-v8a.apk": "232c8eb902d9dc152b54345ef50102f5974a7fc5fb62d451a5556b36348c45d1",
+    "v3ray_2.4.4.325_armeabi-v7a.apk": "ed44460028abfa4f15d36647bfa4d4472a5d1960e2c9087d4fae34126fa0165f"
   },
   "history": [
     {
-      "version_name": "2.4.4.324",
-      "build_number": 324,
-      "published_at": "2026-12-09T07:48:15Z",
-      "notes": "- Merge remote-tracking branch 'origin/master'\n- fix(update): 更新下载改代理优先、直连兜底，修开着节点还走慢直连的问题\n- feat(probe): run two node probes side by side (#83)\n- fix: 电池保活检测不到时支持长按手动标记已设置\n- feat(probe): skip dead ports, measure a real HTTP delay, draw the real samples (#82)\n- fix(about): Shizuku/Stellar 授权点击无响应修复，并把关于页更新开关归组"
+      "version_name": "2.4.4.325",
+      "build_number": 325,
+      "published_at": "2026-12-09T07:54:50Z",
+      "notes": "- chore(about): 检查预发布版本改名开发版，下载页改名最新版本\n- feat(about): 授权并入静默安装通道选择，更新开关两行并排，删重新尝试\n- Merge remote-tracking branch 'origin/master'\n- fix(update): 更新下载改代理优先、直连兜底，修开着节点还走慢直连的问题\n- feat(probe): run two node probes side by side (#83)\n- fix: 电池保活检测不到时支持长按手动标记已设置"
     }
   ]
 }
