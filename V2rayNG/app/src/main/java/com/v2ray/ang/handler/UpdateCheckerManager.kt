@@ -13,6 +13,8 @@ import com.v2ray.ang.extension.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -81,27 +83,40 @@ object UpdateCheckerManager {
     }
 
     /**
-     * Read the dev manifest from the gh-pages static site first and fall back to the image bed.
+     * Read the dev manifest from both hosts and keep the newer one.
      *
-     * gh-pages is the authoritative copy: every push republishes it, it carries no API quota and
-     * its CDN answers faster than the image bed, so the check never touches the image bed unless
-     * the static site is unreachable (GitHub's hosts blocked on the carrier network). A manifest
-     * whose version is not plain dot-separated digits is ignored: that is how a broken CI run
-     * (`dev`, `2.4.10-rc1`) is kept from turning the whole update screen into an error.
+     * The image bed is written by CI on every push (`overwrite=1`), so it is readable the moment the
+     * build finishes — which is exactly when the DingTalk notice goes out. The gh-pages copy is
+     * republished through a separate Pages deployment and is served with `Cache-Control: max-age=600`,
+     * so right after a build it is still the **previous** manifest. Reading gh-pages first and
+     * returning whatever parses is why "the notice already arrived but the app still says there is
+     * no update": a cached old manifest parses fine, it is simply not new.
+     *
+     * Both are requested and the higher version wins, so neither host being stale hides an update.
+     * The image bed failing (mirror step only warns) is not a problem either: the gh-pages copy is
+     * then the newer one and wins on its own. They are fetched side by side because each is a
+     * ~1.5 KB file: the wait is the slower host's timeout, not the sum of both. A manifest whose
+     * version is not plain dot-separated digits is ignored: that is how a broken CI run (`dev`,
+     * `2.4.10-rc1`) is kept from turning the whole update screen into an error.
      */
-    private fun fetchManifest(): UpdateManifest? {
-        parseManifest(AppConfig.APP_UPDATE_MANIFEST_MIRROR_URL, GITHUB_TIMEOUT_MS)?.let { return it }
-        return parseManifest(AppConfig.APP_UPDATE_MANIFEST_URL, MANIFEST_TIMEOUT_MS)
+    private suspend fun fetchManifest(): UpdateManifest? = coroutineScope {
+        val bed = async { parseManifest(AppConfig.APP_UPDATE_MANIFEST_URL, MANIFEST_TIMEOUT_MS) }
+        val pages = async { parseManifest(AppConfig.APP_UPDATE_MANIFEST_MIRROR_URL, GITHUB_TIMEOUT_MS) }
+        listOfNotNull(bed.await(), pages.await()).maxByOrNull { versionCodeOf(it) }
     }
+
+    /** The versionCode a manifest advertises: the flat field first, then the per-ABI map. */
+    private fun versionCodeOf(manifest: UpdateManifest): Int =
+        manifest.versionCode.takeIf { it > 0 }
+            ?: manifest.versionCodes.values.maxOrNull()
+            ?: 0
 
     private fun parseManifest(url: String, timeoutMs: Int): UpdateManifest? {
         val body = fetchText(url, timeoutMs)
         if (body.isNullOrBlank()) return null
         val manifest = JsonUtil.fromJsonSafe(body, UpdateManifest::class.java) ?: return null
         if (normalizeVersion(manifest.version).isEmpty()) return null
-        val code = manifest.versionCode.takeIf { it > 0 }
-            ?: manifest.versionCodes.values.maxOrNull()
-            ?: 0
+        val code = versionCodeOf(manifest)
         UpdateLog.i("Update manifest ${manifest.version} from $url (code=$code)")
         return manifest
     }
