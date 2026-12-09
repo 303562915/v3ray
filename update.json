@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T08:12:51Z",
-  "version": "2.4.4.327",
-  "versionCode": 100327,
+  "generatedAt": "2026-12-09T08:32:42Z",
+  "version": "2.4.4.328",
+  "versionCode": 100328,
   "tag": "dev",
-  "notes": "dev build 327 · ef54aea3\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 328 · 8f6ef4e1\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.327_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.327_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.328_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.328_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100327,
-    "armeabi-v7a": 4100327
+    "arm64-v8a": 4100328,
+    "armeabi-v7a": 4100328
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.327_arm64-v8a.apk": "537d140ff0c1a70e4d4986e48266b8f43a0abc468c7e937557dfd346b5d4616b",
-    "v3ray_2.4.4.327_armeabi-v7a.apk": "8fbe8eb7b45468bbc5c448992ec7dbdc9fa4f89320ac40cc7f30131b26bb7a5d"
+    "v3ray_2.4.4.328_arm64-v8a.apk": "e11d1e1c4ffb0391e0ee964f7f534405c59fa3ff4a937d3c4ca4938d93843018",
+    "v3ray_2.4.4.328_armeabi-v7a.apk": "d0134981d01d72b6907f99e6ac78d9e2539b835100e0d26a4ec9db504e8185a7"
   },
   "history": [
     {
-      "version_name": "2.4.4.327",
-      "build_number": 327,
-      "published_at": "2026-12-09T08:12:51Z",
-      "notes": "- feat(dashboard): show IP first, refine purity async; tap home title for logs (#85)\n- feat(probe): multi-stream download and a five-sample stability check (#84)\n- chore(about): 检查预发布版本改名开发版，下载页改名最新版本\n- feat(about): 授权并入静默安装通道选择，更新开关两行并排，删重新尝试\n- Merge remote-tracking branch 'origin/master'\n- fix(update): 更新下载改代理优先、直连兜底，修开着节点还走慢直连的问题"
+      "version_name": "2.4.4.328",
+      "build_number": 328,
+      "published_at": "2026-12-09T08:32:42Z",
+      "notes": "- fix: 路由拓扑显示全部策略并统一应用策略页拓扑图\n- Merge remote-tracking branch 'origin/master'\n- fix(site): 下载页去掉探测与「不可用」标记，主按钮固定图床\n- feat(dashboard): show IP first, refine purity async; tap home title for logs (#85)\n- feat(probe): multi-stream download and a five-sample stability check (#84)\n- chore(about): 检查预发布版本改名开发版，下载页改名最新版本"
     }
   ]
 }

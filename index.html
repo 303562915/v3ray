@@ -89,13 +89,13 @@
   </div>
 
   <div class="card">
-    <div class="row"><strong>下载镜像</strong><span class="muted" id="probeState">检测网络…</span></div>
+    <div class="row"><strong>下载镜像</strong><span class="muted">图床优先 · GitHub 兜底</span></div>
     <table>
       <thead>
-        <tr><th>来源</th><th>文件</th><th>状态</th><th></th></tr>
+        <tr><th>来源</th><th>文件</th><th></th></tr>
       </thead>
       <tbody id="routes">
-        <tr><td colspan="4" class="muted">尚无清单</td></tr>
+        <tr><td colspan="3" class="muted">尚无清单</td></tr>
       </tbody>
     </table>
     <div class="actions" id="actions"></div>
@@ -107,7 +107,6 @@
 
 <script>
 (function () {
-  const PROBE_TIMEOUT_MS = 4000;
   const TICK_MS = 30000;
   const view = {
     version: document.getElementById('version'),
@@ -116,7 +115,6 @@
     updated: document.getElementById('updated'),
     routes: document.getElementById('routes'),
     actions: document.getElementById('actions'),
-    probeState: document.getElementById('probeState'),
     fallback: document.getElementById('fallback'),
   };
 
@@ -178,19 +176,6 @@
     return first ? { abi: first, name: files[first] } : null;
   }
 
-  async function probe(url) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
-    try {
-      const response = await fetch(url, { method: 'HEAD', signal: controller.signal, cache: 'no-store' });
-      return response.ok || response.status === 206;
-    } catch (e) {
-      return false;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   function cell(text, cls) {
     const td = document.createElement('td');
     td.className = cls || '';
@@ -198,14 +183,10 @@
     return td;
   }
 
-  function renderRoute(route, reachable, fileName) {
+  function renderRoute(route, fileName) {
     const tr = document.createElement('tr');
     tr.appendChild(cell(label(route.channel)));
     tr.appendChild(cell(fileName, 'muted'));
-    tr.appendChild(cell(
-      reachable === null ? '检测中' : reachable ? '可用' : '不可用',
-      'state ' + (reachable === null ? 'muted' : reachable ? 'ok' : 'bad')
-    ));
     const actionCell = document.createElement('td');
     const link = document.createElement('a');
     link.className = 'btn ghost';
@@ -226,7 +207,6 @@
       manifest = await response.json();
     } catch (e) {
       view.version.textContent = '没有可用的更新清单';
-      view.probeState.textContent = '清单读取失败';
       view.fallback.textContent = 'CI 会在每次推送到 master 后重新生成 update.json。若刚推送完，稍等一次构建再刷新。';
       return;
     }
@@ -241,47 +221,30 @@
     const file = pickFile(manifest.files || {});
     const sources = (manifest.sources || []).filter(s => s && s.base);
     if (!file || sources.length === 0) {
-      view.routes.innerHTML = '<tr><td colspan="4" class="muted">清单里没有可下载的文件</td></tr>';
-      view.probeState.textContent = '无可用源';
+      view.routes.innerHTML = '<tr><td colspan="3" class="muted">清单里没有可下载的文件</td></tr>';
       return;
     }
 
-    const rows = sources.map(source => {
-      const tr = renderRoute(source, null, file.name);
-      view.routes.appendChild(tr);
-      return { source, tr };
+    sources.forEach(source => {
+      view.routes.appendChild(renderRoute(source, file.name));
     });
 
-    const reachable = await Promise.all(sources.map(source =>
-      probe(source.base.replace(/\/+$/, '') + '/' + file.name)
-    ));
-
-    view.routes.innerHTML = '';
-    const availability = [];
-    rows.forEach((row, index) => {
-      const tr = renderRoute(row.source, reachable[index], file.name);
-      view.routes.appendChild(tr);
-      availability.push({ source: row.source, ok: reachable[index] });
-    });
-
-    const best = availability.find(item => item.ok) || availability[0];
-    const url = best.source.base.replace(/\/+$/, '') + '/' + file.name;
+    // 主按钮固定指向第一个源（图床，国内首选），其余源作备用。不探测、不标「可用/不可用」：
+    // HEAD 探测和实际下载行为不一致，探测超时会把明明能用的源误标成「不可用」。
+    const primarySource = sources[0];
     const primary = document.createElement('a');
     primary.className = 'btn';
-    primary.href = url;
-    primary.textContent = '下载 ' + file.name + '（' + label(best.source.channel) + '）';
+    primary.href = primarySource.base.replace(/\/+$/, '') + '/' + file.name;
+    primary.textContent = '下载 ' + file.name + '（' + label(primarySource.channel) + '）';
     view.actions.appendChild(primary);
 
-    availability.filter(item => item.source !== best.source).forEach(item => {
+    sources.slice(1).forEach(source => {
       const alt = document.createElement('a');
       alt.className = 'btn ghost';
-      alt.href = item.source.base.replace(/\/+$/, '') + '/' + file.name;
-      alt.textContent = '备用：' + label(item.source.channel);
+      alt.href = source.base.replace(/\/+$/, '') + '/' + file.name;
+      alt.textContent = '备用：' + label(source.channel);
       view.actions.appendChild(alt);
     });
-
-    const allOk = availability.every(item => item.ok);
-    view.probeState.textContent = allOk ? '全部可用' : (best.ok ? '部分可用，已自动选择' : '全部不可用');
 
     if (manifest.sha256 && manifest.sha256[file.name]) {
       view.fallback.textContent = 'sha256 ' + manifest.sha256[file.name];
