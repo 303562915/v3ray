@@ -88,6 +88,33 @@ object SpeedtestManager {
         direct: Boolean = false,
         httpPortOverride: Int? = null,
     ): RemoteEndpointInfo? {
+        val geo = getRemoteIpGeo(direct, httpPortOverride) ?: return null
+        val ip = geo.ipAddress ?: return geo
+        val httpPort = httpPortOverride ?: if (direct) 0 else SettingsManager.getHttpPort()
+        val refined = getRemoteIpQuality(ip, httpPort)
+        return if (refined != null) {
+            geo.copy(
+                quality = refined.quality,
+                // The quality endpoint may classify without naming an operator; keep the geo answer
+                // rather than blanking the organisation the geo endpoint already knew.
+                organization = refined.organization?.takeIf { it.isNotBlank() } ?: geo.organization,
+                purity = refined.purity,
+            )
+        } else {
+            geo
+        }
+    }
+
+    /**
+     * Geo-only answer: IP + country + operator-derived class, from one request and no quality lookup.
+     *
+     * This is what the status card shows first, so a slow or unreachable quality endpoint never
+     * delays the address itself.
+     */
+    fun getRemoteIpGeo(
+        direct: Boolean = false,
+        httpPortOverride: Int? = null,
+    ): RemoteEndpointInfo? {
         val url = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
             .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
 
@@ -120,21 +147,30 @@ object SpeedtestManager {
             ipInfo.location?.country_code
         ).firstOrNull { !it.isNullOrBlank() }
 
-        val quality = ip?.let { queryIpQuality(it, httpPort) }
-
-        // Two independent sources: the geo endpoint knows the operator, the quality endpoint knows
-        // the address class. Either one is enough to label the exit.
-        val organization = quality?.organization
-            ?: ipInfo.organization?.takeIf { it.isNotBlank() }
+        val organization = ipInfo.organization?.takeIf { it.isNotBlank() }
             ?: ipInfo.isp?.takeIf { it.isNotBlank() }
-
-        val qualityLabel = quality?.quality ?: organization?.let(::classifyByOperator)
+        val quality = organization?.let(::classifyByOperator)
         return RemoteEndpointInfo(
             country = country,
             ipAddress = ip,
-            quality = qualityLabel,
+            quality = quality,
             organization = organization,
-            purity = quality?.purity ?: IpPurity.score(qualityLabel),
+            purity = IpPurity.score(quality),
+        )
+    }
+
+    /**
+     * Quality endpoint only: refines the class, operator and purity from the address itself.
+     * Returns null when the endpoint does not answer, so callers keep the geo-derived estimate.
+     */
+    fun getRemoteIpQuality(ip: String, httpPort: Int): RemoteEndpointInfo? {
+        val quality = queryIpQuality(ip, httpPort) ?: return null
+        return RemoteEndpointInfo(
+            country = null,
+            ipAddress = ip,
+            quality = quality.quality,
+            organization = quality.organization,
+            purity = quality.purity,
         )
     }
 

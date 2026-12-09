@@ -376,21 +376,47 @@ object CoreServiceManager {
             }
 
             if (time >= 0) {
-                val endpoint = SpeedtestManager.getRemoteIPInfo()
-                if (endpoint != null && (endpoint.country != null || endpoint.ipAddress != null)) {
+                val geo = SpeedtestManager.getRemoteIpGeo()
+                if (geo != null && (geo.country != null || geo.ipAddress != null)) {
                     ensureActive()
-                    val fullResult = ConnectionTestResult(
+                    // IP + country + operator-derived class first, so the address shows without
+                    // waiting on the quality endpoint.
+                    val geoResult = ConnectionTestResult(
                         delayMillis = time,
                         errorMessage = errorStr,
-                        country = endpoint.country,
-                        ipAddress = endpoint.ipAddress,
-                        ipQuality = endpoint.quality,
-                        ipPurity = endpoint.purity,
-                        ipOrganization = endpoint.organization,
+                        country = geo.country,
+                        ipAddress = geo.ipAddress,
+                        ipQuality = geo.quality,
+                        ipPurity = geo.purity,
+                        ipOrganization = geo.organization,
                     )
                     withContext(Dispatchers.Main.immediate) {
                         if (isRunning()) {
-                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, fullResult, requestId)
+                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, geoResult, requestId)
+                        } else {
+                            return@withContext
+                        }
+                    }
+                    // Then refine class/purity from the quality endpoint; its failure leaves the
+                    // geo-derived estimate in place.
+                    geo.ipAddress?.let { ip ->
+                        val refined = SpeedtestManager.getRemoteIpQuality(ip, SettingsManager.getHttpPort())
+                        if (refined != null) {
+                            ensureActive()
+                            val fullResult = ConnectionTestResult(
+                                delayMillis = time,
+                                errorMessage = errorStr,
+                                country = geo.country,
+                                ipAddress = geo.ipAddress,
+                                ipQuality = refined.quality,
+                                ipPurity = refined.purity,
+                                ipOrganization = refined.organization,
+                            )
+                            withContext(Dispatchers.Main.immediate) {
+                                if (isRunning()) {
+                                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, fullResult, requestId)
+                                }
+                            }
                         }
                     }
                 }
