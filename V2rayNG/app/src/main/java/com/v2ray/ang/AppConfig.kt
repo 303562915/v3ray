@@ -183,6 +183,8 @@ object AppConfig {
 
     /** When the system kills the core process, let Android bring the service back. */
     const val PREF_KERNEL_AUTO_RESTORE = "pref_kernel_auto_restore"
+    /** User marked background keep-alive as done manually, when the vendor battery page isn't read by the API. */
+    const val PREF_BATTERY_OPTIMIZATION_MANUALLY_DONE = "pref_battery_optimization_manually_done"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
 
     /**

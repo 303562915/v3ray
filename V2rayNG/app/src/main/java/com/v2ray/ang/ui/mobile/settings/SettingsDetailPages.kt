@@ -1378,7 +1378,8 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
             divider = true,
         )
         // Background keep-alive is a detection, not a toggle: a red dot until the battery exemption
-        // is granted, then "done". Re-checked on resume so coming back from the system page updates it.
+        // is granted, then "done". Re-checked on resume; a long-press also marks it done for ROMs
+        // whose vendor battery page never updates the AOSP whitelist this API reads.
         val lifecycleOwner = LocalLifecycleOwner.current
         var batteryIgnored by remember { mutableStateOf(viewModel.isBatteryOptimizationIgnored(context)) }
         DisposableEffect(lifecycleOwner) {
@@ -1390,14 +1391,17 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
+        var batteryManualDone by rememberMmkvBool(AppConfig.PREF_BATTERY_OPTIMIZATION_MANUALLY_DONE, false)
+        val batteryDone = batteryIgnored || batteryManualDone
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_lock_24dp),
             title = stringResource(R.string.title_battery_optimization),
             subtitle = stringResource(
-                if (batteryIgnored) R.string.battery_optimization_done else R.string.battery_optimization_needed
+                if (batteryDone) R.string.battery_optimization_done else R.string.battery_optimization_needed
             ),
-            trailingDot = !batteryIgnored,
-            onClick = { viewModel.openBatteryOptimizationSettings(context) }
+            trailingDot = !batteryDone,
+            onClick = { viewModel.openBatteryOptimizationSettings(context) },
+            onLongClick = { batteryManualDone = true }
         )
     }
 
