@@ -747,7 +747,7 @@ private const val PROBE_SPARK_POINTS = 32
  * list draws nothing, and the line is only ever as long as the number of samples read off the wire.
  */
 @Composable
-private fun ProbeSpark(samples: List<Double>, color: Color, modifier: Modifier = Modifier) {
+internal fun ProbeSpark(samples: List<Double>, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         if (samples.isEmpty()) return@Canvas
         val points = samples.takeLast(PROBE_SPARK_POINTS)

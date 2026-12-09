@@ -515,7 +515,8 @@ private fun LazyListScope.nodeItems(
                 actions = actions,
                 onMoreServer = onMoreServer,
                 testing = row.guid == testingGuid,
-                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0
+                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
+                testingSamples = if (row.guid == testingGuid) testingSamples else emptyList()
             )
         }
         return
@@ -556,6 +557,10 @@ private fun LazyListScope.nodeItems(
  * its delay and its measured speed. Tapping a row selects the node and a long press opens its menu,
  * the same two gestures a card carries; the table deliberately keeps no other decoration, because
  * the point of this layout is that the numbers line up column by column.
+ *
+ * While this node is being probed the row keeps the same columns and adds the card's live feedback
+ * inside them: the running wave sits at the end of the name cell, the speed cell carries the sample
+ * just read, and the row is tinted — a table that reflowed mid-test would defeat its own purpose.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -565,7 +570,8 @@ private fun NodeTableRow(
     actions: ServerRowActions,
     onMoreServer: (String, ProfileItem) -> Unit,
     testing: Boolean,
-    testingMbps: Double
+    testingMbps: Double,
+    testingSamples: List<Double> = emptyList()
 ) {
     // The real-connection figure wins; a TCPing value only fills the cell while nothing better
     // exists, the same rule the cards follow.
@@ -606,10 +612,18 @@ private fun NodeTableRow(
     }
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     val selectedRowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    // The probed row carries its own faint tint, so a long table shows which row the batch is on
+    // even when the live figure is too small to read at a glance.
+    val testingRowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+    val rowColor = when {
+        isSelected -> selectedRowColor
+        testing -> testingRowColor
+        else -> Color.Transparent
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isSelected) selectedRowColor else Color.Transparent)
+            .background(rowColor)
             .combinedClickable(
                 onClick = { actions.select(row.guid) },
                 onLongClick = { onMoreServer(row.guid, row.profile) }
@@ -622,14 +636,31 @@ private fun NodeTableRow(
             .padding(horizontal = TABLE_EDGE_PADDING, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = row.remarks,
+        Row(
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = nameColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = row.remarks,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = nameColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            // The running wave lives inside the name cell: the two measured columns keep their
+            // fixed width, so the table stays aligned while samples stream in.
+            if (testing && testingSamples.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                ProbeSpark(
+                    samples = testingSamples,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .width(TABLE_SPARK_WIDTH)
+                        .height(TABLE_SPARK_HEIGHT)
+                )
+            }
+        }
         Text(
             text = delayText,
             modifier = Modifier.width(TABLE_DELAY_WIDTH),
@@ -711,6 +742,10 @@ private val TABLE_DELAY_WIDTH = 76.dp
 
 /** Width of the speed column of the table layout. */
 private val TABLE_SPEED_WIDTH = 92.dp
+
+/** Size of the live probe wave drawn at the end of a table row's name cell. */
+private val TABLE_SPARK_WIDTH = 40.dp
+private val TABLE_SPARK_HEIGHT = 16.dp
 
 /** Side padding of a table row; the header uses the same value so its titles sit over the cells. */
 private val TABLE_EDGE_PADDING = 16.dp
