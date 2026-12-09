@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T14:20:55Z",
-  "version": "2.4.4.331",
-  "versionCode": 100331,
+  "generatedAt": "2026-12-09T14:56:21Z",
+  "version": "2.4.4.332",
+  "versionCode": 100332,
   "tag": "dev",
-  "notes": "dev build 331 · 3cc218c1\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 332 · faf6a919\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.331_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.331_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.332_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.332_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100331,
-    "armeabi-v7a": 4100331
+    "arm64-v8a": 4100332,
+    "armeabi-v7a": 4100332
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.331_arm64-v8a.apk": "369a072bcf5e92b6234a0dd3a6e6ff8a64891c7d79059f11831dc624a50e7808",
-    "v3ray_2.4.4.331_armeabi-v7a.apk": "3140b6579f2f94b0d927a6993e0c997902c4992474bb65f60eab72dca227cb4c"
+    "v3ray_2.4.4.332_arm64-v8a.apk": "fd119af83173091c6ff778ccfc42842d48e8f62655e8dc9d9bbb768290fb0120",
+    "v3ray_2.4.4.332_armeabi-v7a.apk": "50dea8dde2fd16bd1cb124b38d218f60db85ea12b3eb53611c18f8b17bcfb5d2"
   },
   "history": [
     {
-      "version_name": "2.4.4.331",
-      "build_number": 331,
-      "published_at": "2026-12-09T14:20:55Z",
-      "notes": "- Merge remote-tracking branch 'origin/master'\n- feat(nodes): a table layout that keeps only name, delay and speed\n- feat(logs): record auto node switches of the default proxy (#87)\n- feat(log): a probe log category that records every step of a speed test (#86)\n- fix: 路由拓扑显示全部策略并统一应用策略页拓扑图\n- Merge remote-tracking branch 'origin/master'"
+      "version_name": "2.4.4.332",
+      "build_number": 332,
+      "published_at": "2026-12-09T14:56:21Z",
+      "notes": "- fix(update): 清单两份并发读取取新版，修钉钉通知后 App 长时间查不到更新\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): a table layout that keeps only name, delay and speed\n- feat(logs): record auto node switches of the default proxy (#87)\n- feat(log): a probe log category that records every step of a speed test (#86)\n- fix: 路由拓扑显示全部策略并统一应用策略页拓扑图"
     }
   ]
 }
