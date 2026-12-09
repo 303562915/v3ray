@@ -24,6 +24,7 @@ import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.DialerNativeService
@@ -326,6 +327,9 @@ object CoreServiceManager {
     /** Read by the existing daemon sampler only; native counters are reset on each read. */
     internal fun drainDefaultProxyApps(): String = coreController.queryDefaultProxyApps()
 
+    /** Observatory probe steps for the session log; native counters are reset on each read. */
+    internal fun drainDefaultProxyEvents(): String = coreController.queryDefaultProxyEvents()
+
     /**
      * Measures the connection delay for the current V2Ray configuration.
      * Tests with primary URL first, then falls back to alternative URL if needed.
@@ -358,6 +362,10 @@ object CoreServiceManager {
                     errorStr = e.message?.substringAfter("\":").orEmpty()
                 }
             }
+
+            // The status card's first result after connect is this test; record it so a timeout on
+            // connect is never invisible in the session log.
+            SwitchLog.node(if (time >= 0) "[TEST] ${time}ms" else "[TEST] timeout")
 
             ensureActive()
             val initialResult = ConnectionTestResult(

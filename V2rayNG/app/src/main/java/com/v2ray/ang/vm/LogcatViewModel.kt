@@ -69,7 +69,9 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
                 // `PackageInstaller` / `InstallPackageHelper` 是系统安装器在拒绝一个包时打
                 // `INSTALL_FAILED_*` 的地方。
                 lst.add(
-                    "GoLog,${AppConfig.ANG_PACKAGE},Update,Route,Switch," +
+                    // Probe 必须在这里列出：`logcat -s` 只输出列出的 tag，测速日志由 `:tasks`
+                    // 进程打（同一 UID，可读），漏掉它日志页的「测速」分类就永远是空的。
+                    "GoLog,${AppConfig.ANG_PACKAGE},Update,Route,Switch,Probe," +
                         "AndroidRuntime,System.err,PackageInstaller,InstallPackageHelper"
                 )
                 val process = Runtime.getRuntime().exec(lst.toTypedArray())
