@@ -59,10 +59,22 @@ object NodeProbeManager {
         if (guid.isBlank()) return null
         // A group or a chain is not a node: there is no single exit to describe, and its profile
         // carries no server of its own.
-        val profile = MmkvManager.decodeServerConfig(guid) ?: return null
-        if (profile.configType.isComplexType() || profile.server.isNullOrEmpty()) return null
+        val profile = MmkvManager.decodeServerConfig(guid) ?: run {
+            ProbeLog.fail(guid, "profile-missing")
+            return null
+        }
+        ProbeLog.start(guid, profile.remarks, profile.configType.name)
+        if (profile.configType.isComplexType() || profile.server.isNullOrEmpty()) {
+            ProbeLog.fail(guid, "unsupported-profile")
+            return null
+        }
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
-        if (!configResult.status) return null
+        if (!configResult.status) {
+            ProbeLog.config(guid, false, configResult.errorMessage.orEmpty())
+            ProbeLog.fail(guid, "config")
+            return null
+        }
+        ProbeLog.config(guid, true)
         val root = JsonUtil.parseString(configResult.content) ?: return null
 
         val port = Utils.findRandomFreePort()
@@ -75,15 +87,21 @@ object NodeProbeManager {
         val tcpDelayMillis = profile.serverPort?.toIntOrNull()?.let { serverPort ->
             SpeedtestManager.socketConnectTime(profile.server.orEmpty(), serverPort, 1000)
         } ?: -1L
+        ProbeLog.tcp(guid, tcpDelayMillis)
         if (tcpDelayMillis <= 0L) {
             LogUtil.w(AppConfig.TAG, "Probe skipped for profile $guid: TCP port did not answer")
+            ProbeLog.fail(guid, "tcp")
             return null
         }
         val controller = CoreNativeManager.newCoreController(QuietCoreCallback)
         try {
+            val coreStartedAt = System.currentTimeMillis()
             controller.startLoop(root.toString(), 0)
-            if (!awaitPort(port)) {
+            val ready = awaitPort(port)
+            ProbeLog.core(guid, ready, System.currentTimeMillis() - coreStartedAt)
+            if (!ready) {
                 LogUtil.w(AppConfig.TAG, "Node probe inbound never became ready for profile $guid")
+                ProbeLog.fail(guid, "core-not-ready")
                 return null
             }
             // The delay this probe stores is a real request through the node (protocol, TLS and the
@@ -103,7 +121,13 @@ object NodeProbeManager {
             } else {
                 (STABILITY_ATTEMPTS - delaySamples.size) * 100 / STABILITY_ATTEMPTS
             }
-            val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
+            ProbeLog.delay(guid, httpDelayMillis, lossPercent, delaySamplesToList(delaySamples))
+            val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port)
+            ProbeLog.geo(guid, endpoint != null, endpoint?.country, endpoint?.quality?.name)
+            if (endpoint == null) {
+                ProbeLog.fail(guid, "geo")
+                return null
+            }
             val roundTripMillis = System.currentTimeMillis() - startedAt
             var mbps = SpeedtestManager.measureDownloadMbps(
                 httpPort = port,
@@ -113,6 +137,7 @@ object NodeProbeManager {
             // A fast line needs a longer sample to show its real rate: 5 s of a 100 Mbit line is
             // mostly ramp-up. Slow nodes stop at the quick stage, so a large group does not spend a
             // minute per node.
+            ProbeLog.speed(guid, "quick", mbps)
             if (mbps >= AppConfig.PROBE_DEEP_THRESHOLD_MBPS) {
                 val deep = SpeedtestManager.measureDownloadMbps(
                     httpPort = port,
@@ -122,7 +147,9 @@ object NodeProbeManager {
                     onSample = onSpeedSample,
                 )
                 if (deep > mbps) mbps = deep
+                ProbeLog.speed(guid, "deep", deep)
             }
+            ProbeLog.done(guid, httpDelayMillis, lossPercent, mbps)
             return NodeProbe(
                 country = endpoint.country,
                 ip = endpoint.ipAddress,
@@ -139,6 +166,7 @@ object NodeProbeManager {
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Node probe failed for profile $guid", e)
+            ProbeLog.fail(guid, "exception", e.message.orEmpty())
             return null
         } finally {
             // The throwaway core owns its inbound port and native state; nothing may survive it.
@@ -171,6 +199,9 @@ object NodeProbeManager {
         // collecting anything the probe would never read.
         root.add("stats", JsonObject())
     }
+
+    /** The sorted samples as a plain list, for the log line only. */
+    private fun delaySamplesToList(samples: MutableList<Long>): List<Long> = samples.toList()
 
     /** Waits for the inbound to accept connections; the core reports readiness asynchronously. */
     private fun awaitPort(port: Int): Boolean {

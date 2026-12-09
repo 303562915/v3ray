@@ -5,6 +5,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NodeProbeManager
+import com.v2ray.ang.handler.ProbeLog
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
@@ -42,6 +43,7 @@ class NodeProbeWorkerService(
         scope.launch {
             try {
                 val total = guids.size
+                ProbeLog.batch("start", total)
                 val done = AtomicInteger(0)
                 // Two at a time: enough to halve a large group's wall time, small enough that two
                 // core instances and two downloads still fit the memory rule.
@@ -110,6 +112,7 @@ class NodeProbeWorkerService(
                     }
                 }
                 if (isActive) {
+                    ProbeLog.batch("finish", done.get(), "total=$total")
                     onEvent(RealPingEvent.Finish("0"))
                 }
             } catch (_: CancellationException) {
@@ -121,6 +124,7 @@ class NodeProbeWorkerService(
     }
 
     override fun cancel() {
+        ProbeLog.batch("cancel", guids.size)
         job.cancel()
     }
 
