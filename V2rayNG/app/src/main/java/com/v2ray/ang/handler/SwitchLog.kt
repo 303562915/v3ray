@@ -34,6 +34,16 @@ object SwitchLog {
     /** 默认策略组自动切换节点：leastPing 探测超时/降级后换到下一个。 */
     fun autoSwitch(from: String, to: String) = Log.i(TAG, "[NODE] [AUTO] $from → $to")
 
+    /** 观测探针结果：某成员存活/延迟 或 死亡原因。 */
+    fun probe(tag: String, alive: Boolean, delayMs: Long, reason: String = "") {
+        val line = if (alive) {
+            "[NODE] [PROBE] $tag alive ${delayMs}ms"
+        } else {
+            "[NODE] [PROBE] $tag dead" + if (reason.isNotBlank()) " · $reason" else ""
+        }
+        Log.i(TAG, line)
+    }
+
     /** 选择 / 修改策略（负载均衡类型）。 */
     fun strategy(detail: String) = Log.i(TAG, "[STRATEGY] $detail")
 

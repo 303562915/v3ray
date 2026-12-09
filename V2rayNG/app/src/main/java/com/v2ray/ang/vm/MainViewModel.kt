@@ -2259,7 +2259,15 @@ class MainViewModel(
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
 
-        /** Grace period between the tunnel reporting up and the automatic first delay probe. */
-        const val CONNECT_DELAY_TEST_DELAY_MS = 1_200L
+        /**
+         * Grace period between the tunnel reporting up and the automatic first delay probe.
+         *
+         * The observatory probes every member of the strategy group right after the core starts, and
+         * a dead member takes up to its 5 s HTTP timeout to fail. Probing before that first round
+         * finishes tests leastPing's stale fallback pick, which is exactly the "connect → timeout"
+         * the status card used to show. Waiting past the first round lets the probe hit a healthy
+         * member instead.
+         */
+        const val CONNECT_DELAY_TEST_DELAY_MS = 6_500L
     }
 }
