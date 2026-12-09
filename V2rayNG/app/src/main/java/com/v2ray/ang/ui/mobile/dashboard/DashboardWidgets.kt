@@ -1582,9 +1582,6 @@ private val TOPOLOGY_NODE_HEIGHT = 68.dp
 private val TOPOLOGY_NODE_GAP = 8.dp
 private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 
-/** The dashboard only sketches the first few policies; tapping through shows every one. */
-internal const val MAX_HOME_TOPOLOGY_NODES = 4
-
 /** Outbounds a node can be re-pointed at without opening the policy editor. */
 private val TOPOLOGY_QUICK_TARGETS = listOf(
     AppConfig.TAG_PROXY,
@@ -1620,7 +1617,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
         Spacer(Modifier.height(10.dp))
         DefaultProxyTopology(view, callbacks)
         Spacer(Modifier.height(10.dp))
-        val sketched = nodes.take(MAX_HOME_TOPOLOGY_NODES)
+        val sketched = nodes
         if (nodes.isEmpty()) {
             Text(
                 text = stringResource(R.string.dashboard_topology_empty),
@@ -1646,7 +1643,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
 }
 
 @Composable
-private fun TopologyGraph(
+internal fun TopologyGraph(
     nodes: List<AppPolicyRouteNode>,
     appIcons: Map<String, ImageBitmap>,
     targetStatus: Map<String, RouteTargetStatus>,

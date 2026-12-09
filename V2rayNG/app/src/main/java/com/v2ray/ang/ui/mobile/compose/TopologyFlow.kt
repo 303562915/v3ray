@@ -262,6 +262,7 @@ internal fun rememberTopologyFlow(
 /** Per-outbound rates and whether the core is running, as a page that is not the dashboard sees it. */
 internal data class TopologyTraffic(
     val byTagBps: Map<String, Long> = emptyMap(),
+    val byTagTotal: Map<String, Long> = emptyMap(),
     val running: Boolean = false,
 )
 
@@ -304,6 +305,7 @@ internal fun rememberTopologyTraffic(): TopologyTraffic {
     val newest = sample
     return TopologyTraffic(
         byTagBps = newest?.proxyByTagBps.orEmpty(),
+        byTagTotal = newest?.proxyByTagTotal.orEmpty(),
         running = newest?.running == true,
     )
 }

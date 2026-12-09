@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,13 +115,6 @@ fun AppPolicyScreen(
     onApplyRuntimeMode: () -> Unit
 ) {
     val lazyListState = rememberLazyListState()
-    var selectedPolicyId by remember { mutableStateOf<String?>(null) }
-    var filterTag by remember { mutableStateOf<String?>(null) }
-    val visiblePolicies = if (filterTag.isNullOrBlank()) {
-        policies
-    } else {
-        policies.filter { it.resolvedOutboundTag() == filterTag }
-    }
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // The list starts with non-policy content, so map stable keys back to policy indices.
         val fromIndex = policies.indexOfFirst { it.id == from.key }
@@ -173,14 +165,9 @@ fun AppPolicyScreen(
                 item(key = "route_map") {
                     AppPolicyRouteMapCard(
                         policies = policies,
-                        knownOutboundTags = knownOutboundTags,
                         appIcons = appIcons,
                         targetStatus = targetStatus,
-                        selectedPolicyId = selectedPolicyId,
-                        filterTag = filterTag,
-                        onSelectPolicy = { selectedPolicyId = it },
-                        onFilterTag = { filterTag = it },
-                        onEditPolicy = { id ->
+                        onOpenPolicy = { id ->
                             val index = policies.indexOfFirst { it.id == id }
                             if (index >= 0) onEditClick(index)
                         },
@@ -191,6 +178,11 @@ fun AppPolicyScreen(
                         onToggleEnabled = { id, enabled ->
                             val index = policies.indexOfFirst { it.id == id }
                             if (index >= 0) onEnabledChange(index, enabled)
+                        },
+                        onMove = { fromId, toId ->
+                            val from = policies.indexOfFirst { it.id == fromId }
+                            val to = policies.indexOfFirst { it.id == toId }
+                            if (from >= 0 && to >= 0) onMove(from, to)
                         }
                     )
                 }
@@ -216,19 +208,8 @@ fun AppPolicyScreen(
                 }
             }
 
-            if (visiblePolicies.isEmpty() && policies.isNotEmpty()) {
-                item(key = "filter_empty") {
-                    Text(
-                        text = stringResource(R.string.app_policy_route_map_no_match),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
-                    )
-                }
-            }
-
             itemsIndexed(
-                items = visiblePolicies,
+                items = policies,
                 key = { _, policy -> policy.id }
             ) { _, policy ->
                 val policyIndex = policies.indexOfFirst { it.id == policy.id }

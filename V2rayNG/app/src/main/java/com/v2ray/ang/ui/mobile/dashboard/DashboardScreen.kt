@@ -114,10 +114,10 @@ internal fun DashboardScreen(
     val policyViewModel: AppPolicyViewModel = viewModel()
     val topologyIcons by policyViewModel.appIcons.collectAsStateWithLifecycle()
     val topologyTargets by policyViewModel.targetStatus.collectAsStateWithLifecycle()
-    val sketchedNodes = remember(topology) { topology.take(MAX_HOME_TOPOLOGY_NODES) }
+    val sketchedNodes = remember(topology) { topology }
 
     fun refreshSketchDetails() {
-        val nodes = topology.take(MAX_HOME_TOPOLOGY_NODES)
+        val nodes = topology
         if (nodes.isEmpty()) return
         policyViewModel.loadAppIcons(nodes.flatMap { it.iconPackages })
         policyViewModel.refreshTargetStatus(nodes.map { it.tag })
