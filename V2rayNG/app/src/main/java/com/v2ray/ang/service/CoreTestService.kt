@@ -161,7 +161,7 @@ class CoreTestService : Service() {
                 MessageHelper.sendMsg2UI(
                     this,
                     AppConfig.MSG_MEASURE_CONFIG_NOTIFY,
-                    TestProgressInfo(event.text, event.guid, event.mbps),
+                    TestProgressInfo(event.text, event.guid, event.mbps, event.samples),
                     requestId,
                 )
             }

@@ -223,6 +223,7 @@ class MainViewModel(
                         requestId = requestId,
                         guid = info?.guid,
                         mbps = info?.mbps ?: 0.0,
+                        samples = info?.samples.orEmpty(),
                     )
                 }
 
@@ -461,6 +462,7 @@ class MainViewModel(
                             status = MainStatus.TestProgress(event.progress),
                             testingGuid = event.guid,
                             testingMbps = event.mbps,
+                            testingSamples = event.samples,
                         )
                     }
                 }
@@ -1825,6 +1827,7 @@ class MainViewModel(
                 else if (it.isRunning) MainStatus.Connected else MainStatus.Disconnected,
                 testingGuid = null,
                 testingMbps = 0.0,
+                testingSamples = emptyList(),
             )
         }
     }

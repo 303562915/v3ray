@@ -13,4 +13,6 @@ data class TestProgressInfo(
     val text: String,
     val guid: String? = null,
     val mbps: Double = 0.0,
+    /** The measured points of this node's download, in order; empty for a delay batch. */
+    val samples: List<Double> = emptyList(),
 ) : Serializable

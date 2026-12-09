@@ -67,12 +67,15 @@ object NodeProbeManager {
         installProbeInbound(root, port)
 
         val startedAt = System.currentTimeMillis()
-        // Delay is the node's own reachability, measured the same way the TCP ping does: the HTTP
-        // round trip below would include two TLS handshakes through the proxy and would make every
-        // node look far slower than the list says it is.
-        val tcpDelayMillis = profile.serverPort?.toIntOrNull()?.let { port ->
-            SpeedtestManager.socketConnectTime(profile.server.orEmpty(), port, 1000)
+        // Port probe first, and a dead port ends the probe here: starting a core instance for a node
+        // whose port does not even answer wastes seconds per node on a large group.
+        val tcpDelayMillis = profile.serverPort?.toIntOrNull()?.let { serverPort ->
+            SpeedtestManager.socketConnectTime(profile.server.orEmpty(), serverPort, 1000)
         } ?: -1L
+        if (tcpDelayMillis <= 0L) {
+            LogUtil.w(AppConfig.TAG, "Probe skipped for profile $guid: TCP port did not answer")
+            return null
+        }
         val controller = CoreNativeManager.newCoreController(QuietCoreCallback)
         try {
             controller.startLoop(root.toString(), 0)
@@ -80,6 +83,10 @@ object NodeProbeManager {
                 LogUtil.w(AppConfig.TAG, "Node probe inbound never became ready for profile $guid")
                 return null
             }
+            // The delay this probe stores is a real request through the node (protocol, TLS and the
+            // HTTP round trip), not the port handshake: the port may answer on a node whose
+            // protocol or TLS is broken, and that node is not usable.
+            val httpDelayMillis = SpeedtestManager.measureHttpDelay(port)
             val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
             val roundTripMillis = System.currentTimeMillis() - startedAt
             var mbps = SpeedtestManager.measureDownloadMbps(
@@ -106,7 +113,11 @@ object NodeProbeManager {
                 quality = endpoint.quality?.name,
                 organization = endpoint.organization,
                 downMbps = (mbps * 10).roundToInt() / 10.0,
-                delayMillis = if (tcpDelayMillis > 0L) tcpDelayMillis else roundTripMillis,
+                delayMillis = when {
+                    httpDelayMillis > 0L -> httpDelayMillis
+                    tcpDelayMillis > 0L -> tcpDelayMillis
+                    else -> roundTripMillis
+                },
                 updatedAt = System.currentTimeMillis(),
             )
         } catch (e: Exception) {
