@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T06:29:53Z",
-  "version": "2.4.4.320",
-  "versionCode": 100320,
+  "generatedAt": "2026-12-09T06:47:15Z",
+  "version": "2.4.4.321",
+  "versionCode": 100321,
   "tag": "dev",
-  "notes": "dev build 320 · c681a252\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 321 · 428ed4c4\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.320_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.320_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.321_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.321_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100320,
-    "armeabi-v7a": 4100320
+    "arm64-v8a": 4100321,
+    "armeabi-v7a": 4100321
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.320_arm64-v8a.apk": "b7aa8f8fd5be1bd293ebd61353819e5f5d14a9d7d4e3756254e955f3ca91d6e0",
-    "v3ray_2.4.4.320_armeabi-v7a.apk": "832f31521f15e11684f9941f816ccb12dd0775d4ee1d3f3fb8f849a381d1e847"
+    "v3ray_2.4.4.321_arm64-v8a.apk": "34eec6e6fadead5f49449b45b646758c4a09efc37e93d640ee47ac5b5775a682",
+    "v3ray_2.4.4.321_armeabi-v7a.apk": "43e8dc9cae0f43b6ef86abd2348e5311db12582278b70f2651b5f65df61e3311"
   },
   "history": [
     {
-      "version_name": "2.4.4.320",
-      "build_number": 320,
-      "published_at": "2026-12-09T06:29:53Z",
-      "notes": "- fix(about): Shizuku/Stellar 授权点击无响应修复，并把关于页更新开关归组\n- feat(speed): stage the download targets, retry the delay target, hide TCPing by default (#81)\n- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项\n- feat(nodes): store TCPing apart from the real delay, and put the measurement switches in a bottom sheet (#80)\n- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测\n- feat(nodes): give region cards and the home sheet the same three measurements (#79)"
+      "version_name": "2.4.4.321",
+      "build_number": 321,
+      "published_at": "2026-12-09T06:47:15Z",
+      "notes": "- feat(probe): skip dead ports, measure a real HTTP delay, draw the real samples (#82)\n- fix(about): Shizuku/Stellar 授权点击无响应修复，并把关于页更新开关归组\n- feat(speed): stage the download targets, retry the delay target, hide TCPing by default (#81)\n- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项\n- feat(nodes): store TCPing apart from the real delay, and put the measurement switches in a bottom sheet (#80)\n- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测"
     }
   ]
 }
