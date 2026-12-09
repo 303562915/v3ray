@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-08T13:11:25Z",
-  "version": "2.4.4.313",
-  "versionCode": 100313,
+  "generatedAt": "2026-12-09T03:08:25Z",
+  "version": "2.4.4.314",
+  "versionCode": 100314,
   "tag": "dev",
-  "notes": "dev build 313 · 0c65c006\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 314 · bb7d60aa\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.313_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.313_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.314_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.314_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100313,
-    "armeabi-v7a": 4100313
+    "arm64-v8a": 4100314,
+    "armeabi-v7a": 4100314
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.313_arm64-v8a.apk": "9020d4220324a01b262b331ec0e41ece6a5bddd331f13ca87b62f8dd0b3fbdcb",
-    "v3ray_2.4.4.313_armeabi-v7a.apk": "5229a1b2d1bcb6dc7a715d34813460343c308d762293e12fa13dd657d342b6a2"
+    "v3ray_2.4.4.314_arm64-v8a.apk": "a8e44700a591ad6cae271f6ef0b2f9753c1dbf1e796c1d5f93bc4e3d39271800",
+    "v3ray_2.4.4.314_armeabi-v7a.apk": "bf669a22da7cd6547881b89c7d31ba28b56bb915ac14c19fc34f56b06660989f"
   },
   "history": [
     {
-      "version_name": "2.4.4.313",
-      "build_number": 313,
-      "published_at": "2026-12-08T13:11:25Z",
-      "notes": "- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)\n- Merge pull request #73 from 303562915/feat/node-display-modes"
+      "version_name": "2.4.4.314",
+      "build_number": 314,
+      "published_at": "2026-12-09T03:08:25Z",
+      "notes": "- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)\n- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)"
     }
   ]
 }
