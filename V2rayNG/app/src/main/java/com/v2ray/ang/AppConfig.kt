@@ -174,12 +174,11 @@ object AppConfig {
     const val PREF_ROOT_LAN_SHARING = "pref_root_lan_sharing"
     const val PREF_IS_BOOTED = "pref_is_booted"
 
-    /** What to do with the UI once the service starts: off, finish the task, or exit the process. */
+    /** What to do with the UI once the service starts: keep it, or exit the process. */
     const val PREF_RELEASE_UI_ON_CONNECT = "pref_release_ui_on_connect"
 
     /** [PREF_RELEASE_UI_ON_CONNECT] values. */
     const val RELEASE_UI_OFF = "off"
-    const val RELEASE_UI_FINISH = "finish"
     const val RELEASE_UI_EXIT = "exit"
 
     /** When the system kills the core process, let Android bring the service back. */

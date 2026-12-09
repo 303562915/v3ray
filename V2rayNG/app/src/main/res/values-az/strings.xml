@@ -273,7 +273,6 @@
     <string name="dashboard_topology_default_proxy">Standart proksi</string>
     <string name="title_release_ui_on_connect">Qoşulduqdan sonra interfeysi azad et</string>
     <string name="release_ui_off">İnterfeysi saxla</string>
-    <string name="release_ui_finish">Tapşırığı bağla</string>
     <string name="release_ui_exit">Prosesi sonlandır</string>
     <string name="title_battery_optimization">Fonda işləmə (batareya optimallaşdırması)</string>
     <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>

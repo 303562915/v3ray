@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import com.v2ray.ang.AppConfig
@@ -47,9 +48,21 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
      */
     fun openBatteryOptimizationSettings(context: Context) {
         try {
-            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            // Ask for the exemption directly: a system popup for this app, not a list the user
+            // must search. Vendor ROMs often hide or move the generic list page, the direct dialog
+            // works everywhere the feature exists.
+            context.startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+            )
         } catch (error: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to open battery optimization settings", error)
+            // Fall back to the generic list on ROMs without the direct dialog.
+            try {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (error2: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to open battery optimization settings", error2)
+            }
         }
     }
 
