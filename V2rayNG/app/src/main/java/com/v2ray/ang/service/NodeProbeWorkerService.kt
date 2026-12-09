@@ -11,15 +11,20 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Runs the standalone probe over a batch of profiles, one node at a time.
+ * Runs the standalone probe over a batch of profiles, two nodes at a time.
  *
- * Sequential on purpose: every probe starts a throwaway core instance in this process, and the
- * native core is not built to run several of them side by side. One node's probe takes a few
- * seconds, so a large group is a long but cancellable foreground run.
+ * Each probe starts its own throwaway core instance, so they are independent by construction; the
+ * limit is memory and native state rather than logic, which is why it is a small fixed number and
+ * not the delay batch's 16. One node's probe takes a few seconds, so a large group is a long but
+ * cancellable foreground run.
  *
  * The result is persisted per profile before it is reported, so a batch that is cancelled halfway
  * keeps everything it already measured instead of discarding it with the batch.
@@ -36,54 +41,72 @@ class NodeProbeWorkerService(
     override fun start() {
         scope.launch {
             try {
-                guids.forEachIndexed { index, guid ->
-                    if (!isActive) return@launch
-                    // The card being measured gets the live badge from this event: the batch is
-                    // sequential, so exactly one node is "current" at any moment.
-                    val progressText = "${index + 1} / ${guids.size}"
-                    onEvent(RealPingEvent.Progress(progressText, guid = guid))
-                    // A probe that throws (allocation, port, native start) must not take the batch
-                    // process down with it: one node failing is one node fewer, not a dead run.
-                    // The chart draws real points, so the samples are accumulated here and sent
-                    // with every update instead of a synthetic wave.
-                    val samples = ArrayList<Double>(24)
-                    val probe = runCatching {
-                        NodeProbeManager.probe(context, guid) { mbps ->
-                            if (isActive) {
-                                synchronized(samples) { samples.add(mbps) }
-                                val snapshot = synchronized(samples) { samples.toList() }
-                                onEvent(
-                                    RealPingEvent.Progress(
-                                        text = progressText,
-                                        guid = guid,
-                                        mbps = mbps,
-                                        samples = snapshot,
-                                    )
-                                )
+                val total = guids.size
+                val done = AtomicInteger(0)
+                // Two at a time: enough to halve a large group's wall time, small enough that two
+                // core instances and two downloads still fit the memory rule.
+                val permits = Semaphore(PROBE_CONCURRENCY)
+                coroutineScope {
+                    guids.forEach { guid ->
+                        launch {
+                            permits.withPermit {
+                                if (!isActive) return@withPermit
+                                val progressText = "${done.get()} / $total"
+                                onEvent(RealPingEvent.Progress(progressText, guid = guid))
+                                // A probe that throws (allocation, port, native start) must not take
+                                // the batch process down with it: one node failing is one node fewer.
+                                // The chart draws real points, so the samples are accumulated here and
+                                // sent with every update instead of a synthetic wave.
+                                val samples = ArrayList<Double>(24)
+                                val probe = runCatching {
+                                    NodeProbeManager.probe(context, guid) { mbps ->
+                                        if (isActive) {
+                                            val snapshot = synchronized(samples) {
+                                                samples.add(mbps)
+                                                samples.toList()
+                                            }
+                                            onEvent(
+                                                RealPingEvent.Progress(
+                                                    text = progressText,
+                                                    guid = guid,
+                                                    mbps = mbps,
+                                                    samples = snapshot,
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                                    .onFailure { error ->
+                                        LogUtil.e(AppConfig.TAG, "Probe failed for profile $guid", error)
+                                    }
+                                    .getOrNull()
+                                if (probe != null) {
+                                    // Cancelled while this probe was running: the batch owner already
+                                    // answered the cancel, so nothing may be written now.
+                                    if (!isActive) return@withPermit
+                                    // A probe only fills a delay nobody measured yet; a real
+                                    // connection result is the number the list shows.
+                                    val storedDelay =
+                                        MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
+                                    if (storedDelay <= 0L) {
+                                        MmkvManager.encodeServerTestDelayMillis(guid, probe.delayMillis)
+                                    }
+                                    MmkvManager.encodeServerProbe(guid, probe)
+                                    if (isActive) {
+                                        onEvent(
+                                            RealPingEvent.Result(
+                                                guid,
+                                                if (storedDelay > 0L) storedDelay else probe.delayMillis,
+                                            )
+                                        )
+                                    }
+                                }
+                                val finished = done.incrementAndGet()
+                                if (isActive) {
+                                    onEvent(RealPingEvent.Progress("$finished / $total"))
+                                }
                             }
                         }
-                    }
-                        .onFailure { error ->
-                            LogUtil.e(AppConfig.TAG, "Probe failed for profile $guid", error)
-                        }
-                        .getOrNull()
-                    if (probe != null) {
-                        // Cancelled while this probe was running: the batch owner already answered
-                        // the cancel and the UI has been reset, so nothing may be written now.
-                        if (!isActive) return@launch
-                        // A probe only fills a delay nobody measured yet; a real ping result is the
-                        // number the node list shows and must not be replaced by the probe's.
-                        val storedDelay = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
-                        if (storedDelay <= 0L) {
-                            MmkvManager.encodeServerTestDelayMillis(guid, probe.delayMillis)
-                        }
-                        MmkvManager.encodeServerProbe(guid, probe)
-                        if (isActive) {
-                            onEvent(RealPingEvent.Result(guid, if (storedDelay > 0L) storedDelay else probe.delayMillis))
-                        }
-                    }
-                    if (isActive) {
-                        onEvent(RealPingEvent.Progress("${index + 1} / ${guids.size}"))
                     }
                 }
                 if (isActive) {
@@ -99,5 +122,10 @@ class NodeProbeWorkerService(
 
     override fun cancel() {
         job.cancel()
+    }
+
+    private companion object {
+        /** How many probes run side by side; see the class comment for why it is small. */
+        const val PROBE_CONCURRENCY = 2
     }
 }
