@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T15:07:20Z",
-  "version": "2.4.4.333",
-  "versionCode": 100333,
+  "generatedAt": "2026-12-09T15:14:06Z",
+  "version": "2.4.4.335",
+  "versionCode": 100335,
   "tag": "dev",
-  "notes": "dev build 333 · 35f0ca6f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 335 · bb7eea64\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.333_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.333_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.335_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.335_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100333,
-    "armeabi-v7a": 4100333
+    "arm64-v8a": 4100335,
+    "armeabi-v7a": 4100335
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.333_arm64-v8a.apk": "386973ee745807433d98506c9f1c0d8964b9a649ff6f67ee5aecacb187534ae4",
-    "v3ray_2.4.4.333_armeabi-v7a.apk": "a12826f75adee9ddd198d248294ccb310a801005cd37b2d4e0a1a6d0261916d5"
+    "v3ray_2.4.4.335_arm64-v8a.apk": "7fb651f75f1ae6bd7bc829e215999d37cf7dc7b0591929e5702e1182a695fdd7",
+    "v3ray_2.4.4.335_armeabi-v7a.apk": "c1f4383a5171317414cf4e01cd1997dc1c071e138aa98207da2017a5b69b0026"
   },
   "history": [
     {
-      "version_name": "2.4.4.333",
-      "build_number": 333,
-      "published_at": "2026-12-09T15:07:20Z",
-      "notes": "- fix(log): include the Probe tag in the logcat filter (#88)\n- fix(update): 清单两份并发读取取新版，修钉钉通知后 App 长时间查不到更新\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): a table layout that keeps only name, delay and speed\n- feat(logs): record auto node switches of the default proxy (#87)\n- feat(log): a probe log category that records every step of a speed test (#86)"
+      "version_name": "2.4.4.335",
+      "build_number": 335,
+      "published_at": "2026-12-09T15:14:06Z",
+      "notes": "- Merge remote-tracking branch 'origin/master'\n- feat(nodes): live probe wave and tint inside the table rows\n- feat(logs): detail probe/test/switch steps and wait for first probe on connect (#89)\n- fix(log): include the Probe tag in the logcat filter (#88)\n- fix(update): 清单两份并发读取取新版，修钉钉通知后 App 长时间查不到更新\n- Merge remote-tracking branch 'origin/master'"
     }
   ]
 }
