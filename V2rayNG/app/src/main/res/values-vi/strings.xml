@@ -889,6 +889,11 @@
     <string name="settings_node_filter_delete">Xóa</string>
     <string name="settings_node_filter_empty">Chưa có quy tắc</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_test_buttons">Nút đo</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">Kết nối thật</string>
+    <string name="nodes_test_chip_probe">Dò</string>
+    <string name="nodes_test_buttons_hint">Ba nút độc lập: TCPing chỉ kiểm tra cổng mở, kết nối thật mới cho biết nút dùng được, dò còn đo băng thông.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

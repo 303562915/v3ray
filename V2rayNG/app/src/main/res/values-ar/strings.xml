@@ -899,6 +899,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_test_buttons">أزرار الاختبار</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">اتصال حقيقي</string>
+    <string name="nodes_test_chip_probe">فحص</string>
+    <string name="nodes_test_buttons_hint">ثلاثة أزرار مستقلة: TCPing يتحقق من انفتاح المنفذ فقط، والاتصال الحقيقي يدل على صلاحية العقدة، والفحص يقيس عرض النطاق.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

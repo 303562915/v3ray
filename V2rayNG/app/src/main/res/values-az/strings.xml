@@ -893,6 +893,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_test_buttons">Test düymələri</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">Real bağlantı</string>
+    <string name="nodes_test_chip_probe">Yoxlama</string>
+    <string name="nodes_test_buttons_hint">Üç müstəqil düymə: TCPing yalnız portun açıq olduğunu yoxlayır, real bağlantı qovşağın işlədiyini göstərir, yoxlama sürəti ölçür.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

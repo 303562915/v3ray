@@ -46,6 +46,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -124,6 +125,10 @@ internal fun AllGroupsNodeList(
         )
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    // Which of the three measurement buttons a group header shows; see the node page settings.
+    val showTcpButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
+    val showRealButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
+    val showProbeButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
     // The batch reports "i / n" as it lands; the header shows it, so a long probe run is not a
     // silent "testing…" with no sign of how far it got.
     val testProgress = (uiState.status as? MainStatus.TestProgress)?.progress
@@ -252,22 +257,26 @@ internal fun AllGroupsNodeList(
                     title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
                     isTesting = uiState.isTesting,
-                    canTest = nodes.isNotEmpty(),
+                    canTest = nodes.isNotEmpty() && (showTcpButton || uiState.isTesting),
                     onTestToggle = {
                         mainViewModel.onAction(
                             MainAction.TestGuids(nodes.map { it.guid }, TestMode.TCP)
                         )
                     },
-                    onRealPingTest = {
-                        mainViewModel.onAction(
-                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.REAL_PING)
-                        )
-                    },
-                    onProbeTest = {
-                        mainViewModel.onAction(
-                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.PROBE)
-                        )
-                    },
+                    onRealPingTest = if (showRealButton) {
+                        {
+                            mainViewModel.onAction(
+                                MainAction.TestGuids(nodes.map { it.guid }, TestMode.REAL_PING)
+                            )
+                        }
+                    } else null,
+                    onProbeTest = if (showProbeButton) {
+                        {
+                            mainViewModel.onAction(
+                                MainAction.TestGuids(nodes.map { it.guid }, TestMode.PROBE)
+                            )
+                        }
+                    } else null,
                     collapsed = folded,
                     onToggle = { foldedRegions[ui.preset.name] = !folded },
                     selectedRemarks = nodes.firstOrNull { it.guid == selectedGuid }?.remarks,
@@ -322,7 +331,7 @@ internal fun AllGroupsNodeList(
                     title = card.remarks,
                     nodeCount = rows.size,
                     isTesting = uiState.isTesting,
-                    canTest = rows.isNotEmpty(),
+                    canTest = rows.isNotEmpty() && showRealButton,
                     collapsed = collapsed,
                     isCurrent = selectedInGroup,
                     // Tapping the name selects the strategy as the current exit, the same result the
@@ -373,7 +382,7 @@ internal fun AllGroupsNodeList(
                     title = group.remarks,
                     nodeCount = rows.size,
                     isTesting = isSelectedGroup && uiState.isTesting,
-                    canTest = isSelectedGroup,
+                    canTest = isSelectedGroup && (showTcpButton || uiState.isTesting),
                     collapsed = collapsed,
                     isCurrent = isSelectedGroup,
                     onSelectGroup = { mainViewModel.onAction(MainAction.SelectGroup(group.id)) },
@@ -387,8 +396,12 @@ internal fun AllGroupsNodeList(
                             if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
                         )
                     },
-                    onRealPingTest = { mainViewModel.onAction(MainAction.TestRealAllServers) },
-                    onProbeTest = { mainViewModel.onAction(MainAction.ProbeAllServers) },
+                    onRealPingTest = if (showRealButton) {
+                        { mainViewModel.onAction(MainAction.TestRealAllServers) }
+                    } else null,
+                    onProbeTest = if (showProbeButton) {
+                        { mainViewModel.onAction(MainAction.ProbeAllServers) }
+                    } else null,
                     onToggle = onToggle,
                     testProgress = if (isSelectedGroup) testProgress else null
                 )
@@ -525,6 +538,10 @@ private fun WaterfallGroups(
 ) {
     val gridState = rememberLazyStaggeredGridState()
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    // Which of the three measurement buttons a group header shows; see the node page settings.
+    val showTcpButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
+    val showRealButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
+    val showProbeButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
 
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(NODE_GRID_COLUMNS),
@@ -540,22 +557,26 @@ private fun WaterfallGroups(
                     title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
                     isTesting = uiState.isTesting,
-                    canTest = nodes.isNotEmpty(),
+                    canTest = nodes.isNotEmpty() && (showTcpButton || uiState.isTesting),
                     onTestToggle = {
                         mainViewModel.onAction(
                             MainAction.TestGuids(nodes.map { it.guid }, TestMode.TCP)
                         )
                     },
-                    onRealPingTest = {
-                        mainViewModel.onAction(
-                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.REAL_PING)
-                        )
-                    },
-                    onProbeTest = {
-                        mainViewModel.onAction(
-                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.PROBE)
-                        )
-                    },
+                    onRealPingTest = if (showRealButton) {
+                        {
+                            mainViewModel.onAction(
+                                MainAction.TestGuids(nodes.map { it.guid }, TestMode.REAL_PING)
+                            )
+                        }
+                    } else null,
+                    onProbeTest = if (showProbeButton) {
+                        {
+                            mainViewModel.onAction(
+                                MainAction.TestGuids(nodes.map { it.guid }, TestMode.PROBE)
+                            )
+                        }
+                    } else null,
                     collapsed = folded,
                     onToggle = { foldedRegions[ui.preset.name] = !folded },
                     selectedRemarks = nodes.firstOrNull { it.guid == selectedGuid }?.remarks,
@@ -601,7 +622,7 @@ private fun WaterfallGroups(
                     title = card.remarks,
                     nodeCount = rows.size,
                     isTesting = uiState.isTesting,
-                    canTest = rows.isNotEmpty(),
+                    canTest = rows.isNotEmpty() && showRealButton,
                     collapsed = collapsed,
                     isCurrent = selectedInGroup,
                     onSelectGroup = {
@@ -645,7 +666,7 @@ private fun WaterfallGroups(
                     title = group.remarks,
                     nodeCount = rows.size,
                     isTesting = isSelectedGroup && uiState.isTesting,
-                    canTest = isSelectedGroup,
+                    canTest = isSelectedGroup && (showTcpButton || uiState.isTesting),
                     collapsed = collapsed,
                     isCurrent = isSelectedGroup,
                     onSelectGroup = { mainViewModel.onAction(MainAction.SelectGroup(group.id)) },
@@ -657,8 +678,12 @@ private fun WaterfallGroups(
                             if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
                         )
                     },
-                    onRealPingTest = { mainViewModel.onAction(MainAction.TestRealAllServers) },
-                    onProbeTest = { mainViewModel.onAction(MainAction.ProbeAllServers) },
+                    onRealPingTest = if (showRealButton) {
+                        { mainViewModel.onAction(MainAction.TestRealAllServers) }
+                    } else null,
+                    onProbeTest = if (showProbeButton) {
+                        { mainViewModel.onAction(MainAction.ProbeAllServers) }
+                    } else null,
                     onToggle = { mainViewModel.setGroupCollapsed(group.id, !collapsed) },
                     testProgress = if (isSelectedGroup) testProgress else null
                 )

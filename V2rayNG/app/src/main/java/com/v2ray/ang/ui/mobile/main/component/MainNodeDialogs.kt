@@ -1,6 +1,14 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +53,7 @@ import com.v2ray.ang.enums.CountryPreset
  * proxies as a two-column grid, so the two entries that used to switch between a tab bar and that
  * list are gone.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NodePageSettingsDialog(
     cardDensity: String,
@@ -55,11 +64,17 @@ internal fun NodePageSettingsDialog(
     nodeFilterActiveCount: Int,
     nodeFilterTotal: Int,
     regionCount: Int,
+    showTcpButton: Boolean,
+    showRealPingButton: Boolean,
+    showProbeButton: Boolean,
     onCardDensityChange: (String) -> Unit,
     onDisplayModeChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
     onShowHiddenServersChange: (Boolean) -> Unit,
     onNodeFilterChange: (Boolean) -> Unit,
+    onToggleTcpButton: (Boolean) -> Unit,
+    onToggleRealPingButton: (Boolean) -> Unit,
+    onToggleProbeButton: (Boolean) -> Unit,
     onOpenNodeFilterRules: () -> Unit,
     onOpenRegions: () -> Unit,
     onCollapseAll: () -> Unit,
@@ -67,121 +82,155 @@ internal fun NodePageSettingsDialog(
     onOpenGroupVisibility: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.nodes_page_settings)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                SectionLabel(R.string.nodes_display_style)
-                OptionRow(
-                    labelRes = R.string.nodes_display_list,
-                    selected = displayMode == AppConfig.NODES_DISPLAY_LIST,
-                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_LIST) }
-                )
-                OptionRow(
-                    labelRes = R.string.nodes_display_grid,
-                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID,
-                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_GRID) }
-                )
-                OptionRow(
-                    labelRes = R.string.nodes_display_waterfall,
-                    selected = displayMode == AppConfig.NODES_DISPLAY_WATERFALL,
-                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_WATERFALL) }
-                )
-                OptionRow(
-                    labelRes = R.string.nodes_display_tabs,
-                    selected = displayMode == AppConfig.NODES_DISPLAY_TABS,
-                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABS) }
-                )
-                Spacer(Modifier.height(6.dp))
-                SectionLabel(R.string.nodes_card_density)
-                OptionRow(
-                    labelRes = R.string.nodes_density_loose,
-                    selected = cardDensity == AppConfig.NODES_DENSITY_LOOSE,
-                    onSelect = { onCardDensityChange(AppConfig.NODES_DENSITY_LOOSE) }
-                )
-                OptionRow(
-                    labelRes = R.string.nodes_density_standard,
-                    selected = cardDensity == AppConfig.NODES_DENSITY_STANDARD,
-                    onSelect = { onCardDensityChange(AppConfig.NODES_DENSITY_STANDARD) }
-                )
-                OptionRow(
-                    labelRes = R.string.nodes_density_tight,
-                    selected = cardDensity == AppConfig.NODES_DENSITY_TIGHT,
-                    onSelect = { onCardDensityChange(AppConfig.NODES_DENSITY_TIGHT) }
-                )
-                Spacer(Modifier.height(6.dp))
-                SwitchRow(
-                    labelRes = R.string.nodes_sticky_header,
-                    checked = stickyHeader,
-                    onCheckedChange = onStickyHeaderChange
-                )
-                SwitchRow(
-                    labelRes = R.string.nodes_show_hidden,
-                    checked = showHiddenServers,
-                    onCheckedChange = onShowHiddenServersChange
-                )
-                // The node filter decides which entries a subscription parse keeps, which is the
-                // same question as the two switches above: what this page lists. It used to sit on
-                // its own settings screen, one tab away from the list it shapes.
-                SwitchRow(
-                    labelRes = R.string.settings_node_filter,
-                    checked = nodeFilterEnabled,
-                    onCheckedChange = onNodeFilterChange,
-                    summaryRes = R.string.settings_node_filter_summary
-                )
-                NavRow(
-                    titleRes = R.string.settings_node_filter_rules,
-                    trailing = "$nodeFilterActiveCount/$nodeFilterTotal",
-                    onClick = onOpenNodeFilterRules
-                )
-                Spacer(Modifier.height(6.dp))
-                // The managed mode's switches live on their own panel: eight regions is already
-                // longer than this list, and they change what is stored rather than how it is drawn.
-                NavRow(
-                    titleRes = R.string.managed_regions_title,
-                    trailing = regionCount.toString(),
-                    onClick = onOpenRegions
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = onCollapseAll, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.nodes_collapse_all))
-                    }
-                    TextButton(onClick = onExpandAll, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.nodes_expand_all))
-                    }
-                }
-                NavRow(
-                    titleRes = R.string.nodes_group_visibility,
-                    trailing = null,
-                    onClick = onOpenGroupVisibility
-                )
-                // The card badges are the only place the two kinds of measurement show up, and a
-                // delay asked for by the group header's button never produces a bandwidth. Saying
-                // which entry does, here, is cheaper than a second control on the page.
-                SectionLabel(R.string.nodes_speed_badge)
-                Text(
-                    text = stringResource(R.string.nodes_speed_badge_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_ok))
-            }
-        },
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.nodes_page_settings),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            SectionLabel(R.string.nodes_display_style)
+            ChipRow {
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_display_list),
+                    selected = displayMode == AppConfig.NODES_DISPLAY_LIST
+                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_LIST) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_display_grid),
+                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID
+                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_GRID) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_display_waterfall),
+                    selected = displayMode == AppConfig.NODES_DISPLAY_WATERFALL
+                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_WATERFALL) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_display_tabs),
+                    selected = displayMode == AppConfig.NODES_DISPLAY_TABS
+                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABS) }
+            }
+            SectionLabel(R.string.nodes_card_density)
+            ChipRow {
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_density_loose),
+                    selected = cardDensity == AppConfig.NODES_DENSITY_LOOSE
+                ) { onCardDensityChange(AppConfig.NODES_DENSITY_LOOSE) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_density_standard),
+                    selected = cardDensity == AppConfig.NODES_DENSITY_STANDARD
+                ) { onCardDensityChange(AppConfig.NODES_DENSITY_STANDARD) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_density_tight),
+                    selected = cardDensity == AppConfig.NODES_DENSITY_TIGHT
+                ) { onCardDensityChange(AppConfig.NODES_DENSITY_TIGHT) }
+            }
+            SwitchRow(
+                labelRes = R.string.nodes_sticky_header,
+                checked = stickyHeader,
+                onCheckedChange = onStickyHeaderChange
+            )
+            SwitchRow(
+                labelRes = R.string.nodes_show_hidden,
+                checked = showHiddenServers,
+                onCheckedChange = onShowHiddenServersChange
+            )
+            // The node filter decides which entries a subscription parse keeps, which is the same
+            // question as the two switches above: what this page lists.
+            SwitchRow(
+                labelRes = R.string.settings_node_filter,
+                checked = nodeFilterEnabled,
+                onCheckedChange = onNodeFilterChange,
+                summaryRes = R.string.settings_node_filter_summary
+            )
+            NavRow(
+                titleRes = R.string.settings_node_filter_rules,
+                trailing = "$nodeFilterActiveCount/$nodeFilterTotal",
+                onClick = onOpenNodeFilterRules
+            )
+            SectionLabel(R.string.nodes_test_buttons)
+            ChipRow {
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_test_chip_tcp),
+                    selected = showTcpButton
+                ) { onToggleTcpButton(!showTcpButton) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_test_chip_real),
+                    selected = showRealPingButton
+                ) { onToggleRealPingButton(!showRealPingButton) }
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_test_chip_probe),
+                    selected = showProbeButton
+                ) { onToggleProbeButton(!showProbeButton) }
+            }
+            Text(
+                text = stringResource(R.string.nodes_test_buttons_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            // The managed mode's switches live on their own panel: eight regions is already longer
+            // than this list, and they change what is stored rather than how it is drawn.
+            NavRow(
+                titleRes = R.string.managed_regions_title,
+                trailing = regionCount.toString(),
+                onClick = onOpenRegions
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onCollapseAll, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.nodes_collapse_all))
+                }
+                TextButton(onClick = onExpandAll, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.nodes_expand_all))
+                }
+            }
+            NavRow(
+                titleRes = R.string.nodes_group_visibility,
+                trailing = null,
+                onClick = onOpenGroupVisibility
+            )
+        }
+    }
+}
+
+/** One horizontal line of chips: the panel no longer stacks one radio row per choice. */
+@Composable
+private fun ChipRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+/** A selected/unselected pill; the label is the whole hit area. */
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(text = label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        }
     )
 }
 

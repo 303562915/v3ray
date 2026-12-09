@@ -937,6 +937,11 @@
     <string name="settings_node_filter_delete">删除</string>
     <string name="settings_node_filter_empty">还没有规则</string>
     <string name="nodes_page_settings">策略组页设置</string>
+    <string name="nodes_test_buttons">测速按钮</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">真连接</string>
+    <string name="nodes_test_chip_probe">体检</string>
+    <string name="nodes_test_buttons_hint">三个按钮各自开关：TCPing 只验端口是否开放，真连接才代表节点可用，体检额外测出带宽。</string>
     <string name="nodes_display_style">显示方式</string>
     <string name="nodes_display_list">列表</string>
     <string name="nodes_display_grid">方块</string>

@@ -44,6 +44,15 @@ object AppConfig {
     const val PREF_SHOW_HIDDEN_SERVERS = "pref_show_hidden_servers"
     const val PREF_HIDDEN_GROUP_IDS = "pref_hidden_group_ids"
 
+    /**
+     * Which of the three measurement buttons a group header shows. All default on; the TCPing one
+     * is the least useful of the three (it proves the port only), so it is the first a user may
+     * want to hide.
+     */
+    const val PREF_NODE_TEST_SHOW_TCP = "pref_node_test_show_tcp"
+    const val PREF_NODE_TEST_SHOW_REAL = "pref_node_test_show_real"
+    const val PREF_NODE_TEST_SHOW_PROBE = "pref_node_test_show_probe"
+
     /** Node card density values for [PREF_NODES_CARD_DENSITY]. */
     const val NODES_DENSITY_LOOSE = "loose"
     const val NODES_DENSITY_STANDARD = "standard"

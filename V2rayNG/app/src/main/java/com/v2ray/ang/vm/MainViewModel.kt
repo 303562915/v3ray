@@ -136,29 +136,48 @@ private fun policyGroupHasMember(group: ProfileItem, nodes: List<ProfileItem>): 
 
 private fun applyTestDelayResults(
     servers: List<ServersCache>,
-    updates: Map<String, Long>,
+    updates: Map<String, RealPingResult>,
     probes: Map<String, NodeProbe>,
 ): List<ServersCache> = servers.map { server ->
-    val delayMillis = updates[server.guid] ?: server.testDelayMillis
+    val result = updates[server.guid]
+    // A TCPing result has its own field: it must never look like a real-connection figure.
+    val delayMillis = when {
+        result == null -> server.testDelayMillis
+        result.onlyTcp -> server.testDelayMillis
+        else -> result.delayMillis
+    }
+    val tcpMillis = when {
+        result != null && result.onlyTcp -> result.delayMillis
+        else -> server.tcpDelayMillis
+    }
     val probe = probes[server.guid] ?: server.probe
-    if (delayMillis == server.testDelayMillis && probe === server.probe) {
+    if (delayMillis == server.testDelayMillis && tcpMillis == server.tcpDelayMillis && probe === server.probe) {
         server
     } else {
-        server.copy(testDelayMillis = delayMillis, probe = probe)
+        server.copy(testDelayMillis = delayMillis, tcpDelayMillis = tcpMillis, probe = probe)
     }
 }
 
 private fun applyTestDelayResultsToRows(
     rows: List<ServerRowUiModel>,
-    updates: Map<String, Long>,
+    updates: Map<String, RealPingResult>,
     probes: Map<String, NodeProbe>,
 ): List<ServerRowUiModel> = rows.map { row ->
-    val delayMillis = updates[row.guid] ?: row.testDelayMillis
+    val result = updates[row.guid]
+    val delayMillis = when {
+        result == null -> row.testDelayMillis
+        result.onlyTcp -> row.testDelayMillis
+        else -> result.delayMillis
+    }
+    val tcpMillis = when {
+        result != null && result.onlyTcp -> result.delayMillis
+        else -> row.tcpDelayMillis
+    }
     val probe = probes[row.guid] ?: row.probe
-    if (delayMillis == row.testDelayMillis && probe === row.probe) {
+    if (delayMillis == row.testDelayMillis && tcpMillis == row.tcpDelayMillis && probe === row.probe) {
         row
     } else {
-        row.copy(testDelayMillis = delayMillis, probe = probe)
+        row.copy(testDelayMillis = delayMillis, tcpDelayMillis = tcpMillis, probe = probe)
     }
 }
 
@@ -380,7 +399,7 @@ class MainViewModel(
     private var selectedGroupLoadJob: Job? = null
     private var reloadJob: Job? = null
     private var testResultFlushJob: Job? = null
-    private val pendingTestResults = linkedMapOf<String, Long>()
+    private val pendingTestResults = linkedMapOf<String, RealPingResult>()
 
     /** Last node-set change this view model has already loaded; see [consumeNodesChanged]. */
     private var lastSeenNodesChangeAt = SettingsChangeManager.nodesChangedAt()
@@ -472,7 +491,7 @@ class MainViewModel(
     }
 
     private fun queueTestResult(result: RealPingResult, request: MainTestRequests.Bulk) {
-        pendingTestResults[result.guid] = result.delayMillis
+        pendingTestResults[result.guid] = result
         if (testResultFlushJob?.isActive == true) return
 
         testResultFlushJob = viewModelScope.launch {
@@ -825,6 +844,7 @@ class MainViewModel(
                 guid = guid,
                 profile = profile.copy(),
                 testDelayMillis = affiliation?.testDelayMillis ?: 0L,
+                tcpDelayMillis = affiliation?.tcpDelayMillis ?: 0L,
                 probe = affiliation?.probe
             )
         }
@@ -1149,6 +1169,7 @@ class MainViewModel(
                                 guid = memberGuid,
                                 profile = member.copy(),
                                 testDelayMillis = memberAffiliation?.testDelayMillis ?: 0L,
+                                tcpDelayMillis = memberAffiliation?.tcpDelayMillis ?: 0L,
                                 probe = memberAffiliation?.probe,
                             ),
                             subscriptionRemarks = "",

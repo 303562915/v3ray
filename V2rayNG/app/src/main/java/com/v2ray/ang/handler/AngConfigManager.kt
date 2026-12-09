@@ -659,8 +659,14 @@ object AngConfigManager {
 
         val sorted = serverList
             .map { guid ->
-                val delay =
-                    MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
+                val affiliation = MmkvManager.decodeServerAffiliationInfo(guid)
+                // The real-connection figure is the sort key; a TCPing result only ranks a node
+                // while nothing better exists, and never ahead of a node that was really tested.
+                val delay = when {
+                    affiliation == null -> 0L
+                    affiliation.testDelayMillis != 0L -> affiliation.testDelayMillis
+                    else -> affiliation.tcpDelayMillis
+                }
                 guid to if (delay <= 0L) Long.MAX_VALUE else delay
             }
             .sortedBy { it.second }

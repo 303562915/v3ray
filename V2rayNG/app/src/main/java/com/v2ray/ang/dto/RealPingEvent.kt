@@ -16,7 +16,12 @@ sealed class RealPingEvent {
     ) : RealPingEvent()
 
     /** A single server result is available. */
-    data class Result(val guid: String, val delayMillis: Long) : RealPingEvent()
+    data class Result(
+        val guid: String,
+        val delayMillis: Long,
+        /** True for the TCPing button: the UI and the store keep it apart from the real result. */
+        val onlyTcp: Boolean = false,
+    ) : RealPingEvent()
 
     /** The entire batch has finished or been cancelled. */
     data class Finish(val status: String) : RealPingEvent()
