@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T05:25:14Z",
-  "version": "2.4.4.319",
-  "versionCode": 100319,
+  "generatedAt": "2026-12-09T06:29:53Z",
+  "version": "2.4.4.320",
+  "versionCode": 100320,
   "tag": "dev",
-  "notes": "dev build 319 · 9b39afcf\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 320 · c681a252\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.319_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.319_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.320_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.320_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100319,
-    "armeabi-v7a": 4100319
+    "arm64-v8a": 4100320,
+    "armeabi-v7a": 4100320
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.319_arm64-v8a.apk": "eec50423be72c0ac39eef77bf11095145a62c3bff497bd02ab783aa9f608957b",
-    "v3ray_2.4.4.319_armeabi-v7a.apk": "12ec9df185fcc0f0933519f62aa7ebbe14e9e651df5c7911da01dc34580db57f"
+    "v3ray_2.4.4.320_arm64-v8a.apk": "b7aa8f8fd5be1bd293ebd61353819e5f5d14a9d7d4e3756254e955f3ca91d6e0",
+    "v3ray_2.4.4.320_armeabi-v7a.apk": "832f31521f15e11684f9941f816ccb12dd0775d4ee1d3f3fb8f849a381d1e847"
   },
   "history": [
     {
-      "version_name": "2.4.4.319",
-      "build_number": 319,
-      "published_at": "2026-12-09T05:25:14Z",
-      "notes": "- feat(speed): stage the download targets, retry the delay target, hide TCPing by default (#81)\n- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项\n- feat(nodes): store TCPing apart from the real delay, and put the measurement switches in a bottom sheet (#80)\n- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测\n- feat(nodes): give region cards and the home sheet the same three measurements (#79)\n- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)"
+      "version_name": "2.4.4.320",
+      "build_number": 320,
+      "published_at": "2026-12-09T06:29:53Z",
+      "notes": "- fix(about): Shizuku/Stellar 授权点击无响应修复，并把关于页更新开关归组\n- feat(speed): stage the download targets, retry the delay target, hide TCPing by default (#81)\n- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项\n- feat(nodes): store TCPing apart from the real delay, and put the measurement switches in a bottom sheet (#80)\n- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测\n- feat(nodes): give region cards and the home sheet the same three measurements (#79)"
     }
   ]
 }
