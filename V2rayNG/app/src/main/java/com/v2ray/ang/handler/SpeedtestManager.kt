@@ -212,6 +212,41 @@ object SpeedtestManager {
      * node: one that is blocked turns a perfectly good node into a zero. The measurement itself is
      * still one connection with a fixed time and byte budget, as [measureDownloadMbpsFrom] does it.
      */
+    /**
+     * Times one real HTTP round trip through [httpPort] (protocol, TLS and the response), which is
+     * what "is this node usable" actually means. Returns -1 when the request fails.
+     *
+     * The URL is a 204 endpoint: no body to read, so the number is the round trip itself.
+     */
+    fun measureHttpDelay(
+        httpPort: Int,
+        url: String = AppConfig.DELAY_TEST_URL,
+        timeoutMs: Int = 6_000,
+    ): Long {
+        if (httpPort == 0) return -1L
+        val client = OkHttpClient.Builder()
+            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(AppConfig.LOOPBACK, httpPort)))
+            .connectTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .build()
+        val start = System.nanoTime()
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .get()
+                .header("Connection", "close")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return -1L
+                (System.nanoTime() - start) / 1_000_000
+            }
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Probe HTTP delay failed: ${e.message}")
+            -1L
+        }
+    }
+
     fun measureDownloadMbps(
         httpPort: Int,
         urls: List<String> = AppConfig.SPEED_TEST_URLS_QUICK,

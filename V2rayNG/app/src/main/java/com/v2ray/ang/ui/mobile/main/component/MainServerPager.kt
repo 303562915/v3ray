@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -705,7 +706,7 @@ private fun HeaderTestButton(
  * grid never reflows while the batch moves from one node to the next.
  */
 @Composable
-private fun BoxScope.ProbeLiveOverlay(mbps: Double) {
+private fun BoxScope.ProbeLiveOverlay(mbps: Double, samples: List<Double>) {
     val colors = MaterialTheme.colorScheme
     val speedText = if (mbps > 0.0) {
         stringResource(R.string.server_probe_speed_value, mbps / 8.0)
@@ -720,11 +721,12 @@ private fun BoxScope.ProbeLiveOverlay(mbps: Double) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ProbeWave(
+            ProbeSpark(
+                samples = samples,
                 color = colors.primary,
                 modifier = Modifier
-                    .width(72.dp)
-                    .height(16.dp)
+                    .width(84.dp)
+                    .height(22.dp)
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -734,6 +736,35 @@ private fun BoxScope.ProbeLiveOverlay(mbps: Double) {
                 maxLines = 1
             )
         }
+    }
+}
+
+/** How many samples the spark line keeps: the recent shape matters, not the whole run. */
+private const val PROBE_SPARK_POINTS = 32
+
+/**
+ * The measured sample points, drawn as they arrived. There is no synthetic wave here: an empty
+ * list draws nothing, and the line is only ever as long as the number of samples read off the wire.
+ */
+@Composable
+private fun ProbeSpark(samples: List<Double>, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        if (samples.isEmpty()) return@Canvas
+        val points = samples.takeLast(PROBE_SPARK_POINTS)
+        val max = (points.maxOrNull() ?: 0.0).coerceAtLeast(1.0).toFloat()
+        val slot = size.width / (PROBE_SPARK_POINTS - 1).coerceAtLeast(1)
+        val offset = (PROBE_SPARK_POINTS - points.size) * slot
+        val stroke = 1.8.dp.toPx()
+        val path = Path()
+        points.forEachIndexed { index, value ->
+            val x = offset + index * slot
+            val y = size.height - (value.toFloat() / max) * size.height
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        val lastX = offset + (points.size - 1) * slot
+        val lastY = size.height - (points.last().toFloat() / max) * size.height
+        drawCircle(color = color, radius = 2.dp.toPx(), center = Offset(lastX, lastY))
     }
 }
 
@@ -947,7 +978,9 @@ internal fun ServerListItem(
     /** True while this exact node is the one being probed; the card carries the live badge. */
     testing: Boolean = false,
     /** Live downstream of that probe in Mbit/s (0 before the first sample). */
-    testingMbps: Double = 0.0
+    testingMbps: Double = 0.0,
+    /** Measured points of that probe, drawn as a real spark line. */
+    testingSamples: List<Double> = emptyList()
 ) {
     // The real-connection figure wins; a TCPing value only fills the slot while nothing better
     // exists, and it is drawn in the muted colour because it proves the port, not the node.
@@ -1175,7 +1208,7 @@ internal fun ServerListItem(
         // The probe runs on one node at a time, so the live badge belongs on that card and nowhere
         // else: the list keeps its size, and the number shown is the sample just read off the wire.
         if (testing) {
-            ProbeLiveOverlay(mbps = testingMbps)
+            ProbeLiveOverlay(mbps = testingMbps, samples = testingSamples)
         }
     }
 }

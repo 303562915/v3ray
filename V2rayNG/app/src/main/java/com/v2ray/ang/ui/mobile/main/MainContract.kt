@@ -50,7 +50,9 @@ data class MainUiState(
     /** Node the running probe is measuring right now; null when nothing is being probed. */
     val testingGuid: String? = null,
     /** Live downstream of that probe in Mbit/s; 0 until the first sample lands. */
-    val testingMbps: Double = 0.0
+    val testingMbps: Double = 0.0,
+    /** The measured points of that probe so far, exactly what the chart draws. */
+    val testingSamples: List<Double> = emptyList()
 )
 
 /**
@@ -138,6 +140,7 @@ sealed class MainServiceEvent {
         val requestId: String,
         val guid: String? = null,
         val mbps: Double = 0.0,
+        val samples: List<Double> = emptyList(),
     ) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()

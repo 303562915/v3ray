@@ -44,10 +44,22 @@ class NodeProbeWorkerService(
                     onEvent(RealPingEvent.Progress(progressText, guid = guid))
                     // A probe that throws (allocation, port, native start) must not take the batch
                     // process down with it: one node failing is one node fewer, not a dead run.
+                    // The chart draws real points, so the samples are accumulated here and sent
+                    // with every update instead of a synthetic wave.
+                    val samples = ArrayList<Double>(24)
                     val probe = runCatching {
                         NodeProbeManager.probe(context, guid) { mbps ->
                             if (isActive) {
-                                onEvent(RealPingEvent.Progress(progressText, guid = guid, mbps = mbps))
+                                synchronized(samples) { samples.add(mbps) }
+                                val snapshot = synchronized(samples) { samples.toList() }
+                                onEvent(
+                                    RealPingEvent.Progress(
+                                        text = progressText,
+                                        guid = guid,
+                                        mbps = mbps,
+                                        samples = snapshot,
+                                    )
+                                )
                             }
                         }
                     }

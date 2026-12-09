@@ -13,6 +13,8 @@ sealed class RealPingEvent {
         val text: String,
         val guid: String? = null,
         val mbps: Double = 0.0,
+        /** Every sample of this node's download so far, in order; the chart draws these points. */
+        val samples: List<Double> = emptyList(),
     ) : RealPingEvent()
 
     /** A single server result is available. */
