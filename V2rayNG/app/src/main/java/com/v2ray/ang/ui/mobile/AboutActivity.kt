@@ -177,6 +177,20 @@ fun AboutScreen(
                     },
                     divider = true,
                 )
+                // 安装前确认：和「自动更新」一样是一句就说得清的开关，紧跟其后，三个更新开关聚在一起。
+                var confirmInstall by remember {
+                    mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
+                }
+                SettingsSwitchItem(
+                    icon = painterResource(R.drawable.ic_action_done),
+                    title = stringResource(R.string.title_pref_confirm_install),
+                    checked = confirmInstall,
+                    onCheckedChange = { enabled ->
+                        confirmInstall = enabled
+                        MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
+                    },
+                    divider = true,
+                )
                 // 安装通道：把「静默通道」和「兜底安装器」合成一个选择，每项右侧带实时检测结果，
                 // 哪个能用一眼就知道。切换只写两个 pref 的组合，安装逻辑不变。
                 var installChannel by remember { mutableStateOf(currentInstallChannel()) }
@@ -241,19 +255,6 @@ fun AboutScreen(
                         divider = true,
                     )
                 }
-                var confirmInstall by remember {
-                    mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
-                }
-                SettingsSwitchItem(
-                    icon = painterResource(R.drawable.ic_action_done),
-                    title = stringResource(R.string.title_pref_confirm_install),
-                    checked = confirmInstall,
-                    onCheckedChange = { enabled ->
-                        confirmInstall = enabled
-                        MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
-                    },
-                    divider = true,
-                )
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_cloud_download_24dp),
                     title = stringResource(R.string.title_download_page),

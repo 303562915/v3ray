@@ -171,6 +171,33 @@ object ShizukuInstaller {
     private val bindLock = Mutex()
 
     /**
+     * Shizuku 的 binder 是否收到过、且此刻还活着，由 Shizuku 自己的 listener 维护。
+     *
+     * 与参考项目（unicanta）的 `ShizukuPermission.binderStatus` 同一个做法：`pingBinder()` 每次
+     * 都重新探测，binder 回收的那一刻会给出一个「没在运行」的假象，让「点一下授权」静默返回。
+     * 这个标记跟着 `addBinderReceivedListener` / `addBinderDeadListener` 走，反映「曾收到、且没死」。
+     */
+    @Volatile
+    private var binderStatus = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+
+    /**
+     * 本进程里服务端曾经说过「本应用没被授权」。
+     *
+     * `checkSelfPermission()` 的返回值会被 API 缓存成常量（拿到一次 GRANTED 就永远返回 GRANTED），
+     * 而服务端判权限用的是 attach 时的快照。设置这个标记后 [hasPermission] 不再信那个缓存，
+     * 界面会老实显示「未授权」，[requestPermission] 也会真的去申请。参考项目靠这条区分两者。
+     */
+    @Volatile
+    private var lastDenialSeen = false
+
+    init {
+        // 与参考项目（unicanta）的 ShizukuPermission 同一个做法：字段初值先取一次当前状态，
+        // 之后 binder 收到/回收交给 Shizuku 自己的 listener 维护。
+        runCatching { Shizuku.addBinderDeadListener { binderStatus = false } }
+        runCatching { Shizuku.addBinderReceivedListener { binderStatus = true } }
+    }
+
+    /**
      * Set once this attempt gave up on the user service, so the remaining channels do not each pay
      * the same bind wait again. Reset when the user starts a new install, because a grant given in
      * between is a new question.
@@ -218,6 +245,15 @@ object ShizukuInstaller {
     fun isAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
     /**
+     * 运行时能答话吗（binder 曾收到、且不是 pre-v11）。授权请求以它为准。
+     *
+     * 与 [isAvailable] 的区别：这里看的是 [binderStatus]（listener 维护，稳），并额外排掉
+     * pre-v11 的老服务端——那种服务端 `requestPermission` 的协议不一样，弹了也是白弹。
+     */
+    private fun runtimeReady(): Boolean =
+        binderStatus && runCatching { !Shizuku.isPreV11() }.getOrDefault(true)
+
+    /**
      * Shizuku 的 binder 在、且本应用能读到自己的 uid（即已被授权）。
      *
      * 与 [isAvailable] 的区别：`pingBinder` 只看 binder 在不在，`getUid()` 在没授权时返回 -1。
@@ -229,8 +265,25 @@ object ShizukuInstaller {
 
     /** True when this app has already been granted Shizuku access. */
     fun hasPermission(): Boolean = runCatching {
+        // 被服务端拒过就不再信 API 那个缓存值（checkSelfPermission 拿到一次 GRANTED 就永远 GRANTED）。
+        if (lastDenialSeen) return@runCatching false
         isAvailable() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
+
+    /**
+     * 记录一次「服务端把本应用的调用按未授权拒了」。
+     *
+     * 由 [ensureBinder] 在 `addUserService` 抛 `requires permission` 时调用；标记只在本进程有效，
+     * 进程重启后用最新状态重新判——那正是想要的，因为重启后服务端的 ClientRecord 也重建了。
+     */
+    fun noteServerDenied() {
+        lastDenialSeen = true
+    }
+
+    /** 授权确认走完之后清掉「被拒」标记，让界面按最新状态显示。 */
+    fun clearDenial() {
+        lastDenialSeen = false
+    }
 
     /**
      * Ask the user to authorize this app inside the Shizuku app.
@@ -241,7 +294,16 @@ object ShizukuInstaller {
      * "I tapped update and nothing happened" looks like.
      */
     fun requestPermission(requestCode: Int = PERMISSION_REQUEST_CODE) {
-        if (!isAvailable()) return
+        // 运行时不在 / 太老，弹授权框只是白弹；记一行日志而不是静默返回，这样「点了没反应」能在
+        // 日志里看到原因（Stellar / Shizuku 都是这一条）。
+        if (!runtimeReady()) {
+            UpdateLog.w(
+                "Shizuku 授权请求未发出：binder=$binderStatus, " +
+                    "preV11=${runCatching { Shizuku.isPreV11() }.getOrDefault(true)}"
+            )
+            return
+        }
+        if (hasPermission()) return
         runCatching {
             val listener = object : Shizuku.OnRequestPermissionResultListener {
                 override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
@@ -250,6 +312,7 @@ object ShizukuInstaller {
                     if (grantResult == PackageManager.PERMISSION_GRANTED) {
                         // The grant arrived: the next attempt can bind without asking again.
                         bindGaveUp = false
+                        clearDenial()
                     }
                 }
             }
@@ -849,6 +912,9 @@ object ShizukuInstaller {
                         // attach 的 ClientRecord 上 —— 必须主动重新走一次授权确认，让服务端重建
                         // ClientRecord，而不是傻等重试（参考项目同样这么处理）。
                         if (isPermissionDenial(why) && runtimeAlive()) {
+                            // 服务端明确说没授权：记下，让 hasPermission() 不再信 checkSelfPermission
+                            // 那个「拿到一次就永远 GRANTED」的缓存，界面才会老实显示「未授权」。
+                            noteServerDenied()
                             withContext(Dispatchers.Main) { requestPermission() }
                             // 弹框之后不能立刻重绑：用户还在看管理器的确认框，这一刻服务端仍然
                             // 认为本应用没授权。给一段真的等待，用户点完「允许」再重试才有意义。
