@@ -41,6 +41,9 @@ object NodeProbeManager {
     private const val PROBE_DEEP_BUDGET_MS = 12_000L
     private const val PROBE_DEEP_MAX_BYTES = 60L * 1024 * 1024
 
+    /** Stability samples per probe: enough for a median and a loss rate, cheap enough per node. */
+    private const val STABILITY_ATTEMPTS = 5
+
     /**
      * Probes [guid] and returns what was measured.
      *
@@ -85,8 +88,21 @@ object NodeProbeManager {
             }
             // The delay this probe stores is a real request through the node (protocol, TLS and the
             // HTTP round trip), not the port handshake: the port may answer on a node whose
-            // protocol or TLS is broken, and that node is not usable.
-            val httpDelayMillis = SpeedtestManager.measureHttpDelay(port)
+            // protocol or TLS is broken, and that node is not usable. Five attempts give both a
+            // median (one slow sample cannot inflate it) and a loss rate (a node that answers four
+            // times out of five is not the same as one that always answers).
+            val delaySamples = ArrayList<Long>(STABILITY_ATTEMPTS)
+            repeat(STABILITY_ATTEMPTS) {
+                val sample = SpeedtestManager.measureHttpDelay(port)
+                if (sample > 0L) delaySamples.add(sample)
+            }
+            delaySamples.sort()
+            val httpDelayMillis = delaySamples.getOrNull(delaySamples.size / 2) ?: -1L
+            val lossPercent = if (delaySamples.isEmpty()) {
+                100
+            } else {
+                (STABILITY_ATTEMPTS - delaySamples.size) * 100 / STABILITY_ATTEMPTS
+            }
             val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
             val roundTripMillis = System.currentTimeMillis() - startedAt
             var mbps = SpeedtestManager.measureDownloadMbps(
@@ -118,6 +134,7 @@ object NodeProbeManager {
                     tcpDelayMillis > 0L -> tcpDelayMillis
                     else -> roundTripMillis
                 },
+                lossPercent = lossPercent,
                 updatedAt = System.currentTimeMillis(),
             )
         } catch (e: Exception) {

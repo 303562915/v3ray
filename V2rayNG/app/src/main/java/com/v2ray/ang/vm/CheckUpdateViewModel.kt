@@ -10,7 +10,6 @@ import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.handler.UpdateCenter
 import com.v2ray.ang.handler.UpdateHistoryEntry
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,12 +69,12 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         }
     }
 
-    /** Asks Shizuku for the grant and re-reads it once the dialog has had time to appear. */
+    /** Asks Shizuku for the grant and re-reads it once the user answers (rather than on a timer). */
     fun requestInstallAccess() {
-        ShizukuInstaller.requestPermission()
-        viewModelScope.launch {
-            delay(1_500)
-            _installAccess.value = withContext(Dispatchers.IO) { ShizukuInstaller.access(app) }
+        ShizukuInstaller.requestPermission { _ ->
+            viewModelScope.launch {
+                _installAccess.value = withContext(Dispatchers.IO) { ShizukuInstaller.access(app) }
+            }
         }
     }
 

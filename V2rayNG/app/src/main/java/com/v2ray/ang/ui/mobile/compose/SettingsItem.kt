@@ -3,10 +3,12 @@ package com.v2ray.ang.ui.mobile.compose
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -565,4 +567,129 @@ fun SettingsSwitchItem(
         divider = divider,
         trailing = { SettingsSwitch(checked = checked, enabled = enabled) }
     )
+}
+
+/**
+ * 一行里并排两个窄项（各占一半），给两个都只需一句标题的开关 / 选择用。参考 unicanta 关于页把
+ * 「自动下载更新 + 安装前确认」并排的做法：一整行只放一个开关太费高度。
+ *
+ * 放在 [SettingsGroupCard] 里用：两半不带自己的底色（卡片已经给了），中间留一条缝；[divider]
+ * 画这一行与下一行之间的发丝线。
+ */
+@Composable
+fun ColumnScope.SettingsPairRow(
+    divider: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = RowMinHeight)
+            .padding(horizontal = RowPaddingH, vertical = RowPaddingV),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        content()
+    }
+    if (divider) SettingsGroupDivider()
+}
+
+/**
+ * [SettingsPairRow] 里的一半：标题 + 开关。整半可点（和 [SettingsSwitchItem] 一样，开关只是状态图）。
+ */
+@Composable
+fun RowScope.SettingsPairSwitch(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(6.dp))
+        SettingsSwitch(checked = checked, enabled = true)
+    }
+}
+
+/**
+ * [SettingsPairRow] 里的一半：标题 + 当前取值 + 下拉箭头，点开选择对话框。
+ * 与 [SettingsListItem] 同一套选项与对话框，只是宽度缩到半行。
+ */
+@Composable
+fun RowScope.SettingsPairPicker(
+    title: String,
+    entries: List<String>,
+    values: List<String>,
+    selectedValue: String,
+    onSelected: (String) -> Unit,
+    optionSummaries: List<String>? = null,
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    val options = entries.zip(values)
+    val selectedOption = options.find { it.second == selectedValue } ?: options.firstOrNull()
+    val summary = selectedOption?.first.orEmpty()
+
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .clickable { showDialog = true },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(max = 72.dp),
+        )
+        Spacer(Modifier.width(ValuePickerGap))
+        Icon(
+            painter = painterResource(R.drawable.ic_expand_more_24dp),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(ValuePickerIcon),
+        )
+    }
+
+    if (showDialog) {
+        SelectListDialog(
+            title = title,
+            options = options,
+            optionText = { it.first },
+            selectedOption = selectedOption,
+            onSelected = { option ->
+                showDialog = false
+                onSelected(option.second)
+            },
+            onDismiss = { showDialog = false },
+            showRadio = true,
+            optionSummary = optionSummaries?.let { summaries ->
+                { option: Pair<String, String> ->
+                    summaries.getOrNull(values.indexOf(option.second)).orEmpty()
+                }
+            }
+        )
+    }
 }

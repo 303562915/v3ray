@@ -293,7 +293,10 @@ object ShizukuInstaller {
      * answer has no reader is a request Shizuku may refuse to show at all — which is exactly what
      * "I tapped update and nothing happened" looks like.
      */
-    fun requestPermission(requestCode: Int = PERMISSION_REQUEST_CODE) {
+    fun requestPermission(
+        requestCode: Int = PERMISSION_REQUEST_CODE,
+        onResult: ((granted: Boolean) -> Unit)? = null,
+    ) {
         // 运行时不在 / 太老，弹授权框只是白弹；记一行日志而不是静默返回，这样「点了没反应」能在
         // 日志里看到原因（Stellar / Shizuku 都是这一条）。
         if (!runtimeReady()) {
@@ -303,22 +306,31 @@ object ShizukuInstaller {
             )
             return
         }
-        if (hasPermission()) return
+        if (hasPermission()) {
+            // 已经授权过：不弹框，直接按「已授权」回报，让调用方立刻回读状态。
+            onResult?.invoke(true)
+            return
+        }
         runCatching {
             val listener = object : Shizuku.OnRequestPermissionResultListener {
                 override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
                     Shizuku.removeRequestPermissionResultListener(this)
                     UpdateLog.i("Shizuku permission result: $grantResult")
-                    if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    val granted = grantResult == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
                         // The grant arrived: the next attempt can bind without asking again.
                         bindGaveUp = false
                         clearDenial()
                     }
+                    onResult?.invoke(granted)
                 }
             }
             Shizuku.addRequestPermissionResultListener(listener)
             Shizuku.requestPermission(requestCode)
-        }.onFailure { UpdateLog.e("Shizuku permission request failed", it) }
+        }.onFailure {
+            UpdateLog.e("Shizuku permission request failed", it)
+            onResult?.invoke(false)
+        }
     }
 
     /**
