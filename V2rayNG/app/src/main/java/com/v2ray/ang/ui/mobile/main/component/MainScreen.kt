@@ -214,9 +214,16 @@ fun MainScreen(
     // A release is armed only by a connect tap made in this window, so opening the app to look at
     // the state never dismisses it.
     val dispatchAction: (MainAction) -> Unit = { action ->
-        if (action == MainAction.ToggleService) {
-            releaseArmedAt = if (isRunning) 0L else SystemClock.elapsedRealtime()
+        // Arming the release only on a ToggleService missed the dashboard's start, which sends an
+        // explicit SetServiceRunning(true) instead of flipping. A start arriving either way arms it,
+        // a stop never does, so the release still cannot fire against a later connection started
+        // from a tile, a notification, or the sticky restart.
+        val starts = when (action) {
+            MainAction.ToggleService -> !isRunning
+            is MainAction.SetServiceRunning -> action.running
+            else -> false
         }
+        releaseArmedAt = if (starts) SystemClock.elapsedRealtime() else 0L
         onAction(action)
     }
     LaunchedEffect(isRunning, releaseArmedAt) {

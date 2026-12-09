@@ -276,13 +276,16 @@
     <string name="release_ui_finish">关闭任务</string>
     <string name="release_ui_exit">结束进程</string>
     <string name="title_battery_optimization">后台保活</string>
+    <string name="summary_release_ui_on_connect">开启后连接成功即退出 App，核心继续运行</string>
+    <string name="battery_optimization_needed">未加入白名单，后台可能被杀</string>
+    <string name="battery_optimization_done">已加入白名单</string>
     <string name="summary_battery_optimization">避免系统清理后台</string>
     <string name="settings_group_advanced">高级</string>
     <string name="settings_group_general">通用</string>
     <string name="title_general_settings">通用设置</string>
     <string name="title_network_settings">网络设置</string>
     <string name="title_kernel_toggle">启动 / 停止内核</string>
-    <string name="summary_kernel_toggle">立即启停内核</string>
+    <string name="summary_kernel_toggle">开：开始接管流量；关：停掉核心回到直连</string>
     <string name="title_kernel_auto_restore">系统结束后自动恢复</string>
     <string name="summary_kernel_auto_restore">关闭后不再自动拉起内核</string>
     <string name="title_advanced_settings">高级设置</string>

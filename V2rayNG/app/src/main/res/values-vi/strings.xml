@@ -276,6 +276,9 @@
     <string name="release_ui_finish">Đóng tác vụ</string>
     <string name="release_ui_exit">Thoát tiến trình</string>
     <string name="title_battery_optimization">Giữ chạy nền (tối ưu pin)</string>
+    <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>
+    <string name="battery_optimization_needed">Not exempted — the core may be killed in background</string>
+    <string name="battery_optimization_done">Exempted from battery optimization</string>
     <string name="summary_battery_optimization">Cho phép v3ray tiếp tục chạy nhân sau khi vuốt bỏ giao diện.</string>
     <string name="settings_group_advanced">Nâng cao</string>
     <string name="settings_group_general">Chung</string>

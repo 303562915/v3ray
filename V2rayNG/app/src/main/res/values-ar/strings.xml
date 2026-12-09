@@ -276,6 +276,9 @@
     <string name="release_ui_finish">إنهاء المهمة</string>
     <string name="release_ui_exit">إنهاء العملية</string>
     <string name="title_battery_optimization">البقاء في الخلفية (تحسين البطارية)</string>
+    <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>
+    <string name="battery_optimization_needed">Not exempted — the core may be killed in background</string>
+    <string name="battery_optimization_done">Exempted from battery optimization</string>
     <string name="summary_battery_optimization">السماح لـ v3ray بإبقاء النواة تعمل بعد إغلاق الواجهة.</string>
     <string name="settings_group_advanced">متقدم</string>
     <string name="settings_group_general">عام</string>

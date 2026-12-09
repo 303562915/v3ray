@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -476,6 +478,8 @@ fun SettingsMenuItem(
     subtitle: String? = null,
     /** Shows a right chevron, marking the row as an entry to another screen. */
     showChevron: Boolean = false,
+    /** Shows a small error-coloured dot at the row's end, for a state that still needs attention. */
+    trailingDot: Boolean = false,
     divider: Boolean = false
 ) {
     SettingsItemRow(
@@ -486,19 +490,29 @@ fun SettingsMenuItem(
         onClick = onClick,
         modifier = modifier,
         divider = divider,
-        trailing = if (showChevron) {
-            {
-                Icon(
-                    painter = painterResource(R.drawable.ic_expand_more_24dp),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(TrailingIcon)
-                        .rotate(-90f)
-                )
+        trailing = when {
+            showChevron -> {
+                {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_expand_more_24dp),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(TrailingIcon)
+                            .rotate(-90f)
+                    )
+                }
             }
-        } else {
-            null
+            trailingDot -> {
+                {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(MaterialTheme.colorScheme.error, CircleShape)
+                    )
+                }
+            }
+            else -> null
         }
     )
 }

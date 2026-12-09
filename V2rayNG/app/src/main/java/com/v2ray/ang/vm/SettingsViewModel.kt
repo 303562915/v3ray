@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.provider.Settings
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -50,6 +51,15 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to open battery optimization settings", error)
         }
+    }
+
+    /**
+     * Whether this app is exempted from battery optimization. The background keep-alive row uses
+     * this to show a red dot while the exemption is missing and "done" once it is granted.
+     */
+    fun isBatteryOptimizationIgnored(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
 
     fun openModeHelp(context: Context) {

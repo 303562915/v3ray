@@ -276,6 +276,9 @@
     <string name="release_ui_finish">بستن وظیفه</string>
     <string name="release_ui_exit">پایان فرآیند</string>
     <string name="title_battery_optimization">اجرای پس‌زمینه (بهینه‌سازی باتری)</string>
+    <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>
+    <string name="battery_optimization_needed">Not exempted — the core may be killed in background</string>
+    <string name="battery_optimization_done">Exempted from battery optimization</string>
     <string name="summary_battery_optimization">اجازه بده v3ray هسته را پس از بستن برنامه فعال نگه دارد.</string>
     <string name="settings_group_advanced">پیشرفته</string>
     <string name="settings_group_general">عمومی</string>

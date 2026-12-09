@@ -85,6 +85,10 @@ import com.v2ray.ang.ui.mobile.compose.themeAccentSwatches
 import com.v2ray.ang.ui.mobile.compose.themeSeedSwatches
 import com.v2ray.ang.vm.ManagedModeViewModel
 import com.v2ray.ang.vm.SettingsViewModel
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 
@@ -1333,6 +1337,7 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
         SettingsSwitchItem(
             icon = painterResource(R.drawable.ic_qu_switch_24dp),
             title = stringResource(R.string.title_kernel_toggle),
+            summary = stringResource(R.string.summary_kernel_toggle),
             checked = isRunning,
             onCheckedChange = {
                 if (isRunning) {
@@ -1343,6 +1348,9 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
             },
             divider = true,
         )
+        // The old three-way picker collapsed into a switch: off keeps the window, on exits the
+        // process once this window's connect lands. Either way the core keeps running in the
+        // :daemon process, so exiting never drops the tunnel.
         var releaseUiMode by remember {
             mutableStateOf(
                 MmkvManager.decodeSettingsString(
@@ -1351,35 +1359,44 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
                 ) ?: AppConfig.RELEASE_UI_OFF
             )
         }
-        SettingsListItem(
+        SettingsSwitchItem(
             title = stringResource(R.string.title_release_ui_on_connect),
-            entries = listOf(
-                stringResource(R.string.release_ui_off),
-                stringResource(R.string.release_ui_finish),
-                stringResource(R.string.release_ui_exit)
-            ),
-            values = listOf(
-                AppConfig.RELEASE_UI_OFF,
-                AppConfig.RELEASE_UI_FINISH,
-                AppConfig.RELEASE_UI_EXIT
-            ),
-            selectedValue = releaseUiMode,
-            onSelected = { mode ->
-                releaseUiMode = mode
-                MmkvManager.encodeSettings(AppConfig.PREF_RELEASE_UI_ON_CONNECT, mode)
+            summary = stringResource(R.string.summary_release_ui_on_connect),
+            checked = releaseUiMode == AppConfig.RELEASE_UI_EXIT,
+            onCheckedChange = { exit ->
+                releaseUiMode = if (exit) AppConfig.RELEASE_UI_EXIT else AppConfig.RELEASE_UI_OFF
+                MmkvManager.encodeSettings(AppConfig.PREF_RELEASE_UI_ON_CONNECT, releaseUiMode)
             },
             divider = true,
         )
         var kernelAutoRestore by rememberMmkvBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
         SettingsSwitchItem(
             title = stringResource(R.string.title_kernel_auto_restore),
+            summary = stringResource(R.string.summary_kernel_auto_restore),
             checked = kernelAutoRestore,
             onCheckedChange = { kernelAutoRestore = it },
             divider = true,
         )
+        // Background keep-alive is a detection, not a toggle: a red dot until the battery exemption
+        // is granted, then "done". Re-checked on resume so coming back from the system page updates it.
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var batteryIgnored by remember { mutableStateOf(viewModel.isBatteryOptimizationIgnored(context)) }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    batteryIgnored = viewModel.isBatteryOptimizationIgnored(context)
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_lock_24dp),
             title = stringResource(R.string.title_battery_optimization),
+            subtitle = stringResource(
+                if (batteryIgnored) R.string.battery_optimization_done else R.string.battery_optimization_needed
+            ),
+            trailingDot = !batteryIgnored,
             onClick = { viewModel.openBatteryOptimizationSettings(context) }
         )
     }

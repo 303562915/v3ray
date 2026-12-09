@@ -276,6 +276,9 @@
     <string name="release_ui_finish">Закрыть задачу</string>
     <string name="release_ui_exit">Завершить процесс</string>
     <string name="title_battery_optimization">Работа в фоне (оптимизация батареи)</string>
+    <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>
+    <string name="battery_optimization_needed">Not exempted — the core may be killed in background</string>
+    <string name="battery_optimization_done">Exempted from battery optimization</string>
     <string name="summary_battery_optimization">Разрешить v3ray держать ядро запущенным после закрытия интерфейса.</string>
     <string name="settings_group_advanced">Дополнительно</string>
     <string name="settings_group_general">Общие</string>

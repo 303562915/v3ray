@@ -272,6 +272,9 @@
     <string name="release_ui_finish">Fechar a tarefa</string>
     <string name="release_ui_exit">Encerrar o processo</string>
     <string name="title_battery_optimization">Manter em segundo plano (otimização de bateria)</string>
+    <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>
+    <string name="battery_optimization_needed">Not exempted — the core may be killed in background</string>
+    <string name="battery_optimization_done">Exempted from battery optimization</string>
     <string name="summary_battery_optimization">Permitir que o v3ray mantenha o núcleo ativo após fechar a interface.</string>
     <string name="settings_group_advanced">Avançado</string>
     <string name="settings_group_general">Geral</string>
