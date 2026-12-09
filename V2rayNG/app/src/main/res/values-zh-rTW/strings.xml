@@ -541,6 +541,7 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="node_probe_loss">丟包 %1$d%%</string>
     <string name="acc_node_probe_unmeasured">未做測速</string>
     <string name="menu_probe_server_speed">體檢此節點（測出頻寬）</string>
     <string name="nodes_speed_badge">測速標記</string>
@@ -571,11 +572,11 @@
     <string name="toast_invalid_observatory_sampling">取樣數量無效。請使用正數。</string>
 
     <string name="update_check_for_update">檢查更新</string>
-    <string name="title_download_page">下載頁</string>
+    <string name="title_download_page">最新版本</string>
     <string name="update_already_latest_version">目前已是最新版本</string>
     <string name="update_new_version_found">發現新版本：%s</string>
     <string name="update_now">立即更新</string>
-    <string name="update_check_pre_release">檢查預發行版本</string>
+    <string name="update_check_pre_release">開發版</string>
     <string name="update_checking_for_update">正在檢查更新中…</string>
 
     <string name="title_policy_group_type">策略群組類型</string>

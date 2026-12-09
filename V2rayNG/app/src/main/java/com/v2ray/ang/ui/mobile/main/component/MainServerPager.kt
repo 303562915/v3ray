@@ -1176,6 +1176,24 @@ internal fun ServerListItem(
                             .semantics { contentDescription = probeUnmeasuredLabel }
                     )
                 }
+                val probeLoss = probe?.lossPercent ?: 0
+                if (probeLoss > 0) {
+                    // A node that answers only part of the time is not usable, however fast it is.
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                    Text(
+                        text = stringResource(R.string.node_probe_loss, probeLoss),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorPingRed,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorPingRed.copy(alpha = 0.12f))
+                            .padding(
+                                horizontal = if (compact) 5.dp else 7.dp,
+                                vertical = 1.dp
+                            )
+                    )
+                }
                 if (actionsInFooter) {
                     Spacer(modifier = Modifier.width(2.dp))
                     IconButton(

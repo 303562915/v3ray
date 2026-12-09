@@ -24,8 +24,10 @@ data class NodeProbe(
     val organization: String? = null,
     /** Measured downstream bandwidth in Mbit/s; 0 when the speed run failed. */
     val downMbps: Double = 0.0,
-    /** Round trip of the geo request through the node. */
+    /** Median round trip of the stability samples through the node. */
     val delayMillis: Long = 0L,
+    /** Share of the stability samples that failed, in percent; 0 means every attempt answered. */
+    val lossPercent: Int = 0,
     /** Wall clock of the probe. */
     val updatedAt: Long = 0L,
 )
