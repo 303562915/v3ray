@@ -273,7 +273,6 @@
     <string name="dashboard_topology_default_proxy">默认代理</string>
     <string name="title_release_ui_on_connect">连接后释放界面</string>
     <string name="release_ui_off">保留界面</string>
-    <string name="release_ui_finish">关闭任务</string>
     <string name="release_ui_exit">结束进程</string>
     <string name="title_battery_optimization">后台保活</string>
     <string name="summary_release_ui_on_connect">开启后连接成功即退出 App，核心继续运行</string>

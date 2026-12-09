@@ -57,7 +57,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.RELEASE_UI_EXIT
-import com.v2ray.ang.AppConfig.RELEASE_UI_FINISH
 import com.v2ray.ang.AppConfig.RELEASE_UI_OFF
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.MmkvManager

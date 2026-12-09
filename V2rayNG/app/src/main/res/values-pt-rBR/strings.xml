@@ -269,7 +269,6 @@
     <string name="dashboard_topology_default_proxy">Proxy padrão</string>
     <string name="title_release_ui_on_connect">Liberar a interface após conectar</string>
     <string name="release_ui_off">Manter a interface</string>
-    <string name="release_ui_finish">Fechar a tarefa</string>
     <string name="release_ui_exit">Encerrar o processo</string>
     <string name="title_battery_optimization">Manter em segundo plano (otimização de bateria)</string>
     <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>

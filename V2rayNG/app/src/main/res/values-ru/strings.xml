@@ -273,7 +273,6 @@
     <string name="dashboard_topology_default_proxy">Прокси по умолчанию</string>
     <string name="title_release_ui_on_connect">Освобождать интерфейс после подключения</string>
     <string name="release_ui_off">Оставить интерфейс</string>
-    <string name="release_ui_finish">Закрыть задачу</string>
     <string name="release_ui_exit">Завершить процесс</string>
     <string name="title_battery_optimization">Работа в фоне (оптимизация батареи)</string>
     <string name="summary_release_ui_on_connect">Exit the app after connecting; the core keeps running.</string>
