@@ -541,6 +541,7 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="node_probe_loss">丟包 %1$d%%</string>
     <string name="acc_node_probe_unmeasured">未做測速</string>
     <string name="menu_probe_server_speed">體檢此節點（測出頻寬）</string>
     <string name="nodes_speed_badge">測速標記</string>

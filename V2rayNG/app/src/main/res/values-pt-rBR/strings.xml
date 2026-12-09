@@ -531,6 +531,7 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="node_probe_loss">Perda %1$d%%</string>
     <string name="acc_node_probe_unmeasured">Velocidade não medida</string>
     <string name="menu_probe_server_speed">Sondar este nó (medir velocidade)</string>
     <string name="nodes_speed_badge">Etiquetas de velocidade</string>
