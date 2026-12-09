@@ -31,6 +31,9 @@ object SwitchLog {
     /** 切换节点 / 策略组。 */
     fun node(detail: String) = Log.i(TAG, "[NODE] $detail")
 
+    /** 默认策略组自动切换节点：leastPing 探测超时/降级后换到下一个。 */
+    fun autoSwitch(from: String, to: String) = Log.i(TAG, "[NODE] [AUTO] $from → $to")
+
     /** 选择 / 修改策略（负载均衡类型）。 */
     fun strategy(detail: String) = Log.i(TAG, "[STRATEGY] $detail")
 

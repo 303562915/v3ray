@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.DefaultProxyAppTraffic
 import com.v2ray.ang.dto.TrafficSample
+import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +60,9 @@ object TrafficMonitor {
             // Cumulative bytes per outbound tag, accumulated here across samples and reset with the
             // loop: the core counter is read-and-reset, so only this reader can hold a session total.
             val totalByTag = HashMap<String, Long>()
+            // The member the default proxy group picked last sample; a change means leastPing moved
+            // to another node (probe timeout / degradation), which is what the switch log records.
+            var lastDefaultProxyMember: String? = null
 
             while (isActive) {
                 val now = SystemClock.elapsedRealtime()
@@ -113,6 +117,20 @@ object TrafficMonitor {
                 tagBytes.forEach { (tag, bytes) ->
                     totalByTag[tag] = (totalByTag[tag] ?: 0L) + bytes
                 }
+                val apps = resolveDefaultProxyApps(appContext, appCounters, seconds)
+                // A change of the traffic-dominant member is the observable effect of the balancer
+                // switching nodes (a probe timed out, or another member became faster). Record it so
+                // a timeout-driven switch is never silent.
+                val dominant = apps.asSequence()
+                    .filter { it.outboundTag != null && it.rateBps > 0L }
+                    .groupBy { it.outboundTag!! }
+                    .maxByOrNull { (_, list) -> list.sumOf { it.rateBps } }
+                    ?.key
+                if (dominant != null && lastDefaultProxyMember != null && dominant != lastDefaultProxyMember) {
+                    SwitchLog.autoSwitch(lastDefaultProxyMember!!, dominant)
+                }
+                if (dominant != null) lastDefaultProxyMember = dominant
+
                 val next = TrafficSample(
                     proxyUpBps = (up / seconds).toLong(),
                     proxyDownBps = (down / seconds).toLong(),
@@ -122,7 +140,7 @@ object TrafficMonitor {
                     totalDown = totalDown,
                     proxyByTagBps = tagBytes.mapValues { (_, bytes) -> (bytes / seconds).toLong() },
                     proxyByTagTotal = totalByTag.toMap(),
-                    defaultProxyApps = resolveDefaultProxyApps(appContext, appCounters, seconds),
+                    defaultProxyApps = apps,
                 )
                 sample = next
                 MessageHelper.sendMsg2UI(appContext, AppConfig.MSG_TRAFFIC_STATS, next)
