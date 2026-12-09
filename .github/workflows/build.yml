@@ -90,27 +90,14 @@ jobs:
         run: |
           cp -r ${{ github.workspace }}/libs ${{ github.workspace }}/V2rayNG/app
 
-      - name: Fetch AndroidLibXrayLite tag
-        run: |
-          pushd AndroidLibXrayLite
-          CURRENT_TAG=$(git describe --tags --abbrev=0)
-          echo "Current tag in this repo: $CURRENT_TAG"
-          echo "CURRENT_TAG=$CURRENT_TAG" >> $GITHUB_ENV
-          popd
-
-      - name: Download libv2ray
-        uses: robinraju/release-downloader@v1.13
-        with:
-          repository: '2dust/AndroidLibXrayLite'
-          tag: ${{ env.CURRENT_TAG }}
-          fileName: 'libv2ray.aar'
-          out-file-path: V2rayNG/app/libs/
-
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Build dashboard-enabled libv2ray
+        uses: ./.github/actions/default-proxy-aar
 
       - name: Decode Keystore
         id: keystore
@@ -152,6 +139,7 @@ jobs:
           ./gradlew assemblePlaystoreRelease \
             -PAPP_VERSION_NAME=${VERSION_NAME} \
             -PAPP_VERSION_CODE=${VERSION_CODE} \
+            -PABI_FILTERS='arm64-v8a;armeabi-v7a' \
             -Pandroid.injected.signing.store.file=${{ steps.keystore.outputs.filePath }} \
             -Pandroid.injected.signing.store.password=${KEYSTORE_PASSWORD} \
             -Pandroid.injected.signing.key.alias=${KEYSTORE_ALIAS} \
@@ -166,7 +154,8 @@ jobs:
           chmod 755 gradlew
           ./gradlew assemblePlaystoreDebug \
             -PAPP_VERSION_NAME=${VERSION_NAME} \
-            -PAPP_VERSION_CODE=${VERSION_CODE}
+            -PAPP_VERSION_CODE=${VERSION_CODE} \
+            -PABI_FILTERS='arm64-v8a;armeabi-v7a'
 
       - name: Collect APKs
         run: |
@@ -456,6 +445,8 @@ jobs:
           set -uo pipefail
           base="${VERSION_NAME%.*}"
           keep="${VERSION_NAME}"
+          # 只产 arm64-v8a + armeabi-v7a；x86/x86_64/universal 仍列在这里，是为把历史 dev 构建
+          # 残留的旧对象一并扫掉（删除幂等，不存在即 existed:false）。
           abis="arm64-v8a armeabi-v7a x86_64 x86 universal"
           pruned=0
           for offset in 1 2 3 4 5 6; do
@@ -541,7 +532,7 @@ jobs:
           mirror_ok = os.environ.get("MIRROR_OK", "") == "true"
 
           files = json.load(open(os.path.join("out", "update.json"), encoding="utf-8"))["files"]
-          order = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86", "universal"]
+          order = ["arm64-v8a", "armeabi-v7a"]
           abis = [a for a in order if a in files] + [a for a in sorted(files) if a not in order]
 
           # Stable builds never reach the image bed (that mirror is dev-only), so their links

@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">No routing policies yet - tap to add one</string>
     <string name="dashboard_topology_hint">Tap a node for its actions · long-press to drag</string>
     <string name="dashboard_topology_outbound">Outbound</string>
+    <string name="dashboard_topology_active_apps">Active apps</string>
+    <string name="dashboard_topology_all_apps">All apps</string>
+    <string name="dashboard_topology_default_proxy">Default proxy</string>
     <string name="title_release_ui_on_connect">Release the UI after connecting</string>
     <string name="release_ui_off">Keep the window</string>
     <string name="release_ui_finish">Finish the task</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">Share VPN with LAN / tethered devices (root users)</string>
     <string name="summary_root_lan_sharing">Route traffic from Wi-Fi hotspot and USB-tethered devices through the VPN.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">Copy</string>
     <string name="logcat_clear">Clear</string>
     <string name="logcat_share">Share log</string>
@@ -536,6 +539,12 @@
     <string name="connection_test_testing_count">Testing %d configs…</string>
     <string name="connection_test_available">Connection succeeded in %1$s</string>
     <string name="server_test_delay_value">%1$d ms</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">Not speed-tested</string>
+    <string name="menu_probe_server_speed">Probe this node (measure speed)</string>
+    <string name="nodes_speed_badge">Speed badges</string>
+    <string name="nodes_speed_badge_hint">↓ 12.3M on a card is the bandwidth a real download measured, ↓ – means it was probed without a reading, and a dim dot means it was never probed. Only &quot;Test every node&quot; (⋮ menu) produces that number; TCPing and real-connection delay report latency only.</string>
     <string name="connection_test_error">Connection test failed: %s</string>
     <string name="connection_test_fail">Internet unavailable</string>
     <string name="connection_test_error_status_code">Error code: #%d</string>
@@ -575,6 +584,9 @@
     <string name="title_policy_group_test_outbounds">Test outbounds</string>
     <string name="title_policy_group_fallback">Fallback outbound (optional)</string>
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">Probed %1$d of %2$d candidates; %3$d match the criteria</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">Health checks run every %1$s; a node that stops answering only stops receiving new connections, established ones are not migrated. Change the interval in Settings → Advanced → Observatory.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -778,6 +790,11 @@
     <string name="install_route_auto">Automatic</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -920,6 +937,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -980,4 +1002,13 @@
     <string name="managed_mode_service_target">Service outbound</string>
     <string name="managed_mode_target_follow">Follow the current selection</string>
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">Power</string>
+    <string name="logcat_category_switch">Switch node</string>
+    <string name="logcat_category_strategy">Strategy</string>
 </resources>

@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">Hələ marşrut siyasəti yoxdur - əlavə etmək üçün toxunun</string>
     <string name="dashboard_topology_hint">Hərəkətlər üçün qovşağa toxunun · sürükləmək üçün basıb saxlayın</string>
     <string name="dashboard_topology_outbound">Çıxış</string>
+    <string name="dashboard_topology_active_apps">Aktiv tətbiqlər</string>
+    <string name="dashboard_topology_all_apps">Bütün tətbiqlər</string>
+    <string name="dashboard_topology_default_proxy">Standart proksi</string>
     <string name="title_release_ui_on_connect">Qoşulduqdan sonra interfeysi azad et</string>
     <string name="release_ui_off">İnterfeysi saxla</string>
     <string name="release_ui_finish">Tapşırığı bağla</string>
@@ -451,7 +454,7 @@
     <string name="title_root_lan_sharing">VPN-i LAN / modem rejimindəki cihazlarla paylaş (root istifadəçiləri)</string>
     <string name="summary_root_lan_sharing">Wi-Fi giriş nöqtəsi (hotspot) və USB modem rejiminə qoşulmuş cihazların trafikini VPN vasitəsilə yönləndirin.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">Kopyala</string>
     <string name="logcat_clear">Təmizlə</string>
     <string name="logcat_share">Jurnalı paylaş</string>
@@ -537,6 +540,12 @@
     <string name="connection_test_testing_count">%d konfiqurasiya yoxlanılır…</string>
     <string name="connection_test_available">Bağlantı %1$s ərzində uğurla quruldu</string>
     <string name="server_test_delay_value">%1$d ms</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">Sürət ölçülməyib</string>
+    <string name="menu_probe_server_speed">Bu qovşağı yoxla (sürəti ölç)</string>
+    <string name="nodes_speed_badge">Sürət nişanları</string>
+    <string name="nodes_speed_badge_hint">Kartdakı ↓ 12.3M real yükləmə ilə ölçülmüş bant genişliyidir, ↓ – yoxlanılıb amma rəqəm oxunmayıb, boz nöqtə isə heç vaxt yoxlanmadığını bildirir. Bu rəqəmi yalnız «Bütün qovşaqları yoxla» (⋮ menyusu) verir; TCPing və real bağlantı gecikməsi yalnız gecikmə bildirir.</string>
     <string name="connection_test_error">Bağlantı sınağı uğursuz oldu: %s</string>
     <string name="connection_test_fail">İnternet əlçatmazdır</string>
     <string name="connection_test_error_status_code">Xəta kodu: #%d</string>
@@ -734,6 +743,11 @@
     <string name="install_route_auto">Avtomatik</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -876,6 +890,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -938,6 +957,9 @@
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
     <!-- Policy group probe conditions -->
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">%2$d namizəddən %1$d yoxlanılıb; %3$d şərtə uyğundur</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">Sağlamlıq yoxlaması hər %1$s aparılır; cavab verməyən qovşaq yalnız yeni bağlantı almır, mövcud bağlantılar köçürülmür. Aralığı Ayarlar → Qabaqcıl → Müşahidəçi bölməsində dəyişin.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -948,4 +970,13 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">Aç/Söndür</string>
+    <string name="logcat_category_switch">Düyün dəyiş</string>
+    <string name="logcat_category_strategy">Strategiya</string>
 </resources>

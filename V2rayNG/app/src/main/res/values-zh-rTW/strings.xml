@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">還沒有路由策略，點這裡去設定</string>
     <string name="dashboard_topology_hint">點節點看操作 · 長按拖曳排序</string>
     <string name="dashboard_topology_outbound">出口</string>
+    <string name="dashboard_topology_active_apps">活動應用</string>
+    <string name="dashboard_topology_all_apps">全部應用</string>
+    <string name="dashboard_topology_default_proxy">預設代理</string>
     <string name="title_release_ui_on_connect">連線後釋放介面</string>
     <string name="release_ui_off">保留介面</string>
     <string name="release_ui_finish">關閉任務</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">與區域網路 / 熱點裝置共用 VPN (僅限 Root 使用者)</string>
     <string name="summary_root_lan_sharing">熱點與共享網路走 VPN</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">日誌</string>
     <string name="logcat_copy">複製</string>
     <string name="logcat_clear">清除</string>
     <string name="logcat_share">分享日誌</string>
@@ -534,6 +537,12 @@
     <string name="connection_test_testing_count">正在測試 %d 個設定…</string>
     <string name="connection_test_available">"連線成功：延遲 %1$s"</string>
     <string name="server_test_delay_value">%1$d ms</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">未做測速</string>
+    <string name="menu_probe_server_speed">體檢此節點（測出頻寬）</string>
+    <string name="nodes_speed_badge">測速標記</string>
+    <string name="nodes_speed_badge_hint">卡片上的 ↓ 12.3M 是真實下載測出的頻寬，↓ – 表示探測過但沒讀到速度，灰點表示從未探測。頻寬只由「⋮ → 一次體檢全部節點」產生；TCPing 與真連線延遲只給延遲。</string>
     <string name="connection_test_error">連線測試失敗：%s</string>
     <string name="connection_test_fail">"無法使用網際網路"</string>
     <string name="connection_test_error_status_code">錯誤碼：#%d</string>
@@ -573,6 +582,9 @@
     <string name="title_policy_group_test_outbounds">測試出站 (outbounds)</string>
     <string name="title_policy_group_fallback">備用出站 (outbound，選填)</string>
     <string name="title_policy_group_criteria">檢測篩選條件</string>
+    <string name="policy_group_criteria_stats">已探測 %1$d / %2$d 個候選，符合目前條件 %3$d 個</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">健康探測每 %1$s 一次；節點逾時後只會把新連線換到別的節點，已建立的連線不會遷移。間隔可在「設定 → 進階設定 → 觀測器」調整。</string>
     <string name="summary_policy_group_criteria">地區按檢測得到的出口國家判斷，取不到國家時按節點備註匹配；線路類型與速度條件只認已檢測的節點。</string>
     <string name="title_policy_group_line_types">線路類型</string>
     <string name="title_policy_group_min_mbps">最低下行速度</string>
@@ -775,6 +787,11 @@
     <string name="install_route_auto">自動</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">有 Root</string>
+    <string name="install_route_root_absent">無 Root</string>
+    <string name="install_route_installer_x_present">已安裝</string>
+    <string name="install_route_installer_x_absent">未安裝</string>
+    <string name="install_route_system_ready">始終可用</string>
     <string name="summary_pref_shizuku_install">用 Shizuku 靜默安裝</string>
     <string name="update_install_shizuku_done">已透過 Shizuku 安裝完成</string>
     <string name="update_install_shizuku_permission">請在 Shizuku 中允許本應用程式，然後重試</string>
@@ -917,6 +934,11 @@
     <string name="settings_node_filter_delete">刪除</string>
     <string name="settings_node_filter_empty">還沒有規則</string>
     <string name="nodes_page_settings">策略組頁設定</string>
+    <string name="nodes_display_style">顯示方式</string>
+    <string name="nodes_display_list">清單</string>
+    <string name="nodes_display_grid">方塊</string>
+    <string name="nodes_display_waterfall">瀑布</string>
+    <string name="nodes_display_tabs">分組標籤</string>
     <string name="nodes_view_tab">分組檢視</string>
     <string name="nodes_card_density">卡片密度</string>
     <string name="nodes_density_loose">寬鬆</string>
@@ -977,4 +999,13 @@
     <string name="managed_mode_service_target">服務分流出口</string>
     <string name="managed_mode_target_follow">跟隨目前選擇</string>
     <string name="managed_mode_target_summary">出口：%1$s</string>
+
+    <string name="logcat_category_all">全部</string>
+    <string name="logcat_category_subscription">訂閱</string>
+    <string name="logcat_category_update">更新</string>
+    <string name="logcat_category_core">核心</string>
+    <string name="logcat_category_error">錯誤</string>
+    <string name="logcat_category_power">開關</string>
+    <string name="logcat_category_switch">切換節點</string>
+    <string name="logcat_category_strategy">策略</string>
 </resources>

@@ -412,7 +412,8 @@ fun SettingsListItem(
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    divider: Boolean = false
+    divider: Boolean = false,
+    optionSummaries: List<String>? = null
 ) {
     var showDialog by remember { mutableStateOf(false) }
     val options = entries.zip(values)
@@ -456,7 +457,12 @@ fun SettingsListItem(
                 onSelected(option.second)
             },
             onDismiss = { showDialog = false },
-            showRadio = true
+            showRadio = true,
+            optionSummary = optionSummaries?.let { summaries ->
+                { option: Pair<String, String> ->
+                    summaries.getOrNull(values.indexOf(option.second)).orEmpty()
+                }
+            }
         )
     }
 }

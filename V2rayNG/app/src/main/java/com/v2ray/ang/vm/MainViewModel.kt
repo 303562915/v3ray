@@ -22,9 +22,12 @@ import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
+import com.v2ray.ang.dto.TestProgressInfo
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TrafficSample
+import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.dto.entities.SubscriptionCache
@@ -133,24 +136,28 @@ private fun policyGroupHasMember(group: ProfileItem, nodes: List<ProfileItem>): 
 private fun applyTestDelayResults(
     servers: List<ServersCache>,
     updates: Map<String, Long>,
+    probes: Map<String, NodeProbe>,
 ): List<ServersCache> = servers.map { server ->
-    val delayMillis = updates[server.guid]
-    if (delayMillis == null || delayMillis == server.testDelayMillis) {
+    val delayMillis = updates[server.guid] ?: server.testDelayMillis
+    val probe = probes[server.guid] ?: server.probe
+    if (delayMillis == server.testDelayMillis && probe === server.probe) {
         server
     } else {
-        server.copy(testDelayMillis = delayMillis)
+        server.copy(testDelayMillis = delayMillis, probe = probe)
     }
 }
 
 private fun applyTestDelayResultsToRows(
     rows: List<ServerRowUiModel>,
     updates: Map<String, Long>,
+    probes: Map<String, NodeProbe>,
 ): List<ServerRowUiModel> = rows.map { row ->
-    val delayMillis = updates[row.guid]
-    if (delayMillis == null || delayMillis == row.testDelayMillis) {
+    val delayMillis = updates[row.guid] ?: row.testDelayMillis
+    val probe = probes[row.guid] ?: row.probe
+    if (delayMillis == row.testDelayMillis && probe === row.probe) {
         row
     } else {
-        row.copy(testDelayMillis = delayMillis)
+        row.copy(testDelayMillis = delayMillis, probe = probe)
     }
 }
 
@@ -189,9 +196,15 @@ class MainViewModel(
                     .serializable<RealPingResult>("content")
                     ?.let { MainServiceEvent.MeasureConfigSuccess(it, requestId) }
 
-                AppConfig.MSG_MEASURE_CONFIG_NOTIFY -> MainServiceEvent.MeasureConfigNotify(
-                    safeIntent.getStringExtra("content").orEmpty(), requestId
-                )
+                AppConfig.MSG_MEASURE_CONFIG_NOTIFY -> {
+                    val info = safeIntent.serializable<TestProgressInfo>("content")
+                    MainServiceEvent.MeasureConfigNotify(
+                        progress = info?.text ?: safeIntent.getStringExtra("content").orEmpty(),
+                        requestId = requestId,
+                        guid = info?.guid,
+                        mbps = info?.mbps ?: 0.0,
+                    )
+                }
 
                 AppConfig.MSG_MEASURE_CONFIG_FINISH -> MainServiceEvent.MeasureConfigFinish(
                     requestId
@@ -271,6 +284,10 @@ class MainViewModel(
     /** Whether the flat list pins the current group header while its rows scroll. */
     private val _nodesStickyHeader = MutableStateFlow(SettingsManager.isNodesStickyHeaderEnabled())
     val nodesStickyHeader: StateFlow<Boolean> = _nodesStickyHeader.asStateFlow()
+
+    /** Node page display mode: list / grid / waterfall / tabs. */
+    private val _nodesDisplayMode = MutableStateFlow(SettingsManager.nodesDisplayMode())
+    val nodesDisplayMode: StateFlow<String> = _nodesDisplayMode.asStateFlow()
 
     /** Servers hidden from the node page; their profiles stay stored. */
     private val _hiddenServerGuids = MutableStateFlow(SettingsManager.hiddenServerGuids())
@@ -397,6 +414,7 @@ class MainViewModel(
             MainServiceEvent.StateStartSuccess -> updateRunningState(true)
 
             is MainServiceEvent.StateStartFailure -> {
+                SwitchLog.error("start failed: ${event.message.orEmpty()}")
                 if (!event.message.isNullOrBlank()) {
                     toastError(event.message)
                 } else {
@@ -418,7 +436,13 @@ class MainViewModel(
 
             is MainServiceEvent.MeasureConfigNotify -> {
                 if (event.requestId == testRequests.bulk?.id) {
-                    _uiState.update { it.copy(status = MainStatus.TestProgress(event.progress)) }
+                    _uiState.update {
+                        it.copy(
+                            status = MainStatus.TestProgress(event.progress),
+                            testingGuid = event.guid,
+                            testingMbps = event.mbps,
+                        )
+                    }
                 }
             }
 
@@ -465,17 +489,28 @@ class MainViewModel(
         val updates = cacheMutex.withLock {
             val drained = pendingTestResults.toMap()
             pendingTestResults.clear()
-            groupDataCache[request.groupId]?.let { cached ->
-                groupDataCache[request.groupId] = applyTestDelayResults(cached, drained)
-            }
             drained
         }
         if (updates.isEmpty()) return
+        // A probe writes its measurement before it reports, so the row can pick up the speed it
+        // just measured instead of waiting for the batch to end: one node measured is one node
+        // shown. A plain delay batch has no probe to read, and the lookup then just returns the
+        // value the row already had.
+        val probes = withContext(ioDispatcher) {
+            updates.keys.mapNotNull { guid ->
+                MmkvManager.decodeServerProbe(guid)?.let { guid to it }
+            }.toMap()
+        }
+        cacheMutex.withLock {
+            groupDataCache[request.groupId]?.let { cached ->
+                groupDataCache[request.groupId] = applyTestDelayResults(cached, updates, probes)
+            }
+        }
         if (testRequests.bulk?.id != request.id) return
         mutableServerGroupState(request.groupId).update { current ->
             current.copy(
-                servers = applyTestDelayResults(current.servers, updates),
-                rows = applyTestDelayResultsToRows(current.rows, updates),
+                servers = applyTestDelayResults(current.servers, updates, probes),
+                rows = applyTestDelayResultsToRows(current.rows, updates, probes),
             )
         }
         // A strategy card carries the same measurements: its header names the member the balancer
@@ -486,7 +521,7 @@ class MainViewModel(
                 if (card.guid != request.groupId) {
                     card
                 } else {
-                    card.copy(rows = applyTestDelayResultsToRows(card.rows, updates))
+                    card.copy(rows = applyTestDelayResultsToRows(card.rows, updates, probes))
                 }
             }
         }
@@ -545,6 +580,12 @@ class MainViewModel(
         if (_nodesStickyHeader.value == enabled) return
         SettingsManager.setNodesStickyHeaderEnabled(enabled)
         _nodesStickyHeader.value = enabled
+    }
+
+    fun setNodesDisplayMode(value: String) {
+        if (_nodesDisplayMode.value == value) return
+        SettingsManager.setNodesDisplayMode(value)
+        _nodesDisplayMode.value = SettingsManager.nodesDisplayMode()
     }
 
     fun setServerHidden(guid: String, hidden: Boolean) {
@@ -620,6 +661,7 @@ class MainViewModel(
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
             MainAction.ProbeAllServers -> probeAllServers()
+            is MainAction.ProbeServer -> probeServer(action.guid)
             MainAction.CancelTesting -> cancelAllPing()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
@@ -780,7 +822,8 @@ class MainViewModel(
             ServersCache(
                 guid = guid,
                 profile = profile.copy(),
-                testDelayMillis = affiliation?.testDelayMillis ?: 0L
+                testDelayMillis = affiliation?.testDelayMillis ?: 0L,
+                probe = affiliation?.probe
             )
         }
 
@@ -1090,12 +1133,13 @@ class MainViewModel(
                     // lowest measurement, while random and round-robin pick without looking at it.
                     strategy = BalancerStrategyType.from(group.policyGroupType),
                     rows = members.map { (memberGuid, member) ->
+                        val memberAffiliation = MmkvManager.decodeServerAffiliationInfo(memberGuid)
                         buildServerRowUiModel(
                             server = ServersCache(
                                 guid = memberGuid,
                                 profile = member.copy(),
-                                testDelayMillis =
-                                    MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L,
+                                testDelayMillis = memberAffiliation?.testDelayMillis ?: 0L,
+                                probe = memberAffiliation?.probe,
                             ),
                             subscriptionRemarks = "",
                         )
@@ -1625,6 +1669,17 @@ class MainViewModel(
     fun updateSelectedGuid(guid: String) {
         setSelectServer(guid)
         _uiState.update { it.copy(selectedGuid = guid) }
+        // The previous exit's latency/IP no longer applies once the selection changes. Drop it now
+        // so the status card and topology exit clear immediately instead of showing the old node's
+        // figures until the post-restart probe lands.
+        testRequests.invalidateCurrent()
+        resetTestStatus()
+        // Session trace: which exit the user just picked, and whether it is a plain node or a
+        // balancing policy group. The remarks plus the type is enough to correlate the later switch.
+        decodeServerConfig(guid)?.let { profile ->
+            val kind = if (profile.configType.isComplexType()) "policy-group" else "node"
+            SwitchLog.node("$kind · ${profile.remarks.ifBlank { guid }}")
+        }
     }
 
     fun refreshSelectedGuid() {
@@ -1655,10 +1710,16 @@ class MainViewModel(
             val profile = decodeServerConfig(guid) ?: return@launch
             if (profile.configType != EConfigType.POLICYGROUP) return@launch
 
-            if (profile.description == SubscriptionPolicyGroups.MARKER) {
-                SubscriptionPolicyGroups.markGroupRemovedByUser(
-                    profile.policyGroupSubscriptionId.orEmpty()
-                )
+            // A group generated from a subscription has to stay deleted. The marker alone is not
+            // enough: opening the group in the editor and saving it rewrites the profile, so the
+            // marker is gone by the time the user deletes it — and the sync would then put the same
+            // group straight back, which reads as "delete does nothing". Scope plus an empty filter
+            // is the shape of a generated group whoever last saved it.
+            val generatedScope = profile.policyGroupSubscriptionId?.takeIf { it.isNotBlank() }
+            if (profile.description == SubscriptionPolicyGroups.MARKER ||
+                (generatedScope != null && profile.policyGroupFilter.isNullOrBlank())
+            ) {
+                SubscriptionPolicyGroups.markGroupRemovedByUser(generatedScope.orEmpty())
             }
             if (getSelectServer() == guid) {
                 setSelectServer(fallbackSelectedGuid(excluded = guid))
@@ -1729,7 +1790,9 @@ class MainViewModel(
             it.copy(
                 isTesting = testRequests.isTesting,
                 status = if (testRequests.isTesting) MainStatus.Testing
-                else if (it.isRunning) MainStatus.Connected else MainStatus.Disconnected
+                else if (it.isRunning) MainStatus.Connected else MainStatus.Disconnected,
+                testingGuid = null,
+                testingMbps = 0.0,
             )
         }
     }
@@ -1836,6 +1899,36 @@ class MainViewModel(
      * Old delays stay visible while the batch runs: a probe replaces them one node at a time, so
      * clearing them first would only blank the list for minutes.
      */
+    /**
+     * Probes a single node, so one slow or suspicious entry can be re-measured without paying for
+     * the whole group.
+     *
+     * The batch id stays the selected group's (the list to refresh), while the message carries no
+     * subscription id: a one-node probe must never trigger the post-batch cleanup that deletes
+     * "invalid" nodes or re-sorts a subscription on the strength of a single measurement.
+     */
+    fun probeServer(guid: String) {
+        if (guid.isBlank()) return
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val request = testRequests.beginBulk(groupId)
+        val message = TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START,
+            subscriptionId = "",
+            serverGuids = listOf(guid),
+            probe = true,
+        )
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                status = MainStatus.Testing
+            )
+        }
+        viewModelScope.launch(ioDispatcher) {
+            sendMsg2TestService(message, request.id)
+        }
+    }
+
     fun probeAllServers() {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
@@ -1905,7 +1998,8 @@ class MainViewModel(
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         if (!running) autoDelayTestJob?.cancel()
-        val becameRunning = running && !uiState.value.isRunning
+        val wasRunning = uiState.value.isRunning
+        val becameRunning = running && !wasRunning
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
@@ -1914,8 +2008,16 @@ class MainViewModel(
                 else if (running) MainStatus.Connected else MainStatus.Disconnected
             )
         }
-        if (becameRunning) scheduleDelayTestAfterConnect()
+        if (becameRunning) {
+            scheduleDelayTestAfterConnect()
+            SwitchLog.power(true, currentProfileName())
+        } else if (!running && wasRunning) {
+            SwitchLog.power(false)
+        }
     }
+
+    private fun currentProfileName(): String =
+        getSelectServer()?.let { decodeServerConfig(it)?.remarks }.orEmpty()
 
     /**
      * Probes the current node once on its own right after the tunnel comes up, so the home dashboard

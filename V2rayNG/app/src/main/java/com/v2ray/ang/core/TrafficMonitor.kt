@@ -3,6 +3,7 @@ package com.v2ray.ang.core
 import android.content.Context
 import android.os.SystemClock
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.dto.DefaultProxyAppTraffic
 import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
@@ -13,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 
 /**
  * The single traffic reader of the app.
@@ -54,6 +56,9 @@ object TrafficMonitor {
             var totalUp = 0L
             var totalDown = 0L
             var first = true
+            // Cumulative bytes per outbound tag, accumulated here across samples and reset with the
+            // loop: the core counter is read-and-reset, so only this reader can hold a session total.
+            val totalByTag = HashMap<String, Long>()
 
             while (isActive) {
                 val now = SystemClock.elapsedRealtime()
@@ -94,7 +99,8 @@ object TrafficMonitor {
                     LogUtil.e(AppConfig.TAG, "TrafficMonitor: traffic query failed", e)
                 }
 
-                // The first read only primes the counters; there is no interval to divide by yet.
+                val appCounters = CoreServiceManager.drainDefaultProxyApps()
+                // The first read only primes both sets of counters; there is no interval yet.
                 if (first) {
                     first = false
                     delay(TICK_INTERVAL_MS)
@@ -104,6 +110,9 @@ object TrafficMonitor {
                 val seconds = (elapsedMs / 1000.0).coerceAtLeast(0.5)
                 totalUp += up
                 totalDown += down
+                tagBytes.forEach { (tag, bytes) ->
+                    totalByTag[tag] = (totalByTag[tag] ?: 0L) + bytes
+                }
                 val next = TrafficSample(
                     proxyUpBps = (up / seconds).toLong(),
                     proxyDownBps = (down / seconds).toLong(),
@@ -112,11 +121,39 @@ object TrafficMonitor {
                     totalUp = totalUp,
                     totalDown = totalDown,
                     proxyByTagBps = tagBytes.mapValues { (_, bytes) -> (bytes / seconds).toLong() },
+                    proxyByTagTotal = totalByTag.toMap(),
+                    defaultProxyApps = resolveDefaultProxyApps(appContext, appCounters, seconds),
                 )
                 sample = next
                 MessageHelper.sendMsg2UI(appContext, AppConfig.MSG_TRAFFIC_STATS, next)
                 delay(TICK_INTERVAL_MS)
             }
+        }
+    }
+
+    // A shared UID does not identify which of its packages owns the flow; omit it instead of guessing.
+    private fun resolveDefaultProxyApps(context: Context, payload: String, seconds: Double): List<DefaultProxyAppTraffic> {
+        if (payload.isEmpty()) return emptyList()
+        return try {
+            val data = JSONArray(payload)
+            buildList {
+                for (i in 0 until minOf(data.length(), 32)) {
+                    val row = data.getJSONObject(i)
+                    val uid = row.getInt("uid")
+                    val pkg = context.packageManager.getPackagesForUid(uid)?.singleOrNull() ?: continue
+                    if (pkg == context.packageName) continue
+                    add(DefaultProxyAppTraffic(
+                        packageName = pkg,
+                        upBps = (row.getLong("up") / seconds).toLong(),
+                        downBps = (row.getLong("down") / seconds).toLong(),
+                        outboundTag = row.optString("tag").takeIf { it.isNotBlank() },
+                        connected = row.optBoolean("connected"),
+                    ))
+                }
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "TrafficMonitor: resolve default proxy app counters", e)
+            emptyList()
         }
     }
 

@@ -445,7 +445,8 @@ data class V2rayConfig(
             var inboundTag: List<String>? = null,
             val protocol: List<String>? = null,
             val attrs: String? = null,
-            val domainMatcher: String? = null
+            val domainMatcher: String? = null,
+            val ruleTag: String? = null
         )
 
         data class BalancerBean(

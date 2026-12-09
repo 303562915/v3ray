@@ -7,12 +7,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +60,7 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SwitchLog
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -127,6 +131,7 @@ class ServerGroupActivity : BaseComponentActivity() {
             editGuid = editGuid,
             isRunning = isRunning,
             subDisplay = subDisplay,
+            subIds = subIds,
             initialRemarks = initialRemarks,
             initialFilter = initialFilter,
             initialCriteria = initialCriteria,
@@ -198,6 +203,10 @@ class ServerGroupActivity : BaseComponentActivity() {
             config
         )
 
+        SwitchLog.strategy(
+            "${config.remarks} → $typeDisplay (${BalancerStrategyType.from(config.policyGroupType).policyGroupType})"
+        )
+
         toastSuccess(R.string.toast_success)
 
         ProfileEditorResult.run {
@@ -254,6 +263,7 @@ fun ServerGroupScreen(
     editGuid: String,
     isRunning: Boolean,
     subDisplay: List<String>,
+    subIds: List<String>,
     initialRemarks: String,
     initialFilter: String,
     initialCriteria: String,
@@ -353,6 +363,100 @@ fun ServerGroupScreen(
                 onValueChange = { subValue = it }
             )
             FormTextField(stringResource(R.string.title_policy_group_subscription_filter), filter, { filter = it })
+            // What the conditions can actually see right now: bandwidth and line type come only
+            // from the probe, so a group asking for ">= 20 Mbit/s" has to say how many of its
+            // candidates were ever probed — otherwise an empty group looks like a bug. The rows
+            // below reuse the numbers the node page already stores per GUID; nothing is measured
+            // here, it is the same shared record.
+            val criteriaStats = remember(subValue, filter, criteria) {
+                val selectedSubId = subIds.getOrNull(subDisplay.indexOf(subValue)).orEmpty()
+                val all = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+                    MmkvManager.decodeServerConfig(guid)?.let { guid to it }
+                }
+                val regex = filter.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { Regex(it) }.getOrNull() }
+                val candidates = all.filter { (_, profile) ->
+                    (selectedSubId.isBlank() || profile.subscriptionId == selectedSubId) &&
+                        (regex == null || regex.containsMatchIn(profile.remarks))
+                }
+                val probes = candidates.associate { (guid, _) -> guid to MmkvManager.decodeServerProbe(guid) }
+                val matched = if (criteria.isEmpty()) {
+                    candidates.size
+                } else {
+                    candidates.count { (guid, profile) ->
+                        criteria.matches(
+                            remarks = profile.remarks,
+                            probe = probes[guid],
+                            delayMillis = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L,
+                        )
+                    }
+                }
+                val rows = candidates.map { (guid, profile) ->
+                    val probe = probes[guid]
+                    PolicyMemberRow(
+                        remarks = profile.remarks,
+                        delayMillis = probe?.delayMillis?.takeIf { it > 0L }
+                            ?: MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis
+                                ?.takeIf { it > 0L }
+                            ?: 0L,
+                        downMbps = probe?.downMbps ?: 0.0,
+                    )
+                }.sortedWith(compareBy({ it.downMbps <= 0.0 }, { it.delayMillis.takeIf { d -> d > 0L } ?: Long.MAX_VALUE }))
+                PolicyCriteriaStats(
+                    candidates = candidates.size,
+                    probed = probes.values.count { it != null },
+                    matched = matched,
+                    rows = rows,
+                )
+            }
+            Text(
+                text = stringResource(
+                    R.string.policy_group_criteria_stats,
+                    criteriaStats.probed,
+                    criteriaStats.candidates,
+                    criteriaStats.matched,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
+            )
+            val memberNoData = stringResource(R.string.policy_group_member_no_data)
+            criteriaStats.rows.take(POLICY_MEMBER_ROWS).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = row.remarks,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (row.delayMillis > 0L) {
+                            stringResource(R.string.server_test_delay_value, row.delayMillis)
+                        } else {
+                            memberNoData
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (row.downMbps > 0.0) {
+                            stringResource(R.string.server_probe_speed_value, row.downMbps / 8.0)
+                        } else {
+                            memberNoData
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             PolicyGroupCriteriaSection(
                 criteria = criteria,
                 lineTypeLabels = lineTypeLabels,
@@ -383,6 +487,19 @@ fun ServerGroupScreen(
                     onCheckedChange = { testOutbounds = it }
                 )
                 if (testOutbounds) {
+                    // What "it did not switch" actually means: the probe decides health on a
+                    // schedule, and Xray only picks the next node for *new* connections.
+                    val probeInterval = remember {
+                        MmkvManager.decodeSettingsString(
+                            AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL
+                        )?.takeIf { it.isNotBlank() } ?: AppConfig.OBSERVATORY_LEAST_PING_INTERVAL
+                    }
+                    Text(
+                        text = stringResource(R.string.policy_group_probe_interval_hint, probeInterval),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
                     val fallbackLabel = stringResource(R.string.title_policy_group_fallback)
                     val fallbackDisplay = fallbackTag.ifBlank { stringResource(R.string.server_proxy_chain_member_unselected) }
                     Text(
@@ -582,3 +699,21 @@ private fun PolicyGroupCriteriaSection(
         }
     }
 }
+
+/** One candidate row of the policy group editor: the numbers already stored for it. */
+private data class PolicyMemberRow(
+    val remarks: String,
+    val delayMillis: Long,
+    val downMbps: Double,
+)
+
+/** The editor's coverage summary plus the rows it lists. */
+private data class PolicyCriteriaStats(
+    val candidates: Int,
+    val probed: Int,
+    val matched: Int,
+    val rows: List<PolicyMemberRow>,
+)
+
+/** How many candidate rows the editor lists before the section gets too tall to scan. */
+private const val POLICY_MEMBER_ROWS = 20

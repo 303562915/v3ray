@@ -88,11 +88,48 @@ internal fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>,
     clonedTotal?.let { return it }
 
     var shared = byTag[node.tag] ?: 0L
-    val memberPrefix = AppConfig.TAG_PROXY + "-" + node.tag + "-"
+    // The bare proxy rides whatever group the tunnel picked, so its members (`proxy-…`) are summed
+    // in too; a concrete outbound only sums its own members (`proxy-<tag>-…`).
+    val memberPrefix = if (node.tag == AppConfig.TAG_PROXY) {
+        "${AppConfig.TAG_PROXY}-"
+    } else {
+        "${AppConfig.TAG_PROXY}-${node.tag}-"
+    }
     byTag.forEach { (key, value) ->
         if (key.startsWith(memberPrefix)) shared += value
     }
     return shared / sharedBy.coerceAtLeast(1)
+}
+
+/**
+ * Cumulative bytes behind [node]'s outbound, from the same clone-tag lookup as [topologyEdgeBps].
+ *
+ * Unlike the rate, the total is never divided: a policy with its own outbound copy gets that copy's
+ * exact total, and a policy sharing a tag reports the whole tag's total. A cumulative "used" figure
+ * must not change with how many nodes happen to be visible, so the per-visible-node share heuristic
+ * used for the rate does not apply here.
+ */
+internal fun topologyEdgeTotal(node: AppPolicyRouteNode, byTag: Map<String, Long>): Long {
+    if (byTag.isEmpty()) return 0L
+
+    val cloneTag = "${AppConfig.TAG_APP_POLICY_PREFIX}-${node.policyId}"
+    val clonePrefix = "$cloneTag-"
+    var clonedTotal: Long? = byTag[cloneTag]
+    byTag.forEach { (key, value) ->
+        if (key.startsWith(clonePrefix)) clonedTotal = (clonedTotal ?: 0L) + value
+    }
+    clonedTotal?.let { return it }
+
+    var shared = byTag[node.tag] ?: 0L
+    val memberPrefix = if (node.tag == AppConfig.TAG_PROXY) {
+        "${AppConfig.TAG_PROXY}-"
+    } else {
+        "${AppConfig.TAG_PROXY}-${node.tag}-"
+    }
+    byTag.forEach { (key, value) ->
+        if (key.startsWith(memberPrefix)) shared += value
+    }
+    return shared
 }
 
 /**

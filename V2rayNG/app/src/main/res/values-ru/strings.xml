@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">Политик маршрутизации нет - нажмите, чтобы добавить</string>
     <string name="dashboard_topology_hint">Коснитесь узла для действий · удерживайте, чтобы перетащить</string>
     <string name="dashboard_topology_outbound">Исходящий</string>
+    <string name="dashboard_topology_active_apps">Активные приложения</string>
+    <string name="dashboard_topology_all_apps">Все приложения</string>
+    <string name="dashboard_topology_default_proxy">Прокси по умолчанию</string>
     <string name="title_release_ui_on_connect">Освобождать интерфейс после подключения</string>
     <string name="release_ui_off">Оставить интерфейс</string>
     <string name="release_ui_finish">Закрыть задачу</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">Доступ к VPN для устройств LAN/точки доступа (root)</string>
     <string name="summary_root_lan_sharing">Направлять через VPN трафик устройств, подключённых к точке доступа Wi-Fi или по USB</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">Копировать</string>
     <string name="logcat_clear">Очистить</string>
     <string name="logcat_share">Поделиться журналом</string>
@@ -540,6 +543,12 @@
     <string name="connection_test_testing_count">Проверка профилей (%d)…</string>
     <string name="connection_test_available">Соединение установлено за %1$s</string>
     <string name="server_test_delay_value">%1$d мс</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">Скорость не измерялась</string>
+    <string name="menu_probe_server_speed">Проверить узел (измерить скорость)</string>
+    <string name="nodes_speed_badge">Метки скорости</string>
+    <string name="nodes_speed_badge_hint">↓ 12.3M на карточке — пропускная способность, измеренная реальной загрузкой; ↓ – значит зонд прошёл без результата; серая точка — узел не проверялся. Это число даёт только «Проверить все узлы» (меню ⋮); TCPing и задержка реального соединения показывают только задержку.</string>
     <string name="connection_test_error">Ошибка проверки соединения: %s</string>
     <string name="connection_test_fail">Интернет недоступен</string>
     <string name="connection_test_error_status_code">Код ошибки: #%d</string>
@@ -736,6 +745,11 @@
     <string name="install_route_auto">Автоматически</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -878,6 +892,11 @@
     <string name="settings_node_filter_delete">Удалить</string>
     <string name="settings_node_filter_empty">Правил пока нет</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -940,6 +959,9 @@
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
     <!-- Policy group probe conditions -->
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">Проверено %1$d из %2$d кандидатов; подходит %3$d</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">Проверка состояния каждые %1$s; недоступный узел перестаёт получать новые подключения, уже открытые не переносятся. Интервал меняется в Настройки → Дополнительно → Наблюдатель.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -950,4 +972,13 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">Вкл/выкл</string>
+    <string name="logcat_category_switch">Смена узла</string>
+    <string name="logcat_category_strategy">Стратегия</string>
 </resources>

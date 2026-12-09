@@ -28,9 +28,12 @@ enum class DockStyle(val stored: String) {
  * The numbers come from the reference dock this app copies (FlClash's `NavigationDock`, whose glass
  * is `prism_ui`'s `LiquidGlassStyle.pill`): a thick, near-white pane at 57.6 % over a 15.6 dp frost
  * in the light scheme, and a surface colour lifted seven tone steps at 48 % in the dark one — both
- * heavily saturated (2.1 / 1.925) rather than merely blurred. [NONE] paints an opaque surface;
- * [STANDARD] is that pane; [ULTRA] is clearer still (30 / 24 %) with a thicker frost and the colour
- * split on.
+ * heavily saturated (2.1 / 1.925) rather than merely blurred.
+ *
+ * FlClash's own two glass tiers are not two tints: [STANDARD] is its *standard* quality, where the
+ * whole frost is the 15.6 dp haze; [ULTRA] is its *ultra* quality, where the shader mixes 72 % of
+ * that haze with 28 % of the sharp page behind it and splits the rim's light. [NONE] paints an
+ * opaque surface.
  *
  * [tintAlphaLight] / [tintAlphaDark] are how much of the surface colour stays over the blur. The
  * reference's pane is *deliberately milky*: at ~0.58 the bar reads as one piece of glass rather than
@@ -45,14 +48,16 @@ enum class LiquidGlass(
     /** Surface tint kept over the blur, in the light and in the dark scheme. */
     val tintAlphaLight: Float,
     val tintAlphaDark: Float,
-    /** Whether the rim splits the light into a slight chromatic edge. */
-    val chromaticAberration: Boolean
+    /** Whether the rim splits the light into a slight chromatic edge (the reference's dispersion). */
+    val chromaticAberration: Boolean,
+    /** The share of the backdrop seen through the frost; 1 is all frost, the reference's is 0.72. */
+    val hazeShare: Float
 ) {
-    NONE("none", 0.dp, 0.dp, 1f, 1f, false),
-    // 参考实现是「奶白磨砂」：白底压到 57.6%（暗色下表面色 +7 阶、48%），模糊 15.6dp，饱和 2.1。
-    STANDARD("standard", 16.dp, 36.dp, 0.576f, 0.48f, false),
-    // Ultra 比 Standard 更透、模糊更厚，色彩分离也开着。
-    ULTRA("ultra", 28.dp, 48.dp, 0.30f, 0.24f, true);
+    NONE("none", 0.dp, 0.dp, 1f, 1f, false, 1f),
+    // 参考实现的「标准」档：整块都是 15.6dp 的雾面，没有清晰底图；白底 57.6%（暗色 +7 阶、48%）。
+    STANDARD("standard", 16.dp, 36.dp, 0.576f, 0.48f, false, 1f),
+    // 参考实现的「加强」档：同一块玻璃（底色完全一样），但 72% 雾面 + 28% 清晰底图，边缘带色散。
+    ULTRA("ultra", 16.dp, 36.dp, 0.576f, 0.48f, true, 0.72f);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean

@@ -228,11 +228,14 @@ object CoreConfigManager {
         // (added by getDns / getCustomLocalDns) to use the balancer, then add
         // the catch-all balancer rule.
         if (primaryResolvedOutbound.resolvedType == CoreResolvedType.POLICYGROUP) {
+            // The native dashboard observer distinguishes this generated catch-all from explicit rules.
+            val dashboardDefaultRule = "v3ray.dashboard.default-proxy"
             if (v2rayConfig.routing.domainStrategy == "IPIfNonMatch") {
                 v2rayConfig.routing.rules.add(
                     V2rayConfig.RoutingBean.RulesBean(
                         ip = arrayListOf("0.0.0.0/0", "::/0"),
                         balancerTag = AppConfig.TAG_BALANCER,
+                        ruleTag = dashboardDefaultRule,
                     )
                 )
             } else {
@@ -240,6 +243,7 @@ object CoreConfigManager {
                     V2rayConfig.RoutingBean.RulesBean(
                         network = "tcp,udp",
                         balancerTag = AppConfig.TAG_BALANCER,
+                        ruleTag = dashboardDefaultRule,
                     )
                 )
             }
@@ -1273,10 +1277,14 @@ object CoreConfigManager {
         val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
         val budget = OutboundCopyBudget(MAX_APP_POLICY_CLONED_OUTBOUNDS)
 
-        AppPolicyExpander.expand(policies).forEach { expanded ->
+        val defaultAliases = configContext.resolvedOutbounds.asSequence()
+            .filter { it.entry.guid == configContext.guid }
+            .map { it.tag }
+            .toSet()
+        AppPolicyExpander.expand(policies).forEachIndexed { index, expanded ->
             if (expanded.packages.isEmpty()) {
                 LogUtil.w(AppConfig.TAG, "App policy '${expanded.remarks}' skipped: it binds no app")
-                return@forEach
+                return@forEachIndexed
             }
             val uids = PackageUidResolver.packageNamesToUids(configContext.context, expanded.packages)
             if (uids.isEmpty()) {
@@ -1284,7 +1292,7 @@ object CoreConfigManager {
                     AppConfig.TAG,
                     "App policy '${expanded.remarks}' skipped: none of its apps is installed"
                 )
-                return@forEach
+                return@forEachIndexed
             }
 
             val rule = V2rayConfig.RoutingBean.RulesBean(
@@ -1295,6 +1303,10 @@ object CoreConfigManager {
                 protocol = expanded.protocol,
                 process = uids,
                 outboundTag = expanded.outboundTag,
+                // Record app overrides targeting the same default selection, even when cloned.
+                ruleTag = if (expanded.outboundTag in defaultAliases) {
+                    "v3ray.dashboard.default-app-$index"
+                } else null,
             )
             val route = policyRoutes.getOrPut(expanded.policyId) {
                 cloneOutboundForAppPolicy(

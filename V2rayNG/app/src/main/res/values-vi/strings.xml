@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">Chưa có chính sách định tuyến - chạm để thêm</string>
     <string name="dashboard_topology_hint">Chạm vào nút để xem thao tác · nhấn giữ để kéo</string>
     <string name="dashboard_topology_outbound">Đầu ra</string>
+    <string name="dashboard_topology_active_apps">Ứng dụng đang hoạt động</string>
+    <string name="dashboard_topology_all_apps">Tất cả ứng dụng</string>
+    <string name="dashboard_topology_default_proxy">Proxy mặc định</string>
     <string name="title_release_ui_on_connect">Giải phóng giao diện sau khi kết nối</string>
     <string name="release_ui_off">Giữ giao diện</string>
     <string name="release_ui_finish">Đóng tác vụ</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">Chia sẻ VPN với thiết bị LAN / chia sẻ kết nối (dành cho người dùng Root)</string>
     <string name="summary_root_lan_sharing">Định tuyến lưu lượng từ thiết bị dùng điểm phát Wi-Fi và chia sẻ kết nối USB qua VPN.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">Sao chép</string>
     <string name="logcat_clear">Xoá</string>
     <string name="logcat_share">Chia sẻ nhật ký</string>
@@ -534,6 +537,12 @@
     <string name="connection_test_testing_count">Đang kiểm tra %d cấu hình…</string>
     <string name="connection_test_available">Kết nối thành công sau %1$s</string>
     <string name="server_test_delay_value">%1$d mili giây</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">Chưa đo tốc độ</string>
+    <string name="menu_probe_server_speed">Dò nút này (đo tốc độ)</string>
+    <string name="nodes_speed_badge">Nhãn đo tốc độ</string>
+    <string name="nodes_speed_badge_hint">↓ 12.3M trên thẻ là băng thông đo bằng tải thật, ↓ – nghĩa là đã dò nhưng không đọc được số, chấm xám nghĩa là chưa từng dò. Chỉ mục "Kiểm tra toàn bộ node" (menu ⋮) mới tạo ra con số này; TCPing và độ trễ kết nối thật chỉ trả về độ trễ.</string>
     <string name="connection_test_error">Kiểm tra kết nối thất bại: %s</string>
     <string name="connection_test_fail">Không thể truy cập Internet</string>
     <string name="connection_test_error_status_code">Mã lỗi: #%d</string>
@@ -730,6 +739,11 @@
     <string name="install_route_auto">Tự động</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -872,6 +886,11 @@
     <string name="settings_node_filter_delete">Xóa</string>
     <string name="settings_node_filter_empty">Chưa có quy tắc</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -934,6 +953,9 @@
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
     <!-- Policy group probe conditions -->
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">Đã dò %1$d / %2$d ứng viên; %3$d khớp điều kiện</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">Kiểm tra sức khỏe mỗi %1$s; nút quá hạn chỉ ngừng nhận kết nối mới, kết nối đã mở không được chuyển. Đổi chu kỳ trong Cài đặt → Nâng cao → Observatory.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -944,4 +966,13 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">Bật/Tắt</string>
+    <string name="logcat_category_switch">Chuyển nút</string>
+    <string name="logcat_category_strategy">Chiến lược</string>
 </resources>

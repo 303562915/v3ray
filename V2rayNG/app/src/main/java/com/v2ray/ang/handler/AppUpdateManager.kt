@@ -469,6 +469,9 @@ object AppUpdateManager {
         }
     }
 
+    /** 这台手机是否装了 InstallerX（官方或社区分支）。 */
+    fun installerXPresent(context: Context): Boolean = installerXPackage(context) != null
+
     /** 这台手机装了哪个 InstallerX（官方或社区分支），没有就是 null。 */
     private fun installerXPackage(context: Context): String? = INSTALLER_X_PACKAGES.firstOrNull { name ->
         runCatching { context.packageManager.getLaunchIntentForPackage(name) != null }

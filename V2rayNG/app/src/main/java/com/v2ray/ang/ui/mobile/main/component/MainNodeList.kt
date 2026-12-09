@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -12,9 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
@@ -40,6 +48,7 @@ import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
 
 /**
@@ -79,6 +88,7 @@ internal fun AllGroupsNodeList(
     locateTarget: LocateTarget?,
     hiddenGroupIds: Set<String>,
     cardDensity: String,
+    displayMode: String,
     stickyHeader: Boolean,
     hiddenServerGuids: Set<String>,
     showHiddenServers: Boolean,
@@ -113,6 +123,9 @@ internal fun AllGroupsNodeList(
         )
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    // The batch reports "i / n" as it lands; the header shows it, so a long probe run is not a
+    // silent "testing…" with no sign of how far it got.
+    val testProgress = (uiState.status as? MainStatus.TestProgress)?.progress
     // Fold state lives in the view model: the settings panel can fold or unfold everything, and a
     // fold has to survive leaving the tab.
     val collapsedGroupIds by mainViewModel.collapsedGroupIds.collectAsStateWithLifecycle()
@@ -198,6 +211,26 @@ internal fun AllGroupsNodeList(
         }
     }
 
+    if (displayMode == AppConfig.NODES_DISPLAY_WATERFALL) {
+        WaterfallGroups(
+            regionCards = regionCards,
+            foldedRegions = foldedRegions,
+            policyRows = policyRows,
+            groupRows = groupRows,
+            collapsedGroupIds = collapsedGroupIds,
+            selectedGuid = selectedGuid,
+            actions = actions,
+            cardDensity = cardDensity,
+            onMoreServer = onMoreServer,
+            onApplyPreset = onApplyPreset,
+            mainViewModel = mainViewModel,
+            onMoreGroup = onMoreGroup,
+            testProgress = testProgress,
+            contentPadding = contentPadding
+        )
+        return
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -228,16 +261,17 @@ internal fun AllGroupsNodeList(
                 )
             }
             if (!folded) {
-                val rowPairs = nodes.chunked(NODE_GRID_COLUMNS)
-                items(items = rowPairs, key = { pair -> "${ui.preset.name}:${pair.first().guid}" }) { pair ->
-                    NodeCardRow(
-                        row = pair,
-                        selectedGuid = selectedGuid,
-                        actions = actions,
-                        cardDensity = cardDensity,
-                        onMoreServer = onMoreServer
-                    )
-                }
+                nodeItems(
+                    keyPrefix = ui.preset.name,
+                    rows = nodes,
+                    displayMode = displayMode,
+                    selectedGuid = selectedGuid,
+                    actions = actions,
+                    cardDensity = cardDensity,
+                    onMoreServer = onMoreServer,
+                    testingGuid = uiState.testingGuid,
+                    testingMbps = uiState.testingMbps
+                )
             }
         }
 
@@ -290,22 +324,25 @@ internal fun AllGroupsNodeList(
                     onLocate = {},
                     // The strategy's own card measures its balanced members, scoped to the group.
                     onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
+                    testIconRes = R.drawable.ic_flash_on_24dp,
                     onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
                     detail = delayLabel,
-                    onMore = onMoreGroup?.let { open -> { open(card.guid) } }
+                    onMore = onMoreGroup?.let { open -> { open(card.guid) } },
+                    testProgress = testProgress
                 )
             }
             if (!collapsed) {
-                val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
-                items(items = rowPairs, key = { pair -> "${card.guid}:${pair.first().guid}" }) { pair ->
-                    NodeCardRow(
-                        row = pair,
-                        selectedGuid = selectedGuid,
-                        actions = actions,
-                        cardDensity = cardDensity,
-                        onMoreServer = onMoreServer
-                    )
-                }
+                nodeItems(
+                    keyPrefix = card.guid,
+                    rows = rows,
+                    displayMode = displayMode,
+                    selectedGuid = selectedGuid,
+                    actions = actions,
+                    cardDensity = cardDensity,
+                    onMoreServer = onMoreServer,
+                    testingGuid = uiState.testingGuid,
+                    testingMbps = uiState.testingMbps
+                )
             }
         }
 
@@ -335,7 +372,10 @@ internal fun AllGroupsNodeList(
                             if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
                         )
                     },
-                    onToggle = onToggle
+                    onRealPingTest = { mainViewModel.onAction(MainAction.TestRealAllServers) },
+                    onProbeTest = { mainViewModel.onAction(MainAction.ProbeAllServers) },
+                    onToggle = onToggle,
+                    testProgress = if (isSelectedGroup) testProgress else null
                 )
             }
             if (stickyHeader) {
@@ -344,19 +384,17 @@ internal fun AllGroupsNodeList(
                 item(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id) { header() }
             }
             if (!collapsed) {
-                // Two cards per list item: the pair is one row of the grid, so the list keeps its
-                // lazy rows while the cards sit side by side. The row takes the height of its
-                // taller card so a long remark never leaves a ragged edge.
-                val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
-                items(items = rowPairs, key = { pair -> "${group.id}:${pair.first().guid}" }) { pair ->
-                    NodeCardRow(
-                        row = pair,
-                        selectedGuid = selectedGuid,
-                        actions = actions,
-                        cardDensity = cardDensity,
-                        onMoreServer = onMoreServer
-                    )
-                }
+                nodeItems(
+                    keyPrefix = group.id,
+                    rows = rows,
+                    displayMode = displayMode,
+                    selectedGuid = selectedGuid,
+                    actions = actions,
+                    cardDensity = cardDensity,
+                    onMoreServer = onMoreServer,
+                    testingGuid = uiState.testingGuid,
+                    testingMbps = uiState.testingMbps
+                )
             }
         }
     }
@@ -372,7 +410,9 @@ private fun NodeCardRow(
     selectedGuid: String?,
     actions: ServerRowActions,
     cardDensity: String,
-    onMoreServer: (String, ProfileItem) -> Unit
+    onMoreServer: (String, ProfileItem) -> Unit,
+    testingGuid: String? = null,
+    testingMbps: Double = 0.0
 ) {
     Row(
         modifier = Modifier
@@ -390,11 +430,225 @@ private fun NodeCardRow(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                actionsInFooter = true
+                actionsInFooter = true,
+                testing = item.guid == testingGuid,
+                testingMbps = if (item.guid == testingGuid) testingMbps else 0.0
             )
         }
         if (row.size < NODE_GRID_COLUMNS) {
             Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * Renders one group's node rows into a [LazyListScope], either as a single full-width column
+ * ([AppConfig.NODES_DISPLAY_LIST]) or as the two-column card grid (any other mode).
+ */
+private fun LazyListScope.nodeItems(
+    keyPrefix: String,
+    rows: List<ServerRowUiModel>,
+    displayMode: String,
+    selectedGuid: String?,
+    actions: ServerRowActions,
+    cardDensity: String,
+    onMoreServer: (String, ProfileItem) -> Unit,
+    testingGuid: String? = null,
+    testingMbps: Double = 0.0
+) {
+    if (displayMode == AppConfig.NODES_DISPLAY_LIST) {
+        items(items = rows, key = { "$keyPrefix:${it.guid}" }) { row ->
+            ServerListItem(
+                row = row,
+                isSelected = row.guid == selectedGuid,
+                compact = false,
+                actions = actions,
+                density = cardDensity,
+                onLongClick = { onMoreServer(row.guid, row.profile) },
+                testing = row.guid == testingGuid,
+                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0
+            )
+        }
+    } else {
+        val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
+        items(items = rowPairs, key = { pair -> "$keyPrefix:${pair.first().guid}" }) { pair ->
+            NodeCardRow(
+                row = pair,
+                selectedGuid = selectedGuid,
+                actions = actions,
+                cardDensity = cardDensity,
+                onMoreServer = onMoreServer,
+                testingGuid = testingGuid,
+                testingMbps = testingMbps
+            )
+        }
+    }
+}
+
+/**
+ * The waterfall layout: the same stacked region / policy / group cards, but the node cards flow
+ * down two staggered columns so a card's height follows its own content instead of the card beside
+ * it. Headers span the full width; there is no sticky header or locate jump here, only folding.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WaterfallGroups(
+    regionCards: List<Pair<CountryPresetUi, List<ServerRowUiModel>>>,
+    foldedRegions: MutableMap<String, Boolean>,
+    policyRows: List<Pair<MainViewModel.PolicyGroupNodeCard, List<ServerRowUiModel>>>,
+    groupRows: List<Pair<GroupMapItem, List<ServerRowUiModel>>>,
+    collapsedGroupIds: Set<String>,
+    selectedGuid: String?,
+    actions: ServerRowActions,
+    cardDensity: String,
+    onMoreServer: (String, ProfileItem) -> Unit,
+    onApplyPreset: (CountryPreset, String) -> Unit,
+    mainViewModel: MainViewModel,
+    onMoreGroup: ((String) -> Unit)?,
+    testProgress: String?,
+    contentPadding: PaddingValues
+) {
+    val gridState = rememberLazyStaggeredGridState()
+    val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Fixed(NODE_GRID_COLUMNS),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding
+    ) {
+        regionCards.forEach { (ui, nodes) ->
+            val folded = foldedRegions[ui.preset.name] != false
+            item(key = REGION_HEADER_ITEM_KEY_PREFIX + ui.preset.name, span = StaggeredGridItemSpan.FullLine) {
+                val label = stringResource(ui.preset.labelRes)
+                GroupHeaderCard(
+                    title = "${ui.preset.flag} $label",
+                    nodeCount = nodes.size,
+                    isTesting = false,
+                    canTest = false,
+                    onTestToggle = {},
+                    collapsed = folded,
+                    onToggle = { foldedRegions[ui.preset.name] = !folded },
+                    selectedRemarks = nodes.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    applyIconRes = R.drawable.ic_play_24dp,
+                    onApply = { onApplyPreset(ui.preset, label) }
+                )
+            }
+            if (!folded) {
+                items(items = nodes, key = { "${ui.preset.name}:${it.guid}" }) { row ->
+                    ServerListItem(
+                        row = row,
+                        isSelected = row.guid == selectedGuid,
+                        compact = true,
+                        actions = actions,
+                        density = cardDensity,
+                        onLongClick = { onMoreServer(row.guid, row.profile) },
+                        actionsInFooter = true,
+                        testing = row.guid == uiState.testingGuid,
+                        testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0
+                    )
+                }
+            }
+        }
+
+        policyRows.forEach { (card, rows) ->
+            val collapsed = card.guid in collapsedGroupIds
+            val selectedInGroup = rows.any { it.guid == selectedGuid }
+            item(key = GROUP_HEADER_ITEM_KEY_PREFIX + card.guid, span = StaggeredGridItemSpan.FullLine) {
+                val fastest = rows
+                    .filter { it.testDelayMillis > 0L }
+                    .minByOrNull { it.testDelayMillis }
+                val latencyStrategy = card.strategy == BalancerStrategyType.LEAST_PING ||
+                    card.strategy == BalancerStrategyType.LEAST_LOAD
+                val delayLabel = fastest?.let {
+                    stringResource(
+                        if (latencyStrategy) R.string.policy_group_active_member
+                        else R.string.policy_group_best_member,
+                        it.remarks,
+                        it.testDelayMillis
+                    )
+                }
+                NodeGroupHeader(
+                    title = card.remarks,
+                    nodeCount = rows.size,
+                    isTesting = uiState.isTesting,
+                    canTest = rows.isNotEmpty(),
+                    collapsed = collapsed,
+                    isCurrent = selectedInGroup,
+                    onSelectGroup = {
+                        mainViewModel.onAction(MainAction.SelectServer(card.guid))
+                        if (rows.none { it.testDelayMillis > 0L }) {
+                            mainViewModel.testPolicyGroupRealPing(card.guid)
+                        }
+                    },
+                    selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    showLocate = false,
+                    onLocate = {},
+                    onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
+                    onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
+                    detail = delayLabel,
+                    onMore = onMoreGroup?.let { open -> { open(card.guid) } },
+                    testProgress = testProgress
+                )
+            }
+            if (!collapsed) {
+                items(items = rows, key = { "${card.guid}:${it.guid}" }) { row ->
+                    ServerListItem(
+                        row = row,
+                        isSelected = row.guid == selectedGuid,
+                        compact = true,
+                        actions = actions,
+                        density = cardDensity,
+                        onLongClick = { onMoreServer(row.guid, row.profile) },
+                        actionsInFooter = true,
+                        testing = row.guid == uiState.testingGuid,
+                        testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0
+                    )
+                }
+            }
+        }
+
+        groupRows.forEach { (group, rows) ->
+            val collapsed = group.id in collapsedGroupIds
+            val isSelectedGroup = group.id == uiState.selectedGroupId
+            item(key = GROUP_HEADER_ITEM_KEY_PREFIX + group.id, span = StaggeredGridItemSpan.FullLine) {
+                NodeGroupHeader(
+                    title = group.remarks,
+                    nodeCount = rows.size,
+                    isTesting = isSelectedGroup && uiState.isTesting,
+                    canTest = isSelectedGroup,
+                    collapsed = collapsed,
+                    isCurrent = isSelectedGroup,
+                    onSelectGroup = { mainViewModel.onAction(MainAction.SelectGroup(group.id)) },
+                    selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
+                    showLocate = false,
+                    onLocate = {},
+                    onTestToggle = {
+                        mainViewModel.onAction(
+                            if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+                        )
+                    },
+                    onRealPingTest = { mainViewModel.onAction(MainAction.TestRealAllServers) },
+                    onProbeTest = { mainViewModel.onAction(MainAction.ProbeAllServers) },
+                    onToggle = { mainViewModel.setGroupCollapsed(group.id, !collapsed) },
+                    testProgress = if (isSelectedGroup) testProgress else null
+                )
+            }
+            if (!collapsed) {
+                items(items = rows, key = { "${group.id}:${it.guid}" }) { row ->
+                    ServerListItem(
+                        row = row,
+                        isSelected = row.guid == selectedGuid,
+                        compact = true,
+                        actions = actions,
+                        density = cardDensity,
+                        onLongClick = { onMoreServer(row.guid, row.profile) },
+                        actionsInFooter = true,
+                        testing = row.guid == uiState.testingGuid,
+                        testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0
+                    )
+                }
+            }
         }
     }
 }
@@ -456,7 +710,11 @@ private fun NodeGroupHeader(
     onTestToggle: () -> Unit,
     onToggle: () -> Unit,
     detail: String? = null,
-    onMore: (() -> Unit)? = null
+    onMore: (() -> Unit)? = null,
+    testProgress: String? = null,
+    onRealPingTest: (() -> Unit)? = null,
+    onProbeTest: (() -> Unit)? = null,
+    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp
 ) {
     Box(
         modifier = Modifier
@@ -469,6 +727,9 @@ private fun NodeGroupHeader(
             isTesting = isTesting,
             canTest = canTest,
             onTestToggle = onTestToggle,
+            onRealPingTest = onRealPingTest,
+            onProbeTest = onProbeTest,
+            testIconRes = testIconRes,
             collapsed = collapsed,
             onToggle = onToggle,
             selectedRemarks = selectedRemarks,
@@ -477,7 +738,8 @@ private fun NodeGroupHeader(
             isCurrent = isCurrent,
             onSelectGroup = onSelectGroup,
             detail = detail,
-            onMore = onMore
+            onMore = onMore,
+            testProgress = testProgress
         )
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -53,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +80,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -86,25 +89,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
+import com.v2ray.ang.dto.DefaultProxyAppTraffic
 import com.v2ray.ang.dto.RouteTargetStatus
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_BUSY_MILLIS
+import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_QUIET_MILLIS
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
+import com.v2ray.ang.ui.mobile.compose.topologyEdgeTotal
+import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
+import com.v2ray.ang.ui.mobile.compose.topologyEdgeCycleMillis
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
@@ -124,6 +136,7 @@ internal data class DashboardViewState(
     val ipOrganization: String?,
     val profileName: String,
     val profileServer: String,
+    val profileType: EConfigType? = null,
     /** The outbound the app is currently on; a group row marks itself when its id matches. */
     val selectedGuid: String? = null,
     /** Exit address read over the system network; the page shows this while the tunnel is off. */
@@ -141,6 +154,9 @@ internal data class DashboardViewState(
      * each edge by the entry for that edge's tag, so an app that is idle stops moving.
      */
     val trafficByTag: Map<String, Long> = emptyMap(),
+    /** Cumulative bytes per outbound tag since connect; drives the per-policy "used" figures. */
+    val trafficByTagTotal: Map<String, Long> = emptyMap(),
+    val defaultProxyApps: List<DefaultProxyAppTraffic> = emptyList(),
 )
 
 /** Callbacks the cards raise; kept together so every card takes the same arguments. */
@@ -196,6 +212,7 @@ internal fun DashboardCardShell(
     onClick: (() -> Unit)? = null,
     glow: Boolean = false,
     flower: Boolean = false,
+    bottomPadding: Dp = DashboardMetrics.CARD_PADDING_V.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val top = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
@@ -231,16 +248,20 @@ internal fun DashboardCardShell(
             CardFlower(
                 active = glow,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 74.dp, y = (-78).dp)
+                    // The decoration follows the content bounds without contributing to card height.
+                    .matchParentSize()
+                    .wrapContentSize(align = Alignment.TopEnd, unbounded = true)
+                    .offset(x = 60.dp, y = (-66).dp)
             )
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = DashboardMetrics.CARD_PADDING_H.dp,
-                    vertical = DashboardMetrics.CARD_PADDING_V.dp
+                    start = DashboardMetrics.CARD_PADDING_H.dp,
+                    top = DashboardMetrics.CARD_PADDING_V.dp,
+                    end = DashboardMetrics.CARD_PADDING_H.dp,
+                    bottom = bottomPadding
                 ),
             content = content
         )
@@ -248,14 +269,9 @@ internal fun DashboardCardShell(
 }
 
 /** Size of the corner rosette; large enough that only one corner of it sits inside the card. */
-private val FLOWER_SIZE = 250.dp
+private val FLOWER_SIZE = 240.dp
 
-/**
- * FlClash's card decoration, with its own numbers: a twelve-lobed rosette pinned past the card's
- * top-end corner. It rests as a plain disc in the card's tone and, while the tunnel is up, turns
- * `2π / 12` and grows 12 % on a 450 ms overshooting curve, picking up 12 % of the accent colour
- * (`current_outbound.dart`: `_decorationTurn`, `_decorationGrowth`, `_morphDuration`).
- */
+/** A twelve-lobed backdrop in both states; running adds accent tint, rotation and scale. */
 @Composable
 private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val progress by animateFloatAsState(
@@ -269,7 +285,7 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
     val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
-    val fill = lerp(resting, live, progress)
+    val fill = lerp(resting, live, progress.coerceIn(0f, 1f))
     val outline = remember { Path() }
     Canvas(
         modifier = modifier
@@ -348,7 +364,7 @@ private class CookieTable(lobes: Int, samplesPerLobe: Int) {
 private const val COOKIE_DEPTH = 0.18f
 
 /**
- * The start button's circle-to-cookie-9. 64 samples a lobe is the density at which the outline's
+ * The start button's cookie-9. 64 samples a lobe is the density at which the outline's
  * worst error is 1021 times smaller than the 18-point polygon it replaced — every point of which
  * still costs one multiply per frame, so this is the flat part of the curve.
  */
@@ -623,7 +639,7 @@ private const val START_MORPH_MS = 450
  */
 private const val START_OPTIMISTIC_MS = 6_000L
 
-/** The lobes the start button's cookie has: the circle becomes a cookie-9. */
+/** The number of lobes on the start button. */
 private const val START_LOBES = 9
 
 /** FlClash's mobile start button: an 88 dp shape in an 88 dp slot, glyph at 34 % of it. */
@@ -633,8 +649,7 @@ private val START_GLYPH_SIZE = 30.dp
 
 /**
  * The exit column's rows are given their heights rather than measured: IP 34, gap 4, the strip 26.
- * A skeleton and the figure that replaces it therefore occupy the same box, and the 64 dp column is
- * what the start button centres in.
+ * A skeleton and the figure that replaces it therefore occupy the same box.
  */
 private val EXIT_IP_ROW_HEIGHT = 34.dp
 private val EXIT_CHIP_ROW_HEIGHT = 26.dp
@@ -643,13 +658,7 @@ private val EXIT_COLUMN_HEIGHT = 64.dp
 /** Width of the placeholder that stands in for an unknown organisation on the strip. */
 private val EXIT_ORG_SKELETON_WIDTH = 52.dp
 
-/**
- * FlClash's start button, copied from `views/dashboard/widgets/current_outbound.dart`: a circle
- * carrying a play glyph that morphs into the cookie-9 of a running tunnel, turning `2π / 9` on a
- * 450 ms curve that overshoots forwards and settles in cubically on the way back. The outline is
- * sampled densely so no facet shows while it turns, and the shadow is the button's own 30 %
- * accent bloom painted outside the shape.
- */
+/** A circular play button that morphs into a softly scalloped pause button while running. */
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
@@ -715,7 +724,7 @@ private fun StartToggle(
                 out = outline,
                 progress = progress,
                 size = size,
-                depth = COOKIE_DEPTH,
+                depth = 0.08f,
                 radiusFraction = 0.5f
             )
             if (enabled) {
@@ -921,10 +930,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             optimisticRunning = null
         }
     }
-    DashboardCardShell(glow = shownRunning, flower = true) {
-        // FlClash puts the header, exit and metric cells in one column and centres the button
-        // against that whole column, so the card is as tall as the content rather than stacking
-        // header / button / cells into three rows with a tall knob in between.
+    // Keep room for the toggle shadow now that the background no longer sets the card height.
+    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 CardHeader(
@@ -1025,7 +1032,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     MetricCell(
                         label = stringResource(R.string.dashboard_uptime),
@@ -1050,8 +1057,6 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 }
             }
             Spacer(Modifier.width(10.dp))
-            // The button answers the tap and is centred against the whole column, not just the exit
-            // row — the same arrangement as FlClash's 88 dp button slot on mobile.
             Box(
                 modifier = Modifier.width(START_BUTTON_SLOT),
                 contentAlignment = Alignment.Center
@@ -1573,7 +1578,7 @@ private fun QuickCard(callbacks: DashboardCallbacks) {
 }
 
 /** A node of the dashboard's routing sketch; the policy page draws the full map. */
-private val TOPOLOGY_NODE_HEIGHT = 56.dp
+private val TOPOLOGY_NODE_HEIGHT = 68.dp
 private val TOPOLOGY_NODE_GAP = 8.dp
 private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 
@@ -1596,8 +1601,7 @@ private val TOPOLOGY_QUICK_TARGETS = listOf(
  * another priority slot, while an outbound node highlights the edges ending on it. Both callbacks
  * write through the same handlers the policy page uses, so the sketch never holds a second copy.
  *
- * No app icons and no exit probe are read here: the sketch must stay cheap, and the page behind it
- * resolves both on demand.
+ * The default branch reuses the dashboard traffic sample without starting another monitor.
  */
 @Composable
 private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
@@ -1614,6 +1618,9 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
             )
         )
         Spacer(Modifier.height(10.dp))
+        DefaultProxyTopology(view, callbacks)
+        Spacer(Modifier.height(10.dp))
+        val sketched = nodes.take(MAX_HOME_TOPOLOGY_NODES)
         if (nodes.isEmpty()) {
             Text(
                 text = stringResource(R.string.dashboard_topology_empty),
@@ -1622,10 +1629,11 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
             )
         } else {
             TopologyGraph(
-                nodes = nodes.take(MAX_HOME_TOPOLOGY_NODES),
+                nodes = sketched,
                 appIcons = view.topologyIcons,
                 targetStatus = view.topologyTargets,
                 trafficByTag = view.trafficByTag,
+                trafficByTagTotal = view.trafficByTagTotal,
                 running = view.isRunning,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
@@ -1644,6 +1652,8 @@ private fun TopologyGraph(
     targetStatus: Map<String, RouteTargetStatus>,
     /** Live bytes per second per outbound tag: each edge travels at the rate it is carrying. */
     trafficByTag: Map<String, Long>,
+    /** Cumulative bytes per outbound tag since connect, for the per-policy "used" figures. */
+    trafficByTagTotal: Map<String, Long>,
     /** False while the tunnel is down: no packets then, because nothing is being carried. */
     running: Boolean,
     interactive: Boolean,
@@ -1653,12 +1663,36 @@ private fun TopologyGraph(
     onMove: (fromPolicyId: String, toPolicyId: String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Live rate per node, from the same per-tag counters the edges read. A tag with no per-policy
+    // copy is reported on every node pointing at it, so each node shows only its own share.
+    val sharedBy = remember(nodes) { nodes.groupingBy { it.tag }.eachCount() }
+    val nodeBps = remember(nodes, trafficByTag, running) {
+        nodes.associate { node ->
+            node.policyId to if (running) {
+                topologyEdgeBps(node, trafficByTag, sharedBy[node.tag] ?: 1)
+            } else {
+                0L
+            }
+        }
+    }
+    // Same clone-tag lookup, over the cumulative counters: this is the policy's own "used" total.
+    val nodeTotal = remember(nodes, trafficByTagTotal, running) {
+        nodes.associate { node ->
+            node.policyId to if (running) {
+                topologyEdgeTotal(node, trafficByTagTotal)
+            } else {
+                0L
+            }
+        }
+    }
     val tags = remember(nodes) { nodes.map { it.tag }.distinct() }
+    // Keep positions in saved rule order. Rates may affect styling, never placement.
     // The outbound one tap is holding open: its edges stay bright while the rest fade back.
     var highlightedTag by remember(nodes) { mutableStateOf<String?>(null) }
     // Reorder state: which node is held and how far it has travelled on this gesture.
     var draggingIndex by remember(nodes) { mutableStateOf(-1) }
     var dragDelta by remember(nodes) { mutableStateOf(0f) }
+    val movePolicy by rememberUpdatedState(onMove)
 
     // The same travelling packet the policy page draws, from the same clock: one packet per edge at
     // the rate that edge is really carrying, parked the moment the tunnel stops.
@@ -1761,10 +1795,13 @@ private fun TopologyGraph(
                     TopologyPolicyBox(
                         node = node,
                         appIcons = appIcons,
+                        heat = activityHeat(nodeBps[node.policyId] ?: 0L),
+                        rateBps = nodeBps[node.policyId] ?: 0L,
+                        totalBytes = nodeTotal[node.policyId] ?: 0L,
                         onClick = if (interactive) ({ menuOpen = true }) else null,
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(node.policyId, rowPx, interactive) {
+                            .pointerInput(node.policyId, nodes, rowPx, interactive) {
                                 if (!interactive) return@pointerInput
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
@@ -1784,7 +1821,7 @@ private fun TopologyGraph(
                                         val target = (index + shift)
                                             .coerceIn(0, nodes.lastIndex)
                                         if (target != index) {
-                                            onMove(node.policyId, nodes[target].policyId)
+                                            movePolicy(node.policyId, nodes[target].policyId)
                                         }
                                         draggingIndex = -1
                                         dragDelta = 0f
@@ -1919,42 +1956,100 @@ private fun TopologyPolicyBox(
     node: AppPolicyRouteNode,
     appIcons: Map<String, ImageBitmap>,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    /** 0..1 how busy this node's outbound is right now; drives the heat ring and the idle fade. */
+    heat: Float = 0f,
+    /** Bytes per second this policy's own outbound is carrying right now. */
+    rateBps: Long = 0L,
+    /** Bytes this policy's own outbound has carried since the tunnel came up. */
+    totalBytes: Long = 0L,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val tagColor = topologyColor(node.tag, scheme)
+    // Heat eases in fast so a burst feels immediate; cooling is lazier so the end of a transfer
+    // settles instead of snapping the ring off. An idle node fades back without disappearing.
+    val glow by animateFloatAsState(
+        targetValue = heat,
+        animationSpec = tween(durationMillis = 500),
+        label = "policyHeat"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (heat <= 0f) 0.5f else 1f,
+        animationSpec = tween(durationMillis = 700),
+        label = "policyAlpha"
+    )
     Column(
         modifier = modifier
+            .alpha(alpha)
             .clip(TOPOLOGY_NODE_SHAPE)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, TOPOLOGY_NODE_SHAPE)
+            .background(scheme.surface)
+            .border(
+                width = if (glow > 0.01f) 1.6.dp else 0.6.dp,
+                color = lerp(scheme.outlineVariant, tagColor, (glow * glow).coerceIn(0f, 1f)),
+                shape = TOPOLOGY_NODE_SHAPE
+            )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
-        // Icons on top and the label underneath: the app row is what identifies the policy at a
-        // glance, so it takes the larger half of the node, the same way the policy page draws it.
-        AppIconRow(
-            node = node,
-            appIcons = appIcons,
-            colorScheme = MaterialTheme.colorScheme,
-            iconSize = 20.dp
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = if (node.untitled) {
-                stringResource(R.string.app_policy_route_map_untitled)
-            } else {
-                node.title
-            },
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (node.enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        if (node.policyId == ALL_APPS_NODE_ID) {
+            // The no-per-app node: every app rides the proxy, so one glyph stands in for the crowd.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_per_apps_24dp),
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.dashboard_topology_all_apps),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-        )
+        } else {
+            // Icons on top and the label underneath: the app row is what identifies the policy at a
+            // glance, so it takes the larger half of the node, the same way the policy page draws it.
+            AppIconRow(
+                node = node,
+                appIcons = appIcons,
+                colorScheme = scheme,
+                iconSize = 20.dp
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = if (node.untitled) {
+                    stringResource(R.string.app_policy_route_map_untitled)
+                } else {
+                    node.title
+                },
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (node.enabled) {
+                    scheme.onSurface
+                } else {
+                    scheme.onSurface.copy(alpha = 0.5f)
+                }
+            )
+            Spacer(Modifier.height(2.dp))
+            // Per-policy traffic: live speed and the session's running total, both cleared the
+            // moment the tunnel stops. Shares the clone-tag lookup the edge animation uses.
+            Text(
+                text = formatRateValue(rateBps) + " " + formatRateUnit(rateBps) +
+                    " · " + formatBytes(totalBytes),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_FIGURES),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (rateBps > 0L) colorPing else scheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+        }
     }
 }
 
@@ -2029,6 +2124,198 @@ private fun TopologyTargetBox(
                         color = colorPing,
                         maxLines = 1
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Id of the aggregate node standing for "every app rides the proxy": the sketch draws it when no
+ * per-app policy is enabled, so the default state — everything through the current node — is still a
+ * visible edge instead of an empty map.
+ */
+private const val ALL_APPS_NODE_ID = "all_apps"
+
+/** One node for the no-per-app case: all apps, resolved to the proxy. */
+private fun allAppsNode(): AppPolicyRouteNode = AppPolicyRouteNode(
+    policyId = ALL_APPS_NODE_ID,
+    title = "",
+    untitled = false,
+    appCount = 0,
+    iconPackages = emptyList(),
+    nestedCount = 0,
+    enabled = true,
+    tag = AppConfig.TAG_PROXY,
+)
+
+/** Log-scaled heat 0..1 matching the edge animation, so a hot app glows exactly as its edge moves. */
+private fun activityHeat(bps: Long): Float {
+    if (bps <= 0L) return 0f
+    val cycle = topologyEdgeCycleMillis(bps)
+    val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
+    val busy = TOPOLOGY_FLOW_BUSY_MILLIS.toFloat()
+    return ((quiet - cycle) / (quiet - busy)).coerceIn(0f, 1f)
+}
+
+/** A measured outbound rate and, for a group, its sole member observed in this sample. */
+internal data class DefaultProxySample(val rateBps: Long, val observedMember: String? = null)
+
+internal fun defaultProxySample(group: Boolean, byTag: Map<String, Long>): DefaultProxySample? {
+    val proxy = AppConfig.TAG_PROXY
+    if (!group) return byTag[proxy]?.let { DefaultProxySample(it) }
+
+    // Group members use proxy-proxy-<ordinal>-<remarks>. Chain hops have no remarks suffix;
+    // other policy groups and app-policy clones have different prefixes.
+    val prefix = "$proxy-$proxy-"
+    var seen = false
+    var rate = 0L
+    var activeCount = 0
+    var member: String? = null
+    byTag.forEach { (tag, bps) ->
+        if (!tag.startsWith(prefix)) return@forEach
+        val separator = tag.indexOf('-', prefix.length)
+        if (separator < 0 || (tag.substring(prefix.length, separator).toIntOrNull() ?: 0) <= 0) {
+            return@forEach
+        }
+        seen = true
+        rate += bps
+        if (bps > 0L) {
+            activeCount++
+            member = tag.substring(separator + 1).takeIf { it.isNotBlank() }
+        }
+    }
+    return if (seen) DefaultProxySample(rate, member.takeIf { activeCount == 1 }) else null
+}
+
+@Composable
+private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardCallbacks) {
+    val scheme = MaterialTheme.colorScheme
+    val isGroup = view.profileType == EConfigType.POLICYGROUP
+    val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
+        ?.takeIf { it.isNotBlank() }
+        ?: view.profileName.ifBlank { stringResource(R.string.dashboard_no_profile) }
+    // These are the same probe and aggregate proxy counters as the status/traffic cards.
+    val testedIp = view.ipAddress?.takeIf { view.isRunning && it.isNotBlank() }
+    val testedCountry = view.country.takeIf { view.isRunning }
+    val flag = remember(testedCountry) { countryCodeOf(testedCountry)?.let(::flagEmoji) }
+    val rate = if (view.isRunning) view.tick.upBps + view.tick.downBps else 0L
+    val activity by animateFloatAsState(
+        targetValue = if (rate <= 0L) 0f else {
+            (ln(1f + rate / 16_384f) / ln(65f)).coerceIn(0f, 1f)
+        },
+        animationSpec = tween(420),
+        label = "defaultProxyActivity"
+    )
+    val color = scheme.primary
+    val shape = RoundedCornerShape(18.dp)
+    val tile = Modifier
+        .clip(shape)
+        .background(scheme.surface)
+        .border(0.6.dp, scheme.outlineVariant, shape)
+    val hasGroupDetails = isGroup && view.groups.any { it.id == view.selectedGuid }
+    val selectGroup = if (hasGroupDetails) callbacks.onOpenGroupSheet else callbacks.onOpenNodes
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = minOf(maxWidth * 0.05f, 24.dp)
+        val contentWidth = maxWidth - gap * 2f
+        val clusterWidth = contentWidth * 0.36f
+        val groupWidth = contentWidth * 0.30f
+        val exitWidth = contentWidth - clusterWidth - groupWidth
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Box(Modifier.fillMaxWidth().height(88.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                fun x(logical: Float) = if (rtl) size.width - logical else logical
+                val y = size.height / 2f
+                val start = clusterWidth.toPx()
+                val spacing = gap.toPx()
+                val groupEnd = start + spacing + groupWidth.toPx()
+                val lineColor = color.copy(alpha = 0.28f + activity * 0.42f)
+                val bend = 9.dp.toPx()
+                val path = Path().apply {
+                    moveTo(x(start), y - bend)
+                    cubicTo(x(start + spacing * 0.52f), y - bend,
+                        x(start + spacing * 0.34f), y, x(start + spacing), y)
+                }
+                drawPath(path, lineColor, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+                drawLine(lineColor, Offset(x(groupEnd), y), Offset(x(groupEnd + spacing), y),
+                    strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+                // Inset the dots slightly into each gap so the tile backgrounds do not cover them.
+                val inset = minOf(2.dp.toPx(), spacing / 4f)
+                drawCircle(lineColor, inset, Offset(x(start + spacing - inset), y))
+                drawCircle(lineColor, inset, Offset(x(groupEnd + spacing - inset), y))
+            }
+            Row(
+                Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.size(clusterWidth, 88.dp)
+                        .clip(shape)
+                        .background(Brush.verticalGradient(listOf(
+                            scheme.primaryContainer.copy(alpha = 0.42f), scheme.surface
+                        )))
+                        .border(0.8.dp, color.copy(alpha = 0.32f), shape)
+                        .padding(horizontal = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                ) {
+                    DefaultProxyAppCluster(view.defaultProxyApps, clusterWidth - 10.dp)
+                    if (view.isRunning) {
+                        Text(
+                            text = formatRateValue(rate) + " " + formatRateUnit(rate),
+                            color = color,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_FIGURES),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.width(gap))
+                Column(
+                    modifier = Modifier.size(groupWidth, 68.dp).then(tile)
+                        .clickable(enabled = callbacks.interactive, onClick = selectGroup)
+                        .padding(horizontal = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                ) {
+                    Icon(painterResource(R.drawable.ic_promotion_24dp), null, tint = color,
+                        modifier = Modifier.size(17.dp))
+                    Text(
+                        stringResource(R.string.dashboard_topology_default_proxy),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isGroup && view.profileName.isNotBlank()) {
+                        Text(view.profileName, color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.width(gap))
+                Column(
+                    modifier = Modifier.size(exitWidth, 72.dp).then(tile)
+                        .clickable(
+                            enabled = callbacks.interactive && view.isRunning && !view.testing,
+                            onClickLabel = stringResource(R.string.dashboard_test_current),
+                            onClick = callbacks.onTestCurrent
+                        )
+                        .padding(horizontal = 6.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = if (flag != null) "$flag $activePolicy" else activePolicy,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (testedIp != null) {
+                        Text(testedIp, style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                    if (view.isRunning) DelayLabel(view.delayMillis, view.testing)
                 }
             }
         }

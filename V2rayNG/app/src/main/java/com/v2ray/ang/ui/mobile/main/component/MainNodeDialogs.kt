@@ -48,6 +48,7 @@ import com.v2ray.ang.enums.CountryPreset
 @Composable
 internal fun NodePageSettingsDialog(
     cardDensity: String,
+    displayMode: String,
     stickyHeader: Boolean,
     showHiddenServers: Boolean,
     nodeFilterEnabled: Boolean,
@@ -55,6 +56,7 @@ internal fun NodePageSettingsDialog(
     nodeFilterTotal: Int,
     regionCount: Int,
     onCardDensityChange: (String) -> Unit,
+    onDisplayModeChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
     onShowHiddenServersChange: (Boolean) -> Unit,
     onNodeFilterChange: (Boolean) -> Unit,
@@ -74,6 +76,28 @@ internal fun NodePageSettingsDialog(
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
             ) {
+                SectionLabel(R.string.nodes_display_style)
+                OptionRow(
+                    labelRes = R.string.nodes_display_list,
+                    selected = displayMode == AppConfig.NODES_DISPLAY_LIST,
+                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_LIST) }
+                )
+                OptionRow(
+                    labelRes = R.string.nodes_display_grid,
+                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID,
+                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_GRID) }
+                )
+                OptionRow(
+                    labelRes = R.string.nodes_display_waterfall,
+                    selected = displayMode == AppConfig.NODES_DISPLAY_WATERFALL,
+                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_WATERFALL) }
+                )
+                OptionRow(
+                    labelRes = R.string.nodes_display_tabs,
+                    selected = displayMode == AppConfig.NODES_DISPLAY_TABS,
+                    onSelect = { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABS) }
+                )
+                Spacer(Modifier.height(6.dp))
                 SectionLabel(R.string.nodes_card_density)
                 OptionRow(
                     labelRes = R.string.nodes_density_loose,
@@ -140,6 +164,15 @@ internal fun NodePageSettingsDialog(
                     titleRes = R.string.nodes_group_visibility,
                     trailing = null,
                     onClick = onOpenGroupVisibility
+                )
+                // The card badges are the only place the two kinds of measurement show up, and a
+                // delay asked for by the group header's button never produces a bandwidth. Saying
+                // which entry does, here, is cheaper than a second control on the page.
+                SectionLabel(R.string.nodes_speed_badge)
+                Text(
+                    text = stringResource(R.string.nodes_speed_badge_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },

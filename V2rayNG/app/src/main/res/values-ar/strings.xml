@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">لا توجد سياسات توجيه بعد - اضغط للإضافة</string>
     <string name="dashboard_topology_hint">اضغط على عقدة لعرض الإجراءات · اضغط مطولاً للسحب</string>
     <string name="dashboard_topology_outbound">المخرج</string>
+    <string name="dashboard_topology_active_apps">التطبيقات النشطة</string>
+    <string name="dashboard_topology_all_apps">جميع التطبيقات</string>
+    <string name="dashboard_topology_default_proxy">الوكيل الافتراضي</string>
     <string name="title_release_ui_on_connect">تحرير الواجهة بعد الاتصال</string>
     <string name="release_ui_off">إبقاء الواجهة</string>
     <string name="release_ui_finish">إنهاء المهمة</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">مشاركة VPN مع أجهزة LAN / الأجهزة المربوطة (لمستخدمي Root)</string>
     <string name="summary_root_lan_sharing">توجيه حركة مرور أجهزة نقطة اتصال Wi-Fi والأجهزة المربوطة عبر USB من خلال VPN.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">نسخ</string>
     <string name="logcat_clear">مسح</string>
     <string name="logcat_share">مشاركة السجل</string>
@@ -544,6 +547,12 @@
     <string name="connection_test_testing_count">جارٍ اختبار %d من التكوينات…</string>
     <string name="connection_test_available">تم الاتصال بنجاح خلال %1$s</string>
     <string name="server_test_delay_value">%1$d ملي ثانية</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">لم تُقس سرعة الخط</string>
+    <string name="menu_probe_server_speed">فحص هذه العقدة (قياس السرعة)</string>
+    <string name="nodes_speed_badge">شارات السرعة</string>
+    <string name="nodes_speed_badge_hint">قيمة ↓ 12.3M على البطاقة هي عرض النطاق المقاس بتنزيل حقيقي، و↓ – تعني أنه جُسّ دون قراءة، والنقطة الرمادية تعني أنه لم يُجس قط. هذا الرقم يأتي فقط من «فحص كل العقد» (قائمة ⋮); أما TCPing وتأخير الاتصال الحقيقي فيعطيان التأخير فقط.</string>
     <string name="connection_test_error">فشل اختبار الاتصال: %s</string>
     <string name="connection_test_fail">الإنترنت غير متاح</string>
     <string name="connection_test_error_status_code">رمز الخطأ: #%d</string>
@@ -740,6 +749,11 @@
     <string name="install_route_auto">تلقائي</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -882,6 +896,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -944,6 +963,9 @@
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
     <!-- Policy group probe conditions -->
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">تم فحص %1$d من %2$d مرشحًا؛ %3$d يطابق الشروط</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">تُجرى فحوص السلامة كل %1$s؛ العقدة المتوقفة تتوقف عن استقبال الاتصالات الجديدة فقط، والاتصالات القائمة لا تُنقل. غيّر المدة من الإعدادات → متقدم → المراقب.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -954,4 +976,13 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">تشغيل/إيقاف</string>
+    <string name="logcat_category_switch">تبديل العقدة</string>
+    <string name="logcat_category_strategy">الاستراتيجية</string>
 </resources>

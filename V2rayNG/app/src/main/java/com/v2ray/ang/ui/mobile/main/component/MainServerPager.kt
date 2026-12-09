@@ -1,12 +1,20 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,7 +42,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,8 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
+import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.extension.isComplexType
@@ -73,7 +89,9 @@ import com.v2ray.ang.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
 internal data class ServerRowUiModel(
     val guid: String,
@@ -83,6 +101,11 @@ internal data class ServerRowUiModel(
     val typeDescription: String,
     val testDelayMillis: Long,
     val subscriptionBadge: String,
+    /**
+     * Last standalone probe, the only measurement that actually moved traffic. Null means the row
+     * was never probed, so whatever delay it shows came from a cheaper test.
+     */
+    val probe: NodeProbe? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -119,6 +142,7 @@ internal fun buildServerRowUiModel(
         typeDescription = serverProtocolDescription(profile),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
+        probe = server.probe,
     )
 }
 
@@ -441,6 +465,12 @@ internal fun GroupHeaderCard(
     isTesting: Boolean,
     canTest: Boolean,
     onTestToggle: () -> Unit,
+    /** Real connection through the node: delay only. Null hides the button. */
+    onRealPingTest: (() -> Unit)? = null,
+    /** The probe: the only measurement that reports bandwidth. Null hides the button. */
+    onProbeTest: (() -> Unit)? = null,
+    /** Glyph of the primary test button: TCPing for a node group, a real connection for a strategy. */
+    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp,
     collapsed: Boolean = false,
     onToggle: (() -> Unit)? = null,
     selectedRemarks: String? = null,
@@ -455,16 +485,22 @@ internal fun GroupHeaderCard(
     /** One more fact for the subtitle, e.g. the measured member a strategy would pick. */
     detail: String? = null,
     /** Opens the card's overflow menu (edit / delete); null keeps the header action-free. */
-    onMore: (() -> Unit)? = null
+    onMore: (() -> Unit)? = null,
+    /** The running batch's "i / n", shown beside the test label while it lands. */
+    testProgress: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
-    val testLabel = stringResource(
-        if (isTesting) R.string.connection_test_testing else R.string.dashboard_test_all
-    )
+    val testingLabel = stringResource(R.string.connection_test_testing)
+    val testLabel = when {
+        isTesting && !testProgress.isNullOrBlank() -> "$testingLabel $testProgress"
+        isTesting -> testingLabel
+        else -> stringResource(R.string.dashboard_test_all)
+    }
     val kindLabel = stringResource(R.string.dashboard_groups_title)
     val countLabel = stringResource(R.string.dashboard_group_nodes, nodeCount)
     val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel) +
-        (detail?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "")
+        (detail?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
+        (if (isTesting && !testProgress.isNullOrBlank()) " · $testProgress" else "")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -594,21 +630,27 @@ internal fun GroupHeaderCard(
             }
         }
         if (canTest) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary.copy(alpha = 0.12f))
-                    .clickable(onClick = onTestToggle),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(
-                        if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_stopwatch_24dp
-                    ),
-                    contentDescription = testLabel,
+            // Three measurements, three buttons: the icon alone never said which one it ran.
+            HeaderTestButton(
+                iconRes = if (isTesting) R.drawable.ic_stop_24dp else testIconRes,
+                label = testLabel,
+                tint = colors.primary,
+                onClick = onTestToggle
+            )
+            if (onRealPingTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_flash_on_24dp,
+                    label = stringResource(R.string.title_real_ping_all_server),
                     tint = colors.primary,
-                    modifier = Modifier.size(18.dp)
+                    onClick = onRealPingTest
+                )
+            }
+            if (onProbeTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_speed_24dp,
+                    label = stringResource(R.string.title_probe_all_nodes),
+                    tint = colors.primary,
+                    onClick = onProbeTest
                 )
             }
         }
@@ -625,6 +667,154 @@ internal fun GroupHeaderCard(
                     .size(22.dp)
                     .rotate(if (collapsed) 0f else 180f)
             )
+        }
+    }
+}
+
+/** One of the group header's measurement buttons; the label is what tells them apart. */
+@Composable
+private fun HeaderTestButton(
+    @DrawableRes iconRes: Int,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+/**
+ * The live badge of the node being probed: a translucent cover over that card, the running wave and
+ * the downstream sample just read. It replaces the card's own content instead of pushing it, so the
+ * grid never reflows while the batch moves from one node to the next.
+ */
+@Composable
+private fun BoxScope.ProbeLiveOverlay(mbps: Double) {
+    val colors = MaterialTheme.colorScheme
+    val speedText = if (mbps > 0.0) {
+        stringResource(R.string.server_probe_speed_value, mbps / 8.0)
+    } else {
+        stringResource(R.string.connection_test_testing)
+    }
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .clip(SERVER_CARD_SHAPE)
+            .background(colors.surface.copy(alpha = 0.78f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ProbeWave(
+                color = colors.primary,
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(16.dp)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = speedText,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.primary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * The running batch's heartbeat: a thin wave flowing rightward while a test is in flight.
+ *
+ * Drawn instead of shipped as an asset, and composed only while the card is testing, so nothing
+ * animates — and nothing keeps a frame clock alive — once the batch ends.
+ */
+@Composable
+internal fun ProbeWave(color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "probeWave")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "probeWavePhase"
+    )
+    Canvas(modifier = modifier) {
+        val path = Path()
+        val midY = size.height / 2f
+        val amplitude = size.height * 0.3f
+        val wavelength = (size.width / 2.4f).coerceAtLeast(1f)
+        var x = 0f
+        while (x <= size.width) {
+            val y = midY + sin((x / wavelength) * 2f * PI.toFloat() + phase) * amplitude
+            if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+            x += 1.5f
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+}
+
+/**
+ * The batch bar that sits over the node list while a test runs: the live wave, how far the batch
+ * got, and a way out.
+ *
+ * It is a floating strip rather than a card in the list, so nothing shifts when the run starts and
+ * the list is exactly as it was once the bar disappears again.
+ */
+@Composable
+internal fun TestOverlay(
+    progress: String?,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 3.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ProbeWave(
+                color = colors.primary,
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.connection_test_testing) +
+                    (progress?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.action_cancel))
+            }
         }
     }
 }
@@ -750,13 +940,31 @@ internal fun ServerListItem(
     density: String = AppConfig.NODES_DENSITY_STANDARD,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    actionsInFooter: Boolean = false
+    actionsInFooter: Boolean = false,
+    /** True while this exact node is the one being probed; the card carries the live badge. */
+    testing: Boolean = false,
+    /** Live downstream of that probe in Mbit/s (0 before the first sample). */
+    testingMbps: Double = 0.0
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
     } else {
         stringResource(R.string.server_test_delay_value, row.testDelayMillis)
     }
+    // The probe is the only test that moves traffic, so the row says which measurement it has: a
+    // measured downstream, "measured but zero", or nothing yet. A delay badge alone cannot tell
+    // "never tested" from "tested and slow", and that is exactly the difference the probe makes.
+    val probe = row.probe
+    val probeMbps = probe?.downMbps ?: 0.0
+    val probeSpeedText = when {
+        probe == null -> ""
+        // Stored as Mbit/s because that is what the download measures; shown as M/s (MB/s) because
+        // that is the number a user compares against a file transfer.
+        probeMbps > 0.0 -> stringResource(R.string.server_probe_speed_value, probeMbps / 8.0)
+        else -> stringResource(R.string.server_probe_speed_unknown)
+    }
+    val probeUnmeasured = probe == null
+    val probeUnmeasuredLabel = stringResource(R.string.acc_node_probe_unmeasured)
     val selectedStateDescription = if (isSelected) {
         stringResource(R.string.acc_selected_server)
     } else {
@@ -767,7 +975,7 @@ internal fun ServerListItem(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             // A grid card sits beside another one, so its own margin is only half of the gap the
@@ -802,12 +1010,16 @@ internal fun ServerListItem(
                     Modifier.clickable { actions.select(row.guid) }
                 }
             )
-            .padding(
-                start = if (compact) 12.dp else 14.dp,
-                top = serverCardVerticalPadding(density),
-                bottom = serverCardVerticalPadding(density)
-            )
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (compact) 12.dp else 14.dp,
+                    top = serverCardVerticalPadding(density),
+                    bottom = serverCardVerticalPadding(density)
+                )
+        ) {
         Column(Modifier.weight(1f)) {
             Text(
                 row.remarks,
@@ -883,6 +1095,39 @@ internal fun ServerListItem(
                             )
                     )
                 }
+                if (probeSpeedText.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                    val speedColor = if (probeMbps > 0.0) {
+                        colorPing
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Text(
+                        text = probeSpeedText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = speedColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(speedColor.copy(alpha = 0.14f))
+                            .padding(
+                                horizontal = if (compact) 6.dp else 8.dp,
+                                vertical = if (compact) 1.dp else 2.dp
+                            )
+                    )
+                } else if (probeUnmeasured) {
+                    // Never probed: a dim dot occupies the same slot the speed chip will, so the
+                    // row reads as "no measurement yet" instead of silently looking measured.
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                    Box(
+                        Modifier
+                            .size(if (compact) 5.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                            .semantics { contentDescription = probeUnmeasuredLabel }
+                    )
+                }
                 if (actionsInFooter) {
                     Spacer(modifier = Modifier.width(2.dp))
                     IconButton(
@@ -910,6 +1155,12 @@ internal fun ServerListItem(
                     Modifier.size(if (compact) 18.dp else 20.dp)
                 )
             }
+        }
+        }
+        // The probe runs on one node at a time, so the live badge belongs on that card and nowhere
+        // else: the list keeps its size, and the number shown is the sample just read off the wire.
+        if (testing) {
+            ProbeLiveOverlay(mbps = testingMbps)
         }
     }
 }

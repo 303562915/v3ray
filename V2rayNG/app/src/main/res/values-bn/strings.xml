@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">এখনও কোনো রাউটিং নীতি নেই - যোগ করতে ট্যাপ করুন</string>
     <string name="dashboard_topology_hint">কাজের জন্য নোডে ট্যাপ করুন · টেনে সরাতে চেপে ধরুন</string>
     <string name="dashboard_topology_outbound">আউটবাউন্ড</string>
+    <string name="dashboard_topology_active_apps">সক্রিয় অ্যাপ</string>
+    <string name="dashboard_topology_all_apps">সব অ্যাপ</string>
+    <string name="dashboard_topology_default_proxy">ডিফল্ট প্রক্সি</string>
     <string name="title_release_ui_on_connect">সংযোগের পরে ইন্টারফেস ছেড়ে দিন</string>
     <string name="release_ui_off">ইন্টারফেস রাখুন</string>
     <string name="release_ui_finish">টাস্ক বন্ধ করুন</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">LAN / টেদার করা ডিভাইসে VPN শেয়ার করুন (Root ব্যবহারকারীদের জন্য)</string>
     <string name="summary_root_lan_sharing">Wi-Fi হটস্পট ও USB-টেদার করা ডিভাইসের ট্রাফিক VPN-এর মাধ্যমে রাউট করুন।</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">কপি করুন</string>
     <string name="logcat_clear">পরিষ্কার করুন</string>
     <string name="logcat_share">লগ শেয়ার করুন</string>
@@ -536,6 +539,12 @@
     <string name="connection_test_testing_count">%dটি কনফিগারেশন পরীক্ষা করা হচ্ছে…</string>
     <string name="connection_test_available">সংযোগ সফল হয়েছে; সময় লেগেছে %1$s</string>
     <string name="server_test_delay_value">%1$d মিলিসেকেন্ড</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">গতি মাপা হয়নি</string>
+    <string name="menu_probe_server_speed">এই নোড পরীক্ষা করুন (গতি মাপুন)</string>
+    <string name="nodes_speed_badge">গতির চিহ্ন</string>
+    <string name="nodes_speed_badge_hint">কার্ডে ↓ 12.3M হলো সত্যিকারের ডাউনলোডে মাপা ব্যান্ডউইথ, ↓ – মানে পরীক্ষা হয়েছে কিন্তু সংখ্যা পাওয়া যায়নি, ধূসর বিন্দু মানে কখনো পরীক্ষা হয়নি। এই সংখ্যা কেবল «সব নোড পরীক্ষা» (⋮ মেনু) থেকেই আসে; TCPing ও আসল সংযোগের বিলম্ব শুধু বিলম্ব দেয়।</string>
     <string name="connection_test_error">সংযোগ পরীক্ষা ব্যর্থ: %s</string>
     <string name="connection_test_fail">ইন্টারনেট উপলব্ধ নয়</string>
     <string name="connection_test_error_status_code">ত্রুটি কোড: #%d</string>
@@ -732,6 +741,11 @@
     <string name="install_route_auto">স্বয়ংক্রিয়</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -874,6 +888,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -936,6 +955,9 @@
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
     <!-- Policy group probe conditions -->
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">%2$d প্রার্থীর মধ্যে %1$d পরীক্ষিত; %3$d শর্ত মেলে</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">স্বাস্থ্য পরীক্ষা প্রতি %1$s চলে; যে নোড সাড়া দেয় না সেটি শুধু নতুন সংযোগ পায় না, চলমান সংযোগ সরানো হয় না। ব্যবধান সেটিংস → অ্যাডভান্সড → অবজারভেটরিতে বদলান।</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -946,4 +968,13 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">চালু/বন্ধ</string>
+    <string name="logcat_category_switch">নোড পরিবর্তন</string>
+    <string name="logcat_category_strategy">কৌশল</string>
 </resources>

@@ -57,7 +57,6 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
-import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.ColorPickerDialog
@@ -1385,14 +1384,8 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
         )
     }
 
-    // Card 2 — the log, the one row here that opens another screen rather than a picker.
-    SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_logcat_24dp),
-            title = stringResource(R.string.title_logcat),
-            onClick = { context.startActivity(Intent(context, LogcatActivity::class.java)) }
-        )
-    }
+    // The log entry moved to the settings tab itself: it is the first thing a bug report needs, so
+    // two taps down in this page was the wrong depth for it.
 }
 
 /** The network page: how the traffic leaves the phone, plus the engine knobs behind it. */

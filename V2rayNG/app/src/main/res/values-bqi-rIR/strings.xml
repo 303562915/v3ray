@@ -268,6 +268,9 @@
     <string name="dashboard_topology_empty">هنوز سیاست مسیریابی نیس - واسه اضافه کردن بزن</string>
     <string name="dashboard_topology_hint">واسه دیدن کارها روی گره بزن · واسه جابه‌جایی نگه دار</string>
     <string name="dashboard_topology_outbound">خروجی</string>
+    <string name="dashboard_topology_active_apps">برنامه‌های فعال</string>
+    <string name="dashboard_topology_all_apps">همه برنامه‌ها</string>
+    <string name="dashboard_topology_default_proxy">پراکسی پیش‌فرض</string>
     <string name="title_release_ui_on_connect">آزاد کردن رابط پس از وصل</string>
     <string name="release_ui_off">نگه‌داشتن رابط</string>
     <string name="release_ui_finish">بستن وظیفه</string>
@@ -450,7 +453,7 @@
     <string name="title_root_lan_sharing">یک رسۊوی LAN / تترینگ (منتورووݩ رۊت وابیڌه)</string>
     <string name="summary_root_lan_sharing">ترافیک هات‌اسپات وای‌فای وو دسگا یل منپیز وابیڌه وا USB (تترینگ) ن ز تور VPN بفشنین.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">لف گیری</string>
     <string name="logcat_clear">روفتن</string>
     <string name="logcat_share">یک رسۊوی گوزارش</string>
@@ -536,6 +539,12 @@
     <string name="connection_test_testing_count">%d کانفیگ هونی آزمایش ابۊ…</string>
     <string name="connection_test_available">مووفق بی: منپیز %1$s تۊل کشی</string>
     <string name="server_test_delay_value">%1$d میلی‌سانیه</string>
+    <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
+    <string name="server_probe_speed_unknown">↓ –</string>
+    <string name="acc_node_probe_unmeasured">سرعت اندازه‌گیری نبیه</string>
+    <string name="menu_probe_server_speed">بررسی این گره (اندازه‌گیری سرعت)</string>
+    <string name="nodes_speed_badge">نشونه‌های سرعت</string>
+    <string name="nodes_speed_badge_hint">↓ 12.3M روی کارت، پهنای باند اندازه‌گیری‌شده با دانلود واقعیه؛ ↓ – یعنی بررسی شد ولی عددی خونده نشد؛ نقطه خاکستری یعنی هیچ‌وقت بررسی نشده. این عدد فقط از «بررسی همه گره‌ها» (منوی ⋮) میاد؛ TCPing و تأخیر اتصال واقعی فقط تأخیر میدن.</string>
     <string name="connection_test_error">منپیز و اینترنتن نجوست: %s</string>
     <string name="connection_test_fail">اینترنت من دسرس نؽ</string>
     <string name="connection_test_error_status_code">کود ختا: #%d</string>
@@ -732,6 +741,11 @@
     <string name="install_route_auto">خودکار</string>
     <string name="install_route_shizuku">Shizuku</string>
     <string name="install_route_root">Root</string>
+    <string name="install_route_root_present">Root available</string>
+    <string name="install_route_root_absent">No root</string>
+    <string name="install_route_installer_x_present">Installed</string>
+    <string name="install_route_installer_x_absent">Not installed</string>
+    <string name="install_route_system_ready">Always available</string>
     <string name="summary_pref_shizuku_install">Install updates in the background without the system installer when Shizuku is authorized</string>
     <string name="update_install_shizuku_done">Update installed through Shizuku</string>
     <string name="update_install_shizuku_permission">Allow this app in Shizuku, then try again</string>
@@ -874,6 +888,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_display_style">Display style</string>
+    <string name="nodes_display_list">List</string>
+    <string name="nodes_display_grid">Grid</string>
+    <string name="nodes_display_waterfall">Waterfall</string>
+    <string name="nodes_display_tabs">Group tabs</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>
@@ -936,6 +955,9 @@
     <string name="managed_mode_target_summary">Outbound: %1$s</string>
     <!-- Policy group probe conditions -->
     <string name="title_policy_group_criteria">Probe conditions</string>
+    <string name="policy_group_criteria_stats">بررسی‌شده %1$d از %2$d گزینه؛ %3$d با شرط‌ها می‌خونه</string>
+    <string name="policy_group_member_no_data">—</string>
+    <string name="policy_group_probe_interval_hint">بررسی سلامت هر %1$s انجام می‌شه؛ گره‌ای که پاسخ نده فقط اتصال‌های جدید رو از دست می‌ده و اتصال‌های باز جابه‌جا نمی‌شن. بازه در تنظیمات → پیشرفته → رصدگر عوض می‌شه.</string>
     <string name="summary_policy_group_criteria">Region uses the probed exit country, or the node name when the probe has none. Line type and speed only ever accept probed nodes.</string>
     <string name="title_policy_group_line_types">Line type</string>
     <string name="title_policy_group_min_mbps">Minimum downstream</string>
@@ -946,4 +968,13 @@
     <string name="policy_group_template_gaming">Gaming</string>
     <string name="title_probe_all_nodes">Probe all nodes</string>
     <string name="menu_item_new_policy_group">New policy group</string>
+
+    <string name="logcat_category_all">All</string>
+    <string name="logcat_category_subscription">Subscription</string>
+    <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_core">Core</string>
+    <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_power">روشن/خاموش</string>
+    <string name="logcat_category_switch">تغییر گره</string>
+    <string name="logcat_category_strategy">استراتژی</string>
 </resources>

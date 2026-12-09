@@ -180,7 +180,9 @@ object SubscriptionPolicyGroups {
         var changed = false
         for (target in plan.create) {
             val created = createGroup(target)
-            if (created) LogUtil.i(TAG, "created subscription group for ${target.remarks}")
+            // Warn level on purpose: the default log level is warning, and this is the one line a
+            // user has to find after an airport's strategy group failed to appear.
+            if (created) LogUtil.w(TAG, "created subscription group for ${target.remarks}")
             changed = created || changed
         }
         for ((guid, remarks) in plan.rename) {
@@ -194,7 +196,7 @@ object SubscriptionPolicyGroups {
                 .onFailure { LogUtil.e(TAG, "Failed to remove the stale subscription group $guid", it) }
             changed = true
         }
-        LogUtil.i(
+        LogUtil.w(
             TAG,
             "sync: subs=${targets.size} created=${plan.create.size} renamed=${plan.rename.size} " +
                 "removed=${plan.remove.size} suppressed=${removed.size}"
