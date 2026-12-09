@@ -571,11 +571,11 @@
     <string name="toast_invalid_observatory_sampling">采样数量无效。请使用正数。</string>
 
     <string name="update_check_for_update">检查更新</string>
-    <string name="title_download_page">下载页</string>
+    <string name="title_download_page">最新版本</string>
     <string name="update_already_latest_version">目前已是最新版本</string>
     <string name="update_new_version_found">发现新版本：%s</string>
     <string name="update_now">立即更新</string>
-    <string name="update_check_pre_release">检查预发布版本</string>
+    <string name="update_check_pre_release">开发版</string>
     <string name="update_checking_for_update">正在检查更新中…</string>
 
     <string name="title_policy_group_type">策略组类型</string>
