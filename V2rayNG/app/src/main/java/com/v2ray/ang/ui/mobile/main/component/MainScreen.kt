@@ -187,7 +187,7 @@ fun MainScreen(
     // while the rules activity is open, so the count is re-read on the way back.
     val nodeFilterEnabled = rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
     // Which measurement buttons the group headers offer; the same switches the panel edits.
-    val showTcpButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
+    val showTcpButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, false)
     val showRealButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
     val showProbeButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
     var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }

@@ -205,13 +205,34 @@ object SpeedtestManager {
      *
      * @return 0 when the request failed or no byte arrived.
      */
+    /**
+     * Downloads from the first target that answers and reports the achieved downstream in Mbit/s.
+     *
+     * Several targets are tried in order because no single speed-test host is reachable from every
+     * node: one that is blocked turns a perfectly good node into a zero. The measurement itself is
+     * still one connection with a fixed time and byte budget, as [measureDownloadMbpsFrom] does it.
+     */
     fun measureDownloadMbps(
         httpPort: Int,
-        url: String = AppConfig.PROBE_SPEED_URL,
+        urls: List<String> = AppConfig.SPEED_TEST_URLS_QUICK,
         budgetMs: Long = PROBE_SPEED_BUDGET_MS,
         maxBytes: Long = PROBE_SPEED_MAX_BYTES,
-        /** Called with the running downstream in Mbit/s, throttled; null keeps the run silent. */
         onSample: ((Double) -> Unit)? = null,
+    ): Double {
+        for (url in urls) {
+            val mbps = measureDownloadMbpsFrom(httpPort, url, budgetMs, maxBytes, onSample)
+            if (mbps > 0.0) return mbps
+        }
+        return 0.0
+    }
+
+    private fun measureDownloadMbpsFrom(
+        httpPort: Int,
+        url: String,
+        budgetMs: Long,
+        maxBytes: Long,
+        /** Called with the running downstream in Mbit/s, throttled; null keeps the run silent. */
+        onSample: ((Double) -> Unit)?,
     ): Double {
         if (httpPort == 0) return 0.0
         val client = OkHttpClient.Builder()

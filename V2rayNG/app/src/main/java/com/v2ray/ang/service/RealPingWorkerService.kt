@@ -128,7 +128,18 @@ class RealPingWorkerService(
             return retFailure
         }
         return RealPingExecutionLimiter.run(config.configType) {
-            CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl())
+            val testUrl = SettingsManager.getDelayTestUrl()
+            var result = CoreNativeManager.measureOutboundDelay(configResult.content, testUrl)
+            // One target is a single point of failure: a node that cannot reach gstatic may still
+            // be perfectly usable, so a default-URL failure gets one retry on the backup target
+            // before the node is called dead. A user-chosen URL is respected as-is.
+            if (result < 0L && testUrl == AppConfig.DELAY_TEST_URL) {
+                result = CoreNativeManager.measureOutboundDelay(
+                    configResult.content,
+                    AppConfig.DELAY_TEST_URL_BACKUP,
+                )
+            }
+            result
         }
     }
 
