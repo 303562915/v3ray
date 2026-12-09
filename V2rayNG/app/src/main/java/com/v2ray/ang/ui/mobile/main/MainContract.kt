@@ -19,6 +19,20 @@ sealed interface MainStatus {
 }
 
 /**
+ * The three measurements the node page and the home sheet can start on a set of nodes.
+ */
+enum class TestMode {
+    /** TCP handshake only. */
+    TCP,
+
+    /** A real connection through the node, delay only. */
+    REAL_PING,
+
+    /** The probe: exit country, line type and the actual downstream. */
+    PROBE,
+}
+
+/**
  * Main UI state
  */
 data class MainUiState(
@@ -62,6 +76,8 @@ sealed interface MainAction {
     data object ProbeAllServers : MainAction
     /** Probes one node: the same measurement as the batch, scoped to a single row. */
     data class ProbeServer(val guid: String) : MainAction
+    /** Runs one measurement over an explicit node set: a region card or a strategy's members. */
+    data class TestGuids(val guids: List<String>, val mode: TestMode) : MainAction
     data object CancelTesting : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
