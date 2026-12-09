@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T03:08:25Z",
-  "version": "2.4.4.314",
-  "versionCode": 100314,
+  "generatedAt": "2026-12-09T04:36:37Z",
+  "version": "2.4.4.315",
+  "versionCode": 100315,
   "tag": "dev",
-  "notes": "dev build 314 · bb7d60aa\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 315 · e7f9c26a\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.314_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.314_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.315_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.315_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100314,
-    "armeabi-v7a": 4100314
+    "arm64-v8a": 4100315,
+    "armeabi-v7a": 4100315
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.314_arm64-v8a.apk": "a8e44700a591ad6cae271f6ef0b2f9753c1dbf1e796c1d5f93bc4e3d39271800",
-    "v3ray_2.4.4.314_armeabi-v7a.apk": "bf669a22da7cd6547881b89c7d31ba28b56bb915ac14c19fc34f56b06660989f"
+    "v3ray_2.4.4.315_arm64-v8a.apk": "494d514db7b99f9fc2f031979500a1e444d8f50c24501e74c74a2c2989ad61f3",
+    "v3ray_2.4.4.315_armeabi-v7a.apk": "851f864d19538043e165325f7ede06538b17c3f7f180d62df78b4967447bd8fe"
   },
   "history": [
     {
-      "version_name": "2.4.4.314",
-      "build_number": 314,
-      "published_at": "2026-12-09T03:08:25Z",
-      "notes": "- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)\n- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)\n- feat(dashboard): show per-policy traffic total and speed (#74)"
+      "version_name": "2.4.4.315",
+      "build_number": 315,
+      "published_at": "2026-12-09T04:36:37Z",
+      "notes": "- feat(nodes): give region cards and the home sheet the same three measurements (#79)\n- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)\n- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)"
     }
   ]
 }
