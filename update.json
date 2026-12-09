@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T07:42:21Z",
-  "version": "2.4.4.323",
-  "versionCode": 100323,
+  "generatedAt": "2026-12-09T07:48:15Z",
+  "version": "2.4.4.324",
+  "versionCode": 100324,
   "tag": "dev",
-  "notes": "dev build 323 · 5f586f9c\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 324 · 69bfc9b6\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.323_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.323_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.324_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.324_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100323,
-    "armeabi-v7a": 4100323
+    "arm64-v8a": 4100324,
+    "armeabi-v7a": 4100324
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.323_arm64-v8a.apk": "2152a52846af4d9b4f8354655225724b321d37c258b5333ab5de163c0a90a407",
-    "v3ray_2.4.4.323_armeabi-v7a.apk": "dbdc2bcd13ec322b160afbb8c02a5e7e45797b8a1de8f1ed19c925319c853207"
+    "v3ray_2.4.4.324_arm64-v8a.apk": "65668a9950c545cff14028483a2043ff8d8b9319539369c204d3f3e66868b0a7",
+    "v3ray_2.4.4.324_armeabi-v7a.apk": "2eefaca4ee9729e5f44511e53b74ff785f7a8987bdf8ccfb2ffa580faad2698b"
   },
   "history": [
     {
-      "version_name": "2.4.4.323",
-      "build_number": 323,
-      "published_at": "2026-12-09T07:42:21Z",
-      "notes": "- feat(probe): run two node probes side by side (#83)\n- fix: 电池保活检测不到时支持长按手动标记已设置\n- feat(probe): skip dead ports, measure a real HTTP delay, draw the real samples (#82)\n- fix(about): Shizuku/Stellar 授权点击无响应修复，并把关于页更新开关归组\n- feat(speed): stage the download targets, retry the delay target, hide TCPing by default (#81)\n- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项"
+      "version_name": "2.4.4.324",
+      "build_number": 324,
+      "published_at": "2026-12-09T07:48:15Z",
+      "notes": "- Merge remote-tracking branch 'origin/master'\n- fix(update): 更新下载改代理优先、直连兜底，修开着节点还走慢直连的问题\n- feat(probe): run two node probes side by side (#83)\n- fix: 电池保活检测不到时支持长按手动标记已设置\n- feat(probe): skip dead ports, measure a real HTTP delay, draw the real samples (#82)\n- fix(about): Shizuku/Stellar 授权点击无响应修复，并把关于页更新开关归组"
     }
   ]
 }
