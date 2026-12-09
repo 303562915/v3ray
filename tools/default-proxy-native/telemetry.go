@@ -22,6 +22,7 @@ type DefaultProxyTelemetry struct {
 	mu sync.Mutex
 	apps map[int]defaultProxyApp
 	lookups chan struct{}
+	events []dashboardEvent
 }
 
 type defaultProxyApp struct {
@@ -35,10 +36,66 @@ type defaultProxyApp struct {
 	Connected bool `json:"connected"`
 }
 
+// One switch/probe step, drained to the app and written to the session log with a timestamp.
+type dashboardEvent struct {
+	Kind string `json:"kind"`           // "probe"
+	Tag string `json:"tag"`             // outbound tag (the group member)
+	Alive bool `json:"alive"`           // probe outcome
+	Delay int64 `json:"delay"`          // probe delay in ms; 0 when dead
+	Reason string `json:"reason,omitempty"` // why the probe died
+	At int64 `json:"at"`                // unix millis
+}
+
+// The observatory lives in another package and has no reference to the dispatcher, so the two
+// cross-package hooks (probe results) reach the telemetry through this process-wide slot. One core
+// per daemon process, so a singleton is the right shape.
+var dashboardTelemetryInstance *DefaultProxyTelemetry
+var dashboardTelemetryMu sync.RWMutex
+
+// DashboardTelemetryNoteProbe records one observatory probe outcome. It is called from the patched
+// observatory for every member on every probe round.
+func DashboardTelemetryNoteProbe(outbound string, alive bool, delay int64, reason string) {
+	dashboardTelemetryMu.RLock()
+	t := dashboardTelemetryInstance
+	dashboardTelemetryMu.RUnlock()
+	if t != nil {
+		t.noteProbe(outbound, alive, delay, reason)
+	}
+}
+
 func (d *DefaultDispatcher) EnableDefaultProxyTelemetry() *DefaultProxyTelemetry {
 	t := &DefaultProxyTelemetry{lookups: make(chan struct{}, 8)}
 	d.defaultProxyTelemetry = t
+	dashboardTelemetryMu.Lock()
+	dashboardTelemetryInstance = t
+	dashboardTelemetryMu.Unlock()
 	return t
+}
+
+func (t *DefaultProxyTelemetry) noteProbe(outbound string, alive bool, delay int64, reason string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.events = append(t.events, dashboardEvent{
+		Kind: "probe", Tag: outbound, Alive: alive, Delay: delay, Reason: reason, At: time.Now().UnixMilli(),
+	})
+	if len(t.events) > 256 {
+		t.events = t.events[len(t.events)-256:]
+	}
+}
+
+// DrainEvents returns the accumulated probe steps since the last read and clears them. The daemon
+// reads it once per second and writes each step to the session log with its own timestamp.
+func (t *DefaultProxyTelemetry) DrainEvents() string {
+	t.mu.Lock()
+	if len(t.events) == 0 {
+		t.mu.Unlock()
+		return ""
+	}
+	snapshot := t.events
+	t.events = nil
+	t.mu.Unlock()
+	payload, _ := json.Marshal(snapshot)
+	return string(payload)
 }
 
 func (t *DefaultProxyTelemetry) add(uid int, tag string, up, down int64) {
