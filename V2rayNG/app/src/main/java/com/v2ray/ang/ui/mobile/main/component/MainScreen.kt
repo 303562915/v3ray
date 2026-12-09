@@ -186,6 +186,10 @@ fun MainScreen(
     // page's own panel instead of a screen under the settings tab. This screen stays composed
     // while the rules activity is open, so the count is re-read on the way back.
     val nodeFilterEnabled = rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
+    // Which measurement buttons the group headers offer; the same switches the panel edits.
+    val showTcpButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
+    val showRealButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
+    val showProbeButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
     var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
     val nodeFilterRulesLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -395,6 +399,12 @@ fun MainScreen(
             nodeFilterActiveCount = nodeFilterRules.count { it.enabled },
             nodeFilterTotal = nodeFilterRules.size,
             regionCount = managedRegions.size,
+            showTcpButton = showTcpButton.value,
+            showRealPingButton = showRealButton.value,
+            showProbeButton = showProbeButton.value,
+            onToggleTcpButton = { enabled -> showTcpButton.value = enabled },
+            onToggleRealPingButton = { enabled -> showRealButton.value = enabled },
+            onToggleProbeButton = { enabled -> showProbeButton.value = enabled },
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onDisplayModeChange = { mode -> mainViewModel.setNodesDisplayMode(mode) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },

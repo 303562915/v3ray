@@ -874,6 +874,11 @@
     <string name="settings_node_filter_delete">Excluir</string>
     <string name="settings_node_filter_empty">Nenhuma regra ainda</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_test_buttons">Botões de teste</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">Conexão real</string>
+    <string name="nodes_test_chip_probe">Sondagem</string>
+    <string name="nodes_test_buttons_hint">Três botões independentes: TCPing só prova que a porta abre; a conexão real mostra que o nó funciona; a sondagem mede a velocidade.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

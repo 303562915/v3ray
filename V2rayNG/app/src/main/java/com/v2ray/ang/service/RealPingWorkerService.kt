@@ -64,7 +64,7 @@ class RealPingWorkerService(
                 try {
                     val result = if (onlyTcp) startTcping(guid) else startRealPing(guid)
                     if (scope.isActive) {
-                        onEvent(RealPingEvent.Result(guid, result))
+                        onEvent(RealPingEvent.Result(guid, result, onlyTcp = onlyTcp))
                     }
                 } catch (_: Throwable) {
                     // ignore

@@ -891,6 +891,11 @@
     <string name="settings_node_filter_delete">Delete</string>
     <string name="settings_node_filter_empty">No rules yet</string>
     <string name="nodes_page_settings">Node page</string>
+    <string name="nodes_test_buttons">পরীক্ষার বোতাম</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">আসল সংযোগ</string>
+    <string name="nodes_test_chip_probe">পরীক্ষা</string>
+    <string name="nodes_test_buttons_hint">তিনটি আলাদা সুইচ: TCPing শুধু পোর্ট খোলা কি না দেখে, আসল সংযোগ নোড কাজ করে কি না দেখায়, পরীক্ষা গতি মাপে।</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

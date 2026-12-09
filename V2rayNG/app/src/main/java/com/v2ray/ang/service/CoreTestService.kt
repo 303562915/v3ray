@@ -167,11 +167,15 @@ class CoreTestService : Service() {
             }
 
             is RealPingEvent.Result -> {
-                MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis)
+                MmkvManager.encodeServerTestDelayMillis(
+                    event.guid,
+                    event.delayMillis,
+                    onlyTcp = event.onlyTcp,
+                )
                 MessageHelper.sendMsg2UI(
                     this,
                     AppConfig.MSG_MEASURE_CONFIG_SUCCESS,
-                    RealPingResult(event.guid, event.delayMillis),
+                    RealPingResult(event.guid, event.delayMillis, event.onlyTcp),
                     requestId,
                 )
             }

@@ -106,6 +106,8 @@ internal data class ServerRowUiModel(
      * was never probed, so whatever delay it shows came from a cheaper test.
      */
     val probe: NodeProbe? = null,
+    /** TCPing result, shown only when no real-connection figure exists. */
+    val tcpDelayMillis: Long = 0L,
 )
 
 internal data class ServerGroupUiState(
@@ -141,6 +143,7 @@ internal fun buildServerRowUiModel(
             ?: AngConfigManager.generateDescription(profile),
         typeDescription = serverProtocolDescription(profile),
         testDelayMillis = server.testDelayMillis,
+        tcpDelayMillis = server.tcpDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
         probe = server.probe,
     )
@@ -946,10 +949,18 @@ internal fun ServerListItem(
     /** Live downstream of that probe in Mbit/s (0 before the first sample). */
     testingMbps: Double = 0.0
 ) {
-    val testResult = if (row.testDelayMillis == 0L) {
+    // The real-connection figure wins; a TCPing value only fills the slot while nothing better
+    // exists, and it is drawn in the muted colour because it proves the port, not the node.
+    val tcpOnly = row.testDelayMillis == 0L && row.tcpDelayMillis != 0L
+    val displayedDelay = when {
+        row.testDelayMillis != 0L -> row.testDelayMillis
+        row.tcpDelayMillis != 0L -> row.tcpDelayMillis
+        else -> 0L
+    }
+    val testResult = if (displayedDelay == 0L) {
         ""
     } else {
-        stringResource(R.string.server_test_delay_value, row.testDelayMillis)
+        stringResource(R.string.server_test_delay_value, displayedDelay)
     }
     // The probe is the only test that moves traffic, so the row says which measurement it has: a
     // measured downstream, "measured but zero", or nothing yet. A delay badge alone cannot tell
@@ -1079,7 +1090,11 @@ internal fun ServerListItem(
                 }
                 if (testResult.isNotEmpty()) {
                     Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
-                    val latencyColor = if (row.testDelayMillis < 0L) colorPingRed else colorPing
+                    val latencyColor = when {
+                        row.testDelayMillis < 0L -> colorPingRed
+                        tcpOnly -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> colorPing
+                    }
                     Text(
                         text = testResult,
                         style = MaterialTheme.typography.labelSmall,

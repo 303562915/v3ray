@@ -937,6 +937,11 @@
     <string name="settings_node_filter_delete">刪除</string>
     <string name="settings_node_filter_empty">還沒有規則</string>
     <string name="nodes_page_settings">策略組頁設定</string>
+    <string name="nodes_test_buttons">測速按鈕</string>
+    <string name="nodes_test_chip_tcp">TCPing</string>
+    <string name="nodes_test_chip_real">真連線</string>
+    <string name="nodes_test_chip_probe">體檢</string>
+    <string name="nodes_test_buttons_hint">三個按鈕各自開關：TCPing 只驗連接埠是否開放，真連線才代表節點可用，體檢額外測出頻寬。</string>
     <string name="nodes_display_style">顯示方式</string>
     <string name="nodes_display_list">清單</string>
     <string name="nodes_display_grid">方塊</string>

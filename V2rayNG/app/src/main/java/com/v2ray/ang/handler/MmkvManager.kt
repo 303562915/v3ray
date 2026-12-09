@@ -509,13 +509,13 @@ object MmkvManager {
      * @param guid The server GUID.
      * @param testResult The test delay in milliseconds.
      */
-    fun encodeServerTestDelayMillis(guid: String, testResult: Long) {
+    fun encodeServerTestDelayMillis(guid: String, testResult: Long, onlyTcp: Boolean = false) {
         if (guid.isBlank()) {
             return
         }
         synchronized(affiliationWriteLock) {
             val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
-            aff.testDelayMillis = testResult
+            if (onlyTcp) aff.tcpDelayMillis = testResult else aff.testDelayMillis = testResult
             serverAffStorage.encode(guid, JsonUtil.toJson(aff))
         }
     }
