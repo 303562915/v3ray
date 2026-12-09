@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T09:45:17Z",
-  "version": "2.4.4.329",
-  "versionCode": 100329,
+  "generatedAt": "2026-12-09T11:10:12Z",
+  "version": "2.4.4.330",
+  "versionCode": 100330,
   "tag": "dev",
-  "notes": "dev build 329 · 82329ae1\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 330 · c72fda03\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.329_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.329_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.330_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.330_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100329,
-    "armeabi-v7a": 4100329
+    "arm64-v8a": 4100330,
+    "armeabi-v7a": 4100330
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.329_arm64-v8a.apk": "c1e20d5809f512fb7c47e696e72ccfab7d0f93ac65df7a77ca18a250fff26db4",
-    "v3ray_2.4.4.329_armeabi-v7a.apk": "613342f5dc6307c70da9a24f29495b2fa871b8b64e4c1c8d1f9b5cc2f1b80234"
+    "v3ray_2.4.4.330_arm64-v8a.apk": "1dbb21e8ef725c5a15d90e58c0ead8d6ff06abeb14f1c92644a3eee612883a9b",
+    "v3ray_2.4.4.330_armeabi-v7a.apk": "0b01fd94bb5a39f8e96b0744a6c84d104d827a929fe83f1f84f4a0bbb6fda73a"
   },
   "history": [
     {
-      "version_name": "2.4.4.329",
-      "build_number": 329,
-      "published_at": "2026-12-09T09:45:17Z",
-      "notes": "- feat(log): a probe log category that records every step of a speed test (#86)\n- fix: 路由拓扑显示全部策略并统一应用策略页拓扑图\n- Merge remote-tracking branch 'origin/master'\n- fix(site): 下载页去掉探测与「不可用」标记，主按钮固定图床\n- feat(dashboard): show IP first, refine purity async; tap home title for logs (#85)\n- feat(probe): multi-stream download and a five-sample stability check (#84)"
+      "version_name": "2.4.4.330",
+      "build_number": 330,
+      "published_at": "2026-12-09T11:10:12Z",
+      "notes": "- feat(logs): record auto node switches of the default proxy (#87)\n- feat(log): a probe log category that records every step of a speed test (#86)\n- fix: 路由拓扑显示全部策略并统一应用策略页拓扑图\n- Merge remote-tracking branch 'origin/master'\n- fix(site): 下载页去掉探测与「不可用」标记，主按钮固定图床\n- feat(dashboard): show IP first, refine purity async; tap home title for logs (#85)"
     }
   ]
 }
