@@ -34,16 +34,16 @@ import com.v2ray.ang.handler.AppUpdateManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.handler.UpdateCenter
-import com.v2ray.ang.handler.UpdateGate
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ContributionBoard
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
-import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.SettingsPairPicker
+import com.v2ray.ang.ui.mobile.compose.SettingsPairRow
+import com.v2ray.ang.ui.mobile.compose.SettingsPairSwitch
 import com.v2ray.ang.ui.mobile.compose.SponsorCodeDialog
 import com.v2ray.ang.ui.mobile.compose.UpdateCard
 import com.v2ray.ang.ui.mobile.compose.UpdateHistoryCard
@@ -95,8 +95,6 @@ fun AboutScreen(
     val history by updateViewModel.history.collectAsStateWithLifecycle()
     // Shizuku 授权状态：进页面读一次，点「授权」后由 ViewModel 重读。
     val installAccess by updateViewModel.installAccess.collectAsStateWithLifecycle()
-    // 上次自动安装失败、被放下的那一版：卡片旁边多一行「重新尝试」。
-    val skippedVersion = UpdateGate.skippedVersion()
     var historyExpanded by rememberSaveable {
         mutableStateOf(
             MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_HISTORY_EXPANDED, false)
@@ -137,62 +135,12 @@ fun AboutScreen(
             )
 
             SettingsGroupCard(title = stringResource(R.string.settings_group_update), modifier = Modifier.padding(top = 8.dp)) {
-                // 这一版自动装过、没装上：一行「重新尝试」是回去的路。它同时清掉跳过标记和失败次数，
-                // 否则 `check()` 还会因为次数用尽而拒绝自动下载。
-                if (skippedVersion.isNotBlank()) {
-                    SettingsMenuItem(
-                        icon = painterResource(R.drawable.ic_cloud_download_24dp),
-                        title = stringResource(R.string.update_retry_skipped, skippedVersion),
-                        onClick = { updateViewModel.retrySkipped() },
-                        divider = true,
-                    )
-                }
-                SettingsSwitchItem(
-                    icon = painterResource(R.drawable.ic_explore_24dp),
-                    title = stringResource(R.string.update_check_pre_release),
-                    checked = checkPreRelease,
-                    onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
-                    divider = true,
-                )
-                // One switch, no interval: auto-update means "check whenever the app starts or this
-                // page opens", and the check itself is a single pass, not a background poll.
                 var autoUpdate by remember {
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false))
                 }
-                SettingsSwitchItem(
-                    icon = painterResource(R.drawable.ic_refresh_24dp),
-                    title = stringResource(R.string.title_pref_auto_update),
-                    checked = autoUpdate,
-                    onCheckedChange = { enabled ->
-                        autoUpdate = enabled
-                        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, enabled)
-                        // Turning it on acts now: the switch is the answer to "check when I open
-                        // this page", so waiting for the next visit would look like it did nothing.
-                        if (enabled) {
-                            updateViewModel.autoUpdateCheck(force = true)
-                        } else {
-                            // 关掉的意思是「别替我下」，包括当下这一份。
-                            UpdateCenter.onAutoDownloadDisabled()
-                        }
-                    },
-                    divider = true,
-                )
-                // 安装前确认：和「自动更新」一样是一句就说得清的开关，紧跟其后，三个更新开关聚在一起。
                 var confirmInstall by remember {
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
                 }
-                SettingsSwitchItem(
-                    icon = painterResource(R.drawable.ic_action_done),
-                    title = stringResource(R.string.title_pref_confirm_install),
-                    checked = confirmInstall,
-                    onCheckedChange = { enabled ->
-                        confirmInstall = enabled
-                        MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
-                    },
-                    divider = true,
-                )
-                // 安装通道：把「静默通道」和「兜底安装器」合成一个选择，每项右侧带实时检测结果，
-                // 哪个能用一眼就知道。切换只写两个 pref 的组合，安装逻辑不变。
                 var installChannel by remember { mutableStateOf(currentInstallChannel()) }
                 val envDetection by produceState(initialValue = EnvDetection()) {
                     value = withContext(Dispatchers.IO) { detectEnv(context) }
@@ -215,46 +163,77 @@ fun AboutScreen(
                     stringResource(R.string.install_route_installer_x_absent)
                 }
                 val systemSummary = stringResource(R.string.install_route_system_ready)
-                SettingsListItem(
-                    icon = painterResource(R.drawable.ic_system_update_24dp),
-                    title = stringResource(R.string.title_silent_install_route),
-                    entries = listOf(
-                        stringResource(R.string.install_route_auto),
-                        stringResource(R.string.install_route_shizuku),
-                        stringResource(R.string.install_route_root),
-                        stringResource(R.string.installer_x),
-                        stringResource(R.string.installer_system),
-                    ),
-                    values = listOf(
-                        CHANNEL_AUTO,
-                        CHANNEL_SHIZUKU,
-                        CHANNEL_ROOT,
-                        CHANNEL_INSTALLER_X,
-                        CHANNEL_SYSTEM,
-                    ),
-                    selectedValue = installChannel,
-                    onSelected = { channel ->
-                        installChannel = channel
-                        applyInstallChannel(channel)
-                    },
-                    optionSummaries = listOf(
-                        shizukuSummary,
-                        shizukuSummary,
-                        rootSummary,
-                        installerXSummary,
-                        systemSummary,
-                    ),
-                    divider = true,
-                )
-                // Shizuku 未授权时给一个「点这里授权」的入口，点它弹出 Shizuku 的授权框。
-                if (installAccess == ShizukuInstaller.Access.UNAUTHORIZED) {
-                    SettingsMenuItem(
-                        icon = painterResource(R.drawable.ic_lock_24dp),
-                        title = stringResource(R.string.shizuku_state_unauthorized),
-                        onClick = { updateViewModel.requestInstallAccess() },
-                        divider = true,
+
+                // 自动更新 + 开发版：两个开关并排，一行装下，省掉两条独立开关的高度。
+                SettingsPairRow(divider = true) {
+                    SettingsPairSwitch(
+                        title = stringResource(R.string.title_pref_auto_update),
+                        checked = autoUpdate,
+                        onCheckedChange = { enabled ->
+                            autoUpdate = enabled
+                            MmkvManager.encodeSettings(AppConfig.PREF_AUTO_UPDATE, enabled)
+                            // 开 = 现在就开始一次检查；关 = 别替我下，包括当下这一份。
+                            if (enabled) {
+                                updateViewModel.autoUpdateCheck(force = true)
+                            } else {
+                                UpdateCenter.onAutoDownloadDisabled()
+                            }
+                        },
+                    )
+                    SettingsPairSwitch(
+                        title = stringResource(R.string.update_check_pre_release),
+                        checked = checkPreRelease,
+                        onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
                     )
                 }
+
+                // 安装前确认 + 静默安装通道：开关 + 选择并排。选中 Shizuku 且没授权时直接调授权。
+                SettingsPairRow(divider = true) {
+                    SettingsPairSwitch(
+                        title = stringResource(R.string.title_pref_confirm_install),
+                        checked = confirmInstall,
+                        onCheckedChange = { enabled ->
+                            confirmInstall = enabled
+                            MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
+                        },
+                    )
+                    SettingsPairPicker(
+                        title = stringResource(R.string.title_silent_install_route),
+                        entries = listOf(
+                            stringResource(R.string.install_route_auto),
+                            stringResource(R.string.install_route_shizuku),
+                            stringResource(R.string.install_route_root),
+                            stringResource(R.string.installer_x),
+                            stringResource(R.string.installer_system),
+                        ),
+                        values = listOf(
+                            CHANNEL_AUTO,
+                            CHANNEL_SHIZUKU,
+                            CHANNEL_ROOT,
+                            CHANNEL_INSTALLER_X,
+                            CHANNEL_SYSTEM,
+                        ),
+                        selectedValue = installChannel,
+                        onSelected = { channel ->
+                            installChannel = channel
+                            applyInstallChannel(channel)
+                            // 选中 Shizuku 就顺带申请授权：已授权时 requestPermission 直接按已授权回报，
+                            // 不会重复弹框。
+                            if (channel == CHANNEL_SHIZUKU) {
+                                updateViewModel.requestInstallAccess()
+                            }
+                        },
+                        optionSummaries = listOf(
+                            shizukuSummary,
+                            shizukuSummary,
+                            rootSummary,
+                            installerXSummary,
+                            systemSummary,
+                        ),
+                    )
+                }
+
+                // 最新版本（原「下载页」）。
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_cloud_download_24dp),
                     title = stringResource(R.string.title_download_page),
