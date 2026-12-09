@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
@@ -271,7 +273,16 @@ internal fun DashboardScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.menu_home)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.menu_home),
+                        modifier = Modifier.clickable {
+                            // The home title doubles as the log entry: tap it to read the session
+                            // trace, the same way the settings about page opens the log screen.
+                            context.startActivity(Intent(context, LogcatActivity::class.java))
+                        }
+                    )
+                },
                 actions = {
                     // FlClash puts editing behind a round pencil button and swaps it for a check.
                     Box(
