@@ -126,7 +126,7 @@ internal fun AllGroupsNodeList(
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     // Which of the three measurement buttons a group header shows; see the node page settings.
-    val showTcpButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
+    val showTcpButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, false)
     val showRealButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
     val showProbeButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
     // The batch reports "i / n" as it lands; the header shows it, so a long probe run is not a
@@ -539,7 +539,7 @@ private fun WaterfallGroups(
     val gridState = rememberLazyStaggeredGridState()
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     // Which of the three measurement buttons a group header shows; see the node page settings.
-    val showTcpButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
+    val showTcpButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, false)
     val showRealButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
     val showProbeButton by MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
 

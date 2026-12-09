@@ -37,6 +37,10 @@ object NodeProbeManager {
     private const val PORT_POLL_INTERVAL_MS = 100L
     private const val PORT_CONNECT_TIMEOUT_MS = 200
 
+    /** Budget of the deep stage: a bigger file, a longer window, still bounded. */
+    private const val PROBE_DEEP_BUDGET_MS = 12_000L
+    private const val PROBE_DEEP_MAX_BYTES = 60L * 1024 * 1024
+
     /**
      * Probes [guid] and returns what was measured.
      *
@@ -78,7 +82,24 @@ object NodeProbeManager {
             }
             val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port) ?: return null
             val roundTripMillis = System.currentTimeMillis() - startedAt
-            val mbps = SpeedtestManager.measureDownloadMbps(port, onSample = onSpeedSample)
+            var mbps = SpeedtestManager.measureDownloadMbps(
+                httpPort = port,
+                urls = AppConfig.SPEED_TEST_URLS_QUICK,
+                onSample = onSpeedSample,
+            )
+            // A fast line needs a longer sample to show its real rate: 5 s of a 100 Mbit line is
+            // mostly ramp-up. Slow nodes stop at the quick stage, so a large group does not spend a
+            // minute per node.
+            if (mbps >= AppConfig.PROBE_DEEP_THRESHOLD_MBPS) {
+                val deep = SpeedtestManager.measureDownloadMbps(
+                    httpPort = port,
+                    urls = AppConfig.SPEED_TEST_URLS_DEEP,
+                    budgetMs = PROBE_DEEP_BUDGET_MS,
+                    maxBytes = PROBE_DEEP_MAX_BYTES,
+                    onSample = onSpeedSample,
+                )
+                if (deep > mbps) mbps = deep
+            }
             return NodeProbe(
                 country = endpoint.country,
                 ip = endpoint.ipAddress,

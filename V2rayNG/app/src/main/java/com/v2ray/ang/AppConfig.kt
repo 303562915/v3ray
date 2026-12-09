@@ -347,6 +347,13 @@ object AppConfig {
     const val TG_CHANNEL_URL = "https://t.me/github_2dust"
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
     const val DELAY_TEST_URL2 = "https://www.google.com/generate_204"
+
+    /**
+     * Second delay target, tried once when the default one fails. A node that cannot reach
+     * gstatic is not necessarily dead, and reporting it as -1 from a single target says more about
+     * that target's reachability than about the node.
+     */
+    const val DELAY_TEST_URL_BACKUP = "https://cp.cloudflare.com/generate_204"
     const val OBSERVATORY_LEAST_PING_INTERVAL = "3m"
     const val OBSERVATORY_LEAST_LOAD_INTERVAL = "5m"
     const val OBSERVATORY_LEAST_LOAD_METHOD = "HEAD"
@@ -369,6 +376,25 @@ object AppConfig {
      * request keeps the measurement to a single connection instead of a multi-stream average.
      */
     const val PROBE_SPEED_URL = "https://speed.cloudflare.com/__down?bytes=20000000"
+
+    /**
+     * Download targets, tried in order until one answers.
+     *
+     * The quick pair is the first stage of a probe: a 10 MB file is enough to tell a slow node from
+     * a fast one. A node that clears [PROBE_DEEP_THRESHOLD_MBPS] is then measured again with the
+     * deep pair, because a 5 s sample of a fast line is dominated by the ramp-up.
+     */
+    val SPEED_TEST_URLS_QUICK = listOf(
+        "https://cachefly.cachefly.net/10mb.test",
+        "https://speed.cloudflare.com/__down?bytes=10000000",
+    )
+    val SPEED_TEST_URLS_DEEP = listOf(
+        "https://cachefly.cachefly.net/50mb.test",
+        "https://speed.cloudflare.com/__down?bytes=50000000",
+    )
+
+    /** A node faster than this in the quick stage gets the deep stage as well (Mbit/s). */
+    const val PROBE_DEEP_THRESHOLD_MBPS = 20.0
 
     /** DNS server addresses. */
     const val DNS_PROXY = "https://cloudflare-dns.com/dns-query"
