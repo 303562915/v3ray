@@ -23,6 +23,15 @@ import java.util.concurrent.atomic.AtomicLong
 
 object SpeedtestManager {
 
+    /** What one multi-stream run produced: the rate, the bytes read and the target used. */
+    data class DownloadStats(
+        val mbps: Double,
+        val bytes: Long,
+        val elapsedMs: Long,
+        /** The target that actually served bytes; null when nothing was read. */
+        val url: String?,
+    )
+
     /** A short timeout on purpose: this lookup runs on top of the delay test and must not stall it. */
     private const val IP_QUALITY_TIMEOUT_MS = 3_000
 
@@ -293,8 +302,8 @@ object SpeedtestManager {
         maxBytes: Long = PROBE_SPEED_MAX_BYTES,
         onSample: ((Double) -> Unit)? = null,
         connections: Int = SPEED_TEST_CONNECTIONS,
-    ): Double {
-        if (httpPort == 0) return 0.0
+    ): DownloadStats {
+        if (httpPort == 0) return DownloadStats(0.0, 0L, 0L, null)
         val start = System.nanoTime()
         val deadline = start + budgetMs * 1_000_000
         val total = AtomicLong(0)
@@ -324,10 +333,18 @@ object SpeedtestManager {
         } finally {
             pool.shutdownNow()
         }
-        val seconds = (System.nanoTime() - start) / 1_000_000_000.0
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+        val seconds = elapsedMs / 1000.0
         val bytes = total.get()
-        if (bytes <= 0L || seconds <= 0.0) return 0.0
-        return bytes * 8.0 / seconds / 1_000_000
+        if (bytes <= 0L || seconds <= 0.0) {
+            return DownloadStats(0.0, bytes, elapsedMs, null)
+        }
+        return DownloadStats(
+            mbps = bytes * 8.0 / seconds / 1_000_000,
+            bytes = bytes,
+            elapsedMs = elapsedMs,
+            url = urls.firstOrNull(),
+        )
     }
 
     /** One stream of a multi-stream run: reads until the per-stream cap or the shared deadline. */

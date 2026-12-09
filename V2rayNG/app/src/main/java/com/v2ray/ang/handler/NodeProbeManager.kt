@@ -110,10 +110,13 @@ object NodeProbeManager {
             // median (one slow sample cannot inflate it) and a loss rate (a node that answers four
             // times out of five is not the same as one that always answers).
             val delaySamples = ArrayList<Long>(STABILITY_ATTEMPTS)
-            repeat(STABILITY_ATTEMPTS) {
+            val delayStartedAt = System.currentTimeMillis()
+            repeat(STABILITY_ATTEMPTS) { attempt ->
                 val sample = SpeedtestManager.measureHttpDelay(port)
                 if (sample > 0L) delaySamples.add(sample)
+                ProbeLog.sample(guid, attempt + 1, STABILITY_ATTEMPTS, sample)
             }
+            ProbeLog.step(guid, "delay", System.currentTimeMillis() - delayStartedAt)
             delaySamples.sort()
             val httpDelayMillis = delaySamples.getOrNull(delaySamples.size / 2) ?: -1L
             val lossPercent = if (delaySamples.isEmpty()) {
@@ -129,16 +132,20 @@ object NodeProbeManager {
                 return null
             }
             val roundTripMillis = System.currentTimeMillis() - startedAt
-            var mbps = SpeedtestManager.measureDownloadMbps(
+            val quickStartedAt = System.currentTimeMillis()
+            val quick = SpeedtestManager.measureDownloadMbps(
                 httpPort = port,
                 urls = AppConfig.SPEED_TEST_URLS_QUICK,
                 onSample = onSpeedSample,
             )
+            ProbeLog.speed(guid, "quick", quick)
+            ProbeLog.step(guid, "speed-quick", System.currentTimeMillis() - quickStartedAt)
+            var mbps = quick.mbps
             // A fast line needs a longer sample to show its real rate: 5 s of a 100 Mbit line is
             // mostly ramp-up. Slow nodes stop at the quick stage, so a large group does not spend a
             // minute per node.
-            ProbeLog.speed(guid, "quick", mbps)
             if (mbps >= AppConfig.PROBE_DEEP_THRESHOLD_MBPS) {
+                val deepStartedAt = System.currentTimeMillis()
                 val deep = SpeedtestManager.measureDownloadMbps(
                     httpPort = port,
                     urls = AppConfig.SPEED_TEST_URLS_DEEP,
@@ -146,10 +153,12 @@ object NodeProbeManager {
                     maxBytes = PROBE_DEEP_MAX_BYTES,
                     onSample = onSpeedSample,
                 )
-                if (deep > mbps) mbps = deep
                 ProbeLog.speed(guid, "deep", deep)
+                ProbeLog.step(guid, "speed-deep", System.currentTimeMillis() - deepStartedAt)
+                if (deep.mbps > mbps) mbps = deep.mbps
             }
             ProbeLog.done(guid, httpDelayMillis, lossPercent, mbps)
+            ProbeLog.step(guid, "total", System.currentTimeMillis() - startedAt)
             return NodeProbe(
                 country = endpoint.country,
                 ip = endpoint.ipAddress,

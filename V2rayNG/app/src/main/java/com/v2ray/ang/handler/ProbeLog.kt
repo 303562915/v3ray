@@ -56,11 +56,34 @@ object ProbeLog {
         )
     }
 
-    /** 下载测速结果；[stage] 是 quick / deep。 */
-    fun speed(guid: String, stage: String, mbps: Double) {
+    /** 下载测速结果；[stage] 是 quick / deep，附带字节数、耗时与命中的目标。 */
+    fun speed(guid: String, stage: String, stats: SpeedtestManager.DownloadStats) {
         Log.i(
             TAG,
-            "[PROBE] speed ${nodeLabel(guid, null)} $stage=${"%.2f".format(mbps)}Mbps"
+            "[PROBE] speed ${nodeLabel(guid, null)} $stage=${"%.2f".format(stats.mbps)}Mbps " +
+                "bytes=${stats.bytes} elapsed=${stats.elapsedMs}ms target=${stats.url ?: "none"}"
+        )
+    }
+
+    /** 一个步骤的耗时，用于判断慢在哪里。 */
+    fun step(guid: String, name: String, elapsedMs: Long) {
+        Log.i(TAG, "[PROBE] step ${nodeLabel(guid, null)} $name ${elapsedMs}ms")
+    }
+
+    /** 真连接延迟的逐次采样；[index] 从 1 开始。 */
+    fun sample(guid: String, index: Int, total: Int, millis: Long) {
+        Log.i(
+            TAG,
+            "[PROBE] sample ${nodeLabel(guid, null)} $index/$total " +
+                (if (millis > 0) "${millis}ms" else "failed")
+        )
+    }
+
+    /** 批量汇总：成功 / 失败 / 总耗时。 */
+    fun summary(success: Int, failed: Int, total: Int, elapsedMs: Long) {
+        Log.i(
+            TAG,
+            "[PROBE] summary success=$success failed=$failed total=$total elapsed=${elapsedMs}ms"
         )
     }
 
