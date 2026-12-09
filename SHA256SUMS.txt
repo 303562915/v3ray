@@ -1,2 +1,2 @@
-7ad5ebbe81b180e81273f0f8f2ea0ba0feaabd6ad083e8be615df3214be7605e  v3ray_2.4.4.316_arm64-v8a.apk
-6d1fcbd2d79daf69eb37871f48beddedbd3269339b0ab2d8dab9fd03056808da  v3ray_2.4.4.316_armeabi-v7a.apk
+17b5fe1a1c97bea71c774df9044ae0e20eb93bb5af22b92133162f1a764f51d0  v3ray_2.4.4.317_arm64-v8a.apk
+958f92f8904603417ecfe172f4f5afb158c449bccf62b4ac8ca2ef118963ff28  v3ray_2.4.4.317_armeabi-v7a.apk
