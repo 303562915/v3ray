@@ -947,6 +947,10 @@
     <string name="nodes_display_grid">方块</string>
     <string name="nodes_display_waterfall">瀑布</string>
     <string name="nodes_display_tabs">分组标签</string>
+    <string name="nodes_display_table">表格</string>
+    <string name="nodes_table_name">名称</string>
+    <string name="nodes_table_delay">延时</string>
+    <string name="nodes_table_speed">速度</string>
     <string name="nodes_view_tab">分组视图</string>
     <string name="nodes_card_density">卡片密度</string>
     <string name="nodes_density_loose">宽松</string>

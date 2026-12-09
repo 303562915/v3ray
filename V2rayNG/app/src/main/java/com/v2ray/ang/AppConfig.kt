@@ -63,6 +63,12 @@ object AppConfig {
     const val NODES_DISPLAY_GRID = "grid"
     const val NODES_DISPLAY_WATERFALL = "waterfall"
     const val NODES_DISPLAY_TABS = "tabs"
+
+    /**
+     * One table per group: a name column plus the two measured columns (delay, speed) and nothing
+     * else, so a long group can be scanned like a spreadsheet instead of read card by card.
+     */
+    const val NODES_DISPLAY_TABLE = "table"
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"

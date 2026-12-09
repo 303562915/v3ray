@@ -119,6 +119,12 @@ internal fun NodePageSettingsDialog(
                     label = stringResource(R.string.nodes_display_tabs),
                     selected = displayMode == AppConfig.NODES_DISPLAY_TABS
                 ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABS) }
+                // Every group as one table: name, delay and speed columns only. The card layouts
+                // stay the default; this one exists to compare a long group's numbers at a glance.
+                ChoiceChip(
+                    label = stringResource(R.string.nodes_display_table),
+                    selected = displayMode == AppConfig.NODES_DISPLAY_TABLE
+                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABLE) }
             }
             SectionLabel(R.string.nodes_card_density)
             ChipRow {

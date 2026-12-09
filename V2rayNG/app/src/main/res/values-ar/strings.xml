@@ -909,6 +909,10 @@
     <string name="nodes_display_grid">Grid</string>
     <string name="nodes_display_waterfall">Waterfall</string>
     <string name="nodes_display_tabs">Group tabs</string>
+    <string name="nodes_display_table">جدول</string>
+    <string name="nodes_table_name">الاسم</string>
+    <string name="nodes_table_delay">التأخير</string>
+    <string name="nodes_table_speed">السرعة</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>

@@ -48,6 +48,7 @@ object SettingsManager {
         AppConfig.NODES_DISPLAY_GRID,
         AppConfig.NODES_DISPLAY_WATERFALL,
         AppConfig.NODES_DISPLAY_TABS,
+        AppConfig.NODES_DISPLAY_TABLE,
     )
 
     /** Storage key for the node page's folded groups; UI-only state, so it stays out of AppConfig. */
@@ -319,7 +320,8 @@ object SettingsManager {
 
     /**
      * Node page display mode: [AppConfig.NODES_DISPLAY_LIST] (single column), GRID (two-column
-     * grid, the default), WATERFALL (two-column staggered grid) or TABS (horizontal group tabs).
+     * grid, the default), WATERFALL (two-column staggered grid), TABS (horizontal group tabs) or
+     * TABLE (one three-column table per group: name, delay, speed).
      */
     fun nodesDisplayMode(): String {
         val value = MmkvManager.decodeSettingsString(AppConfig.PREF_NODES_DISPLAY_MODE)

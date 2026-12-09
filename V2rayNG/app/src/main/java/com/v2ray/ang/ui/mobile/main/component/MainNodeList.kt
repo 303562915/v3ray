@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,19 +26,26 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
@@ -47,6 +57,8 @@ import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CountryPreset
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.mobile.compose.colorPing
+import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -476,7 +488,9 @@ private fun NodeCardRow(
 
 /**
  * Renders one group's node rows into a [LazyListScope], either as a single full-width column
- * ([AppConfig.NODES_DISPLAY_LIST]) or as the two-column card grid (any other mode).
+ * ([AppConfig.NODES_DISPLAY_LIST]), as the two-column card grid (any other card mode), or as the
+ * three-column table ([AppConfig.NODES_DISPLAY_TABLE]) that keeps only the numbers that can be
+ * compared across nodes.
  */
 private fun LazyListScope.nodeItems(
     keyPrefix: String,
@@ -490,6 +504,22 @@ private fun LazyListScope.nodeItems(
     testingMbps: Double = 0.0,
     testingSamples: List<Double> = emptyList()
 ) {
+    if (displayMode == AppConfig.NODES_DISPLAY_TABLE) {
+        // The column header repeats per group: a long page keeps the columns readable without
+        // scrolling back to the first table, and a group with no rows still says what it lacks.
+        item(key = "$keyPrefix:table-header") { NodeTableHeader() }
+        items(items = rows, key = { "$keyPrefix:table:${it.guid}" }) { row ->
+            NodeTableRow(
+                row = row,
+                isSelected = row.guid == selectedGuid,
+                actions = actions,
+                onMoreServer = onMoreServer,
+                testing = row.guid == testingGuid,
+                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0
+            )
+        }
+        return
+    }
     if (displayMode == AppConfig.NODES_DISPLAY_LIST) {
         items(items = rows, key = { "$keyPrefix:${it.guid}" }) { row ->
             ServerListItem(
@@ -520,6 +550,173 @@ private fun LazyListScope.nodeItems(
         }
     }
 }
+
+/**
+ * The table layout: one compact table per group, three columns and nothing else — the node's name,
+ * its delay and its measured speed. Tapping a row selects the node and a long press opens its menu,
+ * the same two gestures a card carries; the table deliberately keeps no other decoration, because
+ * the point of this layout is that the numbers line up column by column.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NodeTableRow(
+    row: ServerRowUiModel,
+    isSelected: Boolean,
+    actions: ServerRowActions,
+    onMoreServer: (String, ProfileItem) -> Unit,
+    testing: Boolean,
+    testingMbps: Double
+) {
+    // The real-connection figure wins; a TCPing value only fills the cell while nothing better
+    // exists, the same rule the cards follow.
+    val tcpOnly = row.testDelayMillis == 0L && row.tcpDelayMillis != 0L
+    val displayedDelay = when {
+        row.testDelayMillis != 0L -> row.testDelayMillis
+        row.tcpDelayMillis != 0L -> row.tcpDelayMillis
+        else -> 0L
+    }
+    val delayText = if (displayedDelay == 0L) {
+        TABLE_EMPTY_CELL
+    } else {
+        stringResource(R.string.server_test_delay_value, displayedDelay)
+    }
+    val delayColor = when {
+        row.testDelayMillis < 0L -> colorPingRed
+        tcpOnly || displayedDelay == 0L -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> colorPing
+    }
+    val probe = row.probe
+    // A running probe replaces the stored figure in the same cell, so a node never shows two
+    // speeds at once.
+    val speedMbps = if (testing && testingMbps > 0.0) testingMbps else probe?.downMbps ?: 0.0
+    val speedText = when {
+        speedMbps > 0.0 -> stringResource(R.string.server_probe_speed_value, speedMbps / 8.0)
+        probe != null -> stringResource(R.string.server_probe_speed_unknown)
+        else -> TABLE_EMPTY_CELL
+    }
+    val speedColor = if (speedMbps > 0.0) {
+        colorPing
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val nameColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    val selectedRowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (isSelected) selectedRowColor else Color.Transparent)
+            .combinedClickable(
+                onClick = { actions.select(row.guid) },
+                onLongClick = { onMoreServer(row.guid, row.profile) }
+            )
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val y = size.height - stroke / 2f
+                drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), stroke)
+            }
+            .padding(horizontal = TABLE_EDGE_PADDING, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = row.remarks,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = nameColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = delayText,
+            modifier = Modifier.width(TABLE_DELAY_WIDTH),
+            style = MaterialTheme.typography.labelMedium,
+            color = delayColor,
+            maxLines = 1,
+            textAlign = TextAlign.End
+        )
+        Text(
+            text = speedText,
+            modifier = Modifier.width(TABLE_SPEED_WIDTH),
+            style = MaterialTheme.typography.labelMedium,
+            color = speedColor,
+            maxLines = 1,
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+/**
+ * The header row of one group's table: the three columns the layout keeps, named once per group so
+ * a long page stays readable without scrolling back to the first table.
+ */
+@Composable
+private fun NodeTableHeader() {
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(
+                start = TABLE_EDGE_PADDING,
+                end = TABLE_EDGE_PADDING,
+                top = 6.dp,
+                bottom = 6.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NodeTableColumnLabel(
+            text = stringResource(R.string.nodes_table_name),
+            modifier = Modifier.weight(1f),
+            color = labelColor
+        )
+        NodeTableColumnLabel(
+            text = stringResource(R.string.nodes_table_delay),
+            modifier = Modifier.width(TABLE_DELAY_WIDTH),
+            color = labelColor
+        )
+        NodeTableColumnLabel(
+            text = stringResource(R.string.nodes_table_speed),
+            modifier = Modifier.width(TABLE_SPEED_WIDTH),
+            color = labelColor
+        )
+    }
+}
+
+/** One column title of the table header; the measured columns end-align with their cells. */
+@Composable
+private fun NodeTableColumnLabel(
+    text: String,
+    modifier: Modifier,
+    color: Color,
+    textAlign: TextAlign = TextAlign.End
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign
+    )
+}
+
+/** Width of the delay column of the table layout. */
+private val TABLE_DELAY_WIDTH = 76.dp
+
+/** Width of the speed column of the table layout. */
+private val TABLE_SPEED_WIDTH = 92.dp
+
+/** Side padding of a table row; the header uses the same value so its titles sit over the cells. */
+private val TABLE_EDGE_PADDING = 16.dp
+
+/** Placeholder of a table cell whose measurement does not exist yet. */
+private const val TABLE_EMPTY_CELL = "—"
 
 /**
  * The waterfall layout: the same stacked region / policy / group cards, but the node cards flow
