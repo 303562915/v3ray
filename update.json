@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T05:16:44Z",
-  "version": "2.4.4.318",
-  "versionCode": 100318,
+  "generatedAt": "2026-12-09T05:25:14Z",
+  "version": "2.4.4.319",
+  "versionCode": 100319,
   "tag": "dev",
-  "notes": "dev build 318 · caaa7478\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 319 · 9b39afcf\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.318_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.318_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.319_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.319_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100318,
-    "armeabi-v7a": 4100318
+    "arm64-v8a": 4100319,
+    "armeabi-v7a": 4100319
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.318_arm64-v8a.apk": "da55f28404dad25e22e047ce7052bcb71f0fec17453b5bb0b5ad117c010baae1",
-    "v3ray_2.4.4.318_armeabi-v7a.apk": "afe2f59d9c43ab8569bf43668322a1f724b6a459c70752fdb6962e0541c986e3"
+    "v3ray_2.4.4.319_arm64-v8a.apk": "eec50423be72c0ac39eef77bf11095145a62c3bff497bd02ab783aa9f608957b",
+    "v3ray_2.4.4.319_armeabi-v7a.apk": "12ec9df185fcc0f0933519f62aa7ebbe14e9e651df5c7911da01dc34580db57f"
   },
   "history": [
     {
-      "version_name": "2.4.4.318",
-      "build_number": 318,
-      "published_at": "2026-12-09T05:16:44Z",
-      "notes": "- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项\n- feat(nodes): store TCPing apart from the real delay, and put the measurement switches in a bottom sheet (#80)\n- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测\n- feat(nodes): give region cards and the home sheet the same three measurements (#79)\n- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)\n- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)"
+      "version_name": "2.4.4.319",
+      "build_number": 319,
+      "published_at": "2026-12-09T05:25:14Z",
+      "notes": "- feat(speed): stage the download targets, retry the delay target, hide TCPing by default (#81)\n- fix: 电池保活改直接弹窗授权，清理废弃的关闭任务选项\n- feat(nodes): store TCPing apart from the real delay, and put the measurement switches in a bottom sheet (#80)\n- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测\n- feat(nodes): give region cards and the home sheet the same three measurements (#79)\n- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)"
     }
   ]
 }
