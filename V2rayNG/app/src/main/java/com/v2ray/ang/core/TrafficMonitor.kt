@@ -130,6 +130,7 @@ object TrafficMonitor {
                     SwitchLog.autoSwitch(lastDefaultProxyMember!!, dominant)
                 }
                 if (dominant != null) lastDefaultProxyMember = dominant
+                logDefaultProxyEvents(CoreServiceManager.drainDefaultProxyEvents())
 
                 val next = TrafficSample(
                     proxyUpBps = (up / seconds).toLong(),
@@ -146,6 +147,25 @@ object TrafficMonitor {
                 MessageHelper.sendMsg2UI(appContext, AppConfig.MSG_TRAFFIC_STATS, next)
                 delay(TICK_INTERVAL_MS)
             }
+        }
+    }
+
+    // Observatory probe steps arrive as JSON; each becomes a timestamped [PROBE] line in the log.
+    private fun logDefaultProxyEvents(payload: String) {
+        if (payload.isEmpty()) return
+        try {
+            val arr = JSONArray(payload)
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                SwitchLog.probe(
+                    tag = e.optString("tag"),
+                    alive = e.optBoolean("alive"),
+                    delayMs = e.optLong("delay"),
+                    reason = e.optString("reason"),
+                )
+            }
+        } catch (ex: Exception) {
+            LogUtil.e(AppConfig.TAG, "TrafficMonitor: parse default proxy events", ex)
         }
     }
 

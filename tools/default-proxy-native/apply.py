@@ -34,6 +34,16 @@ func (h *Handler) DashboardProxyOutbound() bool {
 }
 
 // Start implements common.Runnable.''')
+observatory = xray / "app/observatory/observer.go"
+replace(observatory, '\t"github.com/xtls/xray-core/common"\n\t"github.com/xtls/xray-core/common/errors"', '\t"github.com/xtls/xray-core/app/dispatcher"\n\t"github.com/xtls/xray-core/common"\n\t"github.com/xtls/xray-core/common/errors"')
+replace(observatory, '''		status.LastErrorReason = result.LastErrorReason
+		status.Delay = 99999999
+	}
+}''', '''		status.LastErrorReason = result.LastErrorReason
+		status.Delay = 99999999
+	}
+	dispatcher.DashboardTelemetryNoteProbe(outbound, result.Alive, result.Delay, result.LastErrorReason)
+}''')
 for name in ("telemetry.go", "telemetry_test.go"):
     shutil.copyfile(sources / name, dispatcher.with_name("dashboard_" + name))
 
@@ -61,6 +71,16 @@ func (x *CoreController) QueryDefaultProxyApps() string {
 		return ""
 	}
 	return x.dashboardTraffic.Drain()
+}
+
+// QueryDefaultProxyEvents drains the switch/probe steps for the session log.
+func (x *CoreController) QueryDefaultProxyEvents() string {
+	x.coreMutex.Lock()
+	defer x.coreMutex.Unlock()
+	if x.dashboardTraffic == nil {
+		return ""
+	}
+	return x.dashboardTraffic.DrainEvents()
 }
 
 // StopLoop safely''')
