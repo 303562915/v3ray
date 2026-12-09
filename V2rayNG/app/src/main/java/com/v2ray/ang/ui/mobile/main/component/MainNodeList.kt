@@ -49,6 +49,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.vm.MainViewModel
 
 /**
@@ -250,9 +251,23 @@ internal fun AllGroupsNodeList(
                 GroupHeaderCard(
                     title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
-                    isTesting = false,
-                    canTest = false,
-                    onTestToggle = {},
+                    isTesting = uiState.isTesting,
+                    canTest = nodes.isNotEmpty(),
+                    onTestToggle = {
+                        mainViewModel.onAction(
+                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.TCP)
+                        )
+                    },
+                    onRealPingTest = {
+                        mainViewModel.onAction(
+                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.REAL_PING)
+                        )
+                    },
+                    onProbeTest = {
+                        mainViewModel.onAction(
+                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.PROBE)
+                        )
+                    },
                     collapsed = folded,
                     onToggle = { foldedRegions[ui.preset.name] = !folded },
                     selectedRemarks = nodes.firstOrNull { it.guid == selectedGuid }?.remarks,
@@ -524,9 +539,23 @@ private fun WaterfallGroups(
                 GroupHeaderCard(
                     title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
-                    isTesting = false,
-                    canTest = false,
-                    onTestToggle = {},
+                    isTesting = uiState.isTesting,
+                    canTest = nodes.isNotEmpty(),
+                    onTestToggle = {
+                        mainViewModel.onAction(
+                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.TCP)
+                        )
+                    },
+                    onRealPingTest = {
+                        mainViewModel.onAction(
+                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.REAL_PING)
+                        )
+                    },
+                    onProbeTest = {
+                        mainViewModel.onAction(
+                            MainAction.TestGuids(nodes.map { it.guid }, TestMode.PROBE)
+                        )
+                    },
                     collapsed = folded,
                     onToggle = { foldedRegions[ui.preset.name] = !folded },
                     selectedRemarks = nodes.firstOrNull { it.guid == selectedGuid }?.remarks,

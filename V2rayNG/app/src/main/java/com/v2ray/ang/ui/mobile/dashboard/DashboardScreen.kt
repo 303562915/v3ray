@@ -359,6 +359,7 @@ internal fun DashboardScreen(
             members = sheetMembers,
             selectedGuid = selectedGuid,
             refreshing = refreshing,
+            onTest = { mode -> onAction(MainAction.TestGuids(openGroup.memberGuids, mode)) },
             onDismiss = {
                 sheetGroup = null
                 sheetMembers = null

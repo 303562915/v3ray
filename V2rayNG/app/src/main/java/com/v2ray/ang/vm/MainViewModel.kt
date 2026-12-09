@@ -57,6 +57,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.ui.mobile.main.component.CountryPresetUi
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
@@ -662,6 +663,7 @@ class MainViewModel(
             MainAction.TestRealAllServers -> testAllRealPing()
             MainAction.ProbeAllServers -> probeAllServers()
             is MainAction.ProbeServer -> probeServer(action.guid)
+            is MainAction.TestGuids -> testGuids(action.guids, action.mode)
             MainAction.CancelTesting -> cancelAllPing()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
@@ -1070,6 +1072,12 @@ class MainViewModel(
         val groups = policyGroups.map { (guid, group) ->
             val members = PolicyGroupMembers.resolve(group, profiles)
                 .filter { (_, node) -> !node.configType.isComplexType() && node.server.isNotNullEmpty() }
+            val delays = members.mapNotNull { (memberGuid, _) ->
+                MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis?.takeIf { it > 0L }
+            }
+            val speeds = members.mapNotNull { (memberGuid, _) ->
+                MmkvManager.decodeServerProbe(memberGuid)?.downMbps?.takeIf { it > 0.0 }
+            }
             DashboardGroupEntry(
                 id = guid,
                 name = group.remarks,
@@ -1077,6 +1085,8 @@ class MainViewModel(
                 // Kept so the sheet can open on the group that holds the current exit, even when
                 // that exit is one pinned member rather than the group itself.
                 memberGuids = members.map { it.first },
+                delayMillis = delays.minOrNull() ?: 0L,
+                downMbps = speeds.maxOrNull() ?: 0.0,
             )
         }
             // A hand-written group is a persistent asset: it stays listed even when it currently
@@ -1191,6 +1201,7 @@ class MainViewModel(
                 guid = guid,
                 name = profile.remarks,
                 delayMillis = decodeAffiliationInfo(guid)?.testDelayMillis ?: 0L,
+                downMbps = MmkvManager.decodeServerProbe(guid)?.downMbps ?: 0.0,
             )
         }
     }
@@ -1917,6 +1928,36 @@ class MainViewModel(
             subscriptionId = "",
             serverGuids = listOf(guid),
             probe = true,
+        )
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                status = MainStatus.Testing
+            )
+        }
+        viewModelScope.launch(ioDispatcher) {
+            sendMsg2TestService(message, request.id)
+        }
+    }
+
+    /**
+     * Runs one measurement over an explicit node set.
+     *
+     * A region card and a strategy's member list are not subscription buckets, so the batch cannot
+     * take its nodes from the selected group: the rows are named directly, and the batch reports
+     * back under the selected group's key so the list still refreshes when it ends.
+     */
+    fun testGuids(guids: List<String>, mode: TestMode) {
+        if (guids.isEmpty()) return
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val request = testRequests.beginBulk(groupId)
+        val message = TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START,
+            subscriptionId = "",
+            serverGuids = guids,
+            onlyTcp = mode == TestMode.TCP,
+            probe = mode == TestMode.PROBE,
         )
         _uiState.update {
             it.copy(

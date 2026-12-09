@@ -1,5 +1,7 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import androidx.annotation.DrawableRes
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
+import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import kotlinx.coroutines.launch
@@ -98,6 +101,7 @@ internal fun GroupServersSheet(
     onSelectMember: (String) -> Unit,
     onOpenNodes: () -> Unit,
     onRefresh: () -> Unit,
+    onTest: (TestMode) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val gridState = rememberLazyGridState()
@@ -148,12 +152,36 @@ internal fun GroupServersSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val statsText = buildList {
+                        add(stringResource(R.string.dashboard_group_nodes, group.nodeCount))
+                        if (group.delayMillis > 0L) add(delayLabel(group.delayMillis))
+                        if (group.downMbps > 0.0) {
+                            add(stringResource(R.string.server_probe_speed_value, group.downMbps / 8.0))
+                        }
+                    }.joinToString(" · ")
                     Text(
-                        text = stringResource(R.string.dashboard_group_nodes, group.nodeCount),
+                        text = statsText,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
+                }
+                // Three measurements, the same three the node page's group card offers: the sheet
+                // is where the exit is actually picked, so it has to be where it is measured too.
+                // A region row that has no group yet has no members to measure, so it shows none.
+                if (group.memberGuids.isNotEmpty()) {
+                    SheetTestButton(
+                        iconRes = R.drawable.ic_stopwatch_24dp,
+                        label = stringResource(R.string.title_ping_all_server)
+                    ) { onTest(TestMode.TCP) }
+                    SheetTestButton(
+                        iconRes = R.drawable.ic_flash_on_24dp,
+                        label = stringResource(R.string.title_real_ping_all_server)
+                    ) { onTest(TestMode.REAL_PING) }
+                    SheetTestButton(
+                        iconRes = R.drawable.ic_speed_24dp,
+                        label = stringResource(R.string.title_probe_all_nodes)
+                    ) { onTest(TestMode.PROBE) }
                 }
                 // Pulls the subscriptions again; the groups (and their members) are rebuilt from
                 // the refreshed profiles, so one tap after a provider update is enough.
@@ -251,6 +279,7 @@ internal fun GroupServersSheet(
                         MemberCard(
                             name = member.name,
                             delayMillis = member.delayMillis,
+                            downMbps = member.downMbps,
                             selected = member.guid == selectedGuid,
                             onClick = { onSelectMember(member.guid) },
                         )
@@ -505,6 +534,7 @@ private val MEMBER_AREA_HEIGHT = 300.dp
 private fun MemberCard(
     name: String,
     delayMillis: Long,
+    downMbps: Double,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -544,6 +574,15 @@ private fun MemberCard(
                 },
                 maxLines = 1
             )
+            if (downMbps > 0.0) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.server_probe_speed_value, downMbps / 8.0),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorPing,
+                    maxLines = 1
+                )
+            }
             if (selected) {
                 Spacer(Modifier.weight(1f))
                 Icon(
@@ -563,4 +602,29 @@ private fun delayLabel(millis: Long): String = when {
     millis == 0L -> "—"
     millis < 0L -> stringResource(R.string.dashboard_timeout)
     else -> stringResource(R.string.server_test_delay_value, millis)
+}
+
+/** One measurement button of the sheet header; the label is what tells the three apart. */
+@Composable
+private fun SheetTestButton(
+    @DrawableRes iconRes: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(colors.primary.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = label,
+            tint = colors.primary,
+            modifier = Modifier.size(17.dp)
+        )
+    }
 }
