@@ -207,11 +207,11 @@ object AppUpdateManager {
 
         val proxyPort = runCatching { SettingsManager.getHttpPort() }.getOrDefault(0)
         val ports = buildList {
-            // 直连在前：浏览器下得快就是这条路，先走它；只有直连整条不通时才退到核心的本地
-            // HTTP 代理（那个端口才可能是慢的那一条）。上一版是「代理优先」，代理慢而不断时
-            // 下载会永远挂在那条慢线上，这是「浏览器快、应用里慢」的直接原因。
-            add(0)
+            // 代理在前：开着节点时下载走节点出口（图床 / GitHub 都更稳），这正是「浏览器快、应用里
+            // 慢」的直接解。端口没开时 127.0.0.1 会立刻拒绝，代价只是一次即时失败，接着落直连。
+            // 代理失败 / 断流才轮到直连，两条线在重试间轮换，不把用户钉死在任何一条上。
             if (proxyPort > 0) add(proxyPort)
+            add(0)
         }
         // Reachability is not probed here: the first attempt itself is the probe, and a route that
         // answers is simply the one whose bytes arrive. A probe would spend the same timeout twice.
