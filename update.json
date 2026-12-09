@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-09T04:36:37Z",
-  "version": "2.4.4.315",
-  "versionCode": 100315,
+  "generatedAt": "2026-12-09T04:49:28Z",
+  "version": "2.4.4.316",
+  "versionCode": 100316,
   "tag": "dev",
-  "notes": "dev build 315 · e7f9c26a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 316 · 2f474d8a\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.315_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.315_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.316_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.316_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100315,
-    "armeabi-v7a": 4100315
+    "arm64-v8a": 4100316,
+    "armeabi-v7a": 4100316
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.315_arm64-v8a.apk": "494d514db7b99f9fc2f031979500a1e444d8f50c24501e74c74a2c2989ad61f3",
-    "v3ray_2.4.4.315_armeabi-v7a.apk": "851f864d19538043e165325f7ede06538b17c3f7f180d62df78b4967447bd8fe"
+    "v3ray_2.4.4.316_arm64-v8a.apk": "7ad5ebbe81b180e81273f0f8f2ea0ba0feaabd6ad083e8be615df3214be7605e",
+    "v3ray_2.4.4.316_armeabi-v7a.apk": "6d1fcbd2d79daf69eb37871f48beddedbd3269339b0ab2d8dab9fd03056808da"
   },
   "history": [
     {
-      "version_name": "2.4.4.315",
-      "build_number": 315,
-      "published_at": "2026-12-09T04:36:37Z",
-      "notes": "- feat(nodes): give region cards and the home sheet the same three measurements (#79)\n- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)\n- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口\n- feat(nodes): show the live probe on the node card it is measuring (#76)"
+      "version_name": "2.4.4.316",
+      "build_number": 316,
+      "published_at": "2026-12-09T04:49:28Z",
+      "notes": "- fix: 修复连接后释放界面未触发，内核设置项加提示并改为开关与红点检测\n- feat(nodes): give region cards and the home sheet the same three measurements (#79)\n- fix(dashboard): 分类 Tab 胶囊渐变叠加顶部粉色，左上最浓 (#49)\n- fix(nodes): restore the three test buttons in the waterfall layout and keep a deleted subscription group deleted (#78)\n- feat(policy): explain how a timed-out node is switched (#77)\n- feat: 安装通道检测加 Shizuku 授权入口"
     }
   ]
 }
