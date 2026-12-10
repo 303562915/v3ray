@@ -2,7 +2,11 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,19 +23,25 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +69,7 @@ import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.vm.MainViewModel
+import kotlinx.coroutines.launch
 
 /** Displays policy groups and their visible member rows in the configured node layout. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -226,6 +237,183 @@ internal fun AllGroupsNodeList(
                     testingMbps = uiState.testingMbps,
                     testingSamples = uiState.testingSamples
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The "tabs" display mode for policy groups: a horizontal bar of one pill per strategy on top, and
+ * a pager that shows one strategy's members per page. It restores the old horizontal tab layout the
+ * node page used for subscription buckets, now over strategy cards — the top bar is the same shape,
+ * but each tab is a strategy and each page is that strategy's member grid.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun PolicyTabsLayout(
+    policyGroups: List<MainViewModel.PolicyGroupNodeCard>,
+    mainViewModel: MainViewModel,
+    selectedGuid: String?,
+    cardDensity: String,
+    hiddenServerGuids: Set<String>,
+    showHiddenServers: Boolean,
+    onSelectServer: (String) -> Unit,
+    onEditServer: (String, ProfileItem) -> Unit,
+    onShareServer: (String, ProfileItem) -> Unit,
+    onMoreServer: (String, ProfileItem) -> Unit,
+    onRemoveServer: (String, String) -> Unit,
+    onMoreGroup: ((String) -> Unit)?,
+    contentPadding: PaddingValues,
+    showTcpButton: Boolean,
+    showRealButton: Boolean,
+    showProbeButton: Boolean,
+) {
+    val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val actions = remember(onSelectServer, onEditServer, onShareServer, onMoreServer, onRemoveServer) {
+        ServerRowActions(onSelectServer, onEditServer, onShareServer, onMoreServer, onRemoveServer)
+    }
+    val rowsByGroup = remember(policyGroups, hiddenServerGuids, showHiddenServers) {
+        policyGroups.map { card ->
+            card to filterNodeRows(card.rows, hiddenServerGuids, showHiddenServers)
+        }
+    }
+    if (policyGroups.isEmpty()) return
+    val initialPage = policyGroups.indexOfFirst { it.guid == selectedGuid }.coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { policyGroups.size })
+    val scope = rememberCoroutineScope()
+
+    Column(Modifier.fillMaxSize()) {
+        PolicyGroupTabBar(
+            groups = policyGroups,
+            selectedIndex = pagerState.currentPage,
+            onTabClick = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+        )
+        HorizontalPager(
+            state = pagerState,
+            key = { policyGroups[it].guid },
+            modifier = Modifier.weight(1f),
+        ) { page ->
+            val (card, rows) = rowsByGroup[page]
+            PolicyGroupPage(
+                card = card,
+                rows = rows,
+                selectedGuid = selectedGuid,
+                cardDensity = cardDensity,
+                actions = actions,
+                onMoreServer = onMoreServer,
+                onMoreGroup = onMoreGroup,
+                uiState = uiState,
+                showTcpButton = showTcpButton,
+                showRealButton = showRealButton,
+                showProbeButton = showProbeButton,
+                mainViewModel = mainViewModel,
+                contentPadding = contentPadding,
+            )
+        }
+    }
+}
+
+/** One strategy's page in the tab layout: its header, then its members as the two-column grid. */
+@Composable
+private fun PolicyGroupPage(
+    card: MainViewModel.PolicyGroupNodeCard,
+    rows: List<ServerRowUiModel>,
+    selectedGuid: String?,
+    cardDensity: String,
+    actions: ServerRowActions,
+    onMoreServer: (String, ProfileItem) -> Unit,
+    onMoreGroup: ((String) -> Unit)?,
+    uiState: MainUiState,
+    showTcpButton: Boolean,
+    showRealButton: Boolean,
+    showProbeButton: Boolean,
+    mainViewModel: MainViewModel,
+    contentPadding: PaddingValues,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
+        item(key = GROUP_HEADER_ITEM_KEY_PREFIX + card.guid) {
+            PolicyGroupHeader(
+                card = card,
+                rows = rows,
+                selectedGuid = selectedGuid,
+                collapsed = false,
+                uiState = uiState,
+                showTcpButton = showTcpButton,
+                showRealButton = showRealButton,
+                showProbeButton = showProbeButton,
+                onSelectGroup = { actions.select(card.guid) },
+                onToggle = {},
+                onMore = onMoreGroup?.let { open -> { open(card.guid) } },
+                onTest = { mode -> mainViewModel.testPolicyGroup(card.guid, mode) },
+                onCancelTest = { mainViewModel.onAction(MainAction.CancelTesting) },
+                showFold = false,
+            )
+        }
+        nodeItems(
+            keyPrefix = card.guid,
+            rows = rows,
+            displayMode = AppConfig.NODES_DISPLAY_GRID,
+            selectedGuid = selectedGuid,
+            actions = actions,
+            cardDensity = cardDensity,
+            onMoreServer = onMoreServer,
+            testingGuid = uiState.testingGuid,
+            testingMbps = uiState.testingMbps,
+            testingSamples = uiState.testingSamples,
+        )
+    }
+}
+
+/** A horizontal row of strategy pills, one per policy group; the selected pill carries the tint. */
+@Composable
+private fun PolicyGroupTabBar(
+    groups: List<MainViewModel.PolicyGroupNodeCard>,
+    selectedIndex: Int,
+    onTabClick: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        groups.forEachIndexed { index, card ->
+            val selected = index == selectedIndex
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    .border(
+                        width = 0.5.dp,
+                        color = if (selected) colors.primary.copy(alpha = 0.45f) else colors.outlineVariant.copy(alpha = 0.3f),
+                        shape = CircleShape,
+                    )
+                    .clickable { onTabClick(index) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = card.remarks,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selected) colors.primary else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (card.entry.nodeCount > 0) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = card.entry.nodeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) colors.primary.copy(alpha = 0.7f) else colors.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
             }
         }
     }
@@ -591,7 +779,8 @@ private fun PolicyGroupHeader(
     onToggle: () -> Unit,
     onMore: (() -> Unit)?,
     onTest: (TestMode) -> Unit,
-    onCancelTest: () -> Unit
+    onCancelTest: () -> Unit,
+    showFold: Boolean = true
 ) {
     val fastest = rows.asSequence()
         .filter { it.testDelayMillis > 0L }
@@ -618,7 +807,7 @@ private fun PolicyGroupHeader(
             onProbeTest = if (card.canTest && showProbeButton) ({ onTest(TestMode.PROBE) }) else null,
             onCancelTest = onCancelTest.takeIf { uiState.isTesting },
             collapsed = collapsed,
-            onToggle = onToggle,
+            onToggle = if (showFold) onToggle else null,
             selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks,
             isCurrent = card.guid == selectedGuid,
             onSelectGroup = onSelectGroup,

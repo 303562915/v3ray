@@ -95,8 +95,12 @@ internal fun NodePageSettingsDialog(
                     selected = displayMode == AppConfig.NODES_DISPLAY_LIST
                 ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_LIST) }
                 ChoiceChip(
+                    label = stringResource(R.string.nodes_display_tabs),
+                    selected = displayMode == AppConfig.NODES_DISPLAY_TABS
+                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABS) }
+                ChoiceChip(
                     label = stringResource(R.string.nodes_display_grid),
-                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID || displayMode == AppConfig.NODES_DISPLAY_TABS
+                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID
                 ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_GRID) }
                 ChoiceChip(
                     label = stringResource(R.string.nodes_display_waterfall),

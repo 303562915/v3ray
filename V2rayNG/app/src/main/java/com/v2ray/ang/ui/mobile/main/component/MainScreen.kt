@@ -651,36 +651,63 @@ fun MainScreen(
                                         end = innerPadding.calculateEndPadding(layoutDirection)
                                     )
                             ) {
-                                AllGroupsNodeList(
-                                    policyGroups = policyGroupNodeCards,
-                                    mainViewModel = mainViewModel,
-                                    selectedGuid = selectedGuid,
-                                    locateTarget = uiState.locateTarget,
-                                    cardDensity = nodesCardDensity,
-                                    displayMode = nodesDisplayMode,
-                                    stickyHeader = nodesStickyHeader,
-                                    hiddenServerGuids = hiddenServerGuids,
-                                    showHiddenServers = showHiddenServers,
-                                    showTcpButton = showTcpButton.value,
-                                    showRealButton = showRealButton.value,
-                                    showProbeButton = showProbeButton.value,
-                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                    onEditServer = { guid, profile ->
-                                        onAction(MainAction.EditServer(guid, profile))
-                                    },
-                                    onShareServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, false)
-                                    },
-                                    onMoreServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, true)
-                                    },
-                                    onRemoveServer = removeServer,
-                                    onLocateHandled = {
-                                        uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
-                                    },
-                                    onMoreGroup = { guid -> policyGroupMenuGuid = guid },
-                                    contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                )
+                                if (nodesDisplayMode == AppConfig.NODES_DISPLAY_TABS) {
+                                    PolicyTabsLayout(
+                                        policyGroups = policyGroupNodeCards,
+                                        mainViewModel = mainViewModel,
+                                        selectedGuid = selectedGuid,
+                                        cardDensity = nodesCardDensity,
+                                        hiddenServerGuids = hiddenServerGuids,
+                                        showHiddenServers = showHiddenServers,
+                                        showTcpButton = showTcpButton.value,
+                                        showRealButton = showRealButton.value,
+                                        showProbeButton = showProbeButton.value,
+                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                        onEditServer = { guid, profile ->
+                                            onAction(MainAction.EditServer(guid, profile))
+                                        },
+                                        onShareServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, false)
+                                        },
+                                        onMoreServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, true)
+                                        },
+                                        onRemoveServer = removeServer,
+                                        onMoreGroup = { guid -> policyGroupMenuGuid = guid },
+                                        contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                    )
+                                } else {
+                                    AllGroupsNodeList(
+                                        policyGroups = policyGroupNodeCards,
+                                        mainViewModel = mainViewModel,
+                                        selectedGuid = selectedGuid,
+                                        locateTarget = uiState.locateTarget,
+                                        cardDensity = nodesCardDensity,
+                                        displayMode = nodesDisplayMode,
+                                        stickyHeader = nodesStickyHeader,
+                                        hiddenServerGuids = hiddenServerGuids,
+                                        showHiddenServers = showHiddenServers,
+                                        showTcpButton = showTcpButton.value,
+                                        showRealButton = showRealButton.value,
+                                        showProbeButton = showProbeButton.value,
+                                        onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                        onEditServer = { guid, profile ->
+                                            onAction(MainAction.EditServer(guid, profile))
+                                        },
+                                        onShareServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, false)
+                                        },
+                                        onMoreServer = { guid, profile ->
+                                            shareTarget = Triple(guid, profile, true)
+                                        },
+                                        onRemoveServer = removeServer,
+                                        onLocateHandled = {
+                                            uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                        },
+                                        onMoreGroup = { guid -> policyGroupMenuGuid = guid },
+                                        contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                    )
+                                }
                             }
                         }
 
