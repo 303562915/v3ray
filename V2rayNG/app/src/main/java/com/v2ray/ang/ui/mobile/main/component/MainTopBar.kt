@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 
@@ -38,7 +39,10 @@ fun MainTopBar(
     onMoreMenuAction: (MainMoreMenuAction) -> Unit,
     // The locate shortcut sits beside the search icon; a caller that has nothing to locate (an
     // empty list, another tab) leaves it out by passing null.
-    onLocateClick: (() -> Unit)? = null
+    onLocateClick: (() -> Unit)? = null,
+    title: String = stringResource(R.string.tab_proxies),
+    onBackClick: (() -> Unit)? = null,
+    menuActions: List<MainMoreMenuAction> = MainMoreMenuAction.entries.filter { it !in nodeMenuHiddenActions }
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val moreMenuScrollState = rememberScrollState()
@@ -47,22 +51,20 @@ fun MainTopBar(
     val maxMenuHeight = LocalConfiguration.current.screenHeightDp.dp - statusBarHeight - navBarHeight - 20.dp
 
     AppTopBar(
-        // The title follows the tab that hosts this page. It used to say 配置项, which read as a
-        // second name for the profiles tab; the list below is the proxy page.
-        title = stringResource(R.string.tab_proxies),
-        onBackClick = {},
+        title = title,
+        onBackClick = onBackClick ?: {},
         isLoading = isLoading,
         isSearchActive = showSearch,
         searchQuery = searchQuery,
         onSearchQueryChange = onSearchQueryChange,
         onSearchClose = onSearchClose,
         searchPlaceholder = stringResource(R.string.menu_item_search),
-        // No settings shortcut here: the four tabs are always on screen below. Only search keeps a
-        // control in this slot, so an empty bar does not show a back arrow that goes nowhere.
-        navigationIcon = {
-            if (showSearch) {
-                IconButton(onClick = onSearchClose) {
-                    Icon(painterResource(R.drawable.ic_arrow_back_24dp), contentDescription = stringResource(R.string.acc_back))
+        navigationIcon = if (onBackClick != null) null else {
+            {
+                if (showSearch) {
+                    IconButton(onClick = onSearchClose) {
+                        Icon(painterResource(R.drawable.ic_arrow_back_24dp), contentDescription = stringResource(R.string.acc_back))
+                    }
                 }
             }
         },
@@ -93,10 +95,14 @@ fun MainTopBar(
                         .heightIn(max = maxMenuHeight)
                         .verticalScrollbar(moreMenuScrollState)
                 ) {
-                    MoreMenuContent { action ->
-                        showMenu = false
-                        onMoreMenuAction(action)
-                    }
+                    AppDropdownMenuItems(
+                        items = menuActions,
+                        labelRes = { it.labelRes },
+                        onSelected = { action ->
+                            showMenu = false
+                            onMoreMenuAction(action)
+                        }
+                    )
                 }
             }
         }

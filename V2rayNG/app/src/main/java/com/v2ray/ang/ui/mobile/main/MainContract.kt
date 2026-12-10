@@ -6,7 +6,6 @@ import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.enums.CountryPreset
 import java.util.UUID
 
 /** Locale-neutral state formatted only when it reaches the main UI. */
@@ -110,8 +109,7 @@ sealed interface MainAction {
 
     data class LocateHandled(val target: LocateTarget) : MainAction
     data class MoveServer(val groupId: String, val fromGuid: String, val toGuid: String) : MainAction
-    /** Selects the region's policy group, creating it from [preset] when it does not exist yet. */
-    data class ApplyCountryPreset(val preset: CountryPreset, val remarks: String) : MainAction
+    data class TestPolicyGroup(val guid: String, val mode: TestMode) : MainAction
 
     /**
      * Opens the policy-group editor on a blank group.

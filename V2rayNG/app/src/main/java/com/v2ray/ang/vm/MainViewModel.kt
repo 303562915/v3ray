@@ -58,7 +58,6 @@ import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.TestMode
-import com.v2ray.ang.ui.mobile.main.component.CountryPresetUi
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
@@ -322,42 +321,21 @@ class MainViewModel(
     private val _collapsedGroupIds = MutableStateFlow(SettingsManager.collapsedGroupIds())
     val collapsedGroupIds: StateFlow<Set<String>> = _collapsedGroupIds.asStateFlow()
 
-    private val _countryPresets = MutableStateFlow<List<CountryPresetUi>>(emptyList())
-
-    /** Region shortcuts derived from every stored profile; empty until the first group load. */
-    val countryPresets: StateFlow<List<CountryPresetUi>> = _countryPresets.asStateFlow()
-
-    /**
-     * Rows of the home page's policy-group card: every stored policy group plus the regions that
-     * have nodes but no group yet. Computed from the same pass as [countryPresets], so a
-     * subscription update is reflected without a second decode of every profile.
-     */
-    private val _dashboardGroups = MutableStateFlow<List<DashboardGroupEntry>>(emptyList())
-    val dashboardGroups: StateFlow<List<DashboardGroupEntry>> = _dashboardGroups.asStateFlow()
-
-    /**
-     * One policy-group card of the node page: the rows are the nodes the group balances right now.
-     *
-     * A policy group is a strategy of its own, so the node page gives it a card instead of leaving it
-     * as a row inside some subscription card: a group saved into a bucket that has no subscription
-     * card (the default subscription, or a device with no subscription at all) used to be invisible
-     * on the page even though the home card still listed it.
-     */
     internal data class PolicyGroupNodeCard(
-        val guid: String,
-        val remarks: String,
-        /** The strategy the group balances with; decides what its card may claim about the pick. */
-        val strategy: BalancerStrategyType = BalancerStrategyType.LEAST_PING,
+        val entry: DashboardGroupEntry,
+        val strategy: BalancerStrategyType,
         val rows: List<ServerRowUiModel>,
-    )
+    ) {
+        val guid: String get() = entry.id
+        val remarks: String get() = entry.name
+        val canTest: Boolean get() = entry.canTest
+    }
 
-    /**
-     * Every stored policy group as a card of its own, with its members. [_policyGroupNodeCardsBase]
-     * holds the unfiltered members; [policyGroupNodeCards] applies the page's search keyword on top
-     * of them, the way the subscription cards filter their own rows, so a rebuild is not needed per
-     * keystroke.
-     */
     private val _policyGroupNodeCardsBase = MutableStateFlow<List<PolicyGroupNodeCard>>(emptyList())
+    val dashboardGroups: StateFlow<List<DashboardGroupEntry>> = _policyGroupNodeCardsBase
+        .map { cards -> cards.map { it.entry } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _searchQuery = MutableStateFlow(uiState.value.searchQuery)
     internal val policyGroupNodeCards: StateFlow<List<PolicyGroupNodeCard>> =
         combine(_policyGroupNodeCardsBase, _searchQuery) { cards, keyword ->
@@ -395,7 +373,7 @@ class MainViewModel(
     private val serverOrderPersistenceJobs = mutableMapOf<String, Job>()
 
     private var setupGroupJob: Job? = null
-    private var countryPresetJob: Job? = null
+    private var policyGroupsJob: Job? = null
     private var preloadJob: Job? = null
     private var selectedGroupLoadJob: Job? = null
     private var reloadJob: Job? = null
@@ -629,7 +607,7 @@ class MainViewModel(
 
     /** Fold every group currently in the tab; the effect is a single write instead of N toggles. */
     fun collapseAllGroups() {
-        SettingsManager.setCollapsedGroupIds(uiState.value.groups.map { it.id }.toSet())
+        SettingsManager.setCollapsedGroupIds(_policyGroupNodeCardsBase.value.map { it.guid }.toSet())
         SettingsManager.markCollapsedGroupState()
         _collapsedGroupIds.value = SettingsManager.collapsedGroupIds()
     }
@@ -641,7 +619,7 @@ class MainViewModel(
      */
     fun applyDefaultGroupCollapse() {
         if (SettingsManager.hasCollapsedGroupState()) return
-        val ids = uiState.value.groups.map { it.id }.toSet()
+        val ids = _policyGroupNodeCardsBase.value.map { it.guid }.toSet()
         if (ids.isEmpty()) return
         SettingsManager.setCollapsedGroupIds(ids)
         SettingsManager.markCollapsedGroupState()
@@ -706,7 +684,7 @@ class MainViewModel(
             is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
-            is MainAction.ApplyCountryPreset -> applyCountryPreset(action)
+            is MainAction.TestPolicyGroup -> testPolicyGroup(action.guid, action.mode)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -740,9 +718,6 @@ class MainViewModel(
                 delay(32)
                 initAssets()
                 syncSubscriptions()
-                if (syncManagedRegionGroups()) {
-                    setupGroupTab(forceRefresh = true)
-                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -765,7 +740,7 @@ class MainViewModel(
             val plan = ManagedRegionGroups.sync(
                 enabled = _managedRegions.value,
                 remarks = { region -> getString(region.labelRes) },
-                subscriptionId = getSelectedSubscriptionId(),
+                subscriptionId = "",
                 typeIndex = defaultPolicyGroupTypeIndex()
             )
             plan.create.isNotEmpty() || plan.remove.isNotEmpty()
@@ -958,7 +933,8 @@ class MainViewModel(
                 // picker and the policy-group cards can switch to an airport as a whole. Runs before
                 // the groups are read, so a group created here is drawn by this same pass.
                 val groupsChanged = SubscriptionPolicyGroups.sync()
-                if (groupsChanged) {
+                val regionsChanged = syncManagedRegionGroups()
+                if (groupsChanged || regionsChanged) {
                     cacheMutex.withLock { groupDataCache.clear() }
                 }
                 val groups = getSubscriptions().map {
@@ -984,7 +960,7 @@ class MainViewModel(
 
                 // Built before the early return below: a policy group is a card of its own, so the
                 // strategies have to be listed even when no subscription card exists at all.
-                refreshCountryPresets()
+                refreshPolicyGroups()
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -1021,165 +997,63 @@ class MainViewModel(
         }.also { setupGroupJob = it }
     }
 
-    // ---------- Country presets ----------
-    /**
-     * Recomputes the region chips, the home page's group card and the node page's policy-group cards
-     * in one pass: how many profiles each region has, which existing policy group already balances
-     * it, and what every stored policy group currently resolves to. Runs off the main thread because
-     * it decodes every profile once and feeds all three surfaces from that single read.
-     */
-    private fun refreshCountryPresets() {
-        countryPresetJob?.cancel()
-        countryPresetJob = viewModelScope.launch(defaultDispatcher) {
-            val profiles = try {
-                withContext(ioDispatcher) { decodeAllProfiles() }
+    // ---------- Policy groups ----------
+    private fun refreshPolicyGroups() {
+        policyGroupsJob?.cancel()
+        policyGroupsJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                val profiles = decodeAllProfiles()
+                val nodes = profiles.filter { (_, profile) -> PolicyGroupMembers.isEligibleNode(profile) }
+                val regions = CountryPreset.entries.filter { it in _managedRegions.value }.associateBy { it.filter }
+                val regionOrder = regions.keys.withIndex().associate { it.value to it.index }
+                val groups = profiles.filter { (_, profile) -> profile.configType == EConfigType.POLICYGROUP }
+                    .sortedBy { (_, group) -> regionOrder[group.policyGroupFilter] ?: Int.MAX_VALUE }
+                val cards = groups.map { (guid, group) ->
+                    ensureActive()
+                    val candidates = PolicyGroupMembers.candidates(group, nodes)
+                    val members = PolicyGroupMembers.resolveCandidates(group, candidates)
+                    val rows = members.map { (memberGuid, member) ->
+                        val affiliation = decodeAffiliationInfo(memberGuid)
+                        buildServerRowUiModel(
+                            server = ServersCache(
+                                guid = memberGuid,
+                                profile = member,
+                                testDelayMillis = affiliation?.testDelayMillis ?: 0L,
+                                tcpDelayMillis = affiliation?.tcpDelayMillis ?: 0L,
+                                probe = affiliation?.probe,
+                            ),
+                            subscriptionRemarks = "",
+                        )
+                    }
+                    val region = regions[group.policyGroupFilter]
+                    PolicyGroupNodeCard(
+                        entry = DashboardGroupEntry(
+                            id = guid,
+                            name = region?.let { "${it.flag} ${group.remarks}" } ?: group.remarks,
+                            nodeCount = rows.size,
+                            memberGuids = rows.map { it.guid },
+                            delayMillis = rows.asSequence().map { it.testDelayMillis }.filter { it > 0L }.minOrNull() ?: 0L,
+                            downMbps = rows.maxOfOrNull { it.probe?.downMbps ?: 0.0 } ?: 0.0,
+                            canTest = candidates.isNotEmpty(),
+                        ),
+                        strategy = BalancerStrategyType.from(group.policyGroupType),
+                        rows = rows,
+                    )
+                }
+                ensureActive()
+                _policyGroupNodeCardsBase.value = cards
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to decode the profiles", error)
-                emptyList()
+                LogUtil.e(AppConfig.TAG, "Failed to refresh policy groups", error)
             }
-            val presets = try {
-                buildCountryPresets(profiles)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to build country presets", error)
-                emptyList()
-            }
-            _countryPresets.value = presets
-            val groups = try {
-                buildDashboardGroups(presets, profiles)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to build the home group card", error)
-                emptyList()
-            }
-            _dashboardGroups.value = groups
-            val policyGroupCards = try {
-                buildPolicyGroupNodeCards(profiles)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to build the policy group cards", error)
-                emptyList()
-            }
-            _policyGroupNodeCardsBase.value = policyGroupCards
         }
     }
 
-    /** Every stored profile as (guid, profile); the unit all three derived lists work on. */
     private fun decodeAllProfiles(): List<Pair<String, ProfileItem>> =
         MmkvManager.decodeAllServerList().mapNotNull { guid ->
             MmkvManager.decodeServerConfig(guid)?.let { guid to it }
         }
-
-    /**
-     * The home card's rows: every stored policy group with the number of profiles it balances right
-     * now, followed by the regions that have nodes but were never turned into a group.
-     *
-     * A group's members are resolved through [PolicyGroupMembers], the same call the generated xray
-     * config uses (subscription scope + remarks regex + probe conditions), so the count cannot drift
-     * from what the balancer gets.
-     */
-    private fun buildDashboardGroups(
-        presets: List<CountryPresetUi>,
-        profiles: List<Pair<String, ProfileItem>>,
-    ): List<DashboardGroupEntry> {
-        val policyGroups = profiles.filter { (_, profile) ->
-            profile.configType == EConfigType.POLICYGROUP
-        }
-
-        val groups = policyGroups.map { (guid, group) ->
-            val members = PolicyGroupMembers.resolve(group, profiles)
-                .filter { (_, node) -> !node.configType.isComplexType() && node.server.isNotNullEmpty() }
-            val delays = members.mapNotNull { (memberGuid, _) ->
-                MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis?.takeIf { it > 0L }
-            }
-            val speeds = members.mapNotNull { (memberGuid, _) ->
-                MmkvManager.decodeServerProbe(memberGuid)?.downMbps?.takeIf { it > 0.0 }
-            }
-            DashboardGroupEntry(
-                id = guid,
-                name = group.remarks,
-                nodeCount = members.size,
-                // Kept so the sheet can open on the group that holds the current exit, even when
-                // that exit is one pinned member rather than the group itself.
-                memberGuids = members.map { it.first },
-                delayMillis = delays.minOrNull() ?: 0L,
-                downMbps = speeds.maxOrNull() ?: 0.0,
-            )
-        }
-            // A hand-written group is a persistent asset: it stays listed even when it currently
-            // resolves to no members (e.g. right after a refresh renamed its nodes), so the user can
-            // still find and edit it instead of it vanishing from the sheet.
-
-        // A region whose group already exists is already listed by its own row, so only the
-        // remaining ones become "create on tap" rows.
-        val builtFilters = policyGroups.mapNotNull { (_, profile) -> profile.policyGroupFilter }.toSet()
-        val pendingRegions = presets
-            .filter { it.policyGroupGuid == null && it.preset.filter !in builtFilters }
-            .map { preset ->
-                DashboardGroupEntry(
-                    id = DashboardGroupEntry.PRESET_ID_PREFIX + preset.preset.name,
-                    name = getString(preset.preset.labelRes),
-                    nodeCount = preset.nodeCount,
-                    preset = preset.preset,
-                )
-            }
-
-        return groups + pendingRegions
-    }
-
-    /**
-     * The policy groups as cards of their own on the node page, in stored order.
-     *
-     * A policy group is a strategy, not an entry of some subscription card. Its members come from
-     * [PolicyGroupMembers] — the same resolution the generated core config uses, so the rows a card
-     * shows are the nodes the balancer would actually get, and the card is drawn whether or not the
-     * group's bucket has a subscription card behind it.
-     *
-     * A managed region group is left out: [CountryPreset] already draws that region as a card with
-     * its flag, and the group behind it is the same strategy, so listing both would show 日本 twice
-     * — once with a flag and once without. Regions whose switch is off have no card up there, and
-     * their groups are deleted by the sync, so the two never both apply.
-     */
-    private fun buildPolicyGroupNodeCards(profiles: List<Pair<String, ProfileItem>>): List<PolicyGroupNodeCard> {
-        val regionFilters = _managedRegions.value.mapTo(HashSet()) { it.filter }
-        return profiles
-            .filter { (_, profile) ->
-                profile.configType == EConfigType.POLICYGROUP &&
-                        (profile.policyGroupFilter.isNullOrBlank() || profile.policyGroupFilter !in regionFilters)
-            }
-            .map { (guid, group) ->
-                val members = PolicyGroupMembers.resolve(group, profiles)
-                    .filter { (_, member) ->
-                        !member.configType.isComplexType() && member.server.isNotNullEmpty()
-                    }
-                PolicyGroupNodeCard(
-                    guid = guid,
-                    remarks = group.remarks,
-                    // Kept on the card because it decides whether "the member below is the one the
-                    // balancer is on" is a fair claim: the two latency strategies always prefer the
-                    // lowest measurement, while random and round-robin pick without looking at it.
-                    strategy = BalancerStrategyType.from(group.policyGroupType),
-                    rows = members.map { (memberGuid, member) ->
-                        val memberAffiliation = MmkvManager.decodeServerAffiliationInfo(memberGuid)
-                        buildServerRowUiModel(
-                            server = ServersCache(
-                                guid = memberGuid,
-                                profile = member.copy(),
-                                testDelayMillis = memberAffiliation?.testDelayMillis ?: 0L,
-                                tcpDelayMillis = memberAffiliation?.tcpDelayMillis ?: 0L,
-                                probe = memberAffiliation?.probe,
-                            ),
-                            subscriptionRemarks = "",
-                        )
-                    },
-                )
-            }
-    }
 
     /**
      * Resolves the exit address for the home page while the tunnel is off. One request per call,
@@ -1205,59 +1079,18 @@ class MainViewModel(
         }
     }
 
-    /**
-     * The members a policy group would receive, resolved through [PolicyGroupMembers] — the same
-     * call the generated config uses, probe conditions included.
-     *
-     * Loaded on demand when the home sheet opens rather than kept in state: the list is only ever
-     * read while that sheet is on screen, so it must not live in memory afterwards.
-     */
+    /** Reads fresh measurements only while the home picker is open. */
     suspend fun groupMembers(groupGuid: String): List<DashboardGroupMember> = withContext(ioDispatcher) {
-        val group = MmkvManager.decodeServerConfig(groupGuid)
-        if (group == null || group.configType != EConfigType.POLICYGROUP) return@withContext emptyList()
-        val all = MmkvManager.decodeAllServerList().mapNotNull { guid ->
-            MmkvManager.decodeServerConfig(guid)?.let { guid to it }
-        }
-        PolicyGroupMembers.resolve(group, all).mapNotNull { (guid, profile) ->
-            if (profile.configType.isComplexType() || profile.server.isNullOrEmpty()) return@mapNotNull null
+        val group = _policyGroupNodeCardsBase.value.firstOrNull { it.guid == groupGuid }
+            ?: return@withContext emptyList()
+        group.rows.map { row ->
+            val affiliation = decodeAffiliationInfo(row.guid)
             DashboardGroupMember(
-                guid = guid,
-                name = profile.remarks,
-                delayMillis = decodeAffiliationInfo(guid)?.testDelayMillis ?: 0L,
-                downMbps = MmkvManager.decodeServerProbe(guid)?.downMbps ?: 0.0,
+                guid = row.guid,
+                name = row.remarks,
+                delayMillis = affiliation?.testDelayMillis ?: 0L,
+                downMbps = affiliation?.probe?.downMbps ?: 0.0,
             )
-        }
-    }
-
-    private fun buildCountryPresets(profiles: List<Pair<String, ProfileItem>>): List<CountryPresetUi> {
-        val policyGroups = profiles.filter { (_, profile) ->
-            profile.configType == EConfigType.POLICYGROUP
-        }
-        val nodes = profiles.filter { (_, profile) ->
-            !profile.configType.isComplexType() && profile.server.isNotNullEmpty()
-        }
-
-        // The switches decide which regions exist: with no region enabled the page offers no region
-        // card at all, so a subscription that happens to ship nodes for a country never turns into a
-        // card the managed mode did not ask for.
-        val managedPresets = _managedRegions.value
-        if (managedPresets.isEmpty()) return emptyList()
-        return CountryPreset.entries.mapNotNull { preset ->
-            if (preset !in managedPresets) return@mapNotNull null
-            val nodeCount = nodes.count { (_, profile) -> preset.matches(profile.remarks) }
-            // A policy group is identified by the filter it stores, so a second tap reuses it.
-            val existingGuid = policyGroups.firstOrNull { (_, profile) ->
-                profile.policyGroupFilter == preset.filter
-            }?.first
-            if (nodeCount == 0 && existingGuid == null) {
-                null
-            } else {
-                CountryPresetUi(
-                    preset = preset,
-                    nodeCount = nodeCount,
-                    policyGroupGuid = existingGuid
-                )
-            }
         }
     }
 
@@ -1290,7 +1123,7 @@ class MainViewModel(
                     ManagedRegionGroups.sync(
                         enabled = _managedRegions.value,
                         remarks = { region -> getString(region.labelRes) },
-                        subscriptionId = getSelectedSubscriptionId(),
+                        subscriptionId = "",
                         typeIndex = defaultPolicyGroupTypeIndex()
                     )
                 }
@@ -1305,7 +1138,7 @@ class MainViewModel(
                 ensureSelectionForConnect()
             }
             setupGroupTab(forceRefresh = true)
-            refreshCountryPresets()
+            refreshPolicyGroups()
         }
     }
 
@@ -1313,49 +1146,6 @@ class MainViewModel(
     private fun Set<String>.toEnabledPresets(): Set<CountryPreset> =
         mapNotNullTo(HashSet()) { name -> CountryPreset.entries.firstOrNull { it.name == name } }
 
-    private fun applyCountryPreset(action: MainAction.ApplyCountryPreset) {
-        viewModelScope.launch {
-            val guid = try {
-                withContext(ioDispatcher) { ensureCountryPolicyGroup(action.preset, action.remarks) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to apply country preset", error)
-                null
-            }
-            if (guid.isNullOrBlank()) {
-                toastError(R.string.toast_failure)
-                return@launch
-            }
-            updateSelectedGuid(guid)
-            setupGroupTab(forceRefresh = true)
-            // 已连接时点一下地区 chip 就要立刻切过去，不必再去节点列表手点一行。
-            if (uiState.value.isRunning) {
-                LauncherManager.restartService(app)
-            }
-        }
-    }
-
-    /**
-     * Returns the GUID of the policy group filtering [preset], creating it in the
-     * selected group when it does not exist yet.
-     */
-    private fun ensureCountryPolicyGroup(preset: CountryPreset, remarks: String): String? {
-        val existing = MmkvManager.decodeAllServerList().firstOrNull { guid ->
-            val profile = MmkvManager.decodeServerConfig(guid) ?: return@firstOrNull false
-            profile.configType == EConfigType.POLICYGROUP && profile.policyGroupFilter == preset.filter
-        }
-        if (!existing.isNullOrBlank()) return existing
-
-        val profile = ProfileItem.create(EConfigType.POLICYGROUP).apply {
-            this.remarks = remarks
-            policyGroupFilter = preset.filter
-            policyGroupType = defaultPolicyGroupTypeIndex().toString()
-            policyGroupTestOutbounds = true
-            subscriptionId = getSelectedSubscriptionId()
-        }
-        return MmkvManager.encodeServerConfig("", profile)
-    }
 
     /** 新建策略组的默认负载策略：读设置页的偏好，越界或未设置则退回 leastPing。 */
     private fun defaultPolicyGroupTypeIndex(): Int =
@@ -1646,7 +1436,7 @@ class MainViewModel(
         // A policy group is not a row of a subscription card any more: it is a card of its own, so
         // the jump targets that card instead of a list that no longer contains the group.
         if (profile.configType == EConfigType.POLICYGROUP) {
-            refreshCountryPresets()
+            refreshPolicyGroups()
             _uiState.update { it.copy(locateTarget = LocateTarget(guid, guid)) }
             return
         }
@@ -1890,36 +1680,30 @@ class MainViewModel(
         }
     }
 
-    /**
-     * Measures every node a policy group balances, from the policy group's own card.
-     *
-     * The bulk test normally targets the subscription group the page has selected, so a strategy
-     * card needs its own entry point. The request carries the group's GUID as its subscription id,
-     * which keeps the per-test cleanup (delete invalid nodes, sort by delay) scoped to the strategy.
-     */
-    fun testPolicyGroupRealPing(groupGuid: String) {
+    fun testPolicyGroup(groupGuid: String, mode: TestMode) = testPolicyGroups(groupGuid, mode)
+
+    fun testAllPolicyGroups(mode: TestMode) = testPolicyGroups(null, mode)
+
+    /** Tests all eligible candidates, including nodes excluded by earlier measurements. */
+    private fun testPolicyGroups(groupGuid: String?, mode: TestMode) {
         cancelAllPing()
-        viewModelScope.launch(ioDispatcher) {
-            val serverGuids = groupMembers(groupGuid).map { it.guid }
-            if (serverGuids.isEmpty()) {
+        bulkTestJob = viewModelScope.launch {
+            val guids = withContext(ioDispatcher) {
+                val profiles = decodeAllProfiles()
+                val nodes = profiles.filter { (_, profile) -> PolicyGroupMembers.isEligibleNode(profile) }
+                buildSet {
+                    for ((guid, group) in profiles) {
+                        ensureActive()
+                        if (group.configType != EConfigType.POLICYGROUP || (groupGuid != null && groupGuid != guid)) continue
+                        PolicyGroupMembers.candidates(group, nodes).forEach { (nodeGuid, _) -> add(nodeGuid) }
+                    }
+                }.toList()
+            }
+            if (guids.isEmpty()) {
                 toastError(R.string.toast_failure)
                 return@launch
             }
-            clearAllTestDelayResults(serverGuids)
-            val request = testRequests.beginBulk(groupGuid)
-            val message = TestServiceMessage(
-                key = AppConfig.MSG_MEASURE_CONFIG_START,
-                subscriptionId = groupGuid,
-                serverGuids = serverGuids,
-                onlyTcp = false,
-            )
-            _uiState.update {
-                it.copy(
-                    isTesting = true,
-                    status = MainStatus.Testing
-                )
-            }
-            sendMsg2TestService(message, request.id)
+            startExplicitTest(guids, mode, groupGuid ?: uiState.value.selectedGroupId)
         }
     }
 
@@ -1974,7 +1758,10 @@ class MainViewModel(
     fun testGuids(guids: List<String>, mode: TestMode) {
         if (guids.isEmpty()) return
         cancelAllPing()
-        val groupId = uiState.value.selectedGroupId
+        startExplicitTest(guids, mode, uiState.value.selectedGroupId)
+    }
+
+    private fun startExplicitTest(guids: List<String>, mode: TestMode, groupId: String) {
         val request = testRequests.beginBulk(groupId)
         val message = TestServiceMessage(
             key = AppConfig.MSG_MEASURE_CONFIG_START,
@@ -1989,9 +1776,7 @@ class MainViewModel(
                 status = MainStatus.Testing
             )
         }
-        viewModelScope.launch(ioDispatcher) {
-            sendMsg2TestService(message, request.id)
-        }
+        sendMsg2TestService(message, request.id)
     }
 
     fun probeAllServers() {
@@ -2031,6 +1816,7 @@ class MainViewModel(
     private fun onTestsFinished(requestId: String) {
         if (testRequests.completeBulk(requestId) == null) return
         resetTestStatus()
+        refreshPolicyGroups()
         viewModelScope.launch(ioDispatcher) {
             cacheMutex.withLock { groupDataCache.clear() }
             reloadAllGroups(_uiState.value.groups.map { it.id })
@@ -2041,6 +1827,10 @@ class MainViewModel(
         viewModelScope.launch(ioDispatcher) {
             val selected = getSelectServer() ?: return@launch
             val profile = decodeServerConfig(selected) ?: return@launch
+            if (profile.configType == EConfigType.POLICYGROUP) {
+                _uiState.update { it.copy(locateTarget = LocateTarget(selected, selected)) }
+                return@launch
+            }
             val groupId = locateProfileGroupId(profile.subscriptionId, uiState.value.groups) ?: return@launch
             updateGroupUi(groupId, loadGroup(groupId))
             if (_uiState.value.selectedGroupId != groupId) {

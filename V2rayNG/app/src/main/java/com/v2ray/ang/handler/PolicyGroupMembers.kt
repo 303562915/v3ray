@@ -3,7 +3,9 @@ package com.v2ray.ang.handler
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.PolicyGroupCriteria
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.Utils
 
 /**
  * A policy group's membership, resolved in one place.
@@ -17,6 +19,11 @@ import com.v2ray.ang.util.LogUtil
  * condition.
  */
 object PolicyGroupMembers {
+
+    internal fun isEligibleNode(profile: ProfileItem): Boolean {
+        val server = profile.server?.takeIf { it.isNotEmpty() } ?: return false
+        return !profile.configType.isComplexType() && (Utils.isPureIpAddress(server) || Utils.isValidUrl(server))
+    }
 
     /**
      * Members that satisfy the conditions which need no measurement: subscription scope plus the
@@ -48,7 +55,13 @@ object PolicyGroupMembers {
         group: ProfileItem,
         all: List<Pair<String, ProfileItem>>,
     ): List<Pair<String, ProfileItem>> {
-        val candidates = candidates(group, all)
+        return resolveCandidates(group, candidates(group, all))
+    }
+
+    internal fun resolveCandidates(
+        group: ProfileItem,
+        candidates: List<Pair<String, ProfileItem>>,
+    ): List<Pair<String, ProfileItem>> {
         val criteria = PolicyGroupCriteria.fromJson(group.policyGroupCriteria) ?: return candidates
         val matched = candidates.filter { (guid, profile) ->
             criteria.matches(

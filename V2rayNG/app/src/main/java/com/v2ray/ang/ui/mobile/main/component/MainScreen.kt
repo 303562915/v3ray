@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.main.component
 import android.app.Activity
 import android.content.Intent
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -19,11 +20,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,11 +64,8 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.ui.mobile.NodeFilterActivity
-import com.v2ray.ang.ui.mobile.RoutingEditActivity
-import com.v2ray.ang.ui.mobile.RoutingSettingScreen
 import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
-import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.settings.rememberSettingsNavState
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -78,9 +76,8 @@ import com.v2ray.ang.ui.mobile.compose.TabAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
 import com.v2ray.ang.ui.mobile.main.MainAction
-import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.vm.MainViewModel
-import com.v2ray.ang.vm.RoutingSettingsViewModel
 import com.v2ray.ang.vm.SettingsViewModel
 import com.v2ray.ang.vm.SubscriptionsViewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -95,6 +92,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -106,7 +104,7 @@ fun MainScreen(
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val groups = uiState.groups
-    val countryPresets by mainViewModel.countryPresets.collectAsStateWithLifecycle()
+
     val dashboardGroups by mainViewModel.dashboardGroups.collectAsStateWithLifecycle()
     val policyGroupNodeCards by mainViewModel.policyGroupNodeCards.collectAsStateWithLifecycle()
     val directExit by mainViewModel.directExit.collectAsStateWithLifecycle()
@@ -119,7 +117,7 @@ fun MainScreen(
     val traffic by mainViewModel.traffic.collectAsStateWithLifecycle()
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
-    val hiddenGroupIds by mainViewModel.hiddenGroupIds.collectAsStateWithLifecycle()
+
     val nodesCardDensity by mainViewModel.nodesCardDensity.collectAsStateWithLifecycle()
     val nodesStickyHeader by mainViewModel.nodesStickyHeader.collectAsStateWithLifecycle()
     val nodesDisplayMode by mainViewModel.nodesDisplayMode.collectAsStateWithLifecycle()
@@ -140,6 +138,8 @@ fun MainScreen(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Home.ordinal) }
     val currentTab = MainTab.entries.getOrElse(selectedTab) { MainTab.Home }
+    var rawNodesOpen by rememberSaveable { mutableStateOf(false) }
+    val rawNodesVisible = currentTab == MainTab.Subscriptions && rawNodesOpen
 
     val settingsViewModel: SettingsViewModel = viewModel()
     val subscriptionsViewModel: SubscriptionsViewModel = viewModel()
@@ -167,13 +167,24 @@ fun MainScreen(
     }
 
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var rawSearchOpen by rememberSaveable { mutableStateOf(false) }
     val searchQuery = uiState.searchQuery
+    fun closeRawSearch() {
+        onAction(MainAction.Search(""))
+        rawSearchOpen = false
+    }
+    fun closeRawNodes() {
+        closeRawSearch()
+        rawNodesOpen = false
+    }
+    BackHandler(enabled = rawNodesVisible) {
+        if (rawSearchOpen) closeRawSearch() else closeRawNodes()
+    }
     var showDelAllConfirm by remember { mutableStateOf(false) }
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
-    var showGroupVisibility by remember { mutableStateOf(false) }
     var showNodePageSettings by remember { mutableStateOf(false) }
     var showRegionGroups by remember { mutableStateOf(false) }
     // The strategy card's overflow menu: the GUID of the card whose menu is open, and the one
@@ -186,7 +197,7 @@ fun MainScreen(
     // while the rules activity is open, so the count is re-read on the way back.
     val nodeFilterEnabled = rememberMmkvBool(AppConfig.PREF_SUB_NOTICE_FILTER, true)
     // Which measurement buttons the group headers offer; the same switches the panel edits.
-    val showTcpButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, false)
+    val showTcpButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
     val showRealButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
     val showProbeButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
     var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
@@ -282,12 +293,12 @@ fun MainScreen(
     // changes on every push and the page appears to sink.
     val settingsNav = rememberSettingsNavState()
     val detailShift by animateDpAsState(
-        targetValue = if (tabDetailOpen) barsHideShift else 0.dp,
+        targetValue = if (tabDetailOpen || rawNodesVisible) barsHideShift else 0.dp,
         animationSpec = tween(durationMillis = 220),
         label = "tabDetailShift"
     )
     val detailAlpha by animateFloatAsState(
-        targetValue = if (tabDetailOpen) 0f else 1f,
+        targetValue = if (tabDetailOpen || rawNodesVisible) 0f else 1f,
         animationSpec = tween(durationMillis = 160),
         label = "tabDetailAlpha"
     )
@@ -330,14 +341,6 @@ fun MainScreen(
         QRCodeDialog(bitmap = shareQRCodeBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
     }
 
-    if (showGroupVisibility) {
-        GroupVisibilityDialog(
-            groups = groups,
-            hiddenGroupIds = hiddenGroupIds,
-            onToggle = { groupId, hidden -> mainViewModel.setGroupHidden(groupId, hidden) },
-            onDismiss = { showGroupVisibility = false }
-        )
-    }
 
     if (showRegionGroups) {
         RegionGroupDialog(
@@ -425,12 +428,7 @@ fun MainScreen(
                 mainViewModel.expandAllGroups()
                 showNodePageSettings = false
             },
-            // The group list keeps its own dialog: it can be long, and it has to stay a checklist
-            // rather than a second column inside this panel.
-            onOpenGroupVisibility = {
-                showNodePageSettings = false
-                showGroupVisibility = true
-            },
+
             onDismiss = { showNodePageSettings = false }
         )
     }
@@ -460,7 +458,32 @@ fun MainScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            if (currentTab == MainTab.Nodes) {
+            if (rawNodesVisible) {
+                MainTopBar(
+                    title = stringResource(R.string.menu_nodes),
+                    onBackClick = ::closeRawNodes,
+                    isLoading = isLoading,
+                    showSearch = rawSearchOpen,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { onAction(MainAction.Search(it)) },
+                    onSearchClose = ::closeRawSearch,
+                    onSearchToggle = { rawSearchOpen = it },
+                    onLocateClick = { onAction(MainAction.LocateSelectedServer) },
+                    menuActions = rawNodeMenuActions,
+                    onMoreMenuAction = { action ->
+                        when (action) {
+                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+                            MainMoreMenuAction.ProbeAllNodes -> onAction(MainAction.ProbeAllServers)
+                            else -> Unit
+                        }
+                    }
+                )
+            } else if (currentTab == MainTab.Nodes) {
                 MainTopBar(
                     isLoading = isLoading,
                     showSearch = showSearch,
@@ -472,17 +495,13 @@ fun MainScreen(
                     },
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
+                    menuActions = policyMenuActions,
                     onMoreMenuAction = { action ->
-                        // Importing a configuration moved to the profiles tab; the actions the node
-                        // page already offers elsewhere are filtered out by MoreMenuContent.
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.ProbeAllNodes -> onAction(MainAction.ProbeAllServers)
+                            MainMoreMenuAction.TestAll -> mainViewModel.testAllPolicyGroups(TestMode.TCP)
+                            MainMoreMenuAction.TestAllRealPing -> mainViewModel.testAllPolicyGroups(TestMode.REAL_PING)
+                            MainMoreMenuAction.ProbeAllNodes -> mainViewModel.testAllPolicyGroups(TestMode.PROBE)
                             MainMoreMenuAction.NewPolicyGroup -> onAction(MainAction.CreatePolicyGroup)
                             MainMoreMenuAction.NodePageSettings -> showNodePageSettings = true
                             else -> Unit
@@ -518,6 +537,13 @@ fun MainScreen(
                             // configurations this list feeds, so the plus lives here rather than on
                             // the node page, which only lists what was already imported. Creating a
                             // new subscription stays on the floating button below.
+                            TextButton(onClick = {
+                                onAction(MainAction.Search(""))
+                                showSearch = false
+                                rawNodesOpen = true
+                            }) {
+                                Text(stringResource(R.string.menu_nodes))
+                            }
                             ImportMenuButton(onAction = onAction)
                             IconButton(onClick = { subscriptionsViewModel.updateSubscriptions() }) {
                                 Icon(
@@ -579,6 +605,7 @@ fun MainScreen(
                             DashboardScreen(
                                 isRunning = isRunning,
                                 status = uiState.status,
+                                isTesting = uiState.isTesting,
                                 displayText = displayText,
                                 selectedGuid = selectedGuid,
                                 dashboardGroups = dashboardGroups,
@@ -586,6 +613,9 @@ fun MainScreen(
                                 directExit = directExit,
                                 onRefreshDirectExit = mainViewModel::refreshDirectExit,
                                 refreshing = isLoading,
+                                showTcpTest = showTcpButton.value,
+                                showRealPingTest = showRealButton.value,
+                                showProbeTest = showProbeButton.value,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
@@ -604,93 +634,53 @@ fun MainScreen(
                                     pullRefreshing = false
                                 }
                             }
-                            LaunchedEffect(groups, policyGroupNodeCards) {
+                            LaunchedEffect(policyGroupNodeCards) {
                                 if (pullRefreshing) pullRefreshing = false
                             }
-                            // The page lists subscription cards and, below them, the policy groups as
-                            // cards of their own: with no subscription at all the page still renders
-                            // the strategies the user built.
-                            if (groups.isNotEmpty() || policyGroupNodeCards.isNotEmpty()) {
-                                // The tab pager needs at least one subscription group; a page with
-                                // only policy groups keeps the stacked list.
-                                val useTabs = nodesDisplayMode == AppConfig.NODES_DISPLAY_TABS &&
-                                    groups.isNotEmpty()
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(
-                                            start = innerPadding.calculateStartPadding(layoutDirection),
-                                            top = innerPadding.calculateTopPadding(),
-                                            end = innerPadding.calculateEndPadding(layoutDirection)
-                                        )
-                                ) {
-                                        if (useTabs) {
-                                            NodeTabsLayout(
-                                                groups = groups,
-                                                mainViewModel = mainViewModel,
-                                                selectedGuid = selectedGuid,
-                                                locateTarget = uiState.locateTarget,
-                                                searchQuery = searchQuery,
-                                                doubleColumn = nodesDisplayMode != AppConfig.NODES_DISPLAY_LIST,
-                                                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                                onEditServer = { guid, profile ->
-                                                    onAction(MainAction.EditServer(guid, profile))
-                                                },
-                                                onShareServer = { guid, profile ->
-                                                    shareTarget = Triple(guid, profile, false)
-                                                },
-                                                onMoreServer = { guid, profile ->
-                                                    shareTarget = Triple(guid, profile, true)
-                                                },
-                                                onRemoveServer = removeServer,
-                                                contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                            )
-                                        } else {
-                                            PullToRefreshBox(
-                                                isRefreshing = pullRefreshing || isLoading,
-                                                onRefresh = {
-                                                    pullRefreshing = true
-                                                    onAction(MainAction.RefreshGroups)
-                                                },
-                                                modifier = Modifier.fillMaxSize()
-                                            ) {
-                                                AllGroupsNodeList(
-                                                    groups = groups,
-                                                    presetGroups = countryPresets,
-                                                    policyGroups = policyGroupNodeCards,
-                                                    mainViewModel = mainViewModel,
-                                                    selectedGuid = selectedGuid,
-                                                    locateTarget = uiState.locateTarget,
-                                                    hiddenGroupIds = hiddenGroupIds,
-                                                    cardDensity = nodesCardDensity,
-                                                    displayMode = nodesDisplayMode,
-                                                    stickyHeader = nodesStickyHeader,
-                                                    hiddenServerGuids = hiddenServerGuids,
-                                                    showHiddenServers = showHiddenServers,
-                                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                                    onEditServer = { guid, profile ->
-                                                        onAction(MainAction.EditServer(guid, profile))
-                                                    },
-                                                    onShareServer = { guid, profile ->
-                                                        shareTarget = Triple(guid, profile, false)
-                                                    },
-                                                    onMoreServer = { guid, profile ->
-                                                        shareTarget = Triple(guid, profile, true)
-                                                    },
-                                                    onRemoveServer = removeServer,
-                                                    onHideServer = { guid -> mainViewModel.setServerHidden(guid, true) },
-                                                    onApplyPreset = { preset, label ->
-                                                        onAction(MainAction.ApplyCountryPreset(preset, label))
-                                                    },
-                                                    onLocateHandled = {
-                                                        uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
-                                                    },
-                                                    onMoreGroup = { guid -> policyGroupMenuGuid = guid },
-                                                    contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
-                                                )
-                                            }
-                                        }
-                                }
+                            PullToRefreshBox(
+                                isRefreshing = pullRefreshing || isLoading,
+                                onRefresh = {
+                                    pullRefreshing = true
+                                    onAction(MainAction.RefreshGroups)
+                                },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(
+                                        start = innerPadding.calculateStartPadding(layoutDirection),
+                                        top = innerPadding.calculateTopPadding(),
+                                        end = innerPadding.calculateEndPadding(layoutDirection)
+                                    )
+                            ) {
+                                AllGroupsNodeList(
+                                    policyGroups = policyGroupNodeCards,
+                                    mainViewModel = mainViewModel,
+                                    selectedGuid = selectedGuid,
+                                    locateTarget = uiState.locateTarget,
+                                    cardDensity = nodesCardDensity,
+                                    displayMode = nodesDisplayMode,
+                                    stickyHeader = nodesStickyHeader,
+                                    hiddenServerGuids = hiddenServerGuids,
+                                    showHiddenServers = showHiddenServers,
+                                    showTcpButton = showTcpButton.value,
+                                    showRealButton = showRealButton.value,
+                                    showProbeButton = showProbeButton.value,
+                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                    onEditServer = { guid, profile ->
+                                        onAction(MainAction.EditServer(guid, profile))
+                                    },
+                                    onShareServer = { guid, profile ->
+                                        shareTarget = Triple(guid, profile, false)
+                                    },
+                                    onMoreServer = { guid, profile ->
+                                        shareTarget = Triple(guid, profile, true)
+                                    },
+                                    onRemoveServer = removeServer,
+                                    onLocateHandled = {
+                                        uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) }
+                                    },
+                                    onMoreGroup = { guid -> policyGroupMenuGuid = guid },
+                                    contentPadding = PaddingValues(bottom = navBarHeight + 8.dp)
+                                )
                             }
                         }
 
@@ -703,28 +693,66 @@ fun MainScreen(
                                     .fillMaxSize()
                                     .padding(top = innerPadding.calculateTopPadding())
                             ) {
-                                SubSettingScreen(
-                                    viewModel = subscriptionsViewModel,
-                                    isLoading = subscriptionsLoading,
-                                    onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                                    onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
-                                    onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
-                                    onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
-                                    onEditSub = { subId ->
-                                        context.startActivity(
-                                            Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
-                                        )
-                                    },
-                                    onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
-                                    onGenerateGroup = { subId -> subscriptionsViewModel.ensurePolicyGroup(subId) },
-                                    onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
-                                    onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
-                                    // The host draws the floating bars over this screen, so its add button
-                                    // has to sit above them rather than behind the glass.
-                                    fabBottomInset = navBarHeight,
-                                    embedded = true,
-                                    onGroupsChanged = { onAction(MainAction.RefreshGroups) }
-                                )
+                                if (rawNodesOpen) {
+                                    Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+                                        if (groups.isEmpty()) {
+                                            if (!isLoading) {
+                                                Text(
+                                                    stringResource(R.string.toast_none_data),
+                                                    modifier = Modifier.align(Alignment.Center)
+                                                )
+                                            }
+                                        } else {
+                                            NodeTabsLayout(
+                                                groups = groups,
+                                                mainViewModel = mainViewModel,
+                                                selectedGroupId = uiState.selectedGroupId,
+                                                selectedGuid = selectedGuid,
+                                                locateTarget = uiState.locateTarget,
+                                                searchQuery = searchQuery,
+                                                doubleColumn = uiState.doubleColumnDisplay,
+                                                hiddenServerGuids = hiddenServerGuids,
+                                                showHiddenServers = showHiddenServers,
+                                                onSelectGroup = { groupId -> onAction(MainAction.SelectGroup(groupId)) },
+                                                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                                onEditServer = { guid, profile ->
+                                                    onAction(MainAction.EditServer(guid, profile))
+                                                },
+                                                onShareServer = { guid, profile ->
+                                                    shareTarget = Triple(guid, profile, false)
+                                                },
+                                                onMoreServer = { guid, profile ->
+                                                    shareTarget = Triple(guid, profile, true)
+                                                },
+                                                onRemoveServer = removeServer,
+                                                contentPadding = PaddingValues(bottom = 8.dp)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    SubSettingScreen(
+                                        viewModel = subscriptionsViewModel,
+                                        isLoading = subscriptionsLoading,
+                                        onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                                        onAddClick = { context.startActivity(Intent(context, SubEditActivity::class.java)) },
+                                        onSubUpdate = { subscriptionsViewModel.updateSubscriptions() },
+                                        onSingleSubUpdate = { subId -> subscriptionsViewModel.updateSubscriptions(subId) },
+                                        onEditSub = { subId ->
+                                            context.startActivity(
+                                                Intent(context, SubEditActivity::class.java).putExtra("subId", subId)
+                                            )
+                                        },
+                                        onRemoveSub = { subId -> subscriptionsViewModel.remove(subId) },
+                                        onGenerateGroup = { subId -> subscriptionsViewModel.ensurePolicyGroup(subId) },
+                                        onShareQRCode = { url -> subscriptionsViewModel.shareQRCode(url) },
+                                        onShareClipboard = { url -> subscriptionsViewModel.shareClipboard(url) },
+                                        // The host draws the floating bars over this screen, so its add button
+                                        // has to sit above them rather than behind the glass.
+                                        fabBottomInset = navBarHeight,
+                                        embedded = true,
+                                        onGroupsChanged = { onAction(MainAction.RefreshGroups) }
+                                    )
+                                }
                             }
                         }
 
@@ -762,7 +790,7 @@ fun MainScreen(
                 // Sliding the bar out with a graphics layer keeps it in the hit test path, unlike
                 // AnimatedVisibility: a tap on the glass that is on its way down would still land
                 // on a destination. The bar takes itself out of touch and accessibility instead.
-                interactive = !barsHidden && !tabDetailOpen,
+                interactive = !barsHidden && !tabDetailOpen && !rawNodesVisible,
                 dockStyle = dockStyle,
                 liquidGlass = liquidGlass,
                 modifier = Modifier
@@ -781,8 +809,10 @@ fun MainScreen(
                     onClick = {
                         if (uiState.isTesting) {
                             onAction(MainAction.CancelTesting)
+                        } else if (selectedGuid != null && dashboardGroups.any { it.id == selectedGuid }) {
+                            mainViewModel.testPolicyGroup(selectedGuid, TestMode.REAL_PING)
                         } else {
-                            onAction(MainAction.TestAllServers)
+                            mainViewModel.testAllPolicyGroups(TestMode.REAL_PING)
                         }
                     },
                     modifier = Modifier
@@ -818,20 +848,20 @@ fun MainScreen(
     }
 }
 
-/**
- * The group-tab layout: a horizontal group bar on top, and one page per subscription group below.
- * Clicking a tab flips the pager; swiping flips the tab. Region and policy cards live in the
- * stacked layout instead, so this view lists only subscription groups.
- */
+/** One page per subscription bucket, with tab selection saved by group ID in the view model. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NodeTabsLayout(
     groups: List<GroupMapItem>,
     mainViewModel: MainViewModel,
+    selectedGroupId: String,
     selectedGuid: String?,
     locateTarget: LocateTarget?,
     searchQuery: String,
     doubleColumn: Boolean,
+    hiddenServerGuids: Set<String>,
+    showHiddenServers: Boolean,
+    onSelectGroup: (String) -> Unit,
     onSelectServer: (String) -> Unit,
     onEditServer: (String, ProfileItem) -> Unit,
     onShareServer: (String, ProfileItem) -> Unit,
@@ -839,9 +869,23 @@ private fun NodeTabsLayout(
     onRemoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues
 ) {
-    val pagerState = rememberPagerState(pageCount = { groups.size })
+    val savedIndex = groups.indexOfFirst { it.id == selectedGroupId }.coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = savedIndex, pageCount = { groups.size })
     val scope = rememberCoroutineScope()
     val selectedIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex)
+    val currentGroupId by rememberUpdatedState(selectedGroupId)
+    val selectGroup by rememberUpdatedState(onSelectGroup)
+
+    LaunchedEffect(selectedGroupId, savedIndex) {
+        if (pagerState.currentPage != savedIndex) pagerState.scrollToPage(savedIndex)
+    }
+    LaunchedEffect(groups, pagerState) {
+        snapshotFlow { groups.getOrNull(pagerState.settledPage)?.id }
+            .drop(1)
+            .collect { groupId ->
+                if (groupId != null && groupId != currentGroupId) selectGroup(groupId)
+            }
+    }
 
     Column(Modifier.fillMaxSize()) {
         GroupTabBar(
@@ -854,6 +898,7 @@ private fun NodeTabsLayout(
         )
         HorizontalPager(
             state = pagerState,
+            key = { groups[it].id },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -871,11 +916,31 @@ private fun NodeTabsLayout(
                 onShareServer = onShareServer,
                 onMoreServer = onMoreServer,
                 onRemoveServer = onRemoveServer,
+                hiddenServerGuids = hiddenServerGuids,
+                showHiddenServers = showHiddenServers,
                 contentPadding = contentPadding
             )
         }
     }
 }
+
+private val policyMenuActions = listOf(
+    MainMoreMenuAction.RestartService,
+    MainMoreMenuAction.TestAll,
+    MainMoreMenuAction.TestAllRealPing,
+    MainMoreMenuAction.ProbeAllNodes,
+    MainMoreMenuAction.NewPolicyGroup,
+    MainMoreMenuAction.NodePageSettings
+)
+
+private val rawNodeMenuActions = listOf(
+    MainMoreMenuAction.DeleteAll,
+    MainMoreMenuAction.DeleteDuplicate,
+    MainMoreMenuAction.ExportAll,
+    MainMoreMenuAction.SortByTestResults,
+    MainMoreMenuAction.TestAllRealPing,
+    MainMoreMenuAction.ProbeAllNodes
+)
 
 /** Distance the floating bars slide down when they retreat. */
 private val BARS_HIDE_SHIFT = 140.dp

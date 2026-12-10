@@ -24,10 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,18 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.enums.CountryPreset
 
-/**
- * Every switch that shapes the node page, in one panel: how tall a server card is, whether the
- * group card is pinned, whether the servers the user hid come back, whether the subscription filter
- * drops fake entries, and the way into the group visibility list.
- *
- * The layout itself is no longer a choice: the page always stacks the group cards and shows their
- * proxies as a two-column grid, so the two entries that used to switch between a tab bar and that
- * list are gone.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NodePageSettingsDialog(
@@ -79,7 +67,6 @@ internal fun NodePageSettingsDialog(
     onOpenRegions: () -> Unit,
     onCollapseAll: () -> Unit,
     onExpandAll: () -> Unit,
-    onOpenGroupVisibility: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -109,16 +96,12 @@ internal fun NodePageSettingsDialog(
                 ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_LIST) }
                 ChoiceChip(
                     label = stringResource(R.string.nodes_display_grid),
-                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID
+                    selected = displayMode == AppConfig.NODES_DISPLAY_GRID || displayMode == AppConfig.NODES_DISPLAY_TABS
                 ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_GRID) }
                 ChoiceChip(
                     label = stringResource(R.string.nodes_display_waterfall),
                     selected = displayMode == AppConfig.NODES_DISPLAY_WATERFALL
                 ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_WATERFALL) }
-                ChoiceChip(
-                    label = stringResource(R.string.nodes_display_tabs),
-                    selected = displayMode == AppConfig.NODES_DISPLAY_TABS
-                ) { onDisplayModeChange(AppConfig.NODES_DISPLAY_TABS) }
                 // Every group as one table: name, delay and speed columns only. The card layouts
                 // stay the default; this one exists to compare a long group's numbers at a glance.
                 ChoiceChip(
@@ -205,11 +188,6 @@ internal fun NodePageSettingsDialog(
                     Text(stringResource(R.string.nodes_expand_all))
                 }
             }
-            NavRow(
-                titleRes = R.string.nodes_group_visibility,
-                trailing = null,
-                onClick = onOpenGroupVisibility
-            )
         }
     }
 }
@@ -238,31 +216,6 @@ private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
             Text(text = label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
     )
-}
-
-/** One radio row of the panel: the label is the whole hit area, as in the settings screens. */
-@Composable
-private fun OptionRow(
-    @StringRes labelRes: Int,
-    selected: Boolean,
-    onSelect: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = selected, onClick = onSelect)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
 }
 
 /** One switch row of the panel; the label toggles too, not just the thumb. */
@@ -351,70 +304,6 @@ private fun NavRow(
     }
 }
 
-/**
- * Which groups the node page shows.
- *
- * Hiding is a view filter: the group, its subscription and its servers stay stored, so the same
- * switch brings them back. It exists because both layouts list every group, and a subscription
- * with a dozen provider groups buries the two the user actually switches between.
- */
-@Composable
-internal fun GroupVisibilityDialog(
-    groups: List<GroupMapItem>,
-    hiddenGroupIds: Set<String>,
-    onToggle: (String, Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.nodes_group_visibility_title)) },
-        text = {
-            if (groups.isEmpty()) {
-                Text(stringResource(R.string.toast_none_data))
-            } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    items(items = groups, key = { group -> group.id }) { group ->
-                        val visible = group.id !in hiddenGroupIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggle(group.id, visible) }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = visible,
-                                onCheckedChange = { onToggle(group.id, visible) }
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = group.remarks,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_ok))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
-    )
-}
-
-/**
- * The managed mode's first layer: the regions that become policy groups.
- *
- * A switch that is on keeps one least-ping policy group for that region, generated from the region's
- * keyword filter, so the node page's region cards balance the nodes of that region instead of asking
- * the user to pick one. Turning a switch off deletes the group again. Turning every switch off puts
- * the node page back to plain region cards with no generated groups.
- */
 @Composable
 internal fun RegionGroupDialog(
     enabled: Set<CountryPreset>,

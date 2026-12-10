@@ -81,9 +81,13 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 internal fun DashboardScreen(
     isRunning: Boolean,
     status: MainStatus,
+    isTesting: Boolean,
+    showTcpTest: Boolean,
+    showRealPingTest: Boolean,
+    showProbeTest: Boolean,
     displayText: String,
     selectedGuid: String?,
-    /** Stored policy groups plus the regions that can still become one. */
+    /** The same stored policy groups as the strategy tab. */
     dashboardGroups: List<DashboardGroupEntry>,
     /** Members of one group, resolved on demand for the group sheet. */
     loadMembers: suspend (String) -> List<DashboardGroupMember>,
@@ -103,7 +107,7 @@ internal fun DashboardScreen(
     var cards by remember { mutableStateOf(DashboardLayoutStore.load()) }
     // The group whose members the sheet lists, plus the members once they have been resolved.
     // Both live only while the sheet is up, so a large group costs nothing afterwards.
-    var sheetGroup by remember { mutableStateOf<DashboardGroupEntry?>(null) }
+    var sheetGroupId by remember { mutableStateOf<String?>(null) }
     var sheetMembers by remember { mutableStateOf<List<DashboardGroupMember>?>(null) }
     // The routing sketch the topology card draws. It is re-read whenever the page comes back to the
     // front — the policy page behind that card is where the list changes — never polled.
@@ -190,10 +194,12 @@ internal fun DashboardScreen(
             // pinned member — otherwise the first group, so the sheet never lands arbitrarily.
             val current = dashboardGroups.firstOrNull { it.id == selectedGuid }
                 ?: dashboardGroups.firstOrNull { selectedGuid != null && selectedGuid in it.memberGuids }
-                ?: dashboardGroups.firstOrNull { it.preset == null }
-            if (current != null) {
+                ?: dashboardGroups.firstOrNull()
+            if (current == null) {
+                onOpenNodes()
+            } else {
                 sheetMembers = null
-                sheetGroup = current
+                sheetGroupId = current.id
             }
         },
         onOpenPerApp = {
@@ -359,9 +365,11 @@ internal fun DashboardScreen(
         }
     }
 
-    val openGroup = sheetGroup
+    val openGroup = sheetGroupId?.let { id ->
+        dashboardGroups.firstOrNull { it.id == id } ?: dashboardGroups.firstOrNull()
+    }
     if (openGroup != null) {
-        LaunchedEffect(openGroup.id) {
+        LaunchedEffect(openGroup, isTesting, refreshing) {
             sheetMembers = loadMembers(openGroup.id)
         }
         GroupServersSheet(
@@ -370,34 +378,28 @@ internal fun DashboardScreen(
             members = sheetMembers,
             selectedGuid = selectedGuid,
             refreshing = refreshing,
-            onTest = { mode -> onAction(MainAction.TestGuids(openGroup.memberGuids, mode)) },
+            isTesting = isTesting,
+            showTcpTest = showTcpTest,
+            showRealPingTest = showRealPingTest,
+            showProbeTest = showProbeTest,
+            onTest = { mode -> onAction(MainAction.TestPolicyGroup(openGroup.id, mode)) },
+            onCancelTest = { onAction(MainAction.CancelTesting) },
             onDismiss = {
-                sheetGroup = null
+                sheetGroupId = null
                 sheetMembers = null
             },
             onSelectGroup = { entry ->
-                // A region without a profile is created and selected, then the sheet closes. A stored
-                // group becomes the exit right away and the sheet switches to its members.
-                val preset = entry.preset
-                if (preset != null) {
-                    onAction(MainAction.ApplyCountryPreset(preset, entry.name))
-                    sheetGroup = null
-                    sheetMembers = null
-                } else if (entry.id != openGroup.id) {
-                    onAction(MainAction.SelectServer(entry.id))
-                    sheetMembers = null
-                    sheetGroup = entry
-                } else {
-                    onAction(MainAction.SelectServer(entry.id))
-                }
+                onAction(MainAction.SelectServer(entry.id))
+                if (entry.id != openGroup.id) sheetMembers = null
+                sheetGroupId = entry.id
             },
             onSelectMember = { guid ->
                 onAction(MainAction.SelectServer(guid))
-                sheetGroup = null
+                sheetGroupId = null
                 sheetMembers = null
             },
             onOpenNodes = {
-                sheetGroup = null
+                sheetGroupId = null
                 sheetMembers = null
                 onOpenNodes()
             },

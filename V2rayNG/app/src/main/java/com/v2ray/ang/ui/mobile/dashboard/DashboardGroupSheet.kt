@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -96,6 +97,11 @@ internal fun GroupServersSheet(
     members: List<DashboardGroupMember>?,
     selectedGuid: String?,
     refreshing: Boolean,
+    isTesting: Boolean,
+    showTcpTest: Boolean,
+    showRealPingTest: Boolean,
+    showProbeTest: Boolean,
+    onCancelTest: () -> Unit,
     onDismiss: () -> Unit,
     onSelectGroup: (DashboardGroupEntry) -> Unit,
     onSelectMember: (String) -> Unit,
@@ -166,22 +172,27 @@ internal fun GroupServersSheet(
                         maxLines = 1
                     )
                 }
-                // Three measurements, the same three the node page's group card offers: the sheet
-                // is where the exit is actually picked, so it has to be where it is measured too.
-                // A region row that has no group yet has no members to measure, so it shows none.
-                if (group.memberGuids.isNotEmpty()) {
-                    SheetTestButton(
-                        iconRes = R.drawable.ic_stopwatch_24dp,
-                        label = stringResource(R.string.title_ping_all_server)
-                    ) { onTest(TestMode.TCP) }
-                    SheetTestButton(
-                        iconRes = R.drawable.ic_flash_on_24dp,
-                        label = stringResource(R.string.title_real_ping_all_server)
-                    ) { onTest(TestMode.REAL_PING) }
-                    SheetTestButton(
-                        iconRes = R.drawable.ic_speed_24dp,
-                        label = stringResource(R.string.title_probe_all_nodes)
-                    ) { onTest(TestMode.PROBE) }
+                if (isTesting) {
+                    TextButton(onClick = onCancelTest) { Text(stringResource(R.string.action_cancel)) }
+                } else if (group.canTest) {
+                    if (showTcpTest) {
+                        SheetTestButton(
+                            iconRes = R.drawable.ic_stopwatch_24dp,
+                            label = stringResource(R.string.nodes_test_chip_tcp)
+                        ) { onTest(TestMode.TCP) }
+                    }
+                    if (showRealPingTest) {
+                        SheetTestButton(
+                            iconRes = R.drawable.ic_flash_on_24dp,
+                            label = stringResource(R.string.title_real_ping_all_server)
+                        ) { onTest(TestMode.REAL_PING) }
+                    }
+                    if (showProbeTest) {
+                        SheetTestButton(
+                            iconRes = R.drawable.ic_speed_24dp,
+                            label = stringResource(R.string.title_probe_all_nodes)
+                        ) { onTest(TestMode.PROBE) }
+                    }
                 }
                 // Pulls the subscriptions again; the groups (and their members) are rebuilt from
                 // the refreshed profiles, so one tap after a provider update is enough.
@@ -454,7 +465,7 @@ private fun GroupTab(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = entry.preset?.let { "${it.flag} ${entry.name}" } ?: entry.name,
+            text = entry.name,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) TAB_LABEL_SELECTED else colors.onSurface,
@@ -469,16 +480,6 @@ private fun GroupTab(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) TAB_LABEL_SELECTED.copy(alpha = 0.6f) else colors.onSurfaceVariant,
                 maxLines = 1
-            )
-        }
-        if (entry.preset != null) {
-            Icon(
-                painter = painterResource(R.drawable.ic_add_24dp),
-                contentDescription = stringResource(R.string.dashboard_add_widget_hint),
-                tint = if (selected) TAB_LABEL_SELECTED else colors.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(14.dp)
             )
         }
     }

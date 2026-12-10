@@ -75,6 +75,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
@@ -185,13 +186,19 @@ fun GroupPagerPage(
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
+    hiddenServerGuids: Set<String>,
+    showHiddenServers: Boolean,
     contentPadding: PaddingValues
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
     }
     val groupState by groupStateFlow.collectAsStateWithLifecycle()
-    val canReorder = groupState.canReorder(groupId, searchQuery)
+    val rows = remember(groupState.rows, hiddenServerGuids, showHiddenServers) {
+        filterNodeRows(groupState.rows, hiddenServerGuids, showHiddenServers)
+            .filterNot { it.profile.configType == EConfigType.POLICYGROUP }
+    }
+    val canReorder = rows.size == groupState.rows.size && groupState.canReorder(groupId, searchQuery)
     val groupLocateTarget = locateTarget?.takeIf { it.groupId == groupId }
     val actions = remember(
         onSelectServer,
@@ -212,8 +219,8 @@ fun GroupPagerPage(
     ServerListPage(
         groupId = groupId,
         mainViewModel = mainViewModel,
-        rows = groupState.rows,
-        nodeCount = groupState.servers.size,
+        rows = rows,
+        nodeCount = rows.size,
         selectedGuid = selectedGuid,
         locateTarget = groupLocateTarget,
         canReorder = canReorder,
@@ -435,75 +442,41 @@ private fun GroupSectionHeader(
     GroupHeaderCard(
         title = title,
         nodeCount = nodeCount,
-        isTesting = isSelectedGroup && uiState.isTesting,
-        canTest = isSelectedGroup,
-        onTestToggle = {
-            mainViewModel.onAction(
-                if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
-            )
-        },
+        onTcpTest = if (isSelectedGroup) {
+            { mainViewModel.onAction(MainAction.TestAllServers) }
+        } else null,
+        onCancelTest = if (isSelectedGroup && uiState.isTesting) {
+            { mainViewModel.onAction(MainAction.CancelTesting) }
+        } else null,
         selectedRemarks = rows.firstOrNull { it.guid == selectedGuid }?.remarks
     )
 }
 
-/**
- * The policy-group card Bettbox puts above each stack of proxy cards: an avatar block, the group
- * name, and a second line that names the group kind and the proxy it currently resolves to.
- *
- * [selectedRemarks] is that current proxy, when the app's selected server lives in this group; an
- * empty value falls back to the node count, so a group that is not in use still says something.
- *
- * [canTest] and [onTestToggle] are the group's delay test: the bulk action always targets the
- * selected group, so only that card offers it. [showLocate] and [onLocate] jump to the selected
- * proxy; the reference client shows them only while the group is open.
- *
- * [collapsed] and [onToggle] belong to the stacked layout: every group is on the page, so each
- * card doubles as the fold control for the cards underneath. The pager layout leaves them, and the
- * header stays a plain card.
- */
+/** Group identity and measurement actions, with a separate fold control when the group has rows below. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun GroupHeaderCard(
     title: String,
     nodeCount: Int,
-    isTesting: Boolean,
-    canTest: Boolean,
-    onTestToggle: () -> Unit,
-    /** Real connection through the node: delay only. Null hides the button. */
+    onTcpTest: (() -> Unit)? = null,
     onRealPingTest: (() -> Unit)? = null,
-    /** The probe: the only measurement that reports bandwidth. Null hides the button. */
     onProbeTest: (() -> Unit)? = null,
-
+    onCancelTest: (() -> Unit)? = null,
     collapsed: Boolean = false,
     onToggle: (() -> Unit)? = null,
     selectedRemarks: String? = null,
-    showLocate: Boolean = false,
-    onLocate: (() -> Unit)? = null,
-    @DrawableRes applyIconRes: Int? = null,
-    onApply: (() -> Unit)? = null,
-    /** True for the group the app currently treats as the active one. */
     isCurrent: Boolean = false,
-    /** Tapping the name area makes this the active group; the chevron still folds the card. */
     onSelectGroup: (() -> Unit)? = null,
-    /** One more fact for the subtitle, e.g. the measured member a strategy would pick. */
     detail: String? = null,
-    /** Opens the card's overflow menu (edit / delete); null keeps the header action-free. */
     onMore: (() -> Unit)? = null,
-    /** The running batch's "i / n", shown beside the test label while it lands. */
     testProgress: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
-    val testingLabel = stringResource(R.string.connection_test_testing)
-    val testLabel = when {
-        isTesting && !testProgress.isNullOrBlank() -> "$testingLabel $testProgress"
-        isTesting -> testingLabel
-        else -> stringResource(R.string.dashboard_test_all)
-    }
     val kindLabel = stringResource(R.string.dashboard_groups_title)
     val countLabel = stringResource(R.string.dashboard_group_nodes, nodeCount)
     val subtitle = kindLabel + " · " + (selectedRemarks?.takeIf { it.isNotBlank() } ?: countLabel) +
         (detail?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
-        (if (isTesting && !testProgress.isNullOrBlank()) " · $testProgress" else "")
+        (if (onCancelTest != null && !testProgress.isNullOrBlank()) " · $testProgress" else "")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -514,18 +487,6 @@ internal fun GroupHeaderCard(
                 width = 0.8.dp,
                 color = colors.outlineVariant.copy(alpha = 0.45f),
                 shape = SERVER_CARD_SHAPE
-            )
-            // A long press is the card's overflow: the face stays button-free, and folding keeps the
-            // plain tap the card has always had.
-            .then(
-                when {
-                    onToggle != null && onMore != null ->
-                        Modifier.combinedClickable(onClick = onToggle, onLongClick = onMore)
-
-                    onToggle != null -> Modifier.clickable(onClick = onToggle)
-                    onMore != null -> Modifier.combinedClickable(onClick = {}, onLongClick = onMore)
-                    else -> Modifier
-                }
             )
             .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -564,7 +525,7 @@ internal fun GroupHeaderCard(
                 if (isCurrent) {
                     Icon(
                         painterResource(R.drawable.ic_action_done),
-                        contentDescription = stringResource(R.string.dashboard_groups_title),
+                        contentDescription = stringResource(R.string.acc_selected_server),
                         tint = colors.onPrimary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -598,80 +559,49 @@ internal fun GroupHeaderCard(
                 )
             }
         }
-        if (showLocate && onLocate != null) {            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onLocate),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_my_location_24dp),
-                    contentDescription = stringResource(R.string.title_locate_selected_config),
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+        if (onCancelTest != null) {
+            TextButton(onClick = onCancelTest) {
+                Text(stringResource(R.string.action_cancel))
             }
-        }
-        // A country card has no profile behind it until the user applies it, so its one action is
-        // "use this region": create or reuse the policy group and select it.
-        if (applyIconRes != null && onApply != null) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary.copy(alpha = 0.12f))
-                    .clickable(onClick = onApply),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(applyIconRes),
-                    contentDescription = stringResource(R.string.policy_group_auto),
+        } else {
+            if (onTcpTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_stopwatch_24dp,
+                    label = stringResource(R.string.nodes_test_chip_tcp),
                     tint = colors.primary,
-                    modifier = Modifier.size(16.dp)
+                    onClick = onTcpTest
+                )
+            }
+            if (onRealPingTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_flash_on_24dp,
+                    label = stringResource(R.string.title_real_ping_all_server),
+                    tint = colors.primary,
+                    onClick = onRealPingTest
+                )
+            }
+            if (onProbeTest != null) {
+                HeaderTestButton(
+                    iconRes = R.drawable.ic_speed_24dp,
+                    label = stringResource(R.string.title_probe_all_nodes),
+                    tint = colors.primary,
+                    onClick = onProbeTest
                 )
             }
         }
-        // Every group and every strategy card offers the same three measurements, in the same
-        // order and with the same glyphs; a card only omits one when the caller passes no action
-        // (a region with no nodes, for instance). Nothing here depends on the card being selected.
-        if (canTest) {
-            HeaderTestButton(
-                iconRes = if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_stopwatch_24dp,
-                label = testLabel,
-                tint = colors.primary,
-                onClick = onTestToggle
-            )
-        }
-        if (onRealPingTest != null) {
-            HeaderTestButton(
-                iconRes = R.drawable.ic_flash_on_24dp,
-                label = stringResource(R.string.title_real_ping_all_server),
-                tint = colors.primary,
-                onClick = onRealPingTest
-            )
-        }
-        if (onProbeTest != null) {
-            HeaderTestButton(
-                iconRes = R.drawable.ic_speed_24dp,
-                label = stringResource(R.string.title_probe_all_nodes),
-                tint = colors.primary,
-                onClick = onProbeTest
-            )
-        }
-        // No overflow button on the face: [onMore] is opened by long-pressing the card, so the action
-        // row keeps the same shape a country card has (test / fold).
         if (onToggle != null) {
-            // One chevron, rotated: the arrow-down is the closed state, the arrow-up the open one,
-            // which is how the reference client draws its fold control.
-            Icon(
-                painterResource(R.drawable.ic_expand_more_24dp),
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier
-                    .size(22.dp)
-                    .rotate(if (collapsed) 0f else 180f)
-            )
+            IconButton(onClick = onToggle, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_expand_more_24dp),
+                    contentDescription = stringResource(
+                        if (collapsed) R.string.contribution_board_expand_open else R.string.contribution_board_collapse
+                    ),
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .rotate(if (collapsed) 0f else 180f)
+                )
+            }
         }
     }
 }

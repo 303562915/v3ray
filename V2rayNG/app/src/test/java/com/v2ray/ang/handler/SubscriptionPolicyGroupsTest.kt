@@ -4,11 +4,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Every enabled subscription has to end up with exactly one generated strategy group, and a group
- * the user wrote by hand must never be duplicated or deleted. The decision is pure, so it is
- * covered here instead of through MMKV.
- */
 class SubscriptionPolicyGroupsTest {
 
     private fun target(id: String, remarks: String) = SubscriptionGroupTarget(id, remarks)
@@ -61,10 +56,10 @@ class SubscriptionPolicyGroupsTest {
     }
 
     @Test
-    fun `a hand-written group that already covers the subscription is not duplicated`() {
+    fun `a same-name unfiltered manual group serves as the subscription entry`() {
         val handWritten = ExistingPolicyGroup(
             guid = "manual-1",
-            remarks = "123 全部节点",
+            remarks = "123",
             scope = "sub-1",
             hasFilter = false,
             managed = false,
@@ -80,22 +75,46 @@ class SubscriptionPolicyGroupsTest {
     }
 
     @Test
-    fun `a hand-written group with a filter does not stop the subscription group`() {
-        val filtered = ExistingPolicyGroup(
+    fun `a differently named manual group leaves room for the subscription entry`() {
+        val subscription = target("sub-1", "123")
+        val manual = ExistingPolicyGroup("manual-1", "123 全部节点", "sub-1", hasFilter = false, managed = false)
+
+        assertEquals(
+            SubscriptionGroupPlan(listOf(subscription), emptyList(), emptyList()),
+            planSubscriptionGroups(listOf(subscription), listOf(manual))
+        )
+    }
+
+    @Test
+    fun `a same-name manual group with a remarks filter leaves room for the subscription entry`() {
+        val subscription = target("sub-1", "123")
+        val manual = ExistingPolicyGroup("manual-1", "123", "sub-1", hasFilter = true, managed = false)
+
+        assertEquals(
+            SubscriptionGroupPlan(listOf(subscription), emptyList(), emptyList()),
+            planSubscriptionGroups(listOf(subscription), listOf(manual))
+        )
+    }
+
+    @Test
+    fun `a same-name manual group with probe criteria leaves room for the subscription entry`() {
+        val subscription = target("sub-1", "123")
+        val manual = ExistingPolicyGroup(
             guid = "manual-1",
-            remarks = "123 日本",
+            remarks = "123",
             scope = "sub-1",
-            hasFilter = true,
+            hasFilter = false,
             managed = false,
+            hasProbeCriteria = true,
         )
 
-        val plan = planSubscriptionGroups(
-            subscriptions = listOf(target("sub-1", "123")),
-            groups = listOf(filtered)
+        assertEquals(
+            SubscriptionGroupPlan(listOf(subscription), emptyList(), emptyList()),
+            planSubscriptionGroups(listOf(subscription), listOf(manual))
         )
-
-        assertEquals(listOf(target("sub-1", "123")), plan.create)
-        assertTrue(plan.remove.isEmpty())
+        assertTrue(
+            planSubscriptionGroups(listOf(subscription), listOf(manual), removedScopes = setOf("sub-1")).isEmpty
+        )
     }
 
     @Test
@@ -134,7 +153,7 @@ class SubscriptionPolicyGroupsTest {
     }
 
     @Test
-    fun `a generated group that still exists is removed even when the scope was deleted`() {
+    fun `an active generated group is left alone when its scope is marked deleted`() {
         val plan = planSubscriptionGroups(
             subscriptions = listOf(target("sub-1", "123")),
             groups = listOf(managed("group-1", "sub-1", remarks = "123")),
@@ -146,25 +165,43 @@ class SubscriptionPolicyGroupsTest {
     }
 
     @Test
-    fun `the explicit recovery ignores a previous deletion`() {
+    fun `explicit recovery creates only the requested group and leaves other groups alone`() {
+        val requested = target("sub-1", "123")
         val plan = planSubscriptionGroups(
-            subscriptions = listOf(target("sub-1", "123")),
-            groups = emptyList(),
-            removedScopes = setOf("sub-1"),
-            force = true
+            subscriptions = listOf(requested, target("sub-2", "456"), target("sub-3", "789"), target("sub-4", "012")),
+            groups = listOf(managed("group-3", "sub-3", remarks = "旧名字"), managed("inactive", "sub-5")),
+            removedScopes = setOf("sub-1", "sub-2", "sub-5"),
+            restoreScope = "sub-1"
         )
 
-        assertEquals(listOf(target("sub-1", "123")), plan.create)
+        assertEquals(SubscriptionGroupPlan(listOf(requested), emptyList(), emptyList()), plan)
     }
 
     @Test
-    fun `the explicit recovery still refuses to duplicate an existing group`() {
+    fun `explicit recovery of an inactive subscription leaves other groups alone`() {
         val plan = planSubscriptionGroups(
             subscriptions = listOf(target("sub-1", "123")),
-            groups = listOf(managed("group-1", "sub-1", remarks = "123")),
-            force = true
+            groups = listOf(managed("inactive", "sub-2")),
+            removedScopes = setOf("sub-2"),
+            restoreScope = "sub-2"
         )
 
         assertTrue(plan.isEmpty)
+    }
+
+    @Test
+    fun `explicit recovery reuses an existing generated or same-name unfiltered manual entry`() {
+        val subscription = target("sub-1", "123")
+        val existing = managed("group-1", "sub-1", remarks = "123")
+        for (group in listOf(existing, existing.copy(managed = false))) {
+            val plan = planSubscriptionGroups(
+                subscriptions = listOf(subscription),
+                groups = listOf(group),
+                removedScopes = setOf("sub-1"),
+                restoreScope = "sub-1"
+            )
+
+            assertTrue(plan.isEmpty)
+        }
     }
 }

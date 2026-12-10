@@ -151,16 +151,12 @@ object CoreConfigContextBuilder {
 
     private fun resolvePolicyGroupEntries(entry: ProfileEntry): List<ProfileEntry> {
         try {
-            val all = MmkvManager.decodeAllServerList()
-                .mapNotNull { id -> MmkvManager.decodeServerConfig(id)?.let { ProfileEntry(id, it) } }
-                .map { it.guid to it.profile }
-            // Shared with the counts the UI shows, so a group never claims members the core does
-            // not build (and never lists fewer than the balancer has).
-            return PolicyGroupMembers.resolve(entry.profile, all)
+            val nodes = MmkvManager.decodeAllServerList().mapNotNull { id ->
+                val profile = MmkvManager.decodeServerConfig(id) ?: return@mapNotNull null
+                if (PolicyGroupMembers.isEligibleNode(profile)) id to profile else null
+            }
+            return PolicyGroupMembers.resolve(entry.profile, nodes)
                 .map { (guid, profile) -> ProfileEntry(guid, profile) }
-                .filter { it.profile.server.isNotNullEmpty() }
-                .filter { Utils.isPureIpAddress(it.profile.server!!) || Utils.isValidUrl(it.profile.server!!) }
-                .filter { !it.profile.configType.isComplexType() }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to resolve policy group profiles for '${entry.profile.remarks}'", e)
             return listOf(entry)
