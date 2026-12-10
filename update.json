@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-10T11:28:14Z",
-  "version": "2.4.4.339",
-  "versionCode": 100339,
+  "generatedAt": "2026-12-10T11:53:25Z",
+  "version": "2.4.4.340",
+  "versionCode": 100340,
   "tag": "dev",
-  "notes": "dev build 339 · 26be24ad\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 340 · 06abfd25\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.339_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.339_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.340_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.340_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100339,
-    "armeabi-v7a": 4100339
+    "arm64-v8a": 4100340,
+    "armeabi-v7a": 4100340
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.339_arm64-v8a.apk": "3cb55b8385824562f39351996c3909607098f89eb94687a24a0610ad062c4d3b",
-    "v3ray_2.4.4.339_armeabi-v7a.apk": "c0897bc1415c82c725ba541e45bd63dfc118da6edc6c22919631a1059b69967b"
+    "v3ray_2.4.4.340_arm64-v8a.apk": "f441b60141058490dd4578f49ce6b22742a36adcdc4348023b47c870d5198e05",
+    "v3ray_2.4.4.340_armeabi-v7a.apk": "3c7749667effdd47fd7215b2e480c3bf69406ead482626cd9ec11bfde6f218cf"
   },
   "history": [
     {
-      "version_name": "2.4.4.339",
-      "build_number": 339,
-      "published_at": "2026-12-10T11:28:14Z",
-      "notes": "- fix(nodes): 补 Column import 修复横向 tab 编译\n- feat(nodes): 恢复策略组横向 tab 显示模式\n- refactor(policy): 统一首页与策略组页的策略组数据源和操作\n- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): live probe wave and tint inside the table rows"
+      "version_name": "2.4.4.340",
+      "build_number": 340,
+      "published_at": "2026-12-10T11:53:25Z",
+      "notes": "- feat(per-app): 用户可选上传分应用名单并去重已有包名\n- fix(nodes): 补 Column import 修复横向 tab 编译\n- feat(nodes): 恢复策略组横向 tab 显示模式\n- refactor(policy): 统一首页与策略组页的策略组数据源和操作\n- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'"
     }
   ]
 }
