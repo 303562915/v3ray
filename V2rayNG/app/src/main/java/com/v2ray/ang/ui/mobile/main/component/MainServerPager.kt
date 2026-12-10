@@ -473,8 +473,7 @@ internal fun GroupHeaderCard(
     onRealPingTest: (() -> Unit)? = null,
     /** The probe: the only measurement that reports bandwidth. Null hides the button. */
     onProbeTest: (() -> Unit)? = null,
-    /** Glyph of the primary test button: TCPing for a node group, a real connection for a strategy. */
-    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp,
+
     collapsed: Boolean = false,
     onToggle: (() -> Unit)? = null,
     selectedRemarks: String? = null,
@@ -633,30 +632,32 @@ internal fun GroupHeaderCard(
                 )
             }
         }
+        // Every group and every strategy card offers the same three measurements, in the same
+        // order and with the same glyphs; a card only omits one when the caller passes no action
+        // (a region with no nodes, for instance). Nothing here depends on the card being selected.
         if (canTest) {
-            // Three measurements, three buttons: the icon alone never said which one it ran.
             HeaderTestButton(
-                iconRes = if (isTesting) R.drawable.ic_stop_24dp else testIconRes,
+                iconRes = if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_stopwatch_24dp,
                 label = testLabel,
                 tint = colors.primary,
                 onClick = onTestToggle
             )
-            if (onRealPingTest != null) {
-                HeaderTestButton(
-                    iconRes = R.drawable.ic_flash_on_24dp,
-                    label = stringResource(R.string.title_real_ping_all_server),
-                    tint = colors.primary,
-                    onClick = onRealPingTest
-                )
-            }
-            if (onProbeTest != null) {
-                HeaderTestButton(
-                    iconRes = R.drawable.ic_speed_24dp,
-                    label = stringResource(R.string.title_probe_all_nodes),
-                    tint = colors.primary,
-                    onClick = onProbeTest
-                )
-            }
+        }
+        if (onRealPingTest != null) {
+            HeaderTestButton(
+                iconRes = R.drawable.ic_flash_on_24dp,
+                label = stringResource(R.string.title_real_ping_all_server),
+                tint = colors.primary,
+                onClick = onRealPingTest
+            )
+        }
+        if (onProbeTest != null) {
+            HeaderTestButton(
+                iconRes = R.drawable.ic_speed_24dp,
+                label = stringResource(R.string.title_probe_all_nodes),
+                tint = colors.primary,
+                onClick = onProbeTest
+            )
         }
         // No overflow button on the face: [onMore] is opened by long-pressing the card, so the action
         // row keeps the same shape a country card has (test / fold).
