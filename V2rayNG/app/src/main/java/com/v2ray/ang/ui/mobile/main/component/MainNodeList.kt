@@ -318,7 +318,7 @@ internal fun PolicyTabsLayout(
                 showProbeButton = showProbeButton,
                 showPurity = showPurity,
                 showAddress = showAddress,
-                showType = showType,,
+                showType = showType,
                 mainViewModel = mainViewModel,
                 contentPadding = contentPadding,
             )
@@ -381,7 +381,7 @@ private fun PolicyGroupPage(
             testingSamples = uiState.testingSamples,
             showPurity = showPurity,
             showAddress = showAddress,
-            showType = showType,,
+            showType = showType,
         )
     }
 }
