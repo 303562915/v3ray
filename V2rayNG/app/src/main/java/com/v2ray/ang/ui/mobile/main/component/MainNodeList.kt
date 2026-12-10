@@ -203,7 +203,10 @@ internal fun AllGroupsNodeList(
                             actionsInFooter = true,
                             testing = row.guid == uiState.testingGuid,
                             testingMbps = if (row.guid == uiState.testingGuid) uiState.testingMbps else 0.0,
-                            testingSamples = if (row.guid == uiState.testingGuid) uiState.testingSamples else emptyList()
+                            testingSamples = if (row.guid == uiState.testingGuid) uiState.testingSamples else emptyList(),
+                            showPurity = showPurity,
+                            showAddress = showAddress,
+                            showType = showType
                         )
                     }
                 }
