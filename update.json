@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-10T04:24:16Z",
-  "version": "2.4.4.336",
-  "versionCode": 100336,
+  "generatedAt": "2026-12-10T10:04:57Z",
+  "version": "2.4.4.337",
+  "versionCode": 100337,
   "tag": "dev",
-  "notes": "dev build 336 · 080aee19\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 337 · 3c5bcbb7\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.336_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.336_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.337_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.337_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100336,
-    "armeabi-v7a": 4100336
+    "arm64-v8a": 4100337,
+    "armeabi-v7a": 4100337
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.336_arm64-v8a.apk": "7d30bf6fdb2b3fed4cd0a858cf535e675402e77c2162dd6f8012ba5aa5ed02be",
-    "v3ray_2.4.4.336_armeabi-v7a.apk": "be6fb286b45ce977f691b413fc0cb29a7106d46aef6c699570969e886e5169d1"
+    "v3ray_2.4.4.337_arm64-v8a.apk": "eadcfe9efe9f6ec89ec6dba1db7169e3a13e655a7e617ccff16198df8f679ce7",
+    "v3ray_2.4.4.337_armeabi-v7a.apk": "0fe4119089327eac770d55da79bf3e0d3ff33ef9f9c5bf7b34017fa47883a982"
   },
   "history": [
     {
-      "version_name": "2.4.4.336",
-      "build_number": 336,
-      "published_at": "2026-12-10T04:24:16Z",
-      "notes": "- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): live probe wave and tint inside the table rows\n- feat(logs): detail probe/test/switch steps and wait for first probe on connect (#89)\n- fix(log): include the Probe tag in the logcat filter (#88)\n- fix(update): 清单两份并发读取取新版，修钉钉通知后 App 长时间查不到更新"
+      "version_name": "2.4.4.337",
+      "build_number": 337,
+      "published_at": "2026-12-10T10:04:57Z",
+      "notes": "- refactor(policy): 统一首页与策略组页的策略组数据源和操作\n- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): live probe wave and tint inside the table rows\n- feat(logs): detail probe/test/switch steps and wait for first probe on connect (#89)\n- fix(log): include the Probe tag in the logcat filter (#88)"
     }
   ]
 }
