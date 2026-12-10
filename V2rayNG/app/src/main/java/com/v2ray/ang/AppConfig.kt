@@ -151,6 +151,9 @@ object AppConfig {
     /** How a tab change animates: `slide` or `fade`. */
     const val PREF_TAB_ANIMATION = "pref_tab_animation"
 
+    /** Whether the system predictive-back gesture stays on; off re-takes the back event. */
+    const val PREF_PREDICTIVE_BACK = "pref_predictive_back"
+
     /** Whether the app's text is drawn larger or smaller than the system size. */
     const val PREF_TEXT_SCALE_ENABLED = "pref_text_scale_enabled"
 

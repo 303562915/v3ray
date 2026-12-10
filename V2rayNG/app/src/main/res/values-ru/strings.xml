@@ -954,6 +954,8 @@
     <string name="title_pref_tab_animation">Смена вкладки</string>
     <string name="tab_animation_slide">Сдвиг</string>
     <string name="tab_animation_fade">Затухание</string>
+    <string name="title_pref_predictive_back">Predictive back</string>
+    <string name="summary_pref_predictive_back">Preview the previous screen when swiping back from the edge (Android 13+)</string>
     <string name="title_pref_text_scale">Размер текста</string>
     <string name="summary_pref_text_scale">Рисует текст приложения крупнее или мельче системного</string>
     <string name="theme_accent_add">Добавить цвет</string>

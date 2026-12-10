@@ -948,6 +948,8 @@
     <string name="title_pref_tab_animation">Chuyển tab</string>
     <string name="tab_animation_slide">Trượt</string>
     <string name="tab_animation_fade">Mờ dần</string>
+    <string name="title_pref_predictive_back">Predictive back</string>
+    <string name="summary_pref_predictive_back">Preview the previous screen when swiping back from the edge (Android 13+)</string>
     <string name="title_pref_text_scale">Cỡ chữ</string>
     <string name="summary_pref_text_scale">Vẽ chữ của ứng dụng lớn hơn hoặc nhỏ hơn cỡ hệ thống</string>
     <string name="theme_accent_add">Thêm màu</string>

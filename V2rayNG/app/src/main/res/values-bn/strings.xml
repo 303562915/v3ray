@@ -950,6 +950,8 @@
     <string name="title_pref_tab_animation">ট্যাব পরিবর্তন</string>
     <string name="tab_animation_slide">স্লাইড</string>
     <string name="tab_animation_fade">ফেড</string>
+    <string name="title_pref_predictive_back">Predictive back</string>
+    <string name="summary_pref_predictive_back">Preview the previous screen when swiping back from the edge (Android 13+)</string>
     <string name="title_pref_text_scale">লেখার আকার</string>
     <string name="summary_pref_text_scale">অ্যাপের লেখা সিস্টেমের আকারের চেয়ে বড় বা ছোট করুন</string>
     <string name="theme_accent_add">রঙ যোগ করুন</string>

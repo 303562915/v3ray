@@ -958,6 +958,8 @@
     <string name="title_pref_tab_animation">انتقال التبويب</string>
     <string name="tab_animation_slide">انزلاق</string>
     <string name="tab_animation_fade">تلاشي</string>
+    <string name="title_pref_predictive_back">Predictive back</string>
+    <string name="summary_pref_predictive_back">Preview the previous screen when swiping back from the edge (Android 13+)</string>
     <string name="title_pref_text_scale">حجم الخط</string>
     <string name="summary_pref_text_scale">اجعل نص التطبيق أكبر أو أصغر من حجم النظام</string>
     <string name="theme_accent_add">إضافة لون</string>

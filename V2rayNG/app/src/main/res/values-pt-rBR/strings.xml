@@ -933,6 +933,8 @@
     <string name="title_pref_tab_animation">Transição de aba</string>
     <string name="tab_animation_slide">Deslizar</string>
     <string name="tab_animation_fade">Esmaecer</string>
+    <string name="title_pref_predictive_back">Predictive back</string>
+    <string name="summary_pref_predictive_back">Preview the previous screen when swiping back from the edge (Android 13+)</string>
     <string name="title_pref_text_scale">Tamanho do texto</string>
     <string name="summary_pref_text_scale">Desenha o texto do app maior ou menor que o tamanho do sistema</string>
     <string name="theme_accent_add">Adicionar uma cor</string>
