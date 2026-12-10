@@ -11,11 +11,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
@@ -128,6 +133,9 @@ class PerAppProxyActivity : BaseComponentActivity() {
         val perAppProxyEnabled by viewModel.perAppProxyEnabled.collectAsStateWithLifecycle()
         val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
         val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+        val collectEnabled by viewModel.collectEnabled.collectAsStateWithLifecycle()
+        val collectPending by viewModel.collectPending.collectAsStateWithLifecycle()
+        val collectUploaded by viewModel.collectUploaded.collectAsStateWithLifecycle()
 
         PerAppProxyScreen(
             apps = apps,
@@ -136,11 +144,16 @@ class PerAppProxyActivity : BaseComponentActivity() {
             blacklist = blacklist,
             perAppProxyEnabled = perAppProxyEnabled,
             bypassApps = bypassApps,
+            collectEnabled = collectEnabled,
+            collectPending = collectPending,
+            collectUploaded = collectUploaded,
             searchQuery = searchQuery,
             onBackClick = { finish() },
             onOpenPermissionSettings = ::openAppPermissionSettings,
             onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
+            onCollectEnabledChanged = { viewModel.setCollectEnabled(it) },
+            onUploadSelection = { viewModel.uploadSelection() },
             onToggleApp = { viewModel.toggle(it) },
             onSearch = { viewModel.filterApps(it) },
             onSelectAll = { viewModel.selectAll() },
@@ -160,11 +173,16 @@ fun PerAppProxyScreen(
     blacklist: Set<String>,
     perAppProxyEnabled: Boolean,
     bypassApps: Boolean,
+    collectEnabled: Boolean,
+    collectPending: Int,
+    collectUploaded: Int,
     searchQuery: String,
     onBackClick: () -> Unit,
     onOpenPermissionSettings: () -> Unit,
     onPerAppProxyChanged: (Boolean) -> Unit,
     onBypassAppsChanged: (Boolean) -> Unit,
+    onCollectEnabledChanged: (Boolean) -> Unit,
+    onUploadSelection: () -> Unit,
     onToggleApp: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSelectAll: () -> Unit,
@@ -301,6 +319,14 @@ fun PerAppProxyScreen(
             }
             AppDivider()
 
+            AppListCollectRow(
+                checked = collectEnabled,
+                pending = collectPending,
+                uploaded = collectUploaded,
+                onCheckedChange = onCollectEnabledChanged,
+                onUploadClick = onUploadSelection
+            )
+
             if (appListRestricted) {
                 AppListRestrictedNotice(onClick = onOpenPermissionSettings)
                 AppDivider()
@@ -334,6 +360,95 @@ fun PerAppProxyScreen(
             dismissText = null,
             onConfirm = {},
             onDismiss = { showInfoDialog = false },
+        )
+    }
+}
+
+/**
+ * The contribution row: a switch, a pending/uploaded counter and a manual upload action.
+ *
+ * Sized like unicanta's settings list — 15/9 dp padding, a 44 dp floor, a 19 dp leading glyph and
+ * the switch drawn at 0.78 of its Material size — so it reads as one settings line above the app
+ * list instead of another full-height list item.
+ */
+@Composable
+private fun AppListCollectRow(
+    checked: Boolean,
+    pending: Int,
+    uploaded: Int,
+    onCheckedChange: (Boolean) -> Unit,
+    onUploadClick: () -> Unit
+) {
+    // Geometry follows unicanta's settings list: 15/9 dp row padding, a 44 dp floor, a 19 dp
+    // leading glyph and a switch drawn at 0.78 of its Material size, so the row reads as a
+    // settings line instead of another full-height list item.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 15.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_folder_shared_24dp),
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.switch_app_list_collect_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+                Text(
+                    text = stringResource(
+                        R.string.summary_app_list_collect,
+                        pending,
+                        uploaded
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            if (checked && pending > 0) {
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(
+                    onClick = onUploadClick,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_app_list_collect_upload),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            // The switch keeps its 52x32 dp touch target; scaling the drawing is what makes the
+            // row narrow without shrinking the area that responds.
+            Box(
+                modifier = Modifier.size(width = 41.dp, height = 26.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    modifier = Modifier.scale(0.78f),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                        checkedTrackColor = MaterialTheme.colorScheme.secondary
+                    )
+                )
+            }
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 15.dp),
+            thickness = 0.6.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         )
     }
 }

@@ -182,6 +182,13 @@
     <string name="per_app_proxy_app_list_restricted_title">Não vê aplicativos? Toque para permitir</string>
     <string name="toast_per_app_proxy_permission_settings_unavailable">Não foi possível abrir as configurações de permissões do sistema.</string>
     <string name="per_app_proxy_settings_enable">Ativar por app</string>
+    <string name="switch_app_list_collect_title">Contribute app list</string>
+    <string name="summary_app_list_collect">Pending %1$d · uploaded %2$d</string>
+    <string name="action_app_list_collect_upload">Upload</string>
+    <string name="toast_app_list_collect_success">Uploaded %1$d package names</string>
+    <string name="toast_app_list_collect_local_only">No collector configured; kept %1$d package names locally</string>
+    <string name="toast_app_list_collect_nothing_new">No new apps to contribute</string>
+    <string name="toast_app_list_collect_failed">Upload failed. Try again later.</string>
     <string name="app_picker_unknown_app">App desconhecido (UID não reconhecido)</string>
 
     <!-- Preferences -->
@@ -531,7 +538,8 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-    <string name="node_probe_loss">Perda %1$d%%</string>
+        <string name="node_probe_purity">Pureza %1$d</string>
+<string name="node_probe_loss">Perda %1$d%%</string>
     <string name="acc_node_probe_unmeasured">Velocidade não medida</string>
     <string name="menu_probe_server_speed">Sondar este nó (medir velocidade)</string>
     <string name="nodes_speed_badge">Etiquetas de velocidade</string>

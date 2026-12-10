@@ -186,6 +186,13 @@
     <string name="per_app_proxy_app_list_restricted_title">看不到應用程式？點此授權</string>
     <string name="toast_per_app_proxy_permission_settings_unavailable">無法開啟系統權限設定頁。</string>
     <string name="per_app_proxy_settings_enable">啟用個別應用程式代理</string>
+    <string name="switch_app_list_collect_title">上傳我的分應用清單</string>
+    <string name="summary_app_list_collect">待上傳 %1$d · 已上傳 %2$d</string>
+    <string name="action_app_list_collect_upload">上傳</string>
+    <string name="toast_app_list_collect_success">已上傳 %1$d 個應用程式套件名稱</string>
+    <string name="toast_app_list_collect_local_only">未設定收集位址，已在本地記錄 %1$d 個套件名稱</string>
+    <string name="toast_app_list_collect_nothing_new">沒有新的應用程式需要上傳</string>
+    <string name="toast_app_list_collect_failed">上傳失敗，請稍後再試</string>
     <string name="app_picker_unknown_app">未知應用程式（無法識別 UID）</string>
 
     <!-- Preferences -->

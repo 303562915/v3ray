@@ -186,6 +186,13 @@
     <string name="per_app_proxy_app_list_restricted_title">看不到应用？点此授权</string>
     <string name="toast_per_app_proxy_permission_settings_unavailable">无法打开系统权限设置页。</string>
     <string name="per_app_proxy_settings_enable">启用分应用</string>
+    <string name="switch_app_list_collect_title">上传我的分应用名单</string>
+    <string name="summary_app_list_collect">待上传 %1$d · 已上传 %2$d</string>
+    <string name="action_app_list_collect_upload">上传</string>
+    <string name="toast_app_list_collect_success">已上传 %1$d 个应用包名</string>
+    <string name="toast_app_list_collect_local_only">采集地址未配置，已在本地记录 %1$d 个包名</string>
+    <string name="toast_app_list_collect_nothing_new">没有新的应用需要上传</string>
+    <string name="toast_app_list_collect_failed">上传失败，请稍后重试</string>
     <string name="app_picker_unknown_app">未知应用（无法识别 UID）</string>
 
     <!-- Preferences -->

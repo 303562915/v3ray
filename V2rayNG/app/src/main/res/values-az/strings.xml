@@ -186,6 +186,13 @@
     <string name="per_app_proxy_app_list_restricted_title">Tətbiqlər görünmür? İcazə üçün toxunun</string>
     <string name="toast_per_app_proxy_permission_settings_unavailable">Sistem icazə ayarları açıla bilmədi.</string>
     <string name="per_app_proxy_settings_enable">Tətbiq üzrə proksini aktivləşdir</string>
+    <string name="switch_app_list_collect_title">Contribute app list</string>
+    <string name="summary_app_list_collect">Pending %1$d · uploaded %2$d</string>
+    <string name="action_app_list_collect_upload">Upload</string>
+    <string name="toast_app_list_collect_success">Uploaded %1$d package names</string>
+    <string name="toast_app_list_collect_local_only">No collector configured; kept %1$d package names locally</string>
+    <string name="toast_app_list_collect_nothing_new">No new apps to contribute</string>
+    <string name="toast_app_list_collect_failed">Upload failed. Try again later.</string>
     <string name="app_picker_unknown_app">Bilinməyən tətbiq (UID tanınmadı)</string>
 
     <!-- Preferences -->
@@ -544,7 +551,8 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-    <string name="node_probe_loss">İtki %1$d%%</string>
+        <string name="node_probe_purity">Təmizlik %1$d</string>
+<string name="node_probe_loss">İtki %1$d%%</string>
     <string name="acc_node_probe_unmeasured">Sürət ölçülməyib</string>
     <string name="menu_probe_server_speed">Bu qovşağı yoxla (sürəti ölç)</string>
     <string name="nodes_speed_badge">Sürət nişanları</string>

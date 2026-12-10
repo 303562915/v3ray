@@ -45,6 +45,18 @@ object AppConfig {
     const val PREF_HIDDEN_GROUP_IDS = "pref_hidden_group_ids"
 
     /**
+     * Opt-in collection of the per-app proxy selection.
+     *
+     * [PREF_APP_LIST_COLLECT] is the user's consent switch and defaults to false: nothing leaves
+     * the device until the user turns it on. [PREF_APP_LIST_LEARNED_SET] keeps the package names
+     * this device has already contributed so they can also feed the local selection; the uploaded
+     * set is what still has to be checked before a package is sent again.
+     */
+    const val PREF_APP_LIST_COLLECT = "pref_app_list_collect"
+    const val PREF_APP_LIST_LEARNED_SET = "pref_app_list_learned_set"
+    const val PREF_APP_LIST_UPLOADED_SET = "pref_app_list_uploaded_set"
+
+    /**
      * Which of the three measurement buttons a group header shows. All default on; the TCPing one
      * is the least useful of the three (it proves the port only), so it is the first a user may
      * want to hide.
@@ -52,6 +64,9 @@ object AppConfig {
     const val PREF_NODE_TEST_SHOW_TCP = "pref_node_test_show_tcp"
     const val PREF_NODE_TEST_SHOW_REAL = "pref_node_test_show_real"
     const val PREF_NODE_TEST_SHOW_PROBE = "pref_node_test_show_probe"
+
+    /** Whether a node card shows the probed purity (cleanliness) chip. Default on. */
+    const val PREF_NODE_SHOW_PURITY = "pref_node_show_purity"
 
     /** Node card density values for [PREF_NODES_CARD_DENSITY]. */
     const val NODES_DENSITY_LOOSE = "loose"
@@ -315,6 +330,15 @@ object AppConfig {
     const val APP_REPO_BRANCH = "master"
 
     const val ANDROID_PACKAGE_NAME_LIST_URL = "$GITHUB_RAW_URL/2dust/androidpackagenamelist/master/proxy.txt"
+
+    /**
+     * Collector endpoint for user-contributed per-app selections.
+     *
+     * Empty means the collection switch does nothing: the client keeps the learned set locally and
+     * never posts. Point this at the collector service once it exists; the payload is a JSON object
+     * with `app`, `versionName` and a `packages` array of bare package names.
+     */
+    const val APP_LIST_COLLECT_URL = ""
     const val APP_URL = "$GITHUB_URL/$APP_REPO_OWNER/$APP_REPO_NAME"
     const val APP_API_URL = "https://api.github.com/repos/$APP_REPO_OWNER/$APP_REPO_NAME/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"

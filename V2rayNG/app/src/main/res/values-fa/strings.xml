@@ -186,6 +186,13 @@
     <string name="per_app_proxy_app_list_restricted_title">برنامه‌ها را نمی‌بینید؟ برای اجازه بزنید</string>
     <string name="toast_per_app_proxy_permission_settings_unavailable">صفحه تنظیمات دسترسی سیستم باز نشد.</string>
     <string name="per_app_proxy_settings_enable">فعال‌سازی به تفکیک برنامه</string>
+    <string name="switch_app_list_collect_title">Contribute app list</string>
+    <string name="summary_app_list_collect">Pending %1$d · uploaded %2$d</string>
+    <string name="action_app_list_collect_upload">Upload</string>
+    <string name="toast_app_list_collect_success">Uploaded %1$d package names</string>
+    <string name="toast_app_list_collect_local_only">No collector configured; kept %1$d package names locally</string>
+    <string name="toast_app_list_collect_nothing_new">No new apps to contribute</string>
+    <string name="toast_app_list_collect_failed">Upload failed. Try again later.</string>
     <string name="app_picker_unknown_app">برنامه ناشناس (UID شناسایی‌نشده)</string>
 
     <!-- Preferences -->
@@ -543,7 +550,8 @@
     <string name="server_test_delay_value">%1$d میلی‌ثانیه</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-    <string name="node_probe_loss">افت %1$d%%</string>
+        <string name="node_probe_purity">پاکی %1$d</string>
+<string name="node_probe_loss">افت %1$d%%</string>
     <string name="acc_node_probe_unmeasured">سرعت اندازه‌گیری نشده</string>
     <string name="menu_probe_server_speed">بررسی این گره (اندازه‌گیری سرعت)</string>
     <string name="nodes_speed_badge">نشانه‌های سرعت</string>

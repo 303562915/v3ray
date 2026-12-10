@@ -8,8 +8,10 @@ import okhttp3.Credentials
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.net.IDN
@@ -26,6 +28,9 @@ object HttpUtil {
 
     /** The user agent this client sends when a profile sets none. */
     val DEFAULT_USER_AGENT: String = "v2rayNG/${BuildConfig.VERSION_NAME}"
+
+    /** Body type of the JSON posts this client sends. */
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     /**
      * A desktop Chrome user agent.
@@ -148,6 +153,34 @@ object HttpUtil {
             LogUtil.e(AppConfig.TAG, "Failed to get URL content", e)
         }
         return null
+    }
+
+    /**
+     * Posts a JSON body and reports whether the peer accepted it.
+     *
+     * One small body, no retry, no response parsing: the only consumer is the optional per-app
+     * selection collector, where a lost contribution is accepted and a failed one is reported by
+     * returning false instead of throwing.
+     */
+    fun postJson(url: String, body: String, timeout: Int = 8000): Boolean {
+        if (url.isBlank()) return false
+        val client = buildOkHttpClient(timeout, 0, null, null, followRedirects = true)
+        val request = Request.Builder()
+            .url(url)
+            .post(body.toRequestBody(JSON_MEDIA_TYPE))
+            .header("Connection", "close")
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Collector rejected the payload, code=${response.code}")
+                }
+                response.isSuccessful
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to post JSON", e)
+            false
+        }
     }
 
     /**

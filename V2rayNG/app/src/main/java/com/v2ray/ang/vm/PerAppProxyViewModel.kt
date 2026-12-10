@@ -1,10 +1,12 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.handler.AppListCollector
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
@@ -18,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.Collator
 
@@ -60,6 +63,23 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     )
     val bypassApps: StateFlow<Boolean> = _bypassApps.asStateFlow()
 
+    // Optional contribution of this device's selection to the package-name corpus.
+    private val _collectEnabled = MutableStateFlow(
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_APP_LIST_COLLECT, false)
+    )
+    val collectEnabled: StateFlow<Boolean> = _collectEnabled.asStateFlow()
+
+    /** How many selected packages no list carries yet: the size of a contribution right now. */
+    private val _collectPending = MutableStateFlow(0)
+    val collectPending: StateFlow<Int> = _collectPending.asStateFlow()
+
+    /** How many package names this device has already contributed. */
+    private val _collectUploaded = MutableStateFlow(0)
+    val collectUploaded: StateFlow<Int> = _collectUploaded.asStateFlow()
+
+    // Bundled list, read once per screen lifetime instead of on every tick.
+    private var knownPackages: Set<String>? = null
+
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
     private var currentQuery = ""
@@ -86,6 +106,67 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
 
         _blacklist.value = newBlacklist
         MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY_SET, newBlacklist.toMutableSet())
+        refreshCollectStats()
+    }
+
+    /**
+     * Recomputes the contribution counts after the selection changed.
+     *
+     * The bundled list is read once and kept: it is an asset that cannot change while the process
+     * lives, and reading it on every checkbox tick would put a file read behind each tap.
+     */
+    private fun refreshCollectStats() {
+        viewModelScope.launch {
+            val known = knownPackages ?: withContext(Dispatchers.IO) {
+                AppListCollector.knownFromAsset(app)
+            }.also { knownPackages = it }
+            val uploaded = AppListCollector.uploadedSet()
+            _collectPending.value = AppListCollector.pending(_blacklist.value, known, uploaded).size
+            _collectUploaded.value = uploaded.size
+        }
+    }
+
+    /**
+     * Turns the contribution switch on or off.
+     *
+     * Turning it on contributes immediately: a switch that only records consent would leave the
+     * user with no evidence that anything happened.
+     */
+    fun setCollectEnabled(enabled: Boolean) {
+        if (_collectEnabled.value != enabled) {
+            _collectEnabled.value = enabled
+            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_COLLECT, enabled)
+        }
+        if (enabled) {
+            uploadSelection()
+        } else {
+            refreshCollectStats()
+        }
+    }
+
+    /** Sends whatever no list carries yet and reports the outcome to the user. */
+    fun uploadSelection() {
+        launchLoading {
+            val outcome = AppListCollector.collect(app, _blacklist.value)
+            _collectPending.value = 0
+            _collectUploaded.value = AppListCollector.uploadedSet().size
+            when (outcome.result) {
+                AppListCollector.UploadResult.Success ->
+                    toastSuccess(getString(R.string.toast_app_list_collect_success, outcome.count))
+
+                AppListCollector.UploadResult.NoEndpoint ->
+                    toastSuccess(getString(R.string.toast_app_list_collect_local_only, outcome.count))
+
+                AppListCollector.UploadResult.NothingNew ->
+                    toast(R.string.toast_app_list_collect_nothing_new)
+
+                AppListCollector.UploadResult.Failed ->
+                    toastError(R.string.toast_app_list_collect_failed)
+
+                AppListCollector.UploadResult.NoSwitch -> Unit
+            }
+            refreshCollectStats()
+        }
     }
 
     // Per‑app proxy switch
@@ -146,6 +227,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 // system, not a device that really has just one installed application.
                 _appListRestricted.value = apps.none { it.packageName != app.packageName }
                 _displayedApps.value = applyFilter(currentQuery)
+                refreshCollectStats()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
