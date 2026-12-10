@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-10T11:53:25Z",
-  "version": "2.4.4.340",
-  "versionCode": 100340,
+  "generatedAt": "2026-12-10T12:00:20Z",
+  "version": "2.4.4.343",
+  "versionCode": 100343,
   "tag": "dev",
-  "notes": "dev build 340 · 06abfd25\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 343 · 2601e75e\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.340_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.340_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.343_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.343_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100340,
-    "armeabi-v7a": 4100340
+    "arm64-v8a": 4100343,
+    "armeabi-v7a": 4100343
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.340_arm64-v8a.apk": "f441b60141058490dd4578f49ce6b22742a36adcdc4348023b47c870d5198e05",
-    "v3ray_2.4.4.340_armeabi-v7a.apk": "3c7749667effdd47fd7215b2e480c3bf69406ead482626cd9ec11bfde6f218cf"
+    "v3ray_2.4.4.343_arm64-v8a.apk": "bca27ef2cc98590f076d93cd5361ea806c6e4dbdf99730faf9e73b5e134c8072",
+    "v3ray_2.4.4.343_armeabi-v7a.apk": "8d968497e5027eaff1d84b72acde8752d9f258e334e62cb3dadd892d7bfb9fb1"
   },
   "history": [
     {
-      "version_name": "2.4.4.340",
-      "build_number": 340,
-      "published_at": "2026-12-10T11:53:25Z",
-      "notes": "- feat(per-app): 用户可选上传分应用名单并去重已有包名\n- fix(nodes): 补 Column import 修复横向 tab 编译\n- feat(nodes): 恢复策略组横向 tab 显示模式\n- refactor(policy): 统一首页与策略组页的策略组数据源和操作\n- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'"
+      "version_name": "2.4.4.343",
+      "build_number": 343,
+      "published_at": "2026-12-10T12:00:20Z",
+      "notes": "- fix(per-app): 学习库参与去重，失败不留痕，整行可切换\n- feat(nodes): 体检改名测带宽，探测结果存纯净度并支持开关显示\n- fix(test): 采集单测改用 JUnit5 断言\n- feat(per-app): 用户可选上传分应用名单并去重已有包名\n- fix(nodes): 补 Column import 修复横向 tab 编译\n- feat(nodes): 恢复策略组横向 tab 显示模式"
     }
   ]
 }
