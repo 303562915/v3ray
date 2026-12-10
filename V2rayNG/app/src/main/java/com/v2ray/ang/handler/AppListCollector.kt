@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  * inherited from upstream, so the project learns nothing from how people actually route apps. This
  * collector is the only path that could: it runs only after the user turns the switch on, sends
  * bare package names (no app labels, no UIDs, no device identifiers) and skips everything a known
- * list or an earlier upload already carries.
+ * list, the local learned set or an earlier upload already carries.
  *
  * Nothing here keeps a timer or a service alive; it is one request per explicit action.
  */
@@ -33,16 +33,22 @@ object AppListCollector {
     data class Outcome(val result: UploadResult, val count: Int = 0)
 
     /**
-     * The part of [selected] that no known list and no earlier upload already has.
+     * The part of [selected] that no known list, no earlier upload and no recorded contribution
+     * already has.
      *
-     * Compared against [known] and [uploaded] by whole package name, not by substring: the legacy
-     * `contains` matching is how the proxy list is applied, but the same looseness here would let a
-     * prefix of an installed package stand in for the package itself.
+     * Compared by whole package name, not by substring: the legacy `contains` matching is how the
+     * proxy list is applied, but the same looseness here would let a prefix of an installed
+     * package stand in for the package itself.
      */
-    fun pending(selected: Collection<String>, known: Set<String>, uploaded: Set<String>): List<String> =
+    fun pending(
+        selected: Collection<String>,
+        known: Set<String>,
+        learned: Set<String>,
+        uploaded: Set<String>
+    ): List<String> =
         selected.asSequence()
             .filter { it.isNotBlank() }
-            .filterNot { it in known || it in uploaded }
+            .filterNot { it in known || it in learned || it in uploaded }
             .distinct()
             .sorted()
             .toList()
@@ -67,19 +73,11 @@ object AppListCollector {
         )
 
     /**
-     * Counts shown on the settings row: how many names would go out now, and how many already did.
-     */
-    fun stats(context: Context, selected: Set<String>): Pair<Int, Int> {
-        val known = knownFromAsset(context)
-        val uploaded = uploadedSet()
-        return pending(selected, known, uploaded).size to uploaded.size
-    }
-
-    /**
-     * Sends the not-yet-known part of [selected] and records what the peer accepted.
+     * Sends the not-yet-known part of [selected] and records what happened.
      *
-     * The learned set is written before the request on purpose: even with no endpoint configured
-     * the local list grows, which is what makes the switch useful offline.
+     * The learned set is written only when the contribution reached a destination — the endpoint or,
+     * with no endpoint configured, this device. A failed request writes nothing, so the same names
+     * stay pending and the user can retry instead of losing them to a silent local mark.
      */
     suspend fun collect(context: Context, selected: Set<String>): Outcome =
         withContext(Dispatchers.IO) {
@@ -87,25 +85,37 @@ object AppListCollector {
                 return@withContext Outcome(UploadResult.NoSwitch)
             }
             val known = knownFromAsset(context)
-            val uploaded = uploadedSet()
-            val packages = pending(selected, known, uploaded)
+            val packages = pending(selected, known, learnedSet(), uploadedSet())
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
 
-            rememberLearned(selected)
-
+            val body = buildPayload(packages, BuildConfig.VERSION_NAME)
             val url = AppConfig.APP_LIST_COLLECT_URL
             if (url.isBlank()) {
                 LogUtil.w(
                     AppConfig.TAG,
                     "Collector endpoint is not configured; kept ${packages.size} package names locally"
                 )
+                rememberLearned(selected)
                 return@withContext Outcome(UploadResult.NoEndpoint, packages.size)
             }
 
-            if (!HttpUtil.postJson(url, buildPayload(packages, BuildConfig.VERSION_NAME))) {
+            // Direct first, then through the local inbound — the same order the proxy-list download
+            // uses, because a device that only runs the local proxy cannot reach the endpoint
+            // directly and one with the VPN up already has its traffic routed anyway.
+            val accepted = HttpUtil.postJson(url, body) || HttpUtil.postJson(
+                url = url,
+                body = body,
+                httpPort = SettingsManager.getHttpPort(),
+                proxyUsername = SettingsManager.getSocksUsername(),
+                proxyPassword = SettingsManager.getSocksPassword()
+            )
+            if (!accepted) {
+                LogUtil.w(AppConfig.TAG, "Collector rejected ${packages.size} package names; left pending")
                 return@withContext Outcome(UploadResult.Failed, packages.size)
             }
-            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_UPLOADED_SET, (uploaded + packages).toMutableSet())
+
+            rememberLearned(selected)
+            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_UPLOADED_SET, (uploadedSet() + packages).toMutableSet())
             Outcome(UploadResult.Success, packages.size)
         }
 
@@ -124,7 +134,7 @@ object AppListCollector {
     fun uploadedSet(): Set<String> =
         MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_UPLOADED_SET)?.toSet().orEmpty()
 
-    /** Package names every contribution of this device has added, uploaded or not. */
+    /** Package names this device has contributed, uploaded or kept locally. */
     fun learnedSet(): Set<String> =
         MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_LEARNED_SET)?.toSet().orEmpty()
 }

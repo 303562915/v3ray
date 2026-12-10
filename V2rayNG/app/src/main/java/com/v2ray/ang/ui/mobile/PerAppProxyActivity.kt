@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -387,6 +389,11 @@ private fun AppListCollectRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp)
+                .toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange
+                )
                 .padding(horizontal = 15.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -428,15 +435,15 @@ private fun AppListCollectRow(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            // The switch keeps its 52x32 dp touch target; scaling the drawing is what makes the
-            // row narrow without shrinking the area that responds.
+            // The row above owns the toggle, so the switch only mirrors the state: it keeps its
+            // 52x32 dp layout, scaled down to fit the row without shrinking any touch target.
             Box(
                 modifier = Modifier.size(width = 41.dp, height = 26.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Switch(
                     checked = checked,
-                    onCheckedChange = onCheckedChange,
+                    onCheckedChange = null,
                     modifier = Modifier.scale(0.78f),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.onSecondary,

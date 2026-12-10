@@ -162,16 +162,25 @@ object HttpUtil {
      * selection collector, where a lost contribution is accepted and a failed one is reported by
      * returning false instead of throwing.
      */
-    fun postJson(url: String, body: String, timeout: Int = 8000): Boolean {
+    fun postJson(
+        url: String,
+        body: String,
+        timeout: Int = 8000,
+        httpPort: Int = 0,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null
+    ): Boolean {
         if (url.isBlank()) return false
-        val client = buildOkHttpClient(timeout, 0, null, null, followRedirects = true)
-        val request = Request.Builder()
+        val client = buildOkHttpClient(timeout, httpPort, proxyUsername, proxyPassword, followRedirects = true)
+        val requestBuilder = Request.Builder()
             .url(url)
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .header("Connection", "close")
-            .build()
+        if (httpPort != 0 && !proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
+            requestBuilder.header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
+        }
         return try {
-            client.newCall(request).execute().use { response ->
+            client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     LogUtil.w(AppConfig.TAG, "Collector rejected the payload, code=${response.code}")
                 }

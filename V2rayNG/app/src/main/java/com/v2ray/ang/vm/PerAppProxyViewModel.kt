@@ -120,8 +120,10 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             val known = knownPackages ?: withContext(Dispatchers.IO) {
                 AppListCollector.knownFromAsset(app)
             }.also { knownPackages = it }
+            val learned = AppListCollector.learnedSet()
             val uploaded = AppListCollector.uploadedSet()
-            _collectPending.value = AppListCollector.pending(_blacklist.value, known, uploaded).size
+            _collectPending.value =
+                AppListCollector.pending(_blacklist.value, known, learned, uploaded).size
             _collectUploaded.value = uploaded.size
         }
     }
@@ -148,7 +150,6 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     fun uploadSelection() {
         launchLoading {
             val outcome = AppListCollector.collect(app, _blacklist.value)
-            _collectPending.value = 0
             _collectUploaded.value = AppListCollector.uploadedSet().size
             when (outcome.result) {
                 AppListCollector.UploadResult.Success ->
@@ -227,13 +228,15 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 // system, not a device that really has just one installed application.
                 _appListRestricted.value = apps.none { it.packageName != app.packageName }
                 _displayedApps.value = applyFilter(currentQuery)
-                refreshCollectStats()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.ANG_PACKAGE, "Error loading apps", e)
             } finally {
                 isAppListLoading = false
+                // Counted even when the list above failed: the contribution row has to show real
+                // numbers rather than zeroes the user cannot explain.
+                refreshCollectStats()
             }
         }
     }
