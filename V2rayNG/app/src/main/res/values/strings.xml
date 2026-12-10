@@ -952,7 +952,9 @@
     <string name="nodes_test_chip_tcp">TCPing</string>
     <string name="nodes_test_chip_real">Real</string>
     <string name="nodes_test_chip_probe">Probe</string>
-    <string name="nodes_test_buttons_hint">All three are independent switches. TCPing only proves the port is open; a real connection is what says the node works; the probe adds the measured bandwidth.</string>
+        <string name="nodes_show_purity">Show purity</string>
+    <string name="nodes_show_purity_hint">Show the probed line cleanliness (0-100) on node cards</string>
+<string name="nodes_test_buttons_hint">All three are independent switches. TCPing only proves the port is open; a real connection is what says the node works; the probe adds the measured bandwidth.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

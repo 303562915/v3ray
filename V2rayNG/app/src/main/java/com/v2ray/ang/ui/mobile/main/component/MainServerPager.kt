@@ -188,7 +188,8 @@ fun GroupPagerPage(
     onRemoveServer: (String, String) -> Unit,
     hiddenServerGuids: Set<String>,
     showHiddenServers: Boolean,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    showPurity: Boolean = true
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
@@ -231,7 +232,8 @@ fun GroupPagerPage(
         onMoveServer = { from, to ->
             mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
         },
-        contentPadding = contentPadding
+        contentPadding = contentPadding,
+        showPurity = showPurity
     )
 }
 
@@ -291,7 +293,8 @@ private fun ServerListPage(
     actions: ServerRowActions,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    showPurity: Boolean = true
 ) {
     fun move(from: Any?, to: Any?) {
         if (from is String && to is String) onMoveServer(from, to)
@@ -340,7 +343,8 @@ private fun ServerListPage(
                         isSelected = row.guid == selectedGuid,
                         compact = true,
                         actions = actions,
-                        actionsInFooter = true
+                        actionsInFooter = true,
+                        showPurity = showPurity
                     )
                 }
                 if (canReorder && reorderableGridState != null) {
@@ -403,7 +407,8 @@ private fun ServerListPage(
                                 row = row,
                                 isSelected = row.guid == selectedGuid,
                                 compact = false,
-                                actions = actions
+                                actions = actions,
+                                showPurity = showPurity
                             )
                         }
                     }
@@ -412,7 +417,8 @@ private fun ServerListPage(
                         row = row,
                         isSelected = row.guid == selectedGuid,
                         compact = false,
-                        actions = actions
+                        actions = actions,
+                        showPurity = showPurity
                     )
                 }
             }
@@ -911,7 +917,9 @@ internal fun ServerListItem(
     /** Live downstream of that probe in Mbit/s (0 before the first sample). */
     testingMbps: Double = 0.0,
     /** Measured points of that probe, drawn as a real spark line. */
-    testingSamples: List<Double> = emptyList()
+    testingSamples: List<Double> = emptyList(),
+    /** Whether the probed cleanliness (purity) chip is shown. */
+    showPurity: Boolean = true
 ) {
     // The real-connection figure wins; a TCPing value only fills the slot while nothing better
     // exists, and it is drawn in the muted colour because it proves the port, not the node.
@@ -1107,6 +1115,29 @@ internal fun ServerListItem(
                             .semantics { contentDescription = probeUnmeasuredLabel }
                     )
                 }
+                val probePurity = probe?.purity
+                if (showPurity && probePurity != null) {
+                    Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                    val purityColor = when {
+                        probePurity >= PURITY_GOOD -> colorPing
+                        probePurity >= PURITY_FAIR -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Text(
+                        text = stringResource(R.string.node_probe_purity, probePurity),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = purityColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(purityColor.copy(alpha = 0.14f))
+                            .padding(
+                                horizontal = if (compact) 6.dp else 8.dp,
+                                vertical = if (compact) 1.dp else 2.dp
+                            )
+                    )
+                }
                 val probeLoss = probe?.lossPercent ?: 0
                 if (probeLoss > 0) {
                     // A node that answers only part of the time is not usable, however fast it is.
@@ -1177,3 +1208,7 @@ internal suspend fun PagerState.navigateToPageOptimized(
         scrollToPage(target)
     }
 }
+
+/** Purity thresholds for the node card's cleanliness chip, mirroring the home IP tag. */
+private const val PURITY_GOOD = 85
+private const val PURITY_FAIR = 60

@@ -886,7 +886,9 @@
     <string name="nodes_test_chip_tcp">TCPing</string>
     <string name="nodes_test_chip_real">Conexão real</string>
     <string name="nodes_test_chip_probe">Sondagem</string>
-    <string name="nodes_test_buttons_hint">Três botões independentes: TCPing só prova que a porta abre; a conexão real mostra que o nó funciona; a sondagem mede a velocidade.</string>
+        <string name="nodes_show_purity">Show purity</string>
+    <string name="nodes_show_purity_hint">Show the probed line cleanliness (0-100) on node cards</string>
+<string name="nodes_test_buttons_hint">Três botões independentes: TCPing só prova que a porta abre; a conexão real mostra que o nó funciona; a sondagem mede a velocidade.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
     <string name="nodes_display_grid">Grid</string>

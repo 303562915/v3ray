@@ -164,6 +164,7 @@ object NodeProbeManager {
                 ip = endpoint.ipAddress,
                 quality = endpoint.quality?.name,
                 organization = endpoint.organization,
+                purity = endpoint.purity,
                 downMbps = (mbps * 10).roundToInt() / 10.0,
                 delayMillis = when {
                     httpDelayMillis > 0L -> httpDelayMillis

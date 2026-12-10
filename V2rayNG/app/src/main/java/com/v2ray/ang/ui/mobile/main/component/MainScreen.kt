@@ -200,6 +200,7 @@ fun MainScreen(
     val showTcpButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true)
     val showRealButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
     val showProbeButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
+    val showPurity = rememberMmkvBool(AppConfig.PREF_NODE_SHOW_PURITY, true)
     var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
     val nodeFilterRulesLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -404,9 +405,11 @@ fun MainScreen(
             showTcpButton = showTcpButton.value,
             showRealPingButton = showRealButton.value,
             showProbeButton = showProbeButton.value,
+            showPurity = showPurity.value,
             onToggleTcpButton = { enabled -> showTcpButton.value = enabled },
             onToggleRealPingButton = { enabled -> showRealButton.value = enabled },
             onToggleProbeButton = { enabled -> showProbeButton.value = enabled },
+            onTogglePurity = { enabled -> showPurity.value = enabled },
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onDisplayModeChange = { mode -> mainViewModel.setNodesDisplayMode(mode) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
@@ -662,6 +665,7 @@ fun MainScreen(
                                         showTcpButton = showTcpButton.value,
                                         showRealButton = showRealButton.value,
                                         showProbeButton = showProbeButton.value,
+                                        showPurity = showPurity.value,
                                         onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                         onEditServer = { guid, profile ->
                                             onAction(MainAction.EditServer(guid, profile))
@@ -690,6 +694,7 @@ fun MainScreen(
                                         showTcpButton = showTcpButton.value,
                                         showRealButton = showRealButton.value,
                                         showProbeButton = showProbeButton.value,
+                                        showPurity = showPurity.value,
                                         onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                         onEditServer = { guid, profile ->
                                             onAction(MainAction.EditServer(guid, profile))
@@ -752,7 +757,8 @@ fun MainScreen(
                                                     shareTarget = Triple(guid, profile, true)
                                                 },
                                                 onRemoveServer = removeServer,
-                                                contentPadding = PaddingValues(bottom = 8.dp)
+                                                contentPadding = PaddingValues(bottom = 8.dp),
+                                                showPurity = showPurity.value
                                             )
                                         }
                                     }
@@ -894,7 +900,8 @@ private fun NodeTabsLayout(
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    showPurity: Boolean = true
 ) {
     val savedIndex = groups.indexOfFirst { it.id == selectedGroupId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = savedIndex, pageCount = { groups.size })
@@ -945,7 +952,8 @@ private fun NodeTabsLayout(
                 onRemoveServer = onRemoveServer,
                 hiddenServerGuids = hiddenServerGuids,
                 showHiddenServers = showHiddenServers,
-                contentPadding = contentPadding
+                contentPadding = contentPadding,
+                showPurity = showPurity
             )
         }
     }

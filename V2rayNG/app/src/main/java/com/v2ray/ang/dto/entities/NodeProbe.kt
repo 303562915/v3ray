@@ -22,6 +22,8 @@ data class NodeProbe(
     val quality: String? = null,
     /** Operator or hosting brand behind the exit, kept for display. */
     val organization: String? = null,
+    /** Local 0-100 cleanliness estimate; null when the line type never answered. */
+    val purity: Int? = null,
     /** Measured downstream bandwidth in Mbit/s; 0 when the speed run failed. */
     val downMbps: Double = 0.0,
     /** Median round trip of the stability samples through the node. */

@@ -55,6 +55,7 @@ internal fun NodePageSettingsDialog(
     showTcpButton: Boolean,
     showRealPingButton: Boolean,
     showProbeButton: Boolean,
+    showPurity: Boolean,
     onCardDensityChange: (String) -> Unit,
     onDisplayModeChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
@@ -63,6 +64,7 @@ internal fun NodePageSettingsDialog(
     onToggleTcpButton: (Boolean) -> Unit,
     onToggleRealPingButton: (Boolean) -> Unit,
     onToggleProbeButton: (Boolean) -> Unit,
+    onTogglePurity: (Boolean) -> Unit,
     onOpenNodeFilterRules: () -> Unit,
     onOpenRegions: () -> Unit,
     onCollapseAll: () -> Unit,
@@ -171,6 +173,12 @@ internal fun NodePageSettingsDialog(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
+            )
+            SwitchRow(
+                labelRes = R.string.nodes_show_purity,
+                checked = showPurity,
+                onCheckedChange = onTogglePurity,
+                summaryRes = R.string.nodes_show_purity_hint
             )
             // The managed mode's switches live on their own panel: eight regions is already longer
             // than this list, and they change what is stored rather than how it is drawn.
