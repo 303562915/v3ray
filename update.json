@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-10T10:04:57Z",
-  "version": "2.4.4.337",
-  "versionCode": 100337,
+  "generatedAt": "2026-12-10T11:28:14Z",
+  "version": "2.4.4.339",
+  "versionCode": 100339,
   "tag": "dev",
-  "notes": "dev build 337 · 3c5bcbb7\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 339 · 26be24ad\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.337_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.337_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.339_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.339_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100337,
-    "armeabi-v7a": 4100337
+    "arm64-v8a": 4100339,
+    "armeabi-v7a": 4100339
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.337_arm64-v8a.apk": "eadcfe9efe9f6ec89ec6dba1db7169e3a13e655a7e617ccff16198df8f679ce7",
-    "v3ray_2.4.4.337_armeabi-v7a.apk": "0fe4119089327eac770d55da79bf3e0d3ff33ef9f9c5bf7b34017fa47883a982"
+    "v3ray_2.4.4.339_arm64-v8a.apk": "3cb55b8385824562f39351996c3909607098f89eb94687a24a0610ad062c4d3b",
+    "v3ray_2.4.4.339_armeabi-v7a.apk": "c0897bc1415c82c725ba541e45bd63dfc118da6edc6c22919631a1059b69967b"
   },
   "history": [
     {
-      "version_name": "2.4.4.337",
-      "build_number": 337,
-      "published_at": "2026-12-10T10:04:57Z",
-      "notes": "- refactor(policy): 统一首页与策略组页的策略组数据源和操作\n- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): live probe wave and tint inside the table rows\n- feat(logs): detail probe/test/switch steps and wait for first probe on connect (#89)\n- fix(log): include the Probe tag in the logcat filter (#88)"
+      "version_name": "2.4.4.339",
+      "build_number": 339,
+      "published_at": "2026-12-10T11:28:14Z",
+      "notes": "- fix(nodes): 补 Column import 修复横向 tab 编译\n- feat(nodes): 恢复策略组横向 tab 显示模式\n- refactor(policy): 统一首页与策略组页的策略组数据源和操作\n- fix(nodes): one uniform set of measurement buttons on every group card (#90)\n- Merge remote-tracking branch 'origin/master'\n- feat(nodes): live probe wave and tint inside the table rows"
     }
   ]
 }
