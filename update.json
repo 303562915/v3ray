@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-10T12:00:20Z",
-  "version": "2.4.4.343",
-  "versionCode": 100343,
+  "generatedAt": "2026-12-10T12:42:32Z",
+  "version": "2.4.4.347",
+  "versionCode": 100347,
   "tag": "dev",
-  "notes": "dev build 343 · 2601e75e\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 347 · f5dec4e9\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.343_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.343_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.347_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.347_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100343,
-    "armeabi-v7a": 4100343
+    "arm64-v8a": 4100347,
+    "armeabi-v7a": 4100347
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.343_arm64-v8a.apk": "bca27ef2cc98590f076d93cd5361ea806c6e4dbdf99730faf9e73b5e134c8072",
-    "v3ray_2.4.4.343_armeabi-v7a.apk": "8d968497e5027eaff1d84b72acde8752d9f258e334e62cb3dadd892d7bfb9fb1"
+    "v3ray_2.4.4.347_arm64-v8a.apk": "2bdd367f6977b8f1f5f200604d4277507013b113396c5cba7225b32ad4d79e49",
+    "v3ray_2.4.4.347_armeabi-v7a.apk": "d444ea0f1ff73b28a59f3f3956eadcf55d3e932e64f5ccbc603b24ee567a2cfd"
   },
   "history": [
     {
-      "version_name": "2.4.4.343",
-      "build_number": 343,
-      "published_at": "2026-12-10T12:00:20Z",
-      "notes": "- fix(per-app): 学习库参与去重，失败不留痕，整行可切换\n- feat(nodes): 体检改名测带宽，探测结果存纯净度并支持开关显示\n- fix(test): 采集单测改用 JUnit5 断言\n- feat(per-app): 用户可选上传分应用名单并去重已有包名\n- fix(nodes): 补 Column import 修复横向 tab 编译\n- feat(nodes): 恢复策略组横向 tab 显示模式"
+      "version_name": "2.4.4.347",
+      "build_number": 347,
+      "published_at": "2026-12-10T12:42:32Z",
+      "notes": "- fix(nodes): 修复透传点双逗号\n- fix(nodes): 补齐透传点缺的逗号\n- feat: opt into predictive back with a settings toggle\n- feat(nodes): 纯净度显示改短为纯x，地址/协议类型可自选显示\n- fix(per-app): 学习库参与去重，失败不留痕，整行可切换\n- feat(nodes): 体检改名测带宽，探测结果存纯净度并支持开关显示"
     }
   ]
 }
