@@ -269,7 +269,7 @@ internal fun AllGroupsNodeList(
                     title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
                     isTesting = uiState.isTesting,
-                    canTest = nodes.isNotEmpty() && (showTcpButton || uiState.isTesting),
+                    canTest = nodes.isNotEmpty(),
                     onTestToggle = {
                         mainViewModel.onAction(
                             MainAction.TestGuids(nodes.map { it.guid }, TestMode.TCP)
@@ -344,7 +344,7 @@ internal fun AllGroupsNodeList(
                     title = card.remarks,
                     nodeCount = rows.size,
                     isTesting = uiState.isTesting,
-                    canTest = rows.isNotEmpty() && showRealButton,
+                    canTest = rows.isNotEmpty(),
                     collapsed = collapsed,
                     isCurrent = selectedInGroup,
                     // Tapping the name selects the strategy as the current exit, the same result the
@@ -360,8 +360,15 @@ internal fun AllGroupsNodeList(
                     showLocate = false,
                     onLocate = {},
                     // The strategy's own card measures its balanced members, scoped to the group.
-                    onTestToggle = { mainViewModel.testPolicyGroupRealPing(card.guid) },
-                    testIconRes = R.drawable.ic_flash_on_24dp,
+                    onTestToggle = {
+                        mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.TCP))
+                    },
+                    onRealPingTest = if (showRealButton) {
+                        { mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.REAL_PING)) }
+                    } else null,
+                    onProbeTest = if (showProbeButton) {
+                        { mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.PROBE)) }
+                    } else null,
                     onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
                     detail = delayLabel,
                     onMore = onMoreGroup?.let { open -> { open(card.guid) } },
@@ -395,8 +402,8 @@ internal fun AllGroupsNodeList(
                 NodeGroupHeader(
                     title = group.remarks,
                     nodeCount = rows.size,
-                    isTesting = isSelectedGroup && uiState.isTesting,
-                    canTest = isSelectedGroup && (showTcpButton || uiState.isTesting),
+                    isTesting = uiState.isTesting,
+                    canTest = rows.isNotEmpty(),
                     collapsed = collapsed,
                     isCurrent = isSelectedGroup,
                     onSelectGroup = { mainViewModel.onAction(MainAction.SelectGroup(group.id)) },
@@ -407,14 +414,18 @@ internal fun AllGroupsNodeList(
                     onLocate = { mainViewModel.onAction(MainAction.LocateSelectedServer) },
                     onTestToggle = {
                         mainViewModel.onAction(
-                            if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+                            if (uiState.isTesting) {
+                                MainAction.CancelTesting
+                            } else {
+                                MainAction.TestGuids(rows.map { it.guid }, TestMode.TCP)
+                            }
                         )
                     },
                     onRealPingTest = if (showRealButton) {
-                        { mainViewModel.onAction(MainAction.TestRealAllServers) }
+                        { mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.REAL_PING)) }
                     } else null,
                     onProbeTest = if (showProbeButton) {
-                        { mainViewModel.onAction(MainAction.ProbeAllServers) }
+                        { mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.PROBE)) }
                     } else null,
                     onToggle = onToggle,
                     testProgress = if (isSelectedGroup) testProgress else null
@@ -797,7 +808,7 @@ private fun WaterfallGroups(
                     title = "${ui.preset.flag} $label",
                     nodeCount = nodes.size,
                     isTesting = uiState.isTesting,
-                    canTest = nodes.isNotEmpty() && (showTcpButton || uiState.isTesting),
+                    canTest = nodes.isNotEmpty(),
                     onTestToggle = {
                         mainViewModel.onAction(
                             MainAction.TestGuids(nodes.map { it.guid }, TestMode.TCP)
@@ -863,7 +874,7 @@ private fun WaterfallGroups(
                     title = card.remarks,
                     nodeCount = rows.size,
                     isTesting = uiState.isTesting,
-                    canTest = rows.isNotEmpty() && showRealButton,
+                    canTest = rows.isNotEmpty(),
                     collapsed = collapsed,
                     isCurrent = selectedInGroup,
                     onSelectGroup = {
@@ -907,8 +918,8 @@ private fun WaterfallGroups(
                 NodeGroupHeader(
                     title = group.remarks,
                     nodeCount = rows.size,
-                    isTesting = isSelectedGroup && uiState.isTesting,
-                    canTest = isSelectedGroup && (showTcpButton || uiState.isTesting),
+                    isTesting = uiState.isTesting,
+                    canTest = rows.isNotEmpty(),
                     collapsed = collapsed,
                     isCurrent = isSelectedGroup,
                     onSelectGroup = { mainViewModel.onAction(MainAction.SelectGroup(group.id)) },
@@ -917,14 +928,18 @@ private fun WaterfallGroups(
                     onLocate = {},
                     onTestToggle = {
                         mainViewModel.onAction(
-                            if (uiState.isTesting) MainAction.CancelTesting else MainAction.TestAllServers
+                            if (uiState.isTesting) {
+                                MainAction.CancelTesting
+                            } else {
+                                MainAction.TestGuids(rows.map { it.guid }, TestMode.TCP)
+                            }
                         )
                     },
                     onRealPingTest = if (showRealButton) {
-                        { mainViewModel.onAction(MainAction.TestRealAllServers) }
+                        { mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.REAL_PING)) }
                     } else null,
                     onProbeTest = if (showProbeButton) {
-                        { mainViewModel.onAction(MainAction.ProbeAllServers) }
+                        { mainViewModel.onAction(MainAction.TestGuids(rows.map { it.guid }, TestMode.PROBE)) }
                     } else null,
                     onToggle = { mainViewModel.setGroupCollapsed(group.id, !collapsed) },
                     testProgress = if (isSelectedGroup) testProgress else null
@@ -1010,8 +1025,7 @@ private fun NodeGroupHeader(
     onMore: (() -> Unit)? = null,
     testProgress: String? = null,
     onRealPingTest: (() -> Unit)? = null,
-    onProbeTest: (() -> Unit)? = null,
-    @DrawableRes testIconRes: Int = R.drawable.ic_stopwatch_24dp
+    onProbeTest: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -1026,7 +1040,6 @@ private fun NodeGroupHeader(
             onTestToggle = onTestToggle,
             onRealPingTest = onRealPingTest,
             onProbeTest = onProbeTest,
-            testIconRes = testIconRes,
             collapsed = collapsed,
             onToggle = onToggle,
             selectedRemarks = selectedRemarks,
