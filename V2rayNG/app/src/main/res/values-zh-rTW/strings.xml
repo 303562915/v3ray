@@ -548,7 +548,7 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-        <string name="node_probe_purity">純淨度 %1$d</string>
+        <string name="node_probe_purity">純%1$d</string>
 <string name="node_probe_loss">丟包 %1$d%%</string>
     <string name="acc_node_probe_unmeasured">未做測速</string>
     <string name="menu_probe_server_speed">測此節點頻寬</string>
@@ -951,6 +951,11 @@
     <string name="nodes_test_chip_probe">測頻寬</string>
         <string name="nodes_show_purity">顯示純淨度</string>
     <string name="nodes_show_purity_hint">在節點卡片上顯示探測得到的線路純淨度（0-100）</string>
+
+    <string name="nodes_show_address">顯示 IP 端口</string>
+    <string name="nodes_show_address_hint">節點卡片上顯示打碼的伺服器位址和埠</string>
+    <string name="nodes_show_type">顯示協定類型</string>
+    <string name="nodes_show_type_hint">節點卡片上顯示 VLESS / Hysteria2 等協定類型</string>
 <string name="nodes_test_buttons_hint">三個按鈕各自開關：TCPing 只驗連接埠是否開放，真連線才代表節點可用，測頻寬額外測出下載頻寬。</string>
     <string name="nodes_display_style">顯示方式</string>
     <string name="nodes_display_list">清單</string>

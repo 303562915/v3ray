@@ -550,7 +550,7 @@
     <string name="server_test_delay_value">%1$d মিলিসেকেন্ড</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-        <string name="node_probe_purity">বিশুদ্ধতা %1$d</string>
+        <string name="node_probe_purity">P%1$d</string>
 <string name="node_probe_loss">হারানো %1$d%%</string>
     <string name="acc_node_probe_unmeasured">গতি মাপা হয়নি</string>
     <string name="menu_probe_server_speed">এই নোড পরীক্ষা করুন (গতি মাপুন)</string>
@@ -905,6 +905,11 @@
     <string name="nodes_test_chip_probe">পরীক্ষা</string>
         <string name="nodes_show_purity">Show purity</string>
     <string name="nodes_show_purity_hint">Show the probed line cleanliness (0-100) on node cards</string>
+
+    <string name="nodes_show_address">Show address</string>
+    <string name="nodes_show_address_hint">Show the masked server address and port on node cards</string>
+    <string name="nodes_show_type">Show protocol type</string>
+    <string name="nodes_show_type_hint">Show the protocol type (VLESS, Hysteria2, …) on node cards</string>
 <string name="nodes_test_buttons_hint">তিনটি আলাদা সুইচ: TCPing শুধু পোর্ট খোলা কি না দেখে, আসল সংযোগ নোড কাজ করে কি না দেখায়, পরীক্ষা গতি মাপে।</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>

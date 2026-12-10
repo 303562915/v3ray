@@ -56,6 +56,8 @@ internal fun NodePageSettingsDialog(
     showRealPingButton: Boolean,
     showProbeButton: Boolean,
     showPurity: Boolean,
+    showAddress: Boolean,
+    showType: Boolean,
     onCardDensityChange: (String) -> Unit,
     onDisplayModeChange: (String) -> Unit,
     onStickyHeaderChange: (Boolean) -> Unit,
@@ -65,6 +67,8 @@ internal fun NodePageSettingsDialog(
     onToggleRealPingButton: (Boolean) -> Unit,
     onToggleProbeButton: (Boolean) -> Unit,
     onTogglePurity: (Boolean) -> Unit,
+    onToggleAddress: (Boolean) -> Unit,
+    onToggleType: (Boolean) -> Unit,
     onOpenNodeFilterRules: () -> Unit,
     onOpenRegions: () -> Unit,
     onCollapseAll: () -> Unit,
@@ -179,6 +183,18 @@ internal fun NodePageSettingsDialog(
                 checked = showPurity,
                 onCheckedChange = onTogglePurity,
                 summaryRes = R.string.nodes_show_purity_hint
+            )
+            SwitchRow(
+                labelRes = R.string.nodes_show_address,
+                checked = showAddress,
+                onCheckedChange = onToggleAddress,
+                summaryRes = R.string.nodes_show_address_hint
+            )
+            SwitchRow(
+                labelRes = R.string.nodes_show_type,
+                checked = showType,
+                onCheckedChange = onToggleType,
+                summaryRes = R.string.nodes_show_type_hint
             )
             // The managed mode's switches live on their own panel: eight regions is already longer
             // than this list, and they change what is stored rather than how it is drawn.

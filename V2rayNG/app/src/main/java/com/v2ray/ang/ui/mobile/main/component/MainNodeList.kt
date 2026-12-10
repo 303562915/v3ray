@@ -96,7 +96,9 @@ internal fun AllGroupsNodeList(
     showTcpButton: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_TCP, true).value,
     showRealButton: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true).value,
     showProbeButton: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true).value,
-    showPurity: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_SHOW_PURITY, true).value
+    showPurity: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_SHOW_PURITY, true).value,
+    showAddress: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_SHOW_ADDRESS, true).value,
+    showType: Boolean = MmkvManager.rememberMmkvBool(AppConfig.PREF_NODE_SHOW_TYPE, true).value
 ) {
     val actions = remember(onSelectServer, onEditServer, onShareServer, onMoreServer, onRemoveServer) {
         ServerRowActions(onSelectServer, onEditServer, onShareServer, onMoreServer, onRemoveServer)
@@ -239,6 +241,8 @@ internal fun AllGroupsNodeList(
                     testingMbps = uiState.testingMbps,
                     testingSamples = uiState.testingSamples,
                     showPurity = showPurity
+                    showAddress = showAddress
+                    showType = showType
                 )
             }
         }
@@ -271,6 +275,8 @@ internal fun PolicyTabsLayout(
     showRealButton: Boolean,
     showProbeButton: Boolean,
     showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val actions = remember(onSelectServer, onEditServer, onShareServer, onMoreServer, onRemoveServer) {
@@ -310,7 +316,9 @@ internal fun PolicyTabsLayout(
                 showTcpButton = showTcpButton,
                 showRealButton = showRealButton,
                 showProbeButton = showProbeButton,
-                showPurity = showPurity,
+                showPurity = showPurity
+                showAddress = showAddress
+                showType = showType,
                 mainViewModel = mainViewModel,
                 contentPadding = contentPadding,
             )
@@ -333,6 +341,8 @@ private fun PolicyGroupPage(
     showRealButton: Boolean,
     showProbeButton: Boolean,
     showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true,
     mainViewModel: MainViewModel,
     contentPadding: PaddingValues,
 ) {
@@ -369,7 +379,9 @@ private fun PolicyGroupPage(
             testingGuid = uiState.testingGuid,
             testingMbps = uiState.testingMbps,
             testingSamples = uiState.testingSamples,
-            showPurity = showPurity,
+            showPurity = showPurity
+            showAddress = showAddress
+            showType = showType,
         )
     }
 }
@@ -440,7 +452,9 @@ private fun NodeCardRow(
     testingGuid: String? = null,
     testingMbps: Double = 0.0,
     testingSamples: List<Double> = emptyList(),
-    showPurity: Boolean = true
+    showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true
 ) {
     Row(
         modifier = Modifier
@@ -463,6 +477,8 @@ private fun NodeCardRow(
                 testingMbps = if (item.guid == testingGuid) testingMbps else 0.0,
                 testingSamples = if (item.guid == testingGuid) testingSamples else emptyList(),
                 showPurity = showPurity
+                showAddress = showAddress
+                showType = showType
             )
         }
         if (row.size < NODE_GRID_COLUMNS) {
@@ -488,7 +504,9 @@ private fun LazyListScope.nodeItems(
     testingGuid: String? = null,
     testingMbps: Double = 0.0,
     testingSamples: List<Double> = emptyList(),
-    showPurity: Boolean = true
+    showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true
 ) {
     if (displayMode == AppConfig.NODES_DISPLAY_TABLE) {
         // The column header repeats per group: a long page keeps the columns readable without
@@ -520,6 +538,8 @@ private fun LazyListScope.nodeItems(
                 testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
                 testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
                 showPurity = showPurity
+                showAddress = showAddress
+                showType = showType
             )
         }
     } else {
@@ -535,6 +555,8 @@ private fun LazyListScope.nodeItems(
                 testingMbps = testingMbps,
                 testingSamples = testingSamples,
                 showPurity = showPurity
+                showAddress = showAddress
+                showType = showType
             )
         }
     }

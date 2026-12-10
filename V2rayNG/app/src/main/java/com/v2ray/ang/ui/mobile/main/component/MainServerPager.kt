@@ -189,7 +189,9 @@ fun GroupPagerPage(
     hiddenServerGuids: Set<String>,
     showHiddenServers: Boolean,
     contentPadding: PaddingValues,
-    showPurity: Boolean = true
+    showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
@@ -234,6 +236,8 @@ fun GroupPagerPage(
         },
         contentPadding = contentPadding,
         showPurity = showPurity
+        showAddress = showAddress
+        showType = showType
     )
 }
 
@@ -294,7 +298,9 @@ private fun ServerListPage(
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues,
-    showPurity: Boolean = true
+    showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true
 ) {
     fun move(from: Any?, to: Any?) {
         if (from is String && to is String) onMoveServer(from, to)
@@ -345,6 +351,8 @@ private fun ServerListPage(
                         actions = actions,
                         actionsInFooter = true,
                         showPurity = showPurity
+                        showAddress = showAddress
+                        showType = showType
                     )
                 }
                 if (canReorder && reorderableGridState != null) {
@@ -409,6 +417,8 @@ private fun ServerListPage(
                                 compact = false,
                                 actions = actions,
                                 showPurity = showPurity
+                                showAddress = showAddress
+                                showType = showType
                             )
                         }
                     }
@@ -419,6 +429,8 @@ private fun ServerListPage(
                         compact = false,
                         actions = actions,
                         showPurity = showPurity
+                        showAddress = showAddress
+                        showType = showType
                     )
                 }
             }
@@ -919,7 +931,11 @@ internal fun ServerListItem(
     /** Measured points of that probe, drawn as a real spark line. */
     testingSamples: List<Double> = emptyList(),
     /** Whether the probed cleanliness (purity) chip is shown. */
-    showPurity: Boolean = true
+    showPurity: Boolean = true,
+    /** Whether the masked address/port line is shown. */
+    showAddress: Boolean = true,
+    /** Whether the protocol type line is shown. */
+    showType: Boolean = true
 ) {
     // The real-connection figure wins; a TCPing value only fills the slot while nothing better
     // exists, and it is drawn in the muted colour because it proves the port, not the node.
@@ -1014,26 +1030,33 @@ internal fun ServerListItem(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                row.statistics,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                // The type label takes whatever width the chips beside it leave over, so a long
-                // "VMess / ws / tls" is ellipsized rather than overflowing the card.
+            if (showAddress && row.statistics.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    row.typeDescription,
-                    modifier = Modifier.weight(1f),
+                    row.statistics,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colorConfigType,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // The type label takes whatever width the chips beside it leave over, so a long
+                // "VMess / ws / tls" is ellipsized rather than overflowing the card. When hidden,
+                // an equal spacer keeps the chips right-aligned.
+                if (showType) {
+                    Text(
+                        row.typeDescription,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorConfigType,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 if (row.subscriptionBadge.isNotBlank()) {
                     Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
                     Box(

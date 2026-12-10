@@ -548,7 +548,7 @@
     <string name="server_test_delay_value">%1$d ms</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-        <string name="node_probe_purity">纯净度 %1$d</string>
+        <string name="node_probe_purity">纯%1$d</string>
 <string name="node_probe_loss">丢包 %1$d%%</string>
     <string name="acc_node_probe_unmeasured">未做测速</string>
     <string name="menu_probe_server_speed">测此节点带宽</string>
@@ -951,6 +951,11 @@
     <string name="nodes_test_chip_probe">测带宽</string>
         <string name="nodes_show_purity">显示纯净度</string>
     <string name="nodes_show_purity_hint">在节点卡片上显示探测得到的线路纯净度（0-100）</string>
+
+    <string name="nodes_show_address">显示 IP 端口</string>
+    <string name="nodes_show_address_hint">节点卡片上显示打码的服务器地址和端口</string>
+    <string name="nodes_show_type">显示协议类型</string>
+    <string name="nodes_show_type_hint">节点卡片上显示 VLESS / Hysteria2 等协议类型</string>
 <string name="nodes_test_buttons_hint">三个按钮各自开关：TCPing 只验端口是否开放，真连接才代表节点可用，测带宽额外测出下载带宽。</string>
     <string name="nodes_display_style">显示方式</string>
     <string name="nodes_display_list">列表</string>

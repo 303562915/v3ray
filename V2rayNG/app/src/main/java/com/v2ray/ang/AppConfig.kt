@@ -68,6 +68,12 @@ object AppConfig {
     /** Whether a node card shows the probed purity (cleanliness) chip. Default on. */
     const val PREF_NODE_SHOW_PURITY = "pref_node_show_purity"
 
+    /** Whether a node card shows the masked address/port line. Default on. */
+    const val PREF_NODE_SHOW_ADDRESS = "pref_node_show_address"
+
+    /** Whether a node card shows the protocol type line (e.g. VLESS / tcp / tls). Default on. */
+    const val PREF_NODE_SHOW_TYPE = "pref_node_show_type"
+
     /** Node card density values for [PREF_NODES_CARD_DENSITY]. */
     const val NODES_DENSITY_LOOSE = "loose"
     const val NODES_DENSITY_STANDARD = "standard"

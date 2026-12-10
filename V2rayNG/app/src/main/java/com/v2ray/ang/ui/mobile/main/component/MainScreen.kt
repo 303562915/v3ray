@@ -201,6 +201,8 @@ fun MainScreen(
     val showRealButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_REAL, true)
     val showProbeButton = rememberMmkvBool(AppConfig.PREF_NODE_TEST_SHOW_PROBE, true)
     val showPurity = rememberMmkvBool(AppConfig.PREF_NODE_SHOW_PURITY, true)
+    val showAddress = rememberMmkvBool(AppConfig.PREF_NODE_SHOW_ADDRESS, true)
+    val showType = rememberMmkvBool(AppConfig.PREF_NODE_SHOW_TYPE, true)
     var nodeFilterRules by remember { mutableStateOf(MmkvManager.readNodeFilterRules()) }
     val nodeFilterRulesLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -406,10 +408,14 @@ fun MainScreen(
             showRealPingButton = showRealButton.value,
             showProbeButton = showProbeButton.value,
             showPurity = showPurity.value,
+            showAddress = showAddress.value,
+            showType = showType.value,
             onToggleTcpButton = { enabled -> showTcpButton.value = enabled },
             onToggleRealPingButton = { enabled -> showRealButton.value = enabled },
             onToggleProbeButton = { enabled -> showProbeButton.value = enabled },
             onTogglePurity = { enabled -> showPurity.value = enabled },
+            onToggleAddress = { enabled -> showAddress.value = enabled },
+            onToggleType = { enabled -> showType.value = enabled },
             onCardDensityChange = { density -> mainViewModel.setNodesCardDensity(density) },
             onDisplayModeChange = { mode -> mainViewModel.setNodesDisplayMode(mode) },
             onStickyHeaderChange = { enabled -> mainViewModel.setNodesStickyHeader(enabled) },
@@ -666,6 +672,8 @@ fun MainScreen(
                                         showRealButton = showRealButton.value,
                                         showProbeButton = showProbeButton.value,
                                         showPurity = showPurity.value,
+                                        showAddress = showAddress.value,
+                                        showType = showType.value,
                                         onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                         onEditServer = { guid, profile ->
                                             onAction(MainAction.EditServer(guid, profile))
@@ -695,6 +703,8 @@ fun MainScreen(
                                         showRealButton = showRealButton.value,
                                         showProbeButton = showProbeButton.value,
                                         showPurity = showPurity.value,
+                                        showAddress = showAddress.value,
+                                        showType = showType.value,
                                         onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                         onEditServer = { guid, profile ->
                                             onAction(MainAction.EditServer(guid, profile))
@@ -758,7 +768,9 @@ fun MainScreen(
                                                 },
                                                 onRemoveServer = removeServer,
                                                 contentPadding = PaddingValues(bottom = 8.dp),
-                                                showPurity = showPurity.value
+                                                showPurity = showPurity.value,
+                                                showAddress = showAddress.value,
+                                                showType = showType.value
                                             )
                                         }
                                     }
@@ -901,7 +913,9 @@ private fun NodeTabsLayout(
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues,
-    showPurity: Boolean = true
+    showPurity: Boolean = true,
+    showAddress: Boolean = true,
+    showType: Boolean = true
 ) {
     val savedIndex = groups.indexOfFirst { it.id == selectedGroupId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = savedIndex, pageCount = { groups.size })
@@ -953,7 +967,9 @@ private fun NodeTabsLayout(
                 hiddenServerGuids = hiddenServerGuids,
                 showHiddenServers = showHiddenServers,
                 contentPadding = contentPadding,
-                showPurity = showPurity
+                showPurity = showPurity,
+                showAddress = showAddress,
+                showType = showType
             )
         }
     }

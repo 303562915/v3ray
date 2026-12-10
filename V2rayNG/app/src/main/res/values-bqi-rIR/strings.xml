@@ -550,7 +550,7 @@
     <string name="server_test_delay_value">%1$d میلی‌سانیه</string>
     <string name="server_probe_speed_value">↓ %1$.1f M/s</string>
     <string name="server_probe_speed_unknown">↓ –</string>
-        <string name="node_probe_purity">پاکی %1$d</string>
+        <string name="node_probe_purity">P%1$d</string>
 <string name="node_probe_loss">افت %1$d%%</string>
     <string name="acc_node_probe_unmeasured">سرعت اندازه‌گیری نبیه</string>
     <string name="menu_probe_server_speed">بررسی این گره (اندازه‌گیری سرعت)</string>
@@ -905,6 +905,11 @@
     <string name="nodes_test_chip_probe">بررسی</string>
         <string name="nodes_show_purity">Show purity</string>
     <string name="nodes_show_purity_hint">Show the probed line cleanliness (0-100) on node cards</string>
+
+    <string name="nodes_show_address">Show address</string>
+    <string name="nodes_show_address_hint">Show the masked server address and port on node cards</string>
+    <string name="nodes_show_type">Show protocol type</string>
+    <string name="nodes_show_type_hint">Show the protocol type (VLESS, Hysteria2, …) on node cards</string>
 <string name="nodes_test_buttons_hint">سه دکمه مستقل: TCPing فقط باز بودن پورت رو می‌سنجه، اتصال واقعی نشون می‌ده گره کار می‌کنه، بررسی پهنای باند رو اندازه می‌گیره.</string>
     <string name="nodes_display_style">Display style</string>
     <string name="nodes_display_list">List</string>
