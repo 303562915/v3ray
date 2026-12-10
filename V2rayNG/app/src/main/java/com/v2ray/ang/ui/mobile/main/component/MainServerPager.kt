@@ -235,9 +235,9 @@ fun GroupPagerPage(
             mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
         },
         contentPadding = contentPadding,
-        showPurity = showPurity
-        showAddress = showAddress
-        showType = showType
+        showPurity = showPurity,
+        showAddress = showAddress,
+        showType = showType,
     )
 }
 
@@ -350,9 +350,9 @@ private fun ServerListPage(
                         compact = true,
                         actions = actions,
                         actionsInFooter = true,
-                        showPurity = showPurity
-                        showAddress = showAddress
-                        showType = showType
+                        showPurity = showPurity,
+                        showAddress = showAddress,
+                        showType = showType,
                     )
                 }
                 if (canReorder && reorderableGridState != null) {
@@ -416,9 +416,9 @@ private fun ServerListPage(
                                 isSelected = row.guid == selectedGuid,
                                 compact = false,
                                 actions = actions,
-                                showPurity = showPurity
-                                showAddress = showAddress
-                                showType = showType
+                                showPurity = showPurity,
+                                showAddress = showAddress,
+                                showType = showType,
                             )
                         }
                     }
@@ -428,9 +428,9 @@ private fun ServerListPage(
                         isSelected = row.guid == selectedGuid,
                         compact = false,
                         actions = actions,
-                        showPurity = showPurity
-                        showAddress = showAddress
-                        showType = showType
+                        showPurity = showPurity,
+                        showAddress = showAddress,
+                        showType = showType,
                     )
                 }
             }

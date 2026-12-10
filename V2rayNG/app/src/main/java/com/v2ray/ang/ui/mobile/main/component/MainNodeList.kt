@@ -240,9 +240,9 @@ internal fun AllGroupsNodeList(
                     testingGuid = uiState.testingGuid,
                     testingMbps = uiState.testingMbps,
                     testingSamples = uiState.testingSamples,
-                    showPurity = showPurity
-                    showAddress = showAddress
-                    showType = showType
+                    showPurity = showPurity,
+                    showAddress = showAddress,
+                    showType = showType,
                 )
             }
         }
@@ -316,9 +316,9 @@ internal fun PolicyTabsLayout(
                 showTcpButton = showTcpButton,
                 showRealButton = showRealButton,
                 showProbeButton = showProbeButton,
-                showPurity = showPurity
-                showAddress = showAddress
-                showType = showType,
+                showPurity = showPurity,
+                showAddress = showAddress,
+                showType = showType,,
                 mainViewModel = mainViewModel,
                 contentPadding = contentPadding,
             )
@@ -379,9 +379,9 @@ private fun PolicyGroupPage(
             testingGuid = uiState.testingGuid,
             testingMbps = uiState.testingMbps,
             testingSamples = uiState.testingSamples,
-            showPurity = showPurity
-            showAddress = showAddress
-            showType = showType,
+            showPurity = showPurity,
+            showAddress = showAddress,
+            showType = showType,,
         )
     }
 }
@@ -476,9 +476,9 @@ private fun NodeCardRow(
                 testing = item.guid == testingGuid,
                 testingMbps = if (item.guid == testingGuid) testingMbps else 0.0,
                 testingSamples = if (item.guid == testingGuid) testingSamples else emptyList(),
-                showPurity = showPurity
-                showAddress = showAddress
-                showType = showType
+                showPurity = showPurity,
+                showAddress = showAddress,
+                showType = showType,
             )
         }
         if (row.size < NODE_GRID_COLUMNS) {
@@ -537,9 +537,9 @@ private fun LazyListScope.nodeItems(
                 testing = row.guid == testingGuid,
                 testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
                 testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
-                showPurity = showPurity
-                showAddress = showAddress
-                showType = showType
+                showPurity = showPurity,
+                showAddress = showAddress,
+                showType = showType,
             )
         }
     } else {
@@ -554,9 +554,9 @@ private fun LazyListScope.nodeItems(
                 testingGuid = testingGuid,
                 testingMbps = testingMbps,
                 testingSamples = testingSamples,
-                showPurity = showPurity
-                showAddress = showAddress
-                showType = showType
+                showPurity = showPurity,
+                showAddress = showAddress,
+                showType = showType,
             )
         }
     }
