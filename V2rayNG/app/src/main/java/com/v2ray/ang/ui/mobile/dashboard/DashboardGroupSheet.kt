@@ -208,13 +208,13 @@ internal fun GroupServersSheet(
                     }
                     if (showRealPingTest) {
                         SheetTestButton(
-                            iconRes = R.drawable.ic_lock_24dp,
+                            iconRes = R.drawable.ic_activity_24dp,
                             label = stringResource(R.string.title_real_ping_all_server)
                         ) { onTest(TestMode.REAL_PING) }
                     }
                     if (showProbeTest) {
                         SheetTestButton(
-                            iconRes = R.drawable.ic_cloud_download_24dp,
+                            iconRes = R.drawable.ic_speed_24dp,
                             label = stringResource(R.string.title_probe_all_nodes)
                         ) { onTest(TestMode.PROBE) }
                     }

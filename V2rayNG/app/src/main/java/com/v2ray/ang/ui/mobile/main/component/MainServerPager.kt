@@ -592,7 +592,7 @@ internal fun GroupHeaderCard(
             }
             if (onRealPingTest != null) {
                 HeaderTestButton(
-                    iconRes = R.drawable.ic_lock_24dp,
+                    iconRes = R.drawable.ic_activity_24dp,
                     label = stringResource(R.string.title_real_ping_all_server),
                     tint = colors.tertiary,
                     onClick = onRealPingTest
@@ -600,7 +600,7 @@ internal fun GroupHeaderCard(
             }
             if (onProbeTest != null) {
                 HeaderTestButton(
-                    iconRes = R.drawable.ic_cloud_download_24dp,
+                    iconRes = R.drawable.ic_speed_24dp,
                     label = stringResource(R.string.title_probe_all_nodes),
                     tint = colors.secondary,
                     onClick = onProbeTest
