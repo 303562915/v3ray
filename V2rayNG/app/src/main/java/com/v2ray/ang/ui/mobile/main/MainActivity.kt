@@ -49,6 +49,9 @@ import com.v2ray.ang.util.Utils
 
 open class MainActivity : HelperBaseComponentActivity() {
 
+    // 任务根页面：返回手势退到桌面（moveTaskToBack），不是结束 Activity，不启用预测性返回收缩动画。
+    override val predictiveBackEnabled = false
+
     protected val mainViewModel: MainViewModel by viewModels {
         MainViewModel.Factory(application)
     }
