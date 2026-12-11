@@ -34,4 +34,26 @@ abstract class BaseComponentActivity : AppCompatActivity() {
 
     @Composable
     protected abstract fun ScreenContent()
+
+    /** 本实例在 [onStop] 里压过截图，等待 [onResume] 出栈。 */
+    private var swipeBackPushed = false
+
+    override fun onStop() {
+        // 被上层 Activity 覆盖时截下当前画面压栈，供上一层滑动返回时做背景层（X 式叠层）。
+        // 结束退出（isFinishing）或重建（旋转）时不需要，避免截到空白或残留脏图。
+        if (!isFinishing && !isChangingConfigurations) {
+            SwipeBackSnapshotStore.push(window.decorView)
+            swipeBackPushed = true
+        }
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从被覆盖状态回到前台：自己的截图不再需要，出栈释放。
+        if (swipeBackPushed) {
+            swipeBackPushed = false
+            SwipeBackSnapshotStore.pop()
+        }
+    }
 }
