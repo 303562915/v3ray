@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T12:07:47Z",
-  "version": "2.4.4.369",
-  "versionCode": 100369,
+  "generatedAt": "2026-12-11T12:17:15Z",
+  "version": "2.4.4.370",
+  "versionCode": 100370,
   "tag": "dev",
-  "notes": "dev build 369 · d39a03b6\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 370 · 56183acf\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.369_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.369_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.370_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.370_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100369,
-    "armeabi-v7a": 4100369
+    "arm64-v8a": 4100370,
+    "armeabi-v7a": 4100370
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.369_arm64-v8a.apk": "2d6fc18b727e613204d06446585f7d2467d30580b525a03ecb00c3ae00c3c611",
-    "v3ray_2.4.4.369_armeabi-v7a.apk": "ebfd403e7ccde208d8be3d0237f75e5220e6b47b6b433ea02d68aec2ab51b221"
+    "v3ray_2.4.4.370_arm64-v8a.apk": "e307a1c8df99c8554f134f7c9ae62bce9073a48148b6a735749ada0402055df4",
+    "v3ray_2.4.4.370_armeabi-v7a.apk": "d06284bf94942b79055c058066ddb3305dc953fc1aab2bebbf6e3759913078df"
   },
   "history": [
     {
-      "version_name": "2.4.4.369",
-      "build_number": 369,
-      "published_at": "2026-12-11T12:07:47Z",
-      "notes": "- fix: align default APK install fallback\n- fix(ui): use a download icon for speed tests\n- feat(nodes): use a heartbeat and speedometer for test actions\n- Merge remote-tracking branch 'origin/master'\n- refactor(dashboard): drop the all-groups shortcut from the policy sheet\n- feat(nodes): unmistakable glyphs and colours for the three test buttons (#91)"
+      "version_name": "2.4.4.370",
+      "build_number": 370,
+      "published_at": "2026-12-11T12:17:15Z",
+      "notes": "- feat: add maximum liquid glass bottom bar mode\n- fix: align default APK install fallback\n- fix(ui): use a download icon for speed tests\n- feat(nodes): use a heartbeat and speedometer for test actions\n- Merge remote-tracking branch 'origin/master'\n- refactor(dashboard): drop the all-groups shortcut from the policy sheet"
     }
   ]
 }
