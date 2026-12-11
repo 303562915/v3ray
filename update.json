@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-10T14:42:15Z",
-  "version": "2.4.4.348",
-  "versionCode": 100348,
+  "generatedAt": "2026-12-11T02:43:11Z",
+  "version": "2.4.4.349",
+  "versionCode": 100349,
   "tag": "dev",
-  "notes": "dev build 348 · 892352e9\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 349 · f07910ca\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.348_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.348_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.349_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.349_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100348,
-    "armeabi-v7a": 4100348
+    "arm64-v8a": 4100349,
+    "armeabi-v7a": 4100349
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.348_arm64-v8a.apk": "3de18c36ace334ee45882e01034ab5d6d4c58e2d0328abf1776baf91852dada7",
-    "v3ray_2.4.4.348_armeabi-v7a.apk": "2378a24b5f6df9a5cec8110f7fe0ceeeb73c285dd3f0376a20e1fc145125a8b5"
+    "v3ray_2.4.4.349_arm64-v8a.apk": "3f782f1861550d5d33b6ad7dd9618231f31d14c702f3c48249e5d5c209423420",
+    "v3ray_2.4.4.349_armeabi-v7a.apk": "6b21a3cc4317e2e6944d346ac92c54887e36c2dfb25904913420256345e2ba36"
   },
   "history": [
     {
-      "version_name": "2.4.4.348",
-      "build_number": 348,
-      "published_at": "2026-12-10T14:42:15Z",
-      "notes": "- fix(nodes): waterfall 显示方式接入开关，相同 IP 探测去重复用\n- fix(nodes): 修复透传点双逗号\n- fix(nodes): 补齐透传点缺的逗号\n- feat: opt into predictive back with a settings toggle\n- feat(nodes): 纯净度显示改短为纯x，地址/协议类型可自选显示\n- fix(per-app): 学习库参与去重，失败不留痕，整行可切换"
+      "version_name": "2.4.4.349",
+      "build_number": 349,
+      "published_at": "2026-12-11T02:43:11Z",
+      "notes": "- feat: configurable back transition animation (slide/fade)\n- fix(nodes): waterfall 显示方式接入开关，相同 IP 探测去重复用\n- fix(nodes): 修复透传点双逗号\n- fix(nodes): 补齐透传点缺的逗号\n- feat: opt into predictive back with a settings toggle\n- feat(nodes): 纯净度显示改短为纯x，地址/协议类型可自选显示"
     }
   ]
 }
