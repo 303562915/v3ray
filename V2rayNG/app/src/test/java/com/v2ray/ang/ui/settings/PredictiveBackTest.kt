@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.settings
 
 import com.v2ray.ang.ui.mobile.base.backCardCornerDp
 import com.v2ray.ang.ui.mobile.base.backCardDrag
+import com.v2ray.ang.ui.mobile.base.backCardHeightScale
 import com.v2ray.ang.ui.mobile.base.backCardProgress
 import com.v2ray.ang.ui.mobile.base.backCardScale
 import com.v2ray.ang.ui.mobile.base.backDragFraction
@@ -80,10 +81,13 @@ class PredictiveBackTest {
         val drag = backDragFraction(0f, 80f, 400, fromRight = false)
         val card = backCardProgress(drag, 0f)
         assertEquals(0.9375f, backCardScale(card), 0.0001f)
+        assertEquals(0.90f, backCardHeightScale(card), 0.0001f)
         assertEquals(21.25f, backCardCornerDp(card), 0.0001f)
         assertEquals(0.90f, backCardScale(backCardProgress(drag, 1f)), 0.0001f)
         assertEquals(34f, backCardCornerDp(backCardProgress(drag, 1f)), 0.0001f)
+        assertEquals(0.84f, backCardHeightScale(backCardProgress(drag, 1f)), 0.0001f)
         assertEquals(1f, backCardScale(0f), 0f)
+        assertEquals(1f, backCardHeightScale(0f), 0f)
         assertEquals(0f, backCardCornerDp(0f), 0f)
     }
 }

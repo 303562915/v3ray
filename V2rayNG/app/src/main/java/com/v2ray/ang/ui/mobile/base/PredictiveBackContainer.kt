@@ -254,6 +254,9 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
 
 internal fun backCardScale(progress: Float): Float = 1f - 0.10f * progress
 
+// Give the card more breathing room above and below without changing horizontal tracking.
+internal fun backCardHeightScale(progress: Float): Float = 1f - 0.16f * progress
+
 internal fun backCardCornerDp(progress: Float): Float = 34f * progress
 
 internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
@@ -267,7 +270,7 @@ internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLaye
     val fromRight = preview.edge == BackEventCompat.EDGE_RIGHT
     val card = backCardProgress(backCardDrag(p, preview.verticalDrag), exit)
     scaleX = backCardScale(card)
-    scaleY = scaleX
+    scaleY = backCardHeightScale(card)
     transformOrigin = TransformOrigin.Center
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
     // Keep the release on its current vertical track; the slide exits horizontally.
