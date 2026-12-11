@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T16:25:20Z",
-  "version": "2.4.4.373",
-  "versionCode": 100373,
+  "generatedAt": "2026-12-11T17:25:53Z",
+  "version": "2.4.4.374",
+  "versionCode": 100374,
   "tag": "dev",
-  "notes": "dev build 373 · 536bc129\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 374 · edd60702\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.373_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.373_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.374_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.374_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100373,
-    "armeabi-v7a": 4100373
+    "arm64-v8a": 4100374,
+    "armeabi-v7a": 4100374
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.373_arm64-v8a.apk": "1ddb7733913de9aad317e75c102914a56c4ddd943084e495e7b281eed9403cc9",
-    "v3ray_2.4.4.373_armeabi-v7a.apk": "6134c65b13affe7601088b414a44c47e2232495257b0952bbc295948fb2f87ac"
+    "v3ray_2.4.4.374_arm64-v8a.apk": "f52300ee3747248027218ed860071b7a52319572fc0adf6646334dba02c2b74e",
+    "v3ray_2.4.4.374_armeabi-v7a.apk": "74f8091dc2fd4303724c9186172ee148de94c477fe7d429f92645a84aa9ed650"
   },
   "history": [
     {
-      "version_name": "2.4.4.373",
-      "build_number": 373,
-      "published_at": "2026-12-11T16:25:20Z",
-      "notes": "- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode\n- fix: align default APK install fallback\n- fix(ui): use a download icon for speed tests"
+      "version_name": "2.4.4.374",
+      "build_number": 374,
+      "published_at": "2026-12-11T17:25:53Z",
+      "notes": "- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode\n- fix: align default APK install fallback"
     }
   ]
 }
