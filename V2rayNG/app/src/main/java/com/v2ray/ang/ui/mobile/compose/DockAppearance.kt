@@ -56,11 +56,11 @@ enum class LiquidGlass(
     val paneAlpha: Float
 ) {
     NONE("none", 0.dp, 0.dp, 1f, 1f, false, 1f, 1f),
-    // 标准对齐参考项目：20dp 雾面、30dp 折射，低底色覆盖让页面确实透出来。
+    // 标准对齐参考项目的统一雾面与折射基线。
     STANDARD("standard", 20.dp, 30.dp, 0.34f, 0.30f, false, 1f, 1f),
-    // 加强：更厚的模糊与折射，选中镜片有明显色散。
-    ULTRA("ultra", 34.dp, 44.dp, 0.22f, 0.18f, true, 0.72f, 1f),
-    // 最强：进一步叠入清晰背景，并降低底色覆盖、加强模糊与折射。
+    // 加强：保持与标准同一块雾面，额外叠入清晰页面并分离边缘色散。
+    ULTRA("ultra", 20.dp, 30.dp, 0.22f, 0.18f, true, 0.72f, 1f),
+    // 最强：进一步叠入清晰背景，并降低底色覆盖、加强折射与色散。
     MAX("max", 38.dp, 52.dp, 0.18f, 0.15f, true, 0.58f, 1f);
 
     /** Whether a backdrop is worth recording at all. */
