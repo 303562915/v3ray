@@ -214,7 +214,7 @@ internal fun GroupServersSheet(
                     }
                     if (showProbeTest) {
                         SheetTestButton(
-                            iconRes = R.drawable.ic_speed_24dp,
+                            iconRes = R.drawable.ic_cloud_download_24dp,
                             label = stringResource(R.string.title_probe_all_nodes)
                         ) { onTest(TestMode.PROBE) }
                     }
@@ -231,7 +231,7 @@ internal fun GroupServersSheet(
                         )
                     } else {
                         Icon(
-                            painter = painterResource(R.drawable.ic_refresh_24dp),
+                            painter = painterResource(R.drawable.ic_system_update_24dp),
                             contentDescription = stringResource(R.string.dashboard_update_subscriptions),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
