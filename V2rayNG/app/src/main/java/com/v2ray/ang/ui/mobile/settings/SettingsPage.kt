@@ -1,17 +1,13 @@
 package com.v2ray.ang.ui.mobile.settings
 
 import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,14 +23,24 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
@@ -45,6 +51,10 @@ import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.AppPolicyActivity
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
+import com.v2ray.ang.ui.mobile.base.BackPreview
+import com.v2ray.ang.ui.mobile.base.BackPreviewScrim
+import com.v2ray.ang.ui.mobile.base.PredictiveBackGesture
+import com.v2ray.ang.ui.mobile.base.backPreviewForeground
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
@@ -90,10 +100,8 @@ enum class SettingsPage(
 /**
  * The stack of settings sections currently open, the page on screen last. Empty = the entry list.
  *
- * It lives outside [SettingsScreen] because the title bar and its back arrow belong to the host:
- * the host keeps that one bar on screen and only swaps the title, so opening a section never
- * changes the space above the list. Swapping the bar out instead (the earlier arrangement) moved
- * the list by a bar height on every push and pop, which read as the whole page sinking.
+ * The host can clear the stack when the user changes tabs. Each page draws its own top bar so
+ * the preview can expose the actual previous page and title together.
  */
 @Stable
 class SettingsNavState internal constructor(initial: List<Int> = emptyList()) {
@@ -103,6 +111,9 @@ class SettingsNavState internal constructor(initial: List<Int> = emptyList()) {
     /** The section on screen, or null while the entry list is showing. */
     val current: SettingsPage?
         get() = SettingsPage.entries.getOrNull(stack.lastOrNull() ?: NO_PAGE)
+
+    internal val previous: SettingsPage?
+        get() = SettingsPage.entries.getOrNull(stack.getOrNull(stack.lastIndex - 1) ?: NO_PAGE)
 
     fun push(page: SettingsPage) {
         // Tapping the row of the page already on top must not grow the stack.
@@ -153,7 +164,9 @@ fun SettingsScreen(
      * Section stack, shared with the host so the bar it draws can title the section and go back.
      * Left at its default, the screen owns the stack itself.
      */
-    navState: SettingsNavState = rememberSettingsNavState()
+    navState: SettingsNavState = rememberSettingsNavState(),
+    active: Boolean = true,
+    onHomePreviewChange: (Boolean) -> Unit = {},
 ) {
     val page = navState.current
     val backAnimation by ThemeManager.backAnimation.collectAsStateWithLifecycle()
@@ -167,48 +180,99 @@ fun SettingsScreen(
     LaunchedEffect(page) { onDetailVisibilityChange(page != null) }
     DisposableEffect(Unit) { onDispose { onDetailVisibilityChange(false) } }
 
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = {
-            // Deeper = pushed forward; shallower (including back to the list) = popped. Both
-            // directions move the incoming page, so a section enters and leaves the same way for
-            // every row of the list.
-            val forward = (targetState?.depth ?: 0) >= (initialState?.depth ?: 0)
-            when (backAnimation) {
-                TabAnimation.SLIDE -> if (forward) {
-                    (slideInHorizontally(tween(240)) { width -> width / 4 } + fadeIn(tween(180))) togetherWith
-                        (slideOutHorizontally(tween(240)) { width -> -width / 4 } + fadeOut(tween(180)))
-                } else {
-                    (slideInHorizontally(tween(240)) { width -> -width / 4 } + fadeIn(tween(180))) togetherWith
-                        (slideOutHorizontally(tween(240)) { width -> width / 4 } + fadeOut(tween(180)))
-                }
+    val preview = remember { BackPreview() }
+    val homePreview = active && preview.visible && page != null && navState.previous == null
+    LaunchedEffect(homePreview) { onHomePreviewChange(homePreview) }
+    DisposableEffect(Unit) { onDispose { onHomePreviewChange(false) } }
+    val pageState = rememberSaveableStateHolder()
+    val ordinaryProgress = remember { Animatable(1f) }
+    var displayed by remember { mutableStateOf(page) }
+    var departing by remember { mutableStateOf<SettingsPage?>(null) }
+    var animating by remember { mutableStateOf(false) }
+    val end = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
+    val forward = (displayed?.depth ?: 0) >= (departing?.depth ?: 0)
 
-                TabAnimation.FADE -> fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+    LaunchedEffect(page) {
+        if (page != displayed) {
+            ordinaryProgress.snapTo(0f)
+            departing = displayed
+            displayed = page
+            animating = true
+            ordinaryProgress.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+            animating = false
+            departing = null
+        }
+    }
+
+    PredictiveBackGesture(
+        enabled = active && page != null,
+        preview = preview,
+        onPreviewStart = {
+            displayed = navState.current
+            animating = false
+            departing = null
+        },
+        onBack = { shown ->
+            navState.pop()
+            if (shown) {
+                displayed = navState.current
+                preview.visible = false
+                preview.progress = 0f
+                preview.exit = 0f
             }
         },
-        label = "settingsSection"
-    ) { currentPage ->
-        if (currentPage == null) {
-            SettingsHomeScreen(
-                onBackClick = onBackClick,
-                onPageSelected = { navState.push(it) },
-                scrollState = homeScrollState,
-                embedded = embedded
-            )
-        } else {
-            BackHandler { navState.pop() }
-            SettingsSectionScreen(
-                page = currentPage,
-                viewModel = viewModel,
-                isLoading = isLoading,
-                systemVpnSettingsAvailable = systemVpnSettingsAvailable,
-                onModeHelpClicked = onModeHelpClicked,
-                onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
-                onPageSelected = { navState.push(it) },
-                embedded = embedded,
-                isRunning = isRunning,
-                onBack = { navState.pop() }
-            )
+    )
+
+    val pages = when {
+        preview.visible && page != null -> listOf(navState.previous, page)
+        animating && departing != displayed -> listOf(departing, displayed)
+        else -> listOf(displayed)
+    }
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        for (currentPage in pages) key(currentPage) {
+            val foreground = currentPage == pages.last()
+            val layer = when {
+                preview.visible && foreground -> Modifier.backPreviewForeground(preview)
+                animating && !preview.visible -> Modifier.graphicsLayer {
+                    val fraction = ordinaryProgress.value
+                    val direction = if (forward) end else -end
+                    if (backAnimation == TabAnimation.SLIDE) {
+                        translationX = size.width * 0.25f * direction *
+                            (if (foreground) 1f - fraction else -fraction)
+                    }
+                    alpha = if (foreground) fraction else 1f - fraction
+                }
+                else -> Modifier
+            }
+            Box(
+                Modifier.fillMaxSize().then(layer).then(
+                    if (foreground) Modifier else Modifier.clearAndSetSemantics {}
+                )
+            ) {
+                pageState.SaveableStateProvider(currentPage?.ordinal ?: NO_PAGE) {
+                    if (currentPage == null) {
+                        SettingsHomeScreen(
+                            onBackClick = onBackClick,
+                            onPageSelected = { if (!preview.visible) navState.push(it) },
+                            scrollState = homeScrollState,
+                            embedded = embedded
+                        )
+                    } else {
+                        SettingsSectionScreen(
+                            page = currentPage,
+                            viewModel = viewModel,
+                            isLoading = isLoading,
+                            systemVpnSettingsAvailable = systemVpnSettingsAvailable,
+                            onModeHelpClicked = onModeHelpClicked,
+                            onSystemVpnSettingsClicked = onSystemVpnSettingsClicked,
+                            onPageSelected = { if (!preview.visible) navState.push(it) },
+                            isRunning = isRunning,
+                            onBack = { if (!preview.visible) navState.pop() }
+                        )
+                    }
+                }
+                if (preview.visible && !foreground) BackPreviewScrim(preview)
+            }
         }
     }
 }
@@ -233,22 +297,16 @@ private fun SettingsSectionScreen(
     onModeHelpClicked: () -> Unit,
     onSystemVpnSettingsClicked: () -> Unit,
     onPageSelected: (SettingsPage) -> Unit,
-    embedded: Boolean,
     isRunning: Boolean,
     onBack: () -> Unit
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            // Embedded in a tab, the host offers its own bar and keeps it on screen across the
-            // push (it retitles itself to the section), so this one would be a second bar in the
-            // same slot. Standalone (SettingsActivity) there is no host bar and this is the title
-            // and the back affordance.
             AppTopBar(
                 title = stringResource(page.titleRes),
                 onBackClick = onBack,
-                isLoading = isLoading,
-                visible = !embedded
+                isLoading = isLoading
             )
         }
     ) { innerPadding ->
@@ -303,12 +361,11 @@ private fun SettingsHomeScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            if (!embedded) {
-                AppTopBar(
-                    title = stringResource(R.string.title_settings),
-                    onBackClick = onBackClick
-                )
-            }
+            AppTopBar(
+                title = stringResource(R.string.title_settings),
+                onBackClick = onBackClick,
+                showBackButton = !embedded
+            )
         }
     ) { innerPadding ->
         Column(

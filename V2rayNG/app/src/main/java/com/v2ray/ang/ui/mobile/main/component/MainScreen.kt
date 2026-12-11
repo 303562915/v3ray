@@ -291,17 +291,16 @@ fun MainScreen(
     // A tab can push a page of its own (the settings sections). That page covers the tab, so the
     // dock steps aside with it and returns when the page is popped.
     var tabDetailOpen by remember { mutableStateOf(false) }
-    // The settings section stack is hoisted out of the settings screen because the bar above it is
-    // drawn here: that bar has to stay in place and be retitled, otherwise the space above the list
-    // changes on every push and the page appears to sink.
+    var settingsHomePreview by remember { mutableStateOf(false) }
+    // Keep the stack here so changing tabs can reset it.
     val settingsNav = rememberSettingsNavState()
     val detailShift by animateDpAsState(
-        targetValue = if (tabDetailOpen || rawNodesVisible) barsHideShift else 0.dp,
+        targetValue = if ((tabDetailOpen && !settingsHomePreview) || rawNodesVisible) barsHideShift else 0.dp,
         animationSpec = tween(durationMillis = 220),
         label = "tabDetailShift"
     )
     val detailAlpha by animateFloatAsState(
-        targetValue = if (tabDetailOpen || rawNodesVisible) 0f else 1f,
+        targetValue = if ((tabDetailOpen && !settingsHomePreview) || rawNodesVisible) 0f else 1f,
         animationSpec = tween(durationMillis = 160),
         label = "tabDetailAlpha"
     )
@@ -517,29 +516,9 @@ fun MainScreen(
                         }
                     }
                 )
-            } else if (currentTab != MainTab.Home) {
-                // One bar per tab, and the settings tab keeps it while a section is open: it
-                // retitles itself and grows a back arrow instead of being replaced by the section's
-                // own bar. Replacing it shrank the content inset by a bar height and the list below
-                // jumped up on every push and back down on every pop — read as the page sinking.
-                val section = if (currentTab == MainTab.Settings) settingsNav.current else null
+            } else if (currentTab != MainTab.Home && currentTab != MainTab.Settings) {
                 TopAppBar(
-                    title = {
-                        Text(
-                            text = section?.let { stringResource(it.titleRes) }
-                                ?: stringResource(currentTab.labelRes)
-                        )
-                    },
-                    navigationIcon = {
-                        if (section != null) {
-                            IconButton(onClick = { settingsNav.pop() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_arrow_back_24dp),
-                                    contentDescription = stringResource(R.string.acc_back)
-                                )
-                            }
-                        }
-                    },
+                    title = { Text(stringResource(currentTab.labelRes)) },
                     actions = {
                         if (currentTab == MainTab.Subscriptions) {
                             // Importing a configuration is a profiles-page action: it adds the
@@ -802,26 +781,18 @@ fun MainScreen(
                         }
 
                         MainTab.Settings -> {
-                            // Same rule as the subscription list: the host draws the bar, this page
-                            // keeps clear of it. While a section is pushed the host hides its own
-                            // bar and this inset drops to zero, so the section's bar takes its place
-                            // at the same height instead of stacking on top of it.
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(top = innerPadding.calculateTopPadding())
-                            ) {
-                                SettingsScreen(
-                                    viewModel = settingsViewModel,
-                                    onBackClick = { selectedTab = MainTab.Nodes.ordinal },
-                                    onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
-                                    onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
-                                    onDetailVisibilityChange = { open -> tabDetailOpen = open },
-                                    embedded = true,
-                                    isRunning = isRunning,
-                                    navState = settingsNav
-                                )
-                            }
+                            SettingsScreen(
+                                viewModel = settingsViewModel,
+                                onBackClick = { selectedTab = MainTab.Nodes.ordinal },
+                                onModeHelpClicked = { settingsViewModel.openModeHelp(context) },
+                                onSystemVpnSettingsClicked = { settingsViewModel.openSystemVpnSettings(context) },
+                                onDetailVisibilityChange = { open -> tabDetailOpen = open },
+                                embedded = true,
+                                isRunning = isRunning,
+                                navState = settingsNav,
+                                active = currentTab == MainTab.Settings,
+                                onHomePreviewChange = { settingsHomePreview = it }
+                            )
                         }
                     }
                 }

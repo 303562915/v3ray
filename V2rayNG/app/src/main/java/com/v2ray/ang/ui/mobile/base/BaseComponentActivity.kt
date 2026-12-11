@@ -1,5 +1,10 @@
 package com.v2ray.ang.ui.mobile.base
 
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,11 +15,11 @@ import com.v2ray.ang.ui.mobile.compose.AppTheme
 
 abstract class BaseComponentActivity : AppCompatActivity() {
 
-    /**
-     * 是否启用预测性返回动画。任务根页面（返回 = 退到桌面）或带内部返回栈的页面应重写为 false，
-     * 避免与自身 BackHandler 冲突。
-     */
+    /** The mobile task root keeps its own back-to-background behavior. */
     protected open val predictiveBackEnabled: Boolean = true
+
+    private var backWindowTranslucent = false
+    private var backWindowBackground: Drawable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,10 +27,17 @@ abstract class BaseComponentActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContent {
             AppTheme {
-                PredictiveBackContainer(
-                    enabled = predictiveBackEnabled,
-                    onBack = ::finish,
+                // Progress events and custom Activity close transitions are available from API 34.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    predictiveBackEnabled && !isTaskRoot &&
+                    (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION
                 ) {
+                    PredictiveBackContainer(
+                        onPreviewStart = ::beginBackPreview,
+                        onCancel = ::endBackPreview,
+                        onBack = ::completeBack,
+                    ) { ScreenContent() }
+                } else {
                     ScreenContent()
                 }
             }
@@ -35,25 +47,33 @@ abstract class BaseComponentActivity : AppCompatActivity() {
     @Composable
     protected abstract fun ScreenContent()
 
-    /** 本实例在 [onStop] 里压过截图，等待 [onResume] 出栈。 */
-    private var swipeBackPushed = false
-
-    override fun onStop() {
-        // 被上层 Activity 覆盖时截下当前画面压栈，供上一层滑动返回时做背景层（X 式叠层）。
-        // 结束退出（isFinishing）或重建（旋转）时不需要，避免截到空白或残留脏图。
-        if (!isFinishing && !isChangingConfigurations) {
-            SwipeBackSnapshotStore.push(window.decorView)
-            swipeBackPushed = true
-        }
-        super.onStop()
+    private fun beginBackPreview() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || backWindowTranslucent) return
+        // Keep the real Activity underneath visible only for the duration of the gesture.
+        backWindowBackground = window.decorView.background
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        setTranslucent(true)
+        backWindowTranslucent = true
     }
 
-    override fun onResume() {
-        super.onResume()
-        // 从被覆盖状态回到前台：自己的截图不再需要，出栈释放。
-        if (swipeBackPushed) {
-            swipeBackPushed = false
-            SwipeBackSnapshotStore.pop()
+    private fun endBackPreview() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !backWindowTranslucent) return
+        setTranslucent(false)
+        window.setBackgroundDrawable(backWindowBackground)
+        backWindowBackground = null
+        backWindowTranslucent = false
+    }
+
+    private fun completeBack(previewShown: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && previewShown) {
+            // The Compose foreground has already slid away; don't replay an Activity close animation.
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         }
+        finish()
+    }
+
+    override fun onStop() {
+        if (!isFinishing) endBackPreview()
+        super.onStop()
     }
 }

@@ -75,6 +75,7 @@ fun AppTopBar(
     onSearchClose: () -> Unit = {},
     searchPlaceholder: String? = null,
     navigationIcon: @Composable (() -> Unit)? = null,
+    showBackButton: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     // A screen embedded as a bottom-navigation tab keeps the bar of its host, not its own.
@@ -95,7 +96,7 @@ fun AppTopBar(
             navigationIcon = {
                 if (navigationIcon != null) {
                     navigationIcon()
-                } else {
+                } else if (isSearchActive || showBackButton) {
                     IconButton(onClick = if (isSearchActive) onSearchClose else onBackClick) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back_24dp),

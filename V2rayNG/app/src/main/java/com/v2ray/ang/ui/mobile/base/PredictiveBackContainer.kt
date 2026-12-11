@@ -1,164 +1,208 @@
 package com.v2ray.ang.ui.mobile.base
 
-import android.graphics.Bitmap
-import android.os.Build
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
-/** 前景页滑走时缩小比例上限。 */
-private const val FOREGROUND_MAX_SHRINK = 0.05f
+/** Both Activity windows and the in-app settings stack use the same two-layer motion. */
+internal class BackPreview {
+    var progress by mutableFloatStateOf(0f)
+    var exit by mutableFloatStateOf(0f)
+    var hasCommitted = false
+    var edge by mutableIntStateOf(BackEventCompat.EDGE_LEFT)
+    var visible by mutableStateOf(false)
+}
 
-/** 前景页最多滑出的宽度占比（露出上一层的量）。 */
-private const val FOREGROUND_REVEAL = 0.55f
-
-/** 背景页（上一层截图）的压暗比例上限。 */
-private const val BACKGROUND_MAX_DIM = 0.45f
-
-/** 前景页露出侧圆角半径。 */
-private val FOREGROUND_CORNER = 28.dp
-
-/**
- * X（Twitter）风格的预测性返回容器。
- *
- * 跨 Activity 返回时系统不会替我们露出上一层，所以这里把上一层 Activity 的截图
- * （[SwipeBackSnapshotStore]）画成背景层，当前页作为前景层随手势进度滑走并露出那一侧圆角，
- * 两层形成真实叠层。手势进度用 [Animatable.snapTo] 逐帧跟随手指（不引入延迟动画）；
- * 提交时先复位再调用 [onBack]，取消时弹簧回位。左右两侧由
- * [androidx.activity.BackEventCompat.swipeEdge] 区分，动画参数完全一致。
- *
- * 只有 Android 13（API 33）及以上才有预测性返回手势；低版本不注册回调、也不做变换。
- */
 @Composable
-internal fun PredictiveBackContainer(
+internal fun PredictiveBackGesture(
     enabled: Boolean,
-    onBack: () -> Unit,
-    content: @Composable () -> Unit,
+    preview: BackPreview,
+    onPreviewStart: () -> Unit = {},
+    onCancel: () -> Unit = {},
+    onBack: (previewShown: Boolean) -> Unit,
 ) {
-    val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var resetJob by remember { mutableStateOf<Job?>(null) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+    var pendingBack by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val cancelPreview by rememberUpdatedState(onCancel)
 
-    var edge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    var widthPx by remember { mutableIntStateOf(1) }
-    var snapshot by remember { mutableStateOf<Bitmap?>(null) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                resetJob?.cancel()
+                settleJob?.cancel()
+                val commit = pendingBack
+                pendingBack = null
+                if (commit != null) {
+                    commit()
+                } else if (preview.visible && !preview.hasCommitted) {
+                    cancelPreview()
+                }
+                preview.progress = 0f
+                preview.exit = 0f
+                preview.visible = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
-    // 预测性返回手势只在 API 33+ 可用；关闭开关或低版本时整体退化为无变换、无回调。
-    val active = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
-    PredictiveBackHandler(enabled = active) { backEvents ->
-        resetJob?.cancelAndJoin()
-        resetJob = null
+    PredictiveBackHandler(enabled = enabled) { events ->
+        val previousCommit = pendingBack
+        if (previousCommit != null) {
+            settleJob?.cancel()
+            pendingBack = null
+            previousCommit()
+        }
+        val ignore = !enabled || preview.hasCommitted
+        if (!ignore) {
+            resetJob?.cancelAndJoin()
+            resetJob = null
+        }
+        var completed = false
         try {
-            backEvents.collect { event ->
-                if (snapshot == null) {
-                    snapshot = SwipeBackSnapshotStore.peek()
+            events.collect { event ->
+                if (!ignore) {
+                    preview.edge = event.swipeEdge
+                    if (!preview.visible) {
+                        preview.visible = true
+                        onPreviewStart()
+                    }
+                    preview.progress = event.progress.coerceIn(0f, 1f)
                 }
-                edge = event.swipeEdge
-                progress.snapTo(event.progress)
             }
-            // 手势提交（或旧版本按键返回）：先复位再执行返回，避免带着残影过渡。
-            // 截图栈由 Activity 生命周期（onStop push / onResume pop）管理，这里不清空。
-            progress.snapTo(0f)
-            snapshot = null
-            onBack()
+            completed = true
+            if (!ignore) {
+                // Commit exactly once, even if the window stops or another gesture arrives mid-slide.
+                val shown = preview.visible
+                pendingBack = { onBack(shown) }
+                settleJob = scope.launch {
+                    if (shown) {
+                        animate(0f, 1f, animationSpec = tween(200, easing = LinearOutSlowInEasing)) { value, _ ->
+                            preview.exit = value
+                        }
+                    }
+                    val commit = pendingBack
+                    pendingBack = null
+                    commit?.invoke()
+                }
+            }
         } finally {
-            // 手势中途取消：handler 协程此刻已被取消，回弹放到屏幕自己的 scope 里跑。
-            if (progress.value > 0f) {
+            if (!ignore && !completed && preview.visible) {
                 resetJob = scope.launch {
-                    progress.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
-                    snapshot = null
+                    animate(preview.progress, 0f, animationSpec = tween(190, easing = LinearOutSlowInEasing)) { value, _ ->
+                        preview.progress = value
+                    }
+                    onCancel()
+                    preview.visible = false
+                    resetJob = null
                 }
             }
         }
     }
+}
 
-    // 前景圆角只出现在被露出的那一侧：左边缘返回露出左侧 → 左角圆角。
-    val leadingShape = remember(edge) {
-        if (edge == BackEventCompat.EDGE_RIGHT) {
-            RoundedCornerShape(
-                topStart = 0.dp, bottomStart = 0.dp,
-                topEnd = FOREGROUND_CORNER, bottomEnd = FOREGROUND_CORNER,
-            )
+internal fun predictiveBackTranslationFraction(progress: Float, exit: Float, fromRight: Boolean): Float {
+    val direction = if (fromRight) -1f else 1f
+    return direction * (0.40f * progress + exit)
+}
+
+internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLayer {
+    val p = preview.progress
+    val exit = preview.exit
+    val fromRight = preview.edge == BackEventCompat.EDGE_RIGHT
+    scaleX = 1f - 0.16f * p
+    scaleY = scaleX
+    translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
+    translationY = size.height * 0.018f * p
+    clip = p > 0f || exit > 0f
+    if (clip) {
+        val radius = 32.dp * (p * 4f).coerceIn(0f, 1f)
+        shape = if (fromRight) {
+            AbsoluteRoundedCornerShape(topRight = radius, bottomRight = radius)
         } else {
-            RoundedCornerShape(
-                topEnd = 0.dp, bottomEnd = 0.dp,
-                topStart = FOREGROUND_CORNER, bottomStart = FOREGROUND_CORNER,
-            )
+            AbsoluteRoundedCornerShape(topLeft = radius, bottomLeft = radius)
         }
     }
-    // 露出方向：左边缘返回 → 前景向右滑（露出左侧）。
-    val revealSign = if (edge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+}
 
+@Composable
+internal fun BackPreviewScrim(preview: BackPreview) {
     Box(
         Modifier
             .fillMaxSize()
-            .onSizeChanged { widthPx = it.width },
-    ) {
-        snapshot?.let { bmp ->
-            // 背景层：上一层页面的截图，随前景移开轻微放大（视差）并逐渐压暗。
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val p = progress.value
-                        val bgScale = 1f + 0.06f * p
-                        scaleX = bgScale
-                        scaleY = bgScale
-                    },
-            )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .graphicsLayer { alpha = BACKGROUND_MAX_DIM * progress.value }
-            )
-        }
+            .graphicsLayer {
+                alpha = (preview.progress * 0.50f).coerceAtMost(0.32f) * (1f - preview.exit)
+            }
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
+            }
+    )
+}
 
-        // 前景层：当前页面，随手势滑走 + 露出侧圆角。
+@Composable
+internal fun PredictiveBackContainer(
+    onPreviewStart: () -> Unit,
+    onCancel: () -> Unit,
+    onBack: (Boolean) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val preview = remember { BackPreview() }
+    PredictiveBackGesture(
+        enabled = true,
+        preview = preview,
+        onPreviewStart = { onPreviewStart() },
+        onCancel = { onCancel() },
+        onBack = {
+            preview.hasCommitted = true
+            onBack(it)
+        },
+    )
+
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        if (preview.visible) BackPreviewScrim(preview)
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    val p = progress.value
-                    val scale = 1f - FOREGROUND_MAX_SHRINK * p
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                    translationX = revealSign * widthPx * FOREGROUND_REVEAL * p
-                    shape = leadingShape
-                    clip = p > 0f
-                },
-        ) {
-            content()
-        }
+                .backPreviewForeground(preview)
+                .background(MaterialTheme.colorScheme.surface)
+        ) { content() }
     }
 }
