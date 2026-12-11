@@ -10,7 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,19 +53,13 @@ internal class BackPreview {
     var edge by mutableIntStateOf(BackEventCompat.EDGE_LEFT)
     var visible by mutableStateOf(false)
     private var cornerKey = 0
-    private var cornerShape: Shape = AbsoluteRoundedCornerShape(0.dp)
+    private var cornerShape: Shape = RoundedCornerShape(0.dp)
 
-    fun outline(progress: Float, fromRight: Boolean): Shape {
+    fun outline(progress: Float): Shape {
         val halfDp = (backCardCornerDp(progress) * 2f).roundToInt()
-        val key = if (fromRight) -halfDp else halfDp
-        if (key != cornerKey) {
-            cornerKey = key
-            val radius = (halfDp * 0.5f).dp
-            cornerShape = if (fromRight) {
-                AbsoluteRoundedCornerShape(topRight = radius, bottomRight = radius)
-            } else {
-                AbsoluteRoundedCornerShape(topLeft = radius, bottomLeft = radius)
-            }
+        if (halfDp != cornerKey) {
+            cornerKey = halfDp
+            cornerShape = RoundedCornerShape((halfDp * 0.5f).dp)
         }
         return cornerShape
     }
@@ -256,7 +250,7 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
 
 internal fun backCardScale(progress: Float): Float = 1f - 0.15f * progress
 
-internal fun backCardCornerDp(progress: Float): Float = 34f * progress
+internal fun backCardCornerDp(progress: Float): Float = 48f * progress
 
 internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
     preview.widthPx = it.width
@@ -275,7 +269,7 @@ internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLaye
     // Let the viewport clip the card naturally when the finger pulls it past an edge.
     translationY = size.height * preview.verticalDrag
     clip = card > 0f
-    if (clip) shape = preview.outline(card, fromRight)
+    if (clip) shape = preview.outline(card)
 }
 
 @Composable
