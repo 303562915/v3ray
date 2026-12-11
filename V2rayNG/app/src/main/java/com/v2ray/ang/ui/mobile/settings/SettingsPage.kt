@@ -58,7 +58,6 @@ import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.base.BackPreview
 import com.v2ray.ang.ui.mobile.base.BackPreviewScrim
 import com.v2ray.ang.ui.mobile.base.PredictiveBackGesture
-import com.v2ray.ang.ui.mobile.base.backPreviewBackground
 import com.v2ray.ang.ui.mobile.base.backPreviewBounds
 import com.v2ray.ang.ui.mobile.base.backPreviewForeground
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -193,7 +192,7 @@ fun SettingsScreen(
     DisposableEffect(Unit) { onDispose { onDetailVisibilityChange(false) } }
 
     val preview = remember { BackPreview() }
-    val dockReveal by remember { derivedStateOf { preview.progress >= 0.12f || preview.exit > 0f } }
+    val dockReveal by remember { derivedStateOf { preview.progress >= 0.12f || kotlin.math.abs(preview.verticalDrag) >= 0.015f || preview.exit > 0f } }
     val homePreview = active && preview.visible && page != null && navState.previous == null && dockReveal
     LaunchedEffect(homePreview) { onHomePreviewChange(homePreview) }
     DisposableEffect(Unit) { onDispose { onHomePreviewChange(false) } }
@@ -231,8 +230,7 @@ fun SettingsScreen(
             if (shown) {
                 displayed = navState.current
                 preview.visible = false
-                preview.progress = 0f
-                preview.exit = 0f
+                preview.resetMotion()
             }
         },
     )
@@ -255,7 +253,7 @@ fun SettingsScreen(
             val ordinaryOutgoing = animating && !preview.visible && currentPage == departing
             val layer = when {
                 preview.visible && foreground -> Modifier.backPreviewForeground(preview)
-                behind -> Modifier.backPreviewBackground(preview)
+                behind -> Modifier
                 animating && !preview.visible && (foreground || ordinaryOutgoing) -> Modifier.graphicsLayer {
                     val fraction = ordinaryProgress.value
                     val direction = if (forward) end else -end

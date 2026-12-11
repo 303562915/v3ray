@@ -1,14 +1,17 @@
 package com.v2ray.ang.ui.settings
 
 import com.v2ray.ang.ui.mobile.base.backCardCornerDp
+import com.v2ray.ang.ui.mobile.base.backCardDrag
 import com.v2ray.ang.ui.mobile.base.backCardProgress
 import com.v2ray.ang.ui.mobile.base.backCardScale
 import com.v2ray.ang.ui.mobile.base.backDragFraction
+import com.v2ray.ang.ui.mobile.base.backVerticalDragFraction
 import com.v2ray.ang.ui.mobile.base.predictiveBackTranslationFraction
 import com.v2ray.ang.ui.mobile.settings.SettingsNavState
 import com.v2ray.ang.ui.mobile.settings.SettingsPage
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PredictiveBackTest {
@@ -49,6 +52,27 @@ class PredictiveBackTest {
         assertEquals(0f, backDragFraction(15f, 15f, width, fromRight = false), 0f)
         assertEquals(0f, backDragFraction(15f, 10f, width, fromRight = false), 0f)
         assertEquals(0.2f, backDragFraction(15f, 15f, width, fromRight = false, initialFraction = 0.2f), 0f)
+    }
+
+    @Test
+    fun movementStaysTwoDimensionalAfterCardShapingReachesItsLimit() {
+        val first = backDragFraction(0f, 128f, 400, fromRight = false)
+        val farther = backDragFraction(0f, 256f, 400, fromRight = false)
+        assertEquals(0.22f, predictiveBackTranslationFraction(first, 0f, fromRight = false), 0.0001f)
+        assertEquals(0.664f, predictiveBackTranslationFraction(farther, 0f, fromRight = false), 0.0001f)
+        val fullWidth = backDragFraction(0f, 400f, 400, fromRight = false)
+        val nearFullWidth = backDragFraction(0f, 396f, 400, fromRight = false)
+        assertTrue(predictiveBackTranslationFraction(fullWidth, 0f, false) >
+            predictiveBackTranslationFraction(nearFullWidth, 0f, false))
+        assertEquals(1f, backCardDrag(farther, 0f), 0f)
+
+        val up = backVerticalDragFraction(1000f, 500f, 2000)
+        val down = backVerticalDragFraction(1000f, 1500f, 2000)
+        assertEquals(-0.215f, up, 0.0001f)
+        assertEquals(-up, down, 0.0001f)
+        assertEquals(down, backVerticalDragFraction(1500f, 1500f, 2000, down), 0f)
+        assertEquals(0.48f, backVerticalDragFraction(0f, 1800f, 2000), 0f)
+        assertEquals(0.43f, backCardDrag(0f, up), 0.0001f)
     }
 
     @Test
