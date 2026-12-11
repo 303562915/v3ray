@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T12:37:48Z",
-  "version": "2.4.4.371",
-  "versionCode": 100371,
+  "generatedAt": "2026-12-11T13:02:56Z",
+  "version": "2.4.4.372",
+  "versionCode": 100372,
   "tag": "dev",
-  "notes": "dev build 371 · af1f5ade\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 372 · d7f97f5a\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.371_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.371_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.372_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.372_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100371,
-    "armeabi-v7a": 4100371
+    "arm64-v8a": 4100372,
+    "armeabi-v7a": 4100372
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.371_arm64-v8a.apk": "796ad652d87d3f458ba4cbada5600621f5ca16c32487c6a27df1c1758186404a",
-    "v3ray_2.4.4.371_armeabi-v7a.apk": "a54388d4cb325be6289e928e77bbbc0b5ccc2b30b65d71e4eec27b2ad8360915"
+    "v3ray_2.4.4.372_arm64-v8a.apk": "5be8667b5046a2a9c0bebb8ef5d42e89f29563cb355b368e7b1bfd44e8982fd1",
+    "v3ray_2.4.4.372_armeabi-v7a.apk": "8809d8f59203db01b640951d9617e294544a1bd47c3501a4dd1fe3401d524c60"
   },
   "history": [
     {
-      "version_name": "2.4.4.371",
-      "build_number": 371,
-      "published_at": "2026-12-11T12:37:48Z",
-      "notes": "- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode\n- fix: align default APK install fallback\n- fix(ui): use a download icon for speed tests\n- feat(nodes): use a heartbeat and speedometer for test actions\n- Merge remote-tracking branch 'origin/master'"
+      "version_name": "2.4.4.372",
+      "build_number": 372,
+      "published_at": "2026-12-11T13:02:56Z",
+      "notes": "- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode\n- fix: align default APK install fallback\n- fix(ui): use a download icon for speed tests\n- feat(nodes): use a heartbeat and speedometer for test actions"
     }
   ]
 }
