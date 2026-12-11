@@ -20,7 +20,10 @@ import com.v2ray.ang.root.RootShell
 import com.v2ray.ang.service.UserService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -140,17 +143,20 @@ object ShizukuInstaller {
      */
     private val installLock = Mutex()
 
-    /** Rounds a bind is retried before the verdict is "the runtime is not there". */
-    private const val BIND_ROUNDS = 3
+    // Keep the binder transaction isolated from the caller so a timeout can move to the next
+    // channel immediately, matching unicanta's shared Shizuku shell behavior.
+    private val commandScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /**
-     * How long one bind may take to come up before the round counts as failed.
-     *
-     * 与参考项目（unicanta）同一套节奏：Shizuku 的用户服务第一次常常起不来（进程被杀、管理器
-     * 刚启动），给满 10 秒 × 3 轮，而不是 5 秒 × 2 轮就放弃去弹系统安装器。多出的那一轮还是
-     * 给「权限被拒 → 重新申请授权」留的（见 [ensureBinder]）。
+     * A ready Shizuku binder must connect quickly. Do not spend tens of seconds retrying a cold
+     * installer-only user service: the reference app reuses its already-warm shared shell, while this
+     * updater has to create its service on demand. One short attempt keeps the normal path instant and
+     * hands a genuinely unavailable runtime to root/system fallback instead of looking hung.
      */
-    private const val BIND_TIMEOUT_MS = 10_000L
+    private const val BIND_ROUNDS = 1
+
+    /** Maximum time allowed to establish the on-demand installer service. */
+    private const val BIND_TIMEOUT_MS = 2_500L
 
     /** Wait between two bind attempts; the previous one is dropped first. */
     private const val BIND_RETRY_DELAY_MS = 1_000L
@@ -870,7 +876,15 @@ object ShizukuInstaller {
     private suspend fun exec(context: Context, command: Array<String>): String? {
         val remote = ensureBinder(context) ?: return null
         return runCatching {
-            IUserService.Stub.asInterface(remote).exec(command)
+            val call = commandScope.async {
+                IUserService.Stub.asInterface(remote).exec(command)
+            }
+            withTimeoutOrNull(SHELL_TIMEOUT_MS) { call.await() }
+                ?: run {
+                    UpdateLog.w("Shizuku 用户服务 ${SHELL_TIMEOUT_MS / 1000} 秒内没有回复")
+                    if (!remote.isBinderAlive) binder = null
+                    null
+                }
         }.getOrElse {
             UpdateLog.e("Shizuku user service call failed", it)
             // The service died under us: drop the binder so the next call rebinds instead of
