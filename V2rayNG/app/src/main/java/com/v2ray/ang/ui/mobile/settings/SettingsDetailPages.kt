@@ -75,6 +75,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
+import com.v2ray.ang.ui.mobile.compose.BackAnimation
 import com.v2ray.ang.ui.mobile.compose.THEME_SEED_DEFAULT
 import com.v2ray.ang.ui.mobile.compose.TextScaleRange
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
@@ -916,14 +917,13 @@ fun AppearanceSettingsPage() {
         ThemeSectionLabel(stringResource(R.string.title_pref_back_animation))
         SegmentedControl(
             segments = listOf(
+                stringResource(R.string.back_animation_card),
                 stringResource(R.string.tab_animation_slide),
                 stringResource(R.string.tab_animation_fade)
             ),
             selectedIndex = backAnimation.ordinal,
             onSelect = { index ->
-                ThemeManager.setBackAnimation(
-                    TabAnimation.entries.getOrNull(index) ?: TabAnimation.Default
-                )
+                BackAnimation.entries.getOrNull(index)?.let(ThemeManager::setBackAnimation)
             }
         )
         SettingsGroupDivider()

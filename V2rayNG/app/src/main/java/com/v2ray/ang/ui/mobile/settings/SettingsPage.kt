@@ -65,7 +65,7 @@ import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
-import com.v2ray.ang.ui.mobile.compose.TabAnimation
+import com.v2ray.ang.ui.mobile.compose.BackAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.SettingsViewModel
@@ -219,6 +219,7 @@ fun SettingsScreen(
     PredictiveBackGesture(
         enabled = active && page != null,
         preview = preview,
+        showCard = backAnimation == BackAnimation.CARD,
         canHandleBack = { active && navState.current != null },
         onPreviewStart = {
             displayed = navState.current
@@ -257,7 +258,7 @@ fun SettingsScreen(
                 animating && !preview.visible && (foreground || ordinaryOutgoing) -> Modifier.graphicsLayer {
                     val fraction = ordinaryProgress.value
                     val direction = if (forward) end else -end
-                    if (backAnimation == TabAnimation.SLIDE) {
+                    if (backAnimation == BackAnimation.SLIDE) {
                         translationX = size.width * 0.25f * direction *
                             (if (foreground) 1f - fraction else -fraction)
                     }

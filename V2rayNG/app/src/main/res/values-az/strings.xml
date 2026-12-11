@@ -952,6 +952,7 @@
     <string name="title_pref_tab_animation">Nişan keçidi</string>
     <string name="tab_animation_slide">Sürüşmə</string>
     <string name="tab_animation_fade">Solğunlaşma</string>
+    <string name="back_animation_card">Kart</string>
     <string name="title_pref_back_animation">Back transition</string>
     <string name="title_pref_text_scale">Mətn ölçüsü</string>
     <string name="summary_pref_text_scale">Proqramın mətnini sistem ölçüsündən böyük və ya kiçik çək</string>

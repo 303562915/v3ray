@@ -958,6 +958,7 @@
     <string name="title_pref_tab_animation">انتقال التبويب</string>
     <string name="tab_animation_slide">انزلاق</string>
     <string name="tab_animation_fade">تلاشي</string>
+    <string name="back_animation_card">بطاقة</string>
     <string name="title_pref_back_animation">Back transition</string>
     <string name="title_pref_text_scale">حجم الخط</string>
     <string name="summary_pref_text_scale">اجعل نص التطبيق أكبر أو أصغر من حجم النظام</string>

@@ -950,6 +950,7 @@
     <string name="title_pref_tab_animation">تغییر تب</string>
     <string name="tab_animation_slide">لیزیدن</string>
     <string name="tab_animation_fade">محو شدن</string>
+    <string name="back_animation_card">کارت</string>
     <string name="title_pref_back_animation">Back transition</string>
     <string name="title_pref_text_scale">اندازه نویسا</string>
     <string name="summary_pref_text_scale">متن برنامه نه بزرگتر یا کوچکتر از اندازه سیستم کو</string>

@@ -130,9 +130,9 @@ object ThemeManager {
     val tabAnimation: StateFlow<TabAnimation> = _tabAnimation.asStateFlow()
 
     private val _backAnimation = MutableStateFlow(
-        TabAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_BACK_ANIMATION))
+        BackAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_BACK_ANIMATION))
     )
-    val backAnimation: StateFlow<TabAnimation> = _backAnimation.asStateFlow()
+    internal val backAnimation: StateFlow<BackAnimation> = _backAnimation.asStateFlow()
 
     private val _textScaleEnabled = MutableStateFlow(
         MmkvManager.decodeSettingsBool(AppConfig.PREF_TEXT_SCALE_ENABLED, false)
@@ -170,7 +170,7 @@ object ThemeManager {
         _tabAnimation.value = animation
     }
 
-    fun setBackAnimation(animation: TabAnimation) {
+    internal fun setBackAnimation(animation: BackAnimation) {
         MmkvManager.encodeSettings(AppConfig.PREF_BACK_ANIMATION, animation.stored)
         _backAnimation.value = animation
     }
@@ -291,7 +291,7 @@ object ThemeManager {
         _tabAnimation.value =
             TabAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_TAB_ANIMATION))
         _backAnimation.value =
-            TabAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_BACK_ANIMATION))
+            BackAnimation.ofStored(MmkvManager.decodeSettingsString(AppConfig.PREF_BACK_ANIMATION))
         _textScaleEnabled.value =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_TEXT_SCALE_ENABLED, false)
         _textScale.value = TextScaleRange.coerce(

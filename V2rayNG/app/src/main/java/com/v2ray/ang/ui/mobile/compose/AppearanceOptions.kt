@@ -38,6 +38,17 @@ enum class TabAnimation(val stored: String) {
     }
 }
 
+/** Stored independently from tab transitions; keep the original slide/fade values readable. */
+internal enum class BackAnimation(val stored: String) {
+    CARD("card"),
+    SLIDE("slide"),
+    FADE("fade");
+
+    companion object {
+        fun ofStored(value: String?): BackAnimation = entries.firstOrNull { it.stored == value } ?: CARD
+    }
+}
+
 /** How far the app's own text may be scaled, and how far one press moves it. */
 object TextScaleRange {
     const val MIN = 0.8f

@@ -82,6 +82,7 @@ internal fun PredictiveBackGesture(
     enabled: Boolean,
     preview: BackPreview,
     canHandleBack: () -> Boolean = { true },
+    showCard: Boolean = true,
     onPreviewStart: () -> Unit = {},
     onCancel: () -> Unit = {},
     onBack: (previewShown: Boolean) -> Unit,
@@ -117,6 +118,7 @@ internal fun PredictiveBackGesture(
 
     val owner = LocalOnBackPressedDispatcherOwner.current ?: return
     val canHandle by rememberUpdatedState(canHandleBack)
+    val cardEnabled by rememberUpdatedState(showCard)
     val startPreview by rememberUpdatedState(onPreviewStart)
     val completeBack by rememberUpdatedState(onBack)
     val callback = remember(owner, preview) {
@@ -135,7 +137,7 @@ internal fun PredictiveBackGesture(
 
             override fun handleOnBackStarted(backEvent: BackEventCompat) {
                 flushPendingBack()
-                if (preview.hasCommitted || !canHandle()) return
+                if (preview.hasCommitted || !canHandle() || !cardEnabled) return
                 if (backEvent.swipeEdge != BackEventCompat.EDGE_LEFT && backEvent.swipeEdge != BackEventCompat.EDGE_RIGHT) return
                 resetJob?.cancel()
                 if (!preview.visible || preview.edge != backEvent.swipeEdge) preview.resetMotion()
@@ -254,13 +256,6 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
 
 internal fun backCardScale(progress: Float): Float = 1f - 0.15f * progress
 
-// Follow small vertical drags directly, then resist as the card approaches either edge.
-internal fun backCardVerticalOffset(drag: Float, scale: Float): Float {
-    val limit = (1f - scale) * 0.44f
-    if (limit <= 0f) return 0f
-    return drag * limit / (limit + kotlin.math.abs(drag))
-}
-
 internal fun backCardCornerDp(progress: Float): Float = 34f * progress
 
 internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
@@ -277,9 +272,8 @@ internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLaye
     scaleY = scaleX
     transformOrigin = TransformOrigin.Center
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
-    // Freeze the vertical track during commit, even if the card keeps shrinking as it exits.
-    val dragScale = backCardScale(backCardDrag(p, preview.verticalDrag))
-    translationY = size.height * backCardVerticalOffset(preview.verticalDrag, dragScale)
+    // Let the viewport clip the card naturally when the finger pulls it past an edge.
+    translationY = size.height * preview.verticalDrag
     clip = card > 0f
     if (clip) shape = preview.outline(card, fromRight)
 }
@@ -306,6 +300,7 @@ internal fun BackPreviewScrim(preview: BackPreview) {
 
 @Composable
 internal fun PredictiveBackContainer(
+    enabled: Boolean,
     onPreviewStart: () -> Unit,
     onCancel: () -> Unit,
     onBack: (Boolean) -> Unit,
@@ -313,7 +308,7 @@ internal fun PredictiveBackContainer(
 ) {
     val preview = remember { BackPreview() }
     PredictiveBackGesture(
-        enabled = true,
+        enabled = enabled,
         preview = preview,
         onPreviewStart = { onPreviewStart() },
         onCancel = { onCancel() },

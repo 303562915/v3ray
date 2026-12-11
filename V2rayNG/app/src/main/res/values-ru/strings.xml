@@ -954,6 +954,7 @@
     <string name="title_pref_tab_animation">Смена вкладки</string>
     <string name="tab_animation_slide">Сдвиг</string>
     <string name="tab_animation_fade">Затухание</string>
+    <string name="back_animation_card">Карточка</string>
     <string name="title_pref_back_animation">Back transition</string>
     <string name="title_pref_text_scale">Размер текста</string>
     <string name="summary_pref_text_scale">Рисует текст приложения крупнее или мельче системного</string>

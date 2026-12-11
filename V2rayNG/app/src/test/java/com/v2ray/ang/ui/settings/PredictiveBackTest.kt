@@ -4,7 +4,7 @@ import com.v2ray.ang.ui.mobile.base.backCardCornerDp
 import com.v2ray.ang.ui.mobile.base.backCardDrag
 import com.v2ray.ang.ui.mobile.base.backCardProgress
 import com.v2ray.ang.ui.mobile.base.backCardScale
-import com.v2ray.ang.ui.mobile.base.backCardVerticalOffset
+import com.v2ray.ang.ui.mobile.compose.BackAnimation
 import com.v2ray.ang.ui.mobile.base.backDragFraction
 import com.v2ray.ang.ui.mobile.base.backVerticalDragFraction
 import com.v2ray.ang.ui.mobile.base.predictiveBackTranslationFraction
@@ -89,15 +89,20 @@ class PredictiveBackTest {
     }
 
     @Test
-    fun verticalDragLeavesSpaceAboveAndBelowTheUniformlyScaledCard() {
-        val scale = backCardScale(1f)
-        val inset = (1f - scale) / 2f
-        val up = backCardVerticalOffset(-0.30f, scale)
-        val down = backCardVerticalOffset(0.30f, scale)
+    fun verticalDragCanPullTheUniformlyScaledCardPastEitherEdge() {
+        val inset = (1f - backCardScale(1f)) / 2f
+        val up = backVerticalDragFraction(1000f, 700f, 2000)
+        val down = backVerticalDragFraction(1000f, 1300f, 2000)
         assertEquals(-up, down, 0.0001f)
-        assertTrue(up < 0f && inset + up > 0f)
-        assertTrue(down > 0f && inset - down > 0f)
-        assertTrue(inset - up > inset + up)
-        assertEquals(0f, backCardVerticalOffset(0.30f, 1f), 0f)
+        assertTrue(inset + up < 0f)
+        assertTrue(inset - down < 0f)
+    }
+
+    @Test
+    fun storedBackModesKeepTheOriginalTransitionsSelectable() {
+        assertEquals(BackAnimation.CARD, BackAnimation.ofStored(null))
+        assertEquals(BackAnimation.CARD, BackAnimation.ofStored("card"))
+        assertEquals(BackAnimation.SLIDE, BackAnimation.ofStored("slide"))
+        assertEquals(BackAnimation.FADE, BackAnimation.ofStored("fade"))
     }
 }

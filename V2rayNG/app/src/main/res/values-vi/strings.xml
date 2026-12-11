@@ -948,6 +948,7 @@
     <string name="title_pref_tab_animation">Chuyển tab</string>
     <string name="tab_animation_slide">Trượt</string>
     <string name="tab_animation_fade">Mờ dần</string>
+    <string name="back_animation_card">Thẻ</string>
     <string name="title_pref_back_animation">Back transition</string>
     <string name="title_pref_text_scale">Cỡ chữ</string>
     <string name="summary_pref_text_scale">Vẽ chữ của ứng dụng lớn hơn hoặc nhỏ hơn cỡ hệ thống</string>
