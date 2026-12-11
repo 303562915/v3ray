@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T10:15:35Z",
-  "version": "2.4.4.360",
-  "versionCode": 100360,
+  "generatedAt": "2026-12-11T10:30:12Z",
+  "version": "2.4.4.361",
+  "versionCode": 100361,
   "tag": "dev",
-  "notes": "dev build 360 · 14f90510\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 361 · 5a200c0a\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.360_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.360_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.361_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.361_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100360,
-    "armeabi-v7a": 4100360
+    "arm64-v8a": 4100361,
+    "armeabi-v7a": 4100361
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.360_arm64-v8a.apk": "7705201b26573dd45f8d400fcd1af7eb58bd989e2ecd57662dae6b8b1e9ed826",
-    "v3ray_2.4.4.360_armeabi-v7a.apk": "c44d7976391d6036184cd901912cfcf211cffb3721a92396bcb41dec58ee92a2"
+    "v3ray_2.4.4.361_arm64-v8a.apk": "1be124fa65630c3ebe6ef0f12edca7c37dfbc4211b4650fed0982942a2a98d60",
+    "v3ray_2.4.4.361_armeabi-v7a.apk": "8aef1c29746b16aca8e68447aca85bfc3936ad4b23c5d4638c6d81fe575072f7"
   },
   "history": [
     {
-      "version_name": "2.4.4.360",
-      "build_number": 360,
-      "published_at": "2026-12-11T10:15:35Z",
-      "notes": "- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）\n- fix(ui): scale back cards uniformly with vertical breathing room\n- fix(ui): shorten predictive back card vertically\n- fix(ui): make predictive back follow diagonal and vertical drags\n- fix(ui): make predictive back shrink into a floating card\n- fix(ui): scale predictive back by finger travel"
+      "version_name": "2.4.4.361",
+      "build_number": 361,
+      "published_at": "2026-12-11T10:30:12Z",
+      "notes": "- fix(ui): restore back styles and allow offscreen card drag\n- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）\n- fix(ui): scale back cards uniformly with vertical breathing room\n- fix(ui): shorten predictive back card vertically\n- fix(ui): make predictive back follow diagonal and vertical drags\n- fix(ui): make predictive back shrink into a floating card"
     }
   ]
 }
