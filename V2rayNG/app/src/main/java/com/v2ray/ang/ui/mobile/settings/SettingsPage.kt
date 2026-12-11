@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -55,6 +58,7 @@ import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.base.BackPreview
 import com.v2ray.ang.ui.mobile.base.BackPreviewScrim
 import com.v2ray.ang.ui.mobile.base.PredictiveBackGesture
+import com.v2ray.ang.ui.mobile.base.backPreviewBackground
 import com.v2ray.ang.ui.mobile.base.backPreviewBounds
 import com.v2ray.ang.ui.mobile.base.backPreviewForeground
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -132,6 +136,12 @@ class SettingsNavState internal constructor(initial: List<Int> = emptyList()) {
     }
 
     internal fun toList(): List<Int> = stack.toList()
+
+    internal fun ancestors(): List<SettingsPage?> = if (stack.isEmpty()) {
+        emptyList()
+    } else {
+        listOf(null) + stack.dropLast(1).mapNotNull { SettingsPage.entries.getOrNull(it) }
+    }
 }
 
 private val SettingsNavStateSaver: Saver<SettingsNavState, Any> = listSaver(
@@ -227,17 +237,26 @@ fun SettingsScreen(
         },
     )
 
-    val pages = when {
-        preview.visible && page != null -> listOf(navState.previous, page)
-        animating && departing != displayed -> listOf(departing, displayed)
-        else -> listOf(displayed)
+    // Retain the open ancestry (settings has at most two detail levels), not every visited page.
+    // Stable keys keep scroll and in-flight state when each ancestor becomes the foreground again.
+    val pages = buildList {
+        addAll(navState.ancestors())
+        if (page != displayed && page !in this) add(page)
+        if (animating && departing != displayed && departing !in this) add(departing)
+        remove(displayed)
+        add(displayed)
     }
-    Box(Modifier.fillMaxSize().backPreviewBounds(preview).clipToBounds()) {
+    val previewBackground = preview.visible && page != null
+    val previousPage = navState.previous
+    Box(Modifier.fillMaxSize().backPreviewBounds(preview).clipToBounds().background(MaterialTheme.colorScheme.surface)) {
         for (currentPage in pages) key(currentPage) {
             val foreground = currentPage == pages.last()
+            val behind = previewBackground && !foreground && currentPage == previousPage
+            val ordinaryOutgoing = animating && !preview.visible && currentPage == departing
             val layer = when {
                 preview.visible && foreground -> Modifier.backPreviewForeground(preview)
-                animating && !preview.visible -> Modifier.graphicsLayer {
+                behind -> Modifier.backPreviewBackground(preview)
+                animating && !preview.visible && (foreground || ordinaryOutgoing) -> Modifier.graphicsLayer {
                     val fraction = ordinaryProgress.value
                     val direction = if (forward) end else -end
                     if (backAnimation == TabAnimation.SLIDE) {
@@ -246,11 +265,12 @@ fun SettingsScreen(
                     }
                     alpha = if (foreground) fraction else 1f - fraction
                 }
+                !foreground -> Modifier.graphicsLayer { alpha = 0f }
                 else -> Modifier
             }
             Box(
                 Modifier.fillMaxSize().then(layer).then(
-                    if (foreground) Modifier else Modifier.clearAndSetSemantics {}
+                    if (foreground) Modifier else Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}
                 )
             ) {
                 pageState.SaveableStateProvider(currentPage?.ordinal ?: NO_PAGE) {
@@ -275,7 +295,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                if (preview.visible && !foreground) BackPreviewScrim(preview)
+                if (!foreground) BackPreviewScrim(preview)
             }
         }
     }

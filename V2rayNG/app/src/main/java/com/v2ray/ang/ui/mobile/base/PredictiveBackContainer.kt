@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -189,17 +190,23 @@ internal fun backDragFraction(
 ): Float {
     if (widthPx <= 0 || !startX.isFinite() || !touchX.isFinite()) return initialFraction
     val travel = if (fromRight) startX - touchX else touchX - startX
-    return (initialFraction + travel / widthPx).coerceIn(0f, 1f)
+    // Reach the full preview after a third of the viewport, without using Android's trigger progress.
+    return (initialFraction + travel / (widthPx * 0.32f)).coerceIn(0f, 1f)
 }
 
 internal fun predictiveBackTranslationFraction(progress: Float, exit: Float, fromRight: Boolean): Float {
     val direction = if (fromRight) -1f else 1f
-    val drag = 0.22f * progress
+    val drag = progress * (0.07f + 0.15f * progress * progress)
     return direction * (drag + (1f - drag) * exit)
 }
 
-private val rightBackShape = AbsoluteRoundedCornerShape(topRight = 28.dp, bottomRight = 28.dp)
-private val leftBackShape = AbsoluteRoundedCornerShape(topLeft = 28.dp, bottomLeft = 28.dp)
+internal fun backCardProgress(drag: Float, exit: Float): Float {
+    return drag + (1f - drag) * exit
+}
+
+internal fun backCardScale(progress: Float): Float = 1f - 0.10f * progress
+
+internal fun backCardCornerDp(progress: Float): Float = 34f * progress
 
 internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
     preview.widthPx = it.width
@@ -209,11 +216,28 @@ internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLaye
     val p = preview.progress
     val exit = preview.exit
     val fromRight = preview.edge == BackEventCompat.EDGE_RIGHT
-    scaleX = 1f - 0.06f * p * p
+    val card = backCardProgress(p, exit)
+    scaleX = backCardScale(card)
     scaleY = scaleX
+    transformOrigin = TransformOrigin.Center
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
-    shape = if (fromRight) rightBackShape else leftBackShape
-    clip = p >= 0.08f || exit >= 0.04f
+    clip = card > 0f
+    if (clip) {
+        val radius = backCardCornerDp(card).dp
+        shape = if (fromRight) {
+            AbsoluteRoundedCornerShape(topRight = radius, bottomRight = radius)
+        } else {
+            AbsoluteRoundedCornerShape(topLeft = radius, bottomLeft = radius)
+        }
+    }
+}
+
+internal fun Modifier.backPreviewBackground(preview: BackPreview) = graphicsLayer {
+    val p = backCardProgress(preview.progress, preview.exit)
+    scaleX = 0.96f + 0.04f * p
+    scaleY = scaleX
+    val direction = if (preview.edge == BackEventCompat.EDGE_RIGHT) 1f else -1f
+    translationX = direction * size.width * 0.015f * (1f - p)
 }
 
 @Composable
@@ -222,8 +246,8 @@ internal fun BackPreviewScrim(preview: BackPreview) {
         Modifier
             .fillMaxSize()
             .drawBehind {
-                val p = preview.progress
-                val alpha = 0.22f * p * p * (1f - preview.exit)
+                val p = backCardProgress(preview.progress, preview.exit)
+                val alpha = 0.32f * (p * 8f).coerceAtMost(1f) * (1f - p)
                 if (alpha > 0f) drawRect(Color.Black, alpha = alpha)
             }
             .pointerInput(Unit) {
