@@ -176,8 +176,7 @@ private fun BoxScope.DockBar(
     dock: Color
 ) {
     if (floating) {
-        // A thicker glass reads as more opaque with a heavier rim, which is the only difference a
-        // 56 dp sketch can show between the standard and ultra steps.
+        // Higher glass tiers show a brighter rim and more visible translucency in this compact preview.
         val fill = if (glass) {
             val base = if (dark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT
             dock.copy(alpha = (base * glassStrength).coerceAtMost(MAX_GLASS_ALPHA))

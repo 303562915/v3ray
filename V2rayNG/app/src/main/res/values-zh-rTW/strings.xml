@@ -985,7 +985,8 @@
     <string name="liquid_glass_none">關閉</string>
     <string name="liquid_glass_standard">標準</string>
     <string name="liquid_glass_ultra">加強</string>
-    <string name="summary_pref_liquid_glass">把底欄後面的內容模糊掉。「標準」是磨砂膠囊；「加強」加厚玻璃並彎曲邊緣。</string>
+    <string name="liquid_glass_max">最強</string>
+    <string name="summary_pref_liquid_glass">把底欄後面的內容模糊掉。「標準」是磨砂膠囊；「加強」加厚玻璃並彎曲邊緣；「最強」讓更多頁面內容透出來。</string>
     <string name="nodes_collapse_all">全部收合</string>
     <string name="nodes_expand_all">全部展開</string>
     <string name="title_pref_color_style">配色風格</string>

@@ -984,6 +984,11 @@ fun AppearanceSettingsPage() {
                     value = LiquidGlass.ULTRA,
                     label = stringResource(R.string.liquid_glass_ultra),
                     thumb = { MiniScreenThumb(dark = dark, liquidGlass = true, glassStrength = 1.4f) }
+                ),
+                PreviewChoice(
+                    value = LiquidGlass.MAX,
+                    label = stringResource(R.string.liquid_glass_max),
+                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true, glassStrength = 1.7f) }
                 )
             ),
             onSelect = { ThemeManager.setLiquidGlass(it) }

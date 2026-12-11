@@ -51,13 +51,17 @@ enum class LiquidGlass(
     /** Whether the rim splits the light into a slight chromatic edge (the reference's dispersion). */
     val chromaticAberration: Boolean,
     /** The share of the backdrop seen through the frost; 1 is all frost, the reference's is 0.72. */
-    val hazeShare: Float
+    val hazeShare: Float,
+    /** Surface pane opacity. */
+    val paneAlpha: Float
 ) {
-    NONE("none", 0.dp, 0.dp, 1f, 1f, false, 1f),
-    // 参考实现的「标准」档：整块都是 15.6dp 的雾面，没有清晰底图；白底 57.6%（暗色 +7 阶、48%）。
-    STANDARD("standard", 16.dp, 36.dp, 0.576f, 0.48f, false, 1f),
-    // 参考实现的「加强」档：同一块玻璃（底色完全一样），但 72% 雾面 + 28% 清晰底图，边缘带色散。
-    ULTRA("ultra", 16.dp, 36.dp, 0.576f, 0.48f, true, 0.72f);
+    NONE("none", 0.dp, 0.dp, 1f, 1f, false, 1f, 1f),
+    // 标准：完整雾面，保留参考项目默认的奶白玻璃浓度。
+    STANDARD("standard", 16.dp, 36.dp, 0.576f, 0.48f, false, 1f, 1f),
+    // 加强：雾面与清晰底图混合，边缘带色散。
+    ULTRA("ultra", 16.dp, 36.dp, 0.576f, 0.48f, true, 0.72f, 1f),
+    // 最强：更多清晰背景透入，同时降低底色覆盖、加强折射与色散。
+    MAX("max", 20.dp, 48.dp, 0.30f, 0.26f, true, 0.58f, 0.78f);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean

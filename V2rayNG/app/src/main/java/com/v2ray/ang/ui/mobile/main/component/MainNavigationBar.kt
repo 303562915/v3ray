@@ -562,8 +562,8 @@ fun MainNavigationBar(
     val containerColor = when {
         plainSelection -> surface
         !floating -> surface.copy(alpha = 0.94f)
-        isDarkTheme -> darkGlassTint.copy(alpha = liquidGlass.tintAlphaDark)
-        else -> Color(0xFFF4F4F4).copy(alpha = liquidGlass.tintAlphaLight)
+        isDarkTheme -> darkGlassTint.copy(alpha = liquidGlass.tintAlphaDark * liquidGlass.paneAlpha)
+        else -> Color(0xFFF4F4F4).copy(alpha = liquidGlass.tintAlphaLight * liquidGlass.paneAlpha)
     }
     val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
     // Compose's M3 scheme has no `shadow` role (Flutter's has); the reference resolves to black.
@@ -997,7 +997,7 @@ private fun GlassDockLayout(
                             shape = { NAV_STADIUM },
                             effects = {
                                 colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
-                                blur(glass.blur.toPx())
+                                blur(glass.blur.toPx() * (1f + 0.15f * (1f - glass.paneAlpha)))
                                 lens(glass.lens.toPx(), glass.lens.toPx())
                             },
                             layerBlock = { alpha = glass.hazeShare },
@@ -1174,7 +1174,7 @@ private fun GlassDockLayout(
                                         colorControls(
                                             saturation = if (isDarkTheme) 1.925f else 2.1f
                                         )
-                                        blur(glass.blur.toPx())
+                                        blur(glass.blur.toPx() * (1f + 0.15f * (1f - glass.paneAlpha)))
                                         lens(
                                             glass.lens.toPx() * progress,
                                             glass.lens.toPx() * progress

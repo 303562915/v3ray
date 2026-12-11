@@ -947,6 +947,7 @@
     <string name="liquid_glass_none">إيقاف</string>
     <string name="liquid_glass_standard">قياسي</string>
     <string name="liquid_glass_ultra">فائق</string>
+    <string name="liquid_glass_max">الأقصى</string>
     <string name="summary_pref_liquid_glass">يموه المحتوى خلف الشريط. «قياسي» هو الكبسولة المصنفرة؛ و«فائق» يثخّن الزجاج ويثني حافته.</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>

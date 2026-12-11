@@ -939,7 +939,8 @@
     <string name="liquid_glass_none">বন্ধ</string>
     <string name="liquid_glass_standard">স্ট্যান্ডার্ড</string>
     <string name="liquid_glass_ultra">আল্ট্রা</string>
-    <string name="summary_pref_liquid_glass">বারের পেছনের বিষয়বস্তু ঝাপসা করে। «স্ট্যান্ডার্ড» হলো হিমায়িত ক্যাপসুল; «আল্ট্রা» কাচ ঘন করে ও প্রান্ত বাঁকায়।</string>
+    <string name="liquid_glass_max">সর্বোচ্চ</string>
+    <string name="summary_pref_liquid_glass">বারের পেছনের বিষয়বস্তু ঝাপসা করে। «স্ট্যান্ডার্ড» হলো হিমায়িত ক্যাপসুল; «আল্ট্রা» কাচ ঘন করে ও প্রান্ত বাঁকায়; সর্বোচ্চ স্তরে আরও বেশি পৃষ্ঠা দেখা যায়।</string>
     <string name="nodes_collapse_all">Collapse all</string>
     <string name="nodes_expand_all">Expand all</string>
     <string name="title_pref_color_style">রঙের ধরন</string>
