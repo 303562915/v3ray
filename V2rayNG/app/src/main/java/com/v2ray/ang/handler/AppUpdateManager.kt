@@ -405,10 +405,10 @@ object AppUpdateManager {
     /**
      * 把包交给一个安装器：[apkFile] 通过 FileProvider 变成 `content://`，再按偏好投递。
      *
-     * 顺序由 [AppConfig.PREF_INSTALLER] 决定：`auto`（默认）有 InstallerX 就用它，没有就走系统
-     * 安装器；`system` 永远走系统安装器；`installer_x` 只用 InstallerX。InstallerX 的意义在于
-     * 国产 ROM 那一关：MIUI 的安装器会强制停留十秒、还要再确认一次，而 InstallerX 走的是它自己的
-     * 通道（Shizuku / shell），一次点完就装。
+     * 顺序由 [AppConfig.PREF_INSTALLER] 决定：`auto`（默认）静默特权通道失败后直接走系统安装器，
+     * 与参考项目 unicanta 的回退顺序一致；`system` 永远走系统安装器；`installer_x` 才指定
+     * InstallerX。InstallerX 的意义在于国产 ROM 那一关：MIUI 的安装器会强制停留十秒、还要再确认一次，
+     * 而 InstallerX 走的是它自己的通道（Shizuku / shell），一次点完就装。
      */
     fun requestInstall(context: Context, apkFile: File): Boolean {
         val target = MmkvManager.decodeSettingsString(
@@ -416,16 +416,14 @@ object AppUpdateManager {
             AppConfig.INSTALLER_AUTO
         ) ?: AppConfig.INSTALLER_AUTO
         val installerX = installerXPackage(context)
-        if (target != AppConfig.INSTALLER_SYSTEM) {
-            if (installerX != null) {
-                if (openInstallerX(context, apkFile, installerX)) {
-                    UpdateLog.i("交给 InstallerX：${apkFile.name}")
-                    return true
-                }
-                UpdateLog.w("InstallerX 没接这个包，改用系统安装器")
-            } else if (target == AppConfig.INSTALLER_X) {
-                UpdateLog.w("设置里选了 InstallerX，但这台手机没装，改用系统安装器")
+        // auto 的默认回退与 unicanta 一致：静默通道失败后交给系统安装器；只有用户明确选择
+        // InstallerX 时才指定它，避免设备上装了 InstallerX 就悄悄改变默认安装流程。
+        if (target == AppConfig.INSTALLER_X) {
+            if (installerX != null && openInstallerX(context, apkFile, installerX)) {
+                UpdateLog.i("交给 InstallerX：${apkFile.name}")
+                return true
             }
+            UpdateLog.w("设置里选了 InstallerX，但它未接收更新包，改用系统安装器")
         }
         return openSystemInstaller(context, apkFile)
     }

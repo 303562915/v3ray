@@ -135,7 +135,7 @@ object AppConfig {
 
     /**
      * How much glass the floating bar draws: [LiquidGlass.NONE] / [LiquidGlass.STANDARD] /
-     * [LiquidGlass.ULTRA].
+     * [LiquidGlass.ULTRA] / [LiquidGlass.MAX].
      */
     const val PREF_LIQUID_GLASS = "pref_liquid_glass"
 
@@ -251,9 +251,9 @@ object AppConfig {
     /**
      * 静默安装全失败之后，把包装给谁。
      *
-     * `auto` 有 InstallerX 就用它（它自带 Shizuku / shell 通道，也不会被 MIUI 的安装器拦十秒），
-     * 没有就走系统安装器；`system` 永远走系统安装器；`installer_x` 只用 InstallerX（没装时按
-     * `auto` 处理）。见 [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
+     * `auto` 走系统安装器（与 unicanta 的默认回退一致）；`system` 永远走系统安装器；
+     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。见
+     * [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
      */
     const val PREF_INSTALLER = "pref_installer"
     const val INSTALLER_AUTO = "auto"
