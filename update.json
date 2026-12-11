@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T05:24:29Z",
-  "version": "2.4.4.352",
-  "versionCode": 100352,
+  "generatedAt": "2026-12-11T06:12:54Z",
+  "version": "2.4.4.353",
+  "versionCode": 100353,
   "tag": "dev",
-  "notes": "dev build 352 · 8be68f8a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 353 · 0b8d69e6\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.352_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.352_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.353_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.353_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100352,
-    "armeabi-v7a": 4100352
+    "arm64-v8a": 4100353,
+    "armeabi-v7a": 4100353
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.352_arm64-v8a.apk": "037a3380b214010b08d12747536ab0253c60661e9ac5da58408f369914e6ebd6",
-    "v3ray_2.4.4.352_armeabi-v7a.apk": "0534f032ac2605b6f12b892960bd6c94fa6aba17c8b3e7b7ef91eff319e6bb12"
+    "v3ray_2.4.4.353_arm64-v8a.apk": "c3d1e7eeb6285a852943ef64d270ed089613e6335b78809a6d70a06a6a7d4831",
+    "v3ray_2.4.4.353_armeabi-v7a.apk": "878c6c16abbbb272200499ff41172116f39c38885443c105a5e61b8f62cc74a5"
   },
   "history": [
     {
-      "version_name": "2.4.4.352",
-      "build_number": 352,
-      "published_at": "2026-12-11T05:24:29Z",
-      "notes": "- feat(ui): layered swipe-back with previous-screen snapshot\n- feat(ui): edge-anchored X-style predictive back with rounded corners\n- feat(ui): add predictive back gesture animation\n- feat: configurable back transition animation (slide/fade)\n- fix(nodes): waterfall 显示方式接入开关，相同 IP 探测去重复用\n- fix(nodes): 修复透传点双逗号"
+      "version_name": "2.4.4.353",
+      "build_number": 353,
+      "published_at": "2026-12-11T06:12:54Z",
+      "notes": "- fix(ui): make predictive back follow the X-style live preview\n- feat(ui): layered swipe-back with previous-screen snapshot\n- feat(ui): edge-anchored X-style predictive back with rounded corners\n- feat(ui): add predictive back gesture animation\n- feat: configurable back transition animation (slide/fade)\n- fix(nodes): waterfall 显示方式接入开关，相同 IP 探测去重复用"
     }
   ]
 }
