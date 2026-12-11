@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T09:54:56Z",
-  "version": "2.4.4.358",
-  "versionCode": 100358,
+  "generatedAt": "2026-12-11T10:03:58Z",
+  "version": "2.4.4.359",
+  "versionCode": 100359,
   "tag": "dev",
-  "notes": "dev build 358 · 2276bdc3\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 359 · d0ae8fb4\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.358_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.358_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.359_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.359_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100358,
-    "armeabi-v7a": 4100358
+    "arm64-v8a": 4100359,
+    "armeabi-v7a": 4100359
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.358_arm64-v8a.apk": "6cc99b4fcbf7f4e33e6d4c460d625f0d4cda2b956cf7b23731074c60a3fe56ef",
-    "v3ray_2.4.4.358_armeabi-v7a.apk": "1096623bb28b7d35a687805a4f1584e434732ae988f21be360fc232e8d16604f"
+    "v3ray_2.4.4.359_arm64-v8a.apk": "5d9fe491d4d464c5741cf107b8299233f6de8c6c5c4fa3fafc8131f30c47b20f",
+    "v3ray_2.4.4.359_armeabi-v7a.apk": "605fd7b9289df475c187c59ee811a96a16406618a83eb3c9c563f6c3cbb58757"
   },
   "history": [
     {
-      "version_name": "2.4.4.358",
-      "build_number": 358,
-      "published_at": "2026-12-11T09:54:56Z",
-      "notes": "- fix(ui): shorten predictive back card vertically\n- fix(ui): make predictive back follow diagonal and vertical drags\n- fix(ui): make predictive back shrink into a floating card\n- fix(ui): scale predictive back by finger travel\n- fix(ui): reduce predictive back startup jump and frame work\n- fix(ui): make predictive back follow the X-style live preview"
+      "version_name": "2.4.4.359",
+      "build_number": 359,
+      "published_at": "2026-12-11T10:03:58Z",
+      "notes": "- fix(ui): scale back cards uniformly with vertical breathing room\n- fix(ui): shorten predictive back card vertically\n- fix(ui): make predictive back follow diagonal and vertical drags\n- fix(ui): make predictive back shrink into a floating card\n- fix(ui): scale predictive back by finger travel\n- fix(ui): reduce predictive back startup jump and frame work"
     }
   ]
 }
