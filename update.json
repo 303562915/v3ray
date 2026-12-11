@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T10:58:35Z",
-  "version": "2.4.4.364",
-  "versionCode": 100364,
+  "generatedAt": "2026-12-11T11:07:28Z",
+  "version": "2.4.4.365",
+  "versionCode": 100365,
   "tag": "dev",
-  "notes": "dev build 364 · d87f3d8a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 365 · b9347bb7\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.364_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.364_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.365_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.365_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100364,
-    "armeabi-v7a": 4100364
+    "arm64-v8a": 4100365,
+    "armeabi-v7a": 4100365
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.364_arm64-v8a.apk": "62ea04bd7e82b2f68cf953a70dd3bec494bd0a61f29134e95d8f6cf2ca4e71f5",
-    "v3ray_2.4.4.364_armeabi-v7a.apk": "346ef9b173aa7f6770f7a9bb9f46ab2dc9c4b492cf880d454a8d2c896559a993"
+    "v3ray_2.4.4.365_arm64-v8a.apk": "355ad6b4b53f71fdfa26b0fdc7c9d8d53a75a2a708d731724b69deac5175de1a",
+    "v3ray_2.4.4.365_armeabi-v7a.apk": "947e83ec51ff558caf4a8259f6e5408e425c47bf87bb412c271372d1c742edc1"
   },
   "history": [
     {
-      "version_name": "2.4.4.364",
-      "build_number": 364,
-      "published_at": "2026-12-11T10:58:35Z",
-      "notes": "- feat(dashboard): the policy sheet follows the node page's table layout\n- feat: TV 横幅品牌文字改 v3ray，通知栏/QSTile 图标换新标\n- fix(ui): round all four predictive back card corners\n- fix(ui): restore back styles and allow offscreen card drag\n- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）\n- fix(ui): scale back cards uniformly with vertical breathing room"
+      "version_name": "2.4.4.365",
+      "build_number": 365,
+      "published_at": "2026-12-11T11:07:28Z",
+      "notes": "- feat(nodes): unmistakable glyphs and colours for the three test buttons (#91)\n- feat(dashboard): the policy sheet follows the node page's table layout\n- feat: TV 横幅品牌文字改 v3ray，通知栏/QSTile 图标换新标\n- fix(ui): round all four predictive back card corners\n- fix(ui): restore back styles and allow offscreen card drag\n- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）"
     }
   ]
 }
