@@ -747,7 +747,7 @@ fun AppearanceSettingsPage() {
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
     val colorStyle by ThemeManager.colorStyle.collectAsStateWithLifecycle()
     val tabAnimation by ThemeManager.tabAnimation.collectAsStateWithLifecycle()
-    var predictiveBack by rememberMmkvBool(AppConfig.PREF_PREDICTIVE_BACK, true)
+    val backAnimation by ThemeManager.backAnimation.collectAsStateWithLifecycle()
     val customAccents by ThemeManager.customAccents.collectAsStateWithLifecycle()
     val textScaleEnabled by ThemeManager.textScaleEnabled.collectAsStateWithLifecycle()
     val textScale by ThemeManager.textScale.collectAsStateWithLifecycle()
@@ -913,13 +913,20 @@ fun AppearanceSettingsPage() {
             }
         )
         SettingsGroupDivider()
-        SettingsSwitchItem(
-            title = stringResource(R.string.title_pref_predictive_back),
-            summary = stringResource(R.string.summary_pref_predictive_back),
-            checked = predictiveBack,
-            divider = true,
-            onCheckedChange = { predictiveBack = it }
+        ThemeSectionLabel(stringResource(R.string.title_pref_back_animation))
+        SegmentedControl(
+            segments = listOf(
+                stringResource(R.string.tab_animation_slide),
+                stringResource(R.string.tab_animation_fade)
+            ),
+            selectedIndex = backAnimation.ordinal,
+            onSelect = { index ->
+                ThemeManager.setBackAnimation(
+                    TabAnimation.entries.getOrNull(index) ?: TabAnimation.Default
+                )
+            }
         )
+        SettingsGroupDivider()
         SettingsSwitchItem(
             title = stringResource(R.string.title_pref_text_scale),
             summary = stringResource(R.string.summary_pref_text_scale),

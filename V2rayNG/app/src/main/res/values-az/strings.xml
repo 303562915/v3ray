@@ -952,8 +952,7 @@
     <string name="title_pref_tab_animation">Nişan keçidi</string>
     <string name="tab_animation_slide">Sürüşmə</string>
     <string name="tab_animation_fade">Solğunlaşma</string>
-    <string name="title_pref_predictive_back">Predictive back</string>
-    <string name="summary_pref_predictive_back">Preview the previous screen when swiping back from the edge (Android 13+)</string>
+    <string name="title_pref_back_animation">Back transition</string>
     <string name="title_pref_text_scale">Mətn ölçüsü</string>
     <string name="summary_pref_text_scale">Proqramın mətnini sistem ölçüsündən böyük və ya kiçik çək</string>
     <string name="theme_accent_add">Rəng əlavə et</string>

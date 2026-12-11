@@ -50,6 +50,8 @@ import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.TabAnimation
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +156,7 @@ fun SettingsScreen(
     navState: SettingsNavState = rememberSettingsNavState()
 ) {
     val page = navState.current
+    val backAnimation by ThemeManager.backAnimation.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
 
@@ -171,12 +174,16 @@ fun SettingsScreen(
             // directions move the incoming page, so a section enters and leaves the same way for
             // every row of the list.
             val forward = (targetState?.depth ?: 0) >= (initialState?.depth ?: 0)
-            if (forward) {
-                (slideInHorizontally(tween(240)) { width -> width / 4 } + fadeIn(tween(180))) togetherWith
-                    (slideOutHorizontally(tween(240)) { width -> -width / 4 } + fadeOut(tween(180)))
-            } else {
-                (slideInHorizontally(tween(240)) { width -> -width / 4 } + fadeIn(tween(180))) togetherWith
-                    (slideOutHorizontally(tween(240)) { width -> width / 4 } + fadeOut(tween(180)))
+            when (backAnimation) {
+                TabAnimation.SLIDE -> if (forward) {
+                    (slideInHorizontally(tween(240)) { width -> width / 4 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(240)) { width -> -width / 4 } + fadeOut(tween(180)))
+                } else {
+                    (slideInHorizontally(tween(240)) { width -> -width / 4 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(240)) { width -> width / 4 } + fadeOut(tween(180)))
+                }
+
+                TabAnimation.FADE -> fadeIn(tween(180)) togetherWith fadeOut(tween(180))
             }
         },
         label = "settingsSection"

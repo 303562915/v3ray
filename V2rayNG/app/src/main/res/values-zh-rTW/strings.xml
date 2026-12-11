@@ -996,8 +996,7 @@
     <string name="title_pref_tab_animation">頁面切換</string>
     <string name="tab_animation_slide">滑動</string>
     <string name="tab_animation_fade">淡入淡出</string>
-    <string name="title_pref_predictive_back">預測性返回</string>
-    <string name="summary_pref_predictive_back">從螢幕邊緣滑動返回時預覽上一頁（僅 Android 13 及以上）</string>
+    <string name="title_pref_back_animation">返回切換</string>
     <string name="title_pref_text_scale">文字大小</string>
     <string name="summary_pref_text_scale">讓 App 文字比系統字級更大或更小</string>
     <string name="theme_accent_add">新增顏色</string>
