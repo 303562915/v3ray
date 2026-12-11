@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>v3ray 下载</title>
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>
   :root {
     --bg: #0f1115;
@@ -35,7 +37,12 @@
     font: 15px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
   }
   main { max-width: 620px; margin: 0 auto; }
-  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: .2px; }
+  h1 {
+    margin: 0 0 4px; font-size: 24px; letter-spacing: .2px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h1 img.brand { height: 24px; width: auto; filter: invert(1); }
+  @media (prefers-color-scheme: light) { h1 img.brand { filter: none; } }
   p.sub { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
   .card {
     background: var(--card);
@@ -76,7 +83,7 @@
 </head>
 <body>
 <main>
-  <h1>v3ray</h1>
+  <h1><img class="brand" src="logo.png" alt="v3ray" width="50" height="24">v3ray</h1>
   <p class="sub">开发版下载页 · 图床优先，GitHub 兜底</p>
 
   <div class="card" id="verCard">
