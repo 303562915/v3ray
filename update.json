@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T11:48:14Z",
-  "version": "2.4.4.367",
-  "versionCode": 100367,
+  "generatedAt": "2026-12-11T12:01:02Z",
+  "version": "2.4.4.368",
+  "versionCode": 100368,
   "tag": "dev",
-  "notes": "dev build 367 · 9939ff5a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 368 · 01d39c73\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.367_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.367_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.368_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.368_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100367,
-    "armeabi-v7a": 4100367
+    "arm64-v8a": 4100368,
+    "armeabi-v7a": 4100368
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.367_arm64-v8a.apk": "380af5b149b1d2bc226952b0434a60b6adff9758695fcd75913273461bbc63f8",
-    "v3ray_2.4.4.367_armeabi-v7a.apk": "6f36a2c59b7694e83c2783fcc2d7aa4e7ece275d55171261a1cef0668cc7bbaa"
+    "v3ray_2.4.4.368_arm64-v8a.apk": "2bd3d1d8b447619d7594086902bfe4159b97594e2dee2fab9e4574a50cba7d75",
+    "v3ray_2.4.4.368_armeabi-v7a.apk": "7a969bd6f687153ee617167d3c7668bdd66c8210792b53bf17646ef404286ad9"
   },
   "history": [
     {
-      "version_name": "2.4.4.367",
-      "build_number": 367,
-      "published_at": "2026-12-11T11:48:14Z",
-      "notes": "- feat(nodes): use a heartbeat and speedometer for test actions\n- Merge remote-tracking branch 'origin/master'\n- refactor(dashboard): drop the all-groups shortcut from the policy sheet\n- feat(nodes): unmistakable glyphs and colours for the three test buttons (#91)\n- feat(dashboard): the policy sheet follows the node page's table layout\n- feat: TV 横幅品牌文字改 v3ray，通知栏/QSTile 图标换新标"
+      "version_name": "2.4.4.368",
+      "build_number": 368,
+      "published_at": "2026-12-11T12:01:02Z",
+      "notes": "- fix(ui): use a download icon for speed tests\n- feat(nodes): use a heartbeat and speedometer for test actions\n- Merge remote-tracking branch 'origin/master'\n- refactor(dashboard): drop the all-groups shortcut from the policy sheet\n- feat(nodes): unmistakable glyphs and colours for the three test buttons (#91)\n- feat(dashboard): the policy sheet follows the node page's table layout"
     }
   ]
 }
