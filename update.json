@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T17:34:43Z",
-  "version": "2.4.4.375",
-  "versionCode": 100375,
+  "generatedAt": "2026-12-11T17:42:11Z",
+  "version": "2.4.4.376",
+  "versionCode": 100376,
   "tag": "dev",
-  "notes": "dev build 375 · a8b69c5f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 376 · 2b2f9e8c\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.375_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.375_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.376_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.376_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100375,
-    "armeabi-v7a": 4100375
+    "arm64-v8a": 4100376,
+    "armeabi-v7a": 4100376
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.375_arm64-v8a.apk": "e55eb717c9a374db2d641e570b9a6af71f220472d8014bdd66e1100d8e59f832",
-    "v3ray_2.4.4.375_armeabi-v7a.apk": "25141b5cea6e1a8d7bf212e726c3f046d6f522083e922434a6762096eae7d9df"
+    "v3ray_2.4.4.376_arm64-v8a.apk": "22e15f29d416a23fa4baa0cf4ad8e3ca7e3e500eb4a241059bc5810fe73c6204",
+    "v3ray_2.4.4.376_armeabi-v7a.apk": "b3728213d3457ee771de951ac3f1bfb7156dd0715c35044e40882b8399fd7111"
   },
   "history": [
     {
-      "version_name": "2.4.4.375",
-      "build_number": 375,
-      "published_at": "2026-12-11T17:34:43Z",
-      "notes": "- fix: keep liquid glass tiers compatible\n- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode"
+      "version_name": "2.4.4.376",
+      "build_number": 376,
+      "published_at": "2026-12-11T17:42:11Z",
+      "notes": "- revert: restore original v3ray bottom bar\n- fix: keep liquid glass tiers compatible\n- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions"
     }
   ]
 }
