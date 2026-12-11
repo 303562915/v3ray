@@ -600,7 +600,7 @@ internal fun GroupHeaderCard(
             }
             if (onProbeTest != null) {
                 HeaderTestButton(
-                    iconRes = R.drawable.ic_cloud_download_24dp,
+                    iconRes = R.drawable.ic_flash_on_24dp,
                     label = stringResource(R.string.title_probe_all_nodes),
                     tint = colors.secondary,
                     onClick = onProbeTest
