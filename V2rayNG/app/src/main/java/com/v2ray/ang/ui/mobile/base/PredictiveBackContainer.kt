@@ -252,10 +252,14 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
     return p + (1f - p) * exit
 }
 
-internal fun backCardScale(progress: Float): Float = 1f - 0.10f * progress
+internal fun backCardScale(progress: Float): Float = 1f - 0.15f * progress
 
-// Give the card more breathing room above and below without changing horizontal tracking.
-internal fun backCardHeightScale(progress: Float): Float = 1f - 0.16f * progress
+// Follow small vertical drags directly, then resist as the card approaches either edge.
+internal fun backCardVerticalOffset(drag: Float, scale: Float): Float {
+    val limit = (1f - scale) * 0.44f
+    if (limit <= 0f) return 0f
+    return drag * limit / (limit + kotlin.math.abs(drag))
+}
 
 internal fun backCardCornerDp(progress: Float): Float = 34f * progress
 
@@ -270,11 +274,12 @@ internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLaye
     val fromRight = preview.edge == BackEventCompat.EDGE_RIGHT
     val card = backCardProgress(backCardDrag(p, preview.verticalDrag), exit)
     scaleX = backCardScale(card)
-    scaleY = backCardHeightScale(card)
+    scaleY = scaleX
     transformOrigin = TransformOrigin.Center
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
-    // Keep the release on its current vertical track; the slide exits horizontally.
-    translationY = size.height * preview.verticalDrag
+    // Freeze the vertical track during commit, even if the card keeps shrinking as it exits.
+    val dragScale = backCardScale(backCardDrag(p, preview.verticalDrag))
+    translationY = size.height * backCardVerticalOffset(preview.verticalDrag, dragScale)
     clip = card > 0f
     if (clip) shape = preview.outline(card, fromRight)
 }

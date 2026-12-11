@@ -2,9 +2,9 @@ package com.v2ray.ang.ui.settings
 
 import com.v2ray.ang.ui.mobile.base.backCardCornerDp
 import com.v2ray.ang.ui.mobile.base.backCardDrag
-import com.v2ray.ang.ui.mobile.base.backCardHeightScale
 import com.v2ray.ang.ui.mobile.base.backCardProgress
 import com.v2ray.ang.ui.mobile.base.backCardScale
+import com.v2ray.ang.ui.mobile.base.backCardVerticalOffset
 import com.v2ray.ang.ui.mobile.base.backDragFraction
 import com.v2ray.ang.ui.mobile.base.backVerticalDragFraction
 import com.v2ray.ang.ui.mobile.base.predictiveBackTranslationFraction
@@ -49,7 +49,7 @@ class PredictiveBackTest {
 
         assertEquals(left, right, 0.0001f)
         assertEquals(2.22f, width * predictiveBackTranslationFraction(left, 0f, fromRight = false), 0.01f)
-        assertEquals(0.9921875f, backCardScale(backCardProgress(left, 0f)), 0.0001f)
+        assertEquals(0.98828125f, backCardScale(backCardProgress(left, 0f)), 0.0001f)
         assertEquals(0f, backDragFraction(15f, 15f, width, fromRight = false), 0f)
         assertEquals(0f, backDragFraction(15f, 10f, width, fromRight = false), 0f)
         assertEquals(0.2f, backDragFraction(15f, 15f, width, fromRight = false, initialFraction = 0.2f), 0f)
@@ -80,14 +80,24 @@ class PredictiveBackTest {
     fun normalSwipeAlreadyShowsScaleAndRoundedCornersBeforeRelease() {
         val drag = backDragFraction(0f, 80f, 400, fromRight = false)
         val card = backCardProgress(drag, 0f)
-        assertEquals(0.9375f, backCardScale(card), 0.0001f)
-        assertEquals(0.90f, backCardHeightScale(card), 0.0001f)
+        assertEquals(0.90625f, backCardScale(card), 0.0001f)
         assertEquals(21.25f, backCardCornerDp(card), 0.0001f)
-        assertEquals(0.90f, backCardScale(backCardProgress(drag, 1f)), 0.0001f)
+        assertEquals(0.85f, backCardScale(backCardProgress(drag, 1f)), 0.0001f)
         assertEquals(34f, backCardCornerDp(backCardProgress(drag, 1f)), 0.0001f)
-        assertEquals(0.84f, backCardHeightScale(backCardProgress(drag, 1f)), 0.0001f)
         assertEquals(1f, backCardScale(0f), 0f)
-        assertEquals(1f, backCardHeightScale(0f), 0f)
         assertEquals(0f, backCardCornerDp(0f), 0f)
+    }
+
+    @Test
+    fun verticalDragLeavesSpaceAboveAndBelowTheUniformlyScaledCard() {
+        val scale = backCardScale(1f)
+        val inset = (1f - scale) / 2f
+        val up = backCardVerticalOffset(-0.30f, scale)
+        val down = backCardVerticalOffset(0.30f, scale)
+        assertEquals(-up, down, 0.0001f)
+        assertTrue(up < 0f && inset + up > 0f)
+        assertTrue(down > 0f && inset - down > 0f)
+        assertTrue(inset - up > inset + up)
+        assertEquals(0f, backCardVerticalOffset(0.30f, 1f), 0f)
     }
 }
