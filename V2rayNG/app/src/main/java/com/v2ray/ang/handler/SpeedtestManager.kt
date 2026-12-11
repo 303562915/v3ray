@@ -211,8 +211,6 @@ object SpeedtestManager {
      * delay test, never a reason to fail it.
      */
     private fun queryIpQuality(ip: String, httpPort: Int): QualityLookup? {
-        if (httpPort == 0) return null
-
         return runCatching {
             val content = HttpUtil.getUrlContent(
                 UrlContentRequest(

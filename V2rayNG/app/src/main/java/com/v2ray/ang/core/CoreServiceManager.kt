@@ -395,7 +395,7 @@ object CoreServiceManager {
                         country = geo.country,
                         ipAddress = geo.ipAddress,
                         ipQuality = geo.quality,
-                        ipPurity = geo.purity,
+                        ipPurity = null,
                         ipOrganization = geo.organization,
                     )
                     withContext(Dispatchers.Main.immediate) {

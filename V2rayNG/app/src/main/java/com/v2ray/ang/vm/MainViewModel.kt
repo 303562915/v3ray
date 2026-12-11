@@ -353,6 +353,7 @@ class MainViewModel(
     private val _directExit = MutableStateFlow<SpeedtestManager.RemoteEndpointInfo?>(null)
     val directExit: StateFlow<SpeedtestManager.RemoteEndpointInfo?> = _directExit.asStateFlow()
     private var directExitJob: Job? = null
+    private var directQualityJob: Job? = null
 
     /**
      * Regions the managed mode keeps as policy groups. Empty means the mode is off: the node page
@@ -1062,13 +1063,17 @@ class MainViewModel(
     fun refreshDirectExit() {
         if (uiState.value.isRunning) {
             directExitJob?.cancel()
+            directQualityJob?.cancel()
+            directQualityJob = null
             _directExit.value = null
             return
         }
         directExitJob?.cancel()
+        directQualityJob?.cancel()
+        directQualityJob = null
         directExitJob = viewModelScope.launch(ioDispatcher) {
             val info = try {
-                SpeedtestManager.getRemoteIPInfo(direct = true)
+                SpeedtestManager.getRemoteIpGeo(direct = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1076,6 +1081,25 @@ class MainViewModel(
                 null
             }
             _directExit.value = info
+            val ip = info?.ipAddress ?: return@launch
+            directQualityJob = launch(ioDispatcher) {
+                try {
+                    val refined = SpeedtestManager.getRemoteIpQuality(ip, 0) ?: return@launch
+                    val current = _directExit.value
+                    if (!uiState.value.isRunning && current?.ipAddress == ip) {
+                        _directExit.value = current.copy(
+                            quality = refined.quality,
+                            organization = refined.organization?.takeIf { it.isNotBlank() }
+                                ?: current.organization,
+                            purity = refined.purity,
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Failed to refine the direct exit address", error)
+                }
+            }
         }
     }
 

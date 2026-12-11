@@ -27,6 +27,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -133,6 +140,21 @@ internal fun DashboardScreen(
         refreshSketchDetails()
     }
     val tick = rememberDashboardTick(isRunning, traffic)
+    val editSway = if (editing) {
+        val transition = rememberInfiniteTransition(label = "dashboardEditSway")
+        val sway by transition.animateFloat(
+            initialValue = -0.7f,
+            targetValue = 0.7f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dashboardEditSwayAngle"
+        )
+        sway
+    } else {
+        0f
+    }
 
     val profile = remember(selectedGuid) {
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
@@ -349,6 +371,7 @@ internal fun DashboardScreen(
                             callbacks = callbacks,
                             onRemove = { cards = cards.filterNot { it == card } },
                             dragHandle = reorderableDragHandle(),
+                            sway = if (editing && cards.indexOf(card) % 2 == 0) editSway else if (editing) -editSway else 0f,
                         )
                     }
                 }
@@ -417,12 +440,14 @@ private fun EditableCard(
     callbacks: DashboardCallbacks,
     onRemove: () -> Unit,
     dragHandle: Modifier,
+    sway: Float,
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
+            .graphicsLayer { rotationZ = sway },
     ) {
         DashboardCardBody(card = card, view = view, callbacks = callbacks)
         if (editing && card.removable) {
@@ -437,7 +462,7 @@ private fun EditableCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_delete_24dp),
+                    painter = painterResource(R.drawable.ic_remove_24dp),
                     contentDescription = stringResource(R.string.dashboard_remove_widget),
                     tint = MaterialTheme.colorScheme.onError,
                     modifier = Modifier.size(16.dp)
