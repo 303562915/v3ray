@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T06:42:14Z",
-  "version": "2.4.4.354",
-  "versionCode": 100354,
+  "generatedAt": "2026-12-11T07:19:39Z",
+  "version": "2.4.4.355",
+  "versionCode": 100355,
   "tag": "dev",
-  "notes": "dev build 354 · df27a656\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 355 · 9a883ab9\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.354_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.354_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.355_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.355_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100354,
-    "armeabi-v7a": 4100354
+    "arm64-v8a": 4100355,
+    "armeabi-v7a": 4100355
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.354_arm64-v8a.apk": "b187b856d3664f49fd8413c3a3a99b746d39bd96bae77b218d52c65d96d9c22f",
-    "v3ray_2.4.4.354_armeabi-v7a.apk": "026d9a8a4044b0d81f61c59058a8ce430d8e7d931fb226654ca84ece959de760"
+    "v3ray_2.4.4.355_arm64-v8a.apk": "eedef5742eb73581779913ee6bf60278376cdf3d45961265a8f76c6c3bad61ac",
+    "v3ray_2.4.4.355_armeabi-v7a.apk": "9cbfb42f0e6a1546773d9917c198c3dd3de017d39d93c3e634df671ff5904ed0"
   },
   "history": [
     {
-      "version_name": "2.4.4.354",
-      "build_number": 354,
-      "published_at": "2026-12-11T06:42:14Z",
-      "notes": "- fix(ui): reduce predictive back startup jump and frame work\n- fix(ui): make predictive back follow the X-style live preview\n- feat(ui): layered swipe-back with previous-screen snapshot\n- feat(ui): edge-anchored X-style predictive back with rounded corners\n- feat(ui): add predictive back gesture animation\n- feat: configurable back transition animation (slide/fade)"
+      "version_name": "2.4.4.355",
+      "build_number": 355,
+      "published_at": "2026-12-11T07:19:39Z",
+      "notes": "- fix(ui): scale predictive back by finger travel\n- fix(ui): reduce predictive back startup jump and frame work\n- fix(ui): make predictive back follow the X-style live preview\n- feat(ui): layered swipe-back with previous-screen snapshot\n- feat(ui): edge-anchored X-style predictive back with rounded corners\n- feat(ui): add predictive back gesture animation"
     }
   ]
 }
