@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T17:25:53Z",
-  "version": "2.4.4.374",
-  "versionCode": 100374,
+  "generatedAt": "2026-12-11T17:34:43Z",
+  "version": "2.4.4.375",
+  "versionCode": 100375,
   "tag": "dev",
-  "notes": "dev build 374 · edd60702\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 375 · a8b69c5f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.374_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.374_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.375_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.375_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100374,
-    "armeabi-v7a": 4100374
+    "arm64-v8a": 4100375,
+    "armeabi-v7a": 4100375
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.374_arm64-v8a.apk": "f52300ee3747248027218ed860071b7a52319572fc0adf6646334dba02c2b74e",
-    "v3ray_2.4.4.374_armeabi-v7a.apk": "74f8091dc2fd4303724c9186172ee148de94c477fe7d429f92645a84aa9ed650"
+    "v3ray_2.4.4.375_arm64-v8a.apk": "e55eb717c9a374db2d641e570b9a6af71f220472d8014bdd66e1100d8e59f832",
+    "v3ray_2.4.4.375_armeabi-v7a.apk": "25141b5cea6e1a8d7bf212e726c3f046d6f522083e922434a6762096eae7d9df"
   },
   "history": [
     {
-      "version_name": "2.4.4.374",
-      "build_number": 374,
-      "published_at": "2026-12-11T17:25:53Z",
-      "notes": "- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode\n- fix: align default APK install fallback"
+      "version_name": "2.4.4.375",
+      "build_number": 375,
+      "published_at": "2026-12-11T17:34:43Z",
+      "notes": "- fix: keep liquid glass tiers compatible\n- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions\n- feat: add maximum liquid glass bottom bar mode"
     }
   ]
 }
