@@ -52,16 +52,16 @@ enum class LiquidGlass(
     val chromaticAberration: Boolean,
     /** The share of the backdrop seen through the frost; 1 is all frost, the reference's is 0.72. */
     val hazeShare: Float,
-    /** Surface pane opacity. Kept below 1 for the translucent reference look. */
+    /** Surface pane opacity. */
     val paneAlpha: Float
 ) {
     NONE("none", 0.dp, 0.dp, 1f, 1f, false, 1f, 1f),
-    // 标准对齐参考项目的统一雾面与折射基线。
-    STANDARD("standard", 20.dp, 30.dp, 0.34f, 0.30f, false, 1f, 1f),
-    // 加强：保持与标准同一块雾面，额外叠入清晰页面并分离边缘色散。
-    ULTRA("ultra", 20.dp, 30.dp, 0.22f, 0.18f, true, 0.72f, 1f),
-    // 最强：进一步叠入清晰背景，并降低底色覆盖、加强折射与色散。
-    MAX("max", 38.dp, 52.dp, 0.18f, 0.15f, true, 0.58f, 1f);
+    // 标准：完整雾面，保留参考项目默认的奶白玻璃浓度。
+    STANDARD("standard", 16.dp, 36.dp, 0.576f, 0.48f, false, 1f, 1f),
+    // 加强：雾面与清晰底图混合，边缘带色散。
+    ULTRA("ultra", 16.dp, 36.dp, 0.576f, 0.48f, true, 0.72f, 1f),
+    // 最强：更多清晰背景透入，同时降低底色覆盖、加强折射与色散。
+    MAX("max", 20.dp, 48.dp, 0.30f, 0.26f, true, 0.58f, 0.78f);
 
     /** Whether a backdrop is worth recording at all. */
     val isGlass: Boolean
