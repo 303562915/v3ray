@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -54,6 +55,7 @@ import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.base.BackPreview
 import com.v2ray.ang.ui.mobile.base.BackPreviewScrim
 import com.v2ray.ang.ui.mobile.base.PredictiveBackGesture
+import com.v2ray.ang.ui.mobile.base.backPreviewBounds
 import com.v2ray.ang.ui.mobile.base.backPreviewForeground
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -181,7 +183,8 @@ fun SettingsScreen(
     DisposableEffect(Unit) { onDispose { onDetailVisibilityChange(false) } }
 
     val preview = remember { BackPreview() }
-    val homePreview = active && preview.visible && page != null && navState.previous == null
+    val dockReveal by remember { derivedStateOf { preview.progress >= 0.12f || preview.exit > 0f } }
+    val homePreview = active && preview.visible && page != null && navState.previous == null && dockReveal
     LaunchedEffect(homePreview) { onHomePreviewChange(homePreview) }
     DisposableEffect(Unit) { onDispose { onHomePreviewChange(false) } }
     val pageState = rememberSaveableStateHolder()
@@ -229,7 +232,7 @@ fun SettingsScreen(
         animating && departing != displayed -> listOf(departing, displayed)
         else -> listOf(displayed)
     }
-    Box(Modifier.fillMaxSize().clipToBounds()) {
+    Box(Modifier.fillMaxSize().backPreviewBounds(preview).clipToBounds()) {
         for (currentPage in pages) key(currentPage) {
             val foreground = currentPage == pages.last()
             val layer = when {

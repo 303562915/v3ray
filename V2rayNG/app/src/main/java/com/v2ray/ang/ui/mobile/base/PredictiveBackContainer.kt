@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.base
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -41,7 +43,7 @@ internal class BackPreview {
     var progress by mutableFloatStateOf(0f)
     var exit by mutableFloatStateOf(0f)
     var hasCommitted = false
-    var startProgress = 0f
+    var widthPx = 0
     var trackingGesture = false
     var edge by mutableIntStateOf(BackEventCompat.EDGE_LEFT)
     var visible by mutableStateOf(false)
@@ -92,6 +94,7 @@ internal fun PredictiveBackGesture(
     val completeBack by rememberUpdatedState(onBack)
     val callback = remember(owner, preview) {
         object : OnBackPressedCallback(enabled) {
+            private var touchStartX = 0f
             private var dragStart = 0f
 
             private fun flushPendingBack() {
@@ -107,7 +110,7 @@ internal fun PredictiveBackGesture(
                 resetJob?.cancel()
                 if (!preview.visible || preview.edge != backEvent.swipeEdge) preview.progress = 0f
                 preview.exit = 0f
-                preview.startProgress = backEvent.progress
+                touchStartX = backEvent.touchX
                 preview.edge = backEvent.swipeEdge
                 preview.trackingGesture = true
                 dragStart = preview.progress
@@ -119,8 +122,11 @@ internal fun PredictiveBackGesture(
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
                 if (preview.trackingGesture) {
-                    val fraction = normalizedBackProgress(backEvent.progress, preview.startProgress)
-                    preview.progress = dragStart + (1f - dragStart) * fraction
+                    preview.progress = backDragFraction(
+                        touchStartX, backEvent.touchX, preview.widthPx,
+                        fromRight = preview.edge == BackEventCompat.EDGE_RIGHT,
+                        initialFraction = dragStart,
+                    )
                 }
             }
 
@@ -143,7 +149,7 @@ internal fun PredictiveBackGesture(
                 }
                 pendingBack = { completeBack(true) }
                 settleJob = scope.launch {
-                    animate(0f, 1f, animationSpec = tween(160, easing = LinearOutSlowInEasing)) { value, _ ->
+                    animate(0f, 1f, animationSpec = tween(280, easing = FastOutSlowInEasing)) { value, _ ->
                         preview.exit = value
                     }
                     val commit = pendingBack
@@ -173,28 +179,41 @@ internal fun PredictiveBackGesture(
     }
 }
 
-internal fun normalizedBackProgress(progress: Float, start: Float): Float =
-    ((progress - start) / (1f - start).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+/** Use physical travel: system back progress is tuned for triggering Back, not page geometry. */
+internal fun backDragFraction(
+    startX: Float,
+    touchX: Float,
+    widthPx: Int,
+    fromRight: Boolean,
+    initialFraction: Float = 0f,
+): Float {
+    if (widthPx <= 0 || !startX.isFinite() || !touchX.isFinite()) return initialFraction
+    val travel = if (fromRight) startX - touchX else touchX - startX
+    return (initialFraction + travel / widthPx).coerceIn(0f, 1f)
+}
 
 internal fun predictiveBackTranslationFraction(progress: Float, exit: Float, fromRight: Boolean): Float {
     val direction = if (fromRight) -1f else 1f
-    val drag = 0.40f * progress * (0.25f + 0.75f * progress)
+    val drag = 0.22f * progress
     return direction * (drag + (1f - drag) * exit)
 }
 
 private val rightBackShape = AbsoluteRoundedCornerShape(topRight = 28.dp, bottomRight = 28.dp)
 private val leftBackShape = AbsoluteRoundedCornerShape(topLeft = 28.dp, bottomLeft = 28.dp)
 
+internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
+    preview.widthPx = it.width
+}
+
 internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLayer {
     val p = preview.progress
     val exit = preview.exit
     val fromRight = preview.edge == BackEventCompat.EDGE_RIGHT
-    scaleX = 1f - 0.12f * p * p
+    scaleX = 1f - 0.06f * p * p
     scaleY = scaleX
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
-    translationY = size.height * 0.012f * p * p
     shape = if (fromRight) rightBackShape else leftBackShape
-    clip = p >= 0.04f || exit > 0f
+    clip = p >= 0.08f || exit >= 0.04f
 }
 
 @Composable
@@ -204,7 +223,7 @@ internal fun BackPreviewScrim(preview: BackPreview) {
             .fillMaxSize()
             .drawBehind {
                 val p = preview.progress
-                val alpha = (p * (0.22f + 0.24f * p)).coerceAtMost(0.32f) * (1f - preview.exit)
+                val alpha = 0.22f * p * p * (1f - preview.exit)
                 if (alpha > 0f) drawRect(Color.Black, alpha = alpha)
             }
             .pointerInput(Unit) {
@@ -236,7 +255,7 @@ internal fun PredictiveBackContainer(
         },
     )
 
-    Box(Modifier.fillMaxSize().clipToBounds()) {
+    Box(Modifier.fillMaxSize().backPreviewBounds(preview).clipToBounds()) {
         if (preview.visible) BackPreviewScrim(preview)
         Box(
             Modifier
