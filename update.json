@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T10:30:12Z",
-  "version": "2.4.4.361",
-  "versionCode": 100361,
+  "generatedAt": "2026-12-11T10:42:38Z",
+  "version": "2.4.4.362",
+  "versionCode": 100362,
   "tag": "dev",
-  "notes": "dev build 361 · 5a200c0a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 362 · 4d1d875d\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.361_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.361_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.362_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.362_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100361,
-    "armeabi-v7a": 4100361
+    "arm64-v8a": 4100362,
+    "armeabi-v7a": 4100362
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.361_arm64-v8a.apk": "1be124fa65630c3ebe6ef0f12edca7c37dfbc4211b4650fed0982942a2a98d60",
-    "v3ray_2.4.4.361_armeabi-v7a.apk": "8aef1c29746b16aca8e68447aca85bfc3936ad4b23c5d4638c6d81fe575072f7"
+    "v3ray_2.4.4.362_arm64-v8a.apk": "ad01c3d7826a439877d4e690649e0e8212f9b761dd624ca2264b0c07a152db48",
+    "v3ray_2.4.4.362_armeabi-v7a.apk": "ca739846c45767141b61201b2ffea93a9d72269b767a376cfd5f8a0f1b794028"
   },
   "history": [
     {
-      "version_name": "2.4.4.361",
-      "build_number": 361,
-      "published_at": "2026-12-11T10:30:12Z",
-      "notes": "- fix(ui): restore back styles and allow offscreen card drag\n- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）\n- fix(ui): scale back cards uniformly with vertical breathing room\n- fix(ui): shorten predictive back card vertically\n- fix(ui): make predictive back follow diagonal and vertical drags\n- fix(ui): make predictive back shrink into a floating card"
+      "version_name": "2.4.4.362",
+      "build_number": 362,
+      "published_at": "2026-12-11T10:42:38Z",
+      "notes": "- fix(ui): round all four predictive back card corners\n- fix(ui): restore back styles and allow offscreen card drag\n- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）\n- fix(ui): scale back cards uniformly with vertical breathing room\n- fix(ui): shorten predictive back card vertically\n- fix(ui): make predictive back follow diagonal and vertical drags"
     }
   ]
 }
