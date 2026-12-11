@@ -398,14 +398,9 @@ internal fun DashboardScreen(
                 sheetGroupId = null
                 sheetMembers = null
             },
-            onOpenNodes = {
-                sheetGroupId = null
-                sheetMembers = null
-                onOpenNodes()
-            },
             onRefresh = {
-                // Re-pulls every subscription; the groups and their members are rebuilt from the
-                // refreshed profiles, so this is the "update the policy groups" button.
+                // Re-pulls the subscription this exit belongs to; the group's members are rebuilt
+                // from the refreshed profiles, so one tap after a provider update is enough.
                 onAction(MainAction.UpdateSubscriptions)
             },
         )

@@ -116,7 +116,6 @@ internal fun GroupServersSheet(
     onDismiss: () -> Unit,
     onSelectGroup: (DashboardGroupEntry) -> Unit,
     onSelectMember: (String) -> Unit,
-    onOpenNodes: () -> Unit,
     onRefresh: () -> Unit,
     onTest: (TestMode) -> Unit,
 ) {
@@ -220,8 +219,9 @@ internal fun GroupServersSheet(
                         ) { onTest(TestMode.PROBE) }
                     }
                 }
-                // Pulls the subscriptions again; the groups (and their members) are rebuilt from
-                // the refreshed profiles, so one tap after a provider update is enough.
+                // Re-pulls the subscription these members come from; the members behind the group
+                // are rebuilt from the refreshed profiles, so one tap after a provider update is
+                // enough. Updating all subscriptions stays on the subscriptions page.
                 IconButton(onClick = onRefresh, enabled = !refreshing) {
                     if (refreshing) {
                         CircularProgressIndicator(
@@ -236,28 +236,6 @@ internal fun GroupServersSheet(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpenNodes)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.dashboard_groups_all),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                    Icon(
-                        painter = painterResource(R.drawable.ic_expand_more_24dp),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(start = 2.dp)
-                            .size(16.dp)
-                    )
                 }
             }
 
