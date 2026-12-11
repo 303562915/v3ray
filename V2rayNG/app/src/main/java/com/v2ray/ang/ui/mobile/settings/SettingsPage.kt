@@ -198,7 +198,7 @@ fun SettingsScreen(
             departing = displayed
             displayed = page
             animating = true
-            ordinaryProgress.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+            ordinaryProgress.animateTo(1f, tween(140, easing = FastOutSlowInEasing))
             animating = false
             departing = null
         }
@@ -207,6 +207,7 @@ fun SettingsScreen(
     PredictiveBackGesture(
         enabled = active && page != null,
         preview = preview,
+        canHandleBack = { active && navState.current != null },
         onPreviewStart = {
             displayed = navState.current
             animating = false

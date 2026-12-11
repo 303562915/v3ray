@@ -1,7 +1,8 @@
 package com.v2ray.ang.ui.mobile.base
 
 import androidx.activity.BackEventCompat
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -12,6 +13,7 @@ import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -31,7 +34,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
 /** Both Activity windows and the in-app settings stack use the same two-layer motion. */
@@ -39,6 +41,8 @@ internal class BackPreview {
     var progress by mutableFloatStateOf(0f)
     var exit by mutableFloatStateOf(0f)
     var hasCommitted = false
+    var startProgress = 0f
+    var trackingGesture = false
     var edge by mutableIntStateOf(BackEventCompat.EDGE_LEFT)
     var visible by mutableStateOf(false)
 }
@@ -47,6 +51,7 @@ internal class BackPreview {
 internal fun PredictiveBackGesture(
     enabled: Boolean,
     preview: BackPreview,
+    canHandleBack: () -> Boolean = { true },
     onPreviewStart: () -> Unit = {},
     onCancel: () -> Unit = {},
     onBack: (previewShown: Boolean) -> Unit,
@@ -55,7 +60,8 @@ internal fun PredictiveBackGesture(
     var resetJob by remember { mutableStateOf<Job?>(null) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
     var pendingBack by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycle = lifecycleOwner.lifecycle
     val cancelPreview by rememberUpdatedState(onCancel)
 
     DisposableEffect(lifecycle) {
@@ -73,89 +79,122 @@ internal fun PredictiveBackGesture(
                 preview.progress = 0f
                 preview.exit = 0f
                 preview.visible = false
+                preview.trackingGesture = false
             }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    PredictiveBackHandler(enabled = enabled) { events ->
-        val previousCommit = pendingBack
-        if (previousCommit != null) {
-            settleJob?.cancel()
-            pendingBack = null
-            previousCommit()
-        }
-        val ignore = !enabled || preview.hasCommitted
-        if (!ignore) {
-            resetJob?.cancelAndJoin()
-            resetJob = null
-        }
-        var completed = false
-        try {
-            events.collect { event ->
-                if (!ignore) {
-                    preview.edge = event.swipeEdge
-                    if (!preview.visible) {
-                        preview.visible = true
-                        onPreviewStart()
-                    }
-                    preview.progress = event.progress.coerceIn(0f, 1f)
+    val owner = LocalOnBackPressedDispatcherOwner.current ?: return
+    val canHandle by rememberUpdatedState(canHandleBack)
+    val startPreview by rememberUpdatedState(onPreviewStart)
+    val completeBack by rememberUpdatedState(onBack)
+    val callback = remember(owner, preview) {
+        object : OnBackPressedCallback(enabled) {
+            private var dragStart = 0f
+
+            private fun flushPendingBack() {
+                val commit = pendingBack ?: return
+                settleJob?.cancel()
+                pendingBack = null
+                commit()
+            }
+
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                flushPendingBack()
+                if (preview.hasCommitted || !canHandle()) return
+                resetJob?.cancel()
+                if (!preview.visible || preview.edge != backEvent.swipeEdge) preview.progress = 0f
+                preview.exit = 0f
+                preview.startProgress = backEvent.progress
+                preview.edge = backEvent.swipeEdge
+                preview.trackingGesture = true
+                dragStart = preview.progress
+                if (!preview.visible) {
+                    preview.visible = true
+                    startPreview()
                 }
             }
-            completed = true
-            if (!ignore) {
-                // Commit exactly once, even if the window stops or another gesture arrives mid-slide.
-                val shown = preview.visible
-                pendingBack = { onBack(shown) }
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                if (preview.trackingGesture) {
+                    val fraction = normalizedBackProgress(backEvent.progress, preview.startProgress)
+                    preview.progress = dragStart + (1f - dragStart) * fraction
+                }
+            }
+
+            override fun handleOnBackPressed() {
+                flushPendingBack()
+                if (preview.hasCommitted) return
+                if (!canHandle()) {
+                    isEnabled = false
+                    owner.onBackPressedDispatcher.onBackPressed()
+                    return
+                }
+                resetJob?.cancel()
+                val showedPreview = preview.visible && (preview.trackingGesture || preview.progress > 0f)
+                preview.trackingGesture = false
+                if (!showedPreview) {
+                    if (preview.visible) cancelPreview()
+                    preview.visible = false
+                    completeBack(false)
+                    return
+                }
+                pendingBack = { completeBack(true) }
                 settleJob = scope.launch {
-                    if (shown) {
-                        animate(0f, 1f, animationSpec = tween(200, easing = LinearOutSlowInEasing)) { value, _ ->
-                            preview.exit = value
-                        }
+                    animate(0f, 1f, animationSpec = tween(160, easing = LinearOutSlowInEasing)) { value, _ ->
+                        preview.exit = value
                     }
                     val commit = pendingBack
                     pendingBack = null
                     commit?.invoke()
                 }
             }
-        } finally {
-            if (!ignore && !completed && preview.visible) {
+
+            override fun handleOnBackCancelled() {
+                if (!preview.trackingGesture) return
+                preview.trackingGesture = false
+                resetJob?.cancel()
                 resetJob = scope.launch {
-                    animate(preview.progress, 0f, animationSpec = tween(190, easing = LinearOutSlowInEasing)) { value, _ ->
+                    animate(preview.progress, 0f, animationSpec = tween(150, easing = LinearOutSlowInEasing)) { value, _ ->
                         preview.progress = value
                     }
-                    onCancel()
+                    cancelPreview()
                     preview.visible = false
-                    resetJob = null
                 }
             }
         }
     }
+    SideEffect { callback.isEnabled = enabled }
+    DisposableEffect(owner, lifecycle, callback) {
+        owner.onBackPressedDispatcher.addCallback(lifecycleOwner, callback)
+        onDispose { callback.remove() }
+    }
 }
+
+internal fun normalizedBackProgress(progress: Float, start: Float): Float =
+    ((progress - start) / (1f - start).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
 
 internal fun predictiveBackTranslationFraction(progress: Float, exit: Float, fromRight: Boolean): Float {
     val direction = if (fromRight) -1f else 1f
-    return direction * (0.40f * progress + exit)
+    val drag = 0.40f * progress * (0.25f + 0.75f * progress)
+    return direction * (drag + (1f - drag) * exit)
 }
+
+private val rightBackShape = AbsoluteRoundedCornerShape(topRight = 28.dp, bottomRight = 28.dp)
+private val leftBackShape = AbsoluteRoundedCornerShape(topLeft = 28.dp, bottomLeft = 28.dp)
 
 internal fun Modifier.backPreviewForeground(preview: BackPreview) = graphicsLayer {
     val p = preview.progress
     val exit = preview.exit
     val fromRight = preview.edge == BackEventCompat.EDGE_RIGHT
-    scaleX = 1f - 0.16f * p
+    scaleX = 1f - 0.12f * p * p
     scaleY = scaleX
     translationX = size.width * predictiveBackTranslationFraction(p, exit, fromRight)
-    translationY = size.height * 0.018f * p
-    clip = p > 0f || exit > 0f
-    if (clip) {
-        val radius = 32.dp * (p * 4f).coerceIn(0f, 1f)
-        shape = if (fromRight) {
-            AbsoluteRoundedCornerShape(topRight = radius, bottomRight = radius)
-        } else {
-            AbsoluteRoundedCornerShape(topLeft = radius, bottomLeft = radius)
-        }
-    }
+    translationY = size.height * 0.012f * p * p
+    shape = if (fromRight) rightBackShape else leftBackShape
+    clip = p >= 0.04f || exit > 0f
 }
 
 @Composable
@@ -163,10 +202,11 @@ internal fun BackPreviewScrim(preview: BackPreview) {
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                alpha = (preview.progress * 0.50f).coerceAtMost(0.32f) * (1f - preview.exit)
+            .drawBehind {
+                val p = preview.progress
+                val alpha = (p * (0.22f + 0.24f * p)).coerceAtMost(0.32f) * (1f - preview.exit)
+                if (alpha > 0f) drawRect(Color.Black, alpha = alpha)
             }
-            .background(Color.Black)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
