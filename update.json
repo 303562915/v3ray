@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T11:07:28Z",
-  "version": "2.4.4.365",
-  "versionCode": 100365,
+  "generatedAt": "2026-12-11T11:14:51Z",
+  "version": "2.4.4.366",
+  "versionCode": 100366,
   "tag": "dev",
-  "notes": "dev build 365 · b9347bb7\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 366 · cf2786fc\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.365_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.365_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.366_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.366_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100365,
-    "armeabi-v7a": 4100365
+    "arm64-v8a": 4100366,
+    "armeabi-v7a": 4100366
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.365_arm64-v8a.apk": "355ad6b4b53f71fdfa26b0fdc7c9d8d53a75a2a708d731724b69deac5175de1a",
-    "v3ray_2.4.4.365_armeabi-v7a.apk": "947e83ec51ff558caf4a8259f6e5408e425c47bf87bb412c271372d1c742edc1"
+    "v3ray_2.4.4.366_arm64-v8a.apk": "624576af6b4146666fa7de417b587b04d2bb944ab961aeb43b4209c1b36aaca7",
+    "v3ray_2.4.4.366_armeabi-v7a.apk": "fce39b4b1055c233ab3e04496f8261ebec724d33ccaf3ce44f0242ceea51ca50"
   },
   "history": [
     {
-      "version_name": "2.4.4.365",
-      "build_number": 365,
-      "published_at": "2026-12-11T11:07:28Z",
-      "notes": "- feat(nodes): unmistakable glyphs and colours for the three test buttons (#91)\n- feat(dashboard): the policy sheet follows the node page's table layout\n- feat: TV 横幅品牌文字改 v3ray，通知栏/QSTile 图标换新标\n- fix(ui): round all four predictive back card corners\n- fix(ui): restore back styles and allow offscreen card drag\n- feat: 换用新鸟形 logo（launcher/自适应/圆形、TV banner、商店图标、下载页）"
+      "version_name": "2.4.4.366",
+      "build_number": 366,
+      "published_at": "2026-12-11T11:14:51Z",
+      "notes": "- Merge remote-tracking branch 'origin/master'\n- refactor(dashboard): drop the all-groups shortcut from the policy sheet\n- feat(nodes): unmistakable glyphs and colours for the three test buttons (#91)\n- feat(dashboard): the policy sheet follows the node page's table layout\n- feat: TV 横幅品牌文字改 v3ray，通知栏/QSTile 图标换新标\n- fix(ui): round all four predictive back card corners"
     }
   ]
 }
