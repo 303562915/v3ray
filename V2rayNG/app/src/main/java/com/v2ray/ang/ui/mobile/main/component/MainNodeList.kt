@@ -750,18 +750,21 @@ private fun NodeTableColumnLabel(
     )
 }
 
-/** Width of the delay column of the table layout. */
-private val TABLE_DELAY_WIDTH = 76.dp
+/**
+ * Column geometry of the table layout. Shared with the home page's policy sheet, so a member listed
+ * there lines up with the same columns the node page draws.
+ */
+internal val TABLE_DELAY_WIDTH = 76.dp
 
 /** Width of the speed column of the table layout. */
-private val TABLE_SPEED_WIDTH = 92.dp
+internal val TABLE_SPEED_WIDTH = 92.dp
 
 /** Size of the live probe wave drawn at the end of a table row's name cell. */
 private val TABLE_SPARK_WIDTH = 40.dp
 private val TABLE_SPARK_HEIGHT = 16.dp
 
 /** Side padding of a table row; the header uses the same value so its titles sit over the cells. */
-private val TABLE_EDGE_PADDING = 16.dp
+internal val TABLE_EDGE_PADDING = 16.dp
 
 /** Placeholder of a table cell whose measurement does not exist yet. */
 private const val TABLE_EMPTY_CELL = "—"

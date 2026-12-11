@@ -22,10 +22,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -68,16 +73,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import com.v2ray.ang.ui.mobile.main.component.TABLE_DELAY_WIDTH
+import com.v2ray.ang.ui.mobile.main.component.TABLE_EDGE_PADDING
+import com.v2ray.ang.ui.mobile.main.component.TABLE_SPEED_WIDTH
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -111,6 +122,14 @@ internal fun GroupServersSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val gridState = rememberLazyGridState()
+    val tableState = rememberLazyListState()
+    // The sheet lists exactly the members the node page lists, so it follows that page's display
+    // style: with the table layout chosen there, the members arrive as the same three columns
+    // instead of cards. Read once per opening — the two pages are never on screen together.
+    val tableLayout = remember {
+        runCatching { SettingsManager.nodesDisplayMode() }
+            .getOrDefault(AppConfig.NODES_DISPLAY_GRID) == AppConfig.NODES_DISPLAY_TABLE
+    }
 
     // Where the member list should land when it appears: the exit itself when the exit is one of the
     // members, otherwise the member the group's balancer would pick for itself — the shortest delay
@@ -129,8 +148,15 @@ internal fun GroupServersSheet(
     }
     // Keyed on the index as well as the list, so switching to a group whose best member sits at the
     // same position still re-centres instead of inheriting the previous scroll offset.
-    LaunchedEffect(focusMember, members?.size) {
-        if (focusMember >= 0) gridState.animateScrollToItem(focusMember)
+    LaunchedEffect(focusMember, members?.size, tableLayout) {
+        if (focusMember >= 0) {
+            if (tableLayout) {
+                // The table keeps its column header as the first item.
+                tableState.animateScrollToItem(focusMember + 1)
+            } else {
+                gridState.animateScrollToItem(focusMember)
+            }
+        }
     }
 
     ModalBottomSheet(
@@ -183,13 +209,13 @@ internal fun GroupServersSheet(
                     }
                     if (showRealPingTest) {
                         SheetTestButton(
-                            iconRes = R.drawable.ic_flash_on_24dp,
+                            iconRes = R.drawable.ic_lock_24dp,
                             label = stringResource(R.string.title_real_ping_all_server)
                         ) { onTest(TestMode.REAL_PING) }
                     }
                     if (showProbeTest) {
                         SheetTestButton(
-                            iconRes = R.drawable.ic_speed_24dp,
+                            iconRes = R.drawable.ic_cloud_download_24dp,
                             label = stringResource(R.string.title_probe_all_nodes)
                         ) { onTest(TestMode.PROBE) }
                     }
@@ -276,24 +302,33 @@ internal fun GroupServersSheet(
                     )
                 }
 
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(MIN_MEMBER_CARD_WIDTH),
-                    state = gridState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(MEMBER_AREA_HEIGHT),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(items = members, key = { it.guid }) { member ->
-                        MemberCard(
-                            name = member.name,
-                            delayMillis = member.delayMillis,
-                            downMbps = member.downMbps,
-                            selected = member.guid == selectedGuid,
-                            onClick = { onSelectMember(member.guid) },
-                        )
+                else -> if (tableLayout) {
+                    MemberTable(
+                        members = members,
+                        selectedGuid = selectedGuid,
+                        onSelect = onSelectMember,
+                        state = tableState
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(MIN_MEMBER_CARD_WIDTH),
+                        state = gridState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(MEMBER_AREA_HEIGHT),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(items = members, key = { it.guid }) { member ->
+                            MemberCard(
+                                name = member.name,
+                                delayMillis = member.delayMillis,
+                                downMbps = member.downMbps,
+                                selected = member.guid == selectedGuid,
+                                onClick = { onSelectMember(member.guid) },
+                            )
+                        }
                     }
                 }
             }
@@ -595,6 +630,147 @@ private fun MemberCard(
             }
         }
     }
+}
+
+/**
+ * The member list in the table style of the node page: a name column plus the two measured columns,
+ * drawn with the same widths and the same colours, so one node reads identically wherever it is
+ * listed. Tapping a row pins the exit to that node; the sheet has no per-node menu, which is what
+ * makes a bare three-column row enough here.
+ */
+@Composable
+private fun MemberTable(
+    members: List<DashboardGroupMember>,
+    selectedGuid: String?,
+    onSelect: (String) -> Unit,
+    state: LazyListState,
+) {
+    LazyColumn(
+        state = state,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(MEMBER_AREA_HEIGHT),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        // The header is an item, so it scrolls with the members rather than floating over them.
+        item(key = "member-table-header") { MemberTableHeader() }
+        listItems(items = members, key = { it.guid }) { member ->
+            MemberTableRow(
+                member = member,
+                selected = member.guid == selectedGuid,
+                onClick = { onSelect(member.guid) }
+            )
+        }
+    }
+}
+
+/** The three column titles, matching the node page's table header. */
+@Composable
+private fun MemberTableHeader() {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // A faint wash rather than a container colour: the sheet's own background is already
+            // the low container, so a second one would not separate the titles from the rows.
+            .background(colors.onSurface.copy(alpha = 0.04f))
+            .padding(
+                start = TABLE_EDGE_PADDING,
+                end = TABLE_EDGE_PADDING,
+                top = 6.dp,
+                bottom = 6.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MemberTableCell(
+            text = stringResource(R.string.nodes_table_name),
+            modifier = Modifier.weight(1f),
+            color = colors.onSurfaceVariant,
+            alignEnd = false
+        )
+        MemberTableCell(
+            text = stringResource(R.string.nodes_table_delay),
+            modifier = Modifier.width(TABLE_DELAY_WIDTH),
+            color = colors.onSurfaceVariant
+        )
+        MemberTableCell(
+            text = stringResource(R.string.nodes_table_speed),
+            modifier = Modifier.width(TABLE_SPEED_WIDTH),
+            color = colors.onSurfaceVariant
+        )
+    }
+}
+
+/** One member row: name, delay, speed, with the selected row tinted the way the node table does. */
+@Composable
+private fun MemberTableRow(
+    member: DashboardGroupMember,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val delayColor = when {
+        member.delayMillis < 0L -> colorPingRed
+        member.delayMillis in 1L until 600L -> colorPing
+        else -> colors.onSurfaceVariant
+    }
+    val speedText = if (member.downMbps > 0.0) {
+        stringResource(R.string.server_probe_speed_value, member.downMbps / 8.0)
+    } else {
+        "—"
+    }
+    val dividerColor = colors.outlineVariant.copy(alpha = 0.4f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val y = size.height - stroke / 2f
+                drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), stroke)
+            }
+            .padding(horizontal = TABLE_EDGE_PADDING, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = member.name,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) colors.primary else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        MemberTableCell(
+            text = delayLabel(member.delayMillis),
+            modifier = Modifier.width(TABLE_DELAY_WIDTH),
+            color = delayColor
+        )
+        MemberTableCell(
+            text = speedText,
+            modifier = Modifier.width(TABLE_SPEED_WIDTH),
+            color = if (member.downMbps > 0.0) colorPing else colors.onSurfaceVariant
+        )
+    }
+}
+
+/** One cell of the member table; the measured columns end-align with their titles. */
+@Composable
+private fun MemberTableCell(
+    text: String,
+    modifier: Modifier,
+    color: Color,
+    alignEnd: Boolean = true,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = if (alignEnd) TextAlign.End else TextAlign.Start
+    )
 }
 
 /** Same reading as the node cards: a dash means untested, a negative value means timed out. */
