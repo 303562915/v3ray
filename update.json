@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T03:00:26Z",
-  "version": "2.4.4.377",
-  "versionCode": 100377,
+  "generatedAt": "2026-12-12T03:27:44Z",
+  "version": "2.4.4.383",
+  "versionCode": 100383,
   "tag": "dev",
-  "notes": "dev build 377 · d3956a42\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 383 · 7b33ceff\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.377_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.377_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.383_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.383_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100377,
-    "armeabi-v7a": 4100377
+    "arm64-v8a": 4100383,
+    "armeabi-v7a": 4100383
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.377_arm64-v8a.apk": "111a6f4d072d5ab31b92e29fe5b79d2158d69087315f1a8590b809ef3ff08b4a",
-    "v3ray_2.4.4.377_armeabi-v7a.apk": "c3dbf395ac1dab4b40a3d628f7fcaf5c3a5c985317d46b5f5f332c8cf9ee5f10"
+    "v3ray_2.4.4.383_arm64-v8a.apk": "f926324c79bfeba3dba8a97ef2c20ba7210fa8ef6064712ad020b9bccf46af33",
+    "v3ray_2.4.4.383_armeabi-v7a.apk": "cb00bada9ba7397ea9c866025cef77720d8a29c343af408380e78a53ad2762ca"
   },
   "history": [
     {
-      "version_name": "2.4.4.377",
-      "build_number": 377,
-      "published_at": "2026-12-12T03:00:26Z",
-      "notes": "- feat(nodes): a purity column in the table layout and the policy sheet\n- revert: restore original v3ray bottom bar\n- fix: keep liquid glass tiers compatible\n- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls"
+      "version_name": "2.4.4.383",
+      "build_number": 383,
+      "published_at": "2026-12-12T03:27:44Z",
+      "notes": "- fix(config): declare the image bed base before the upload URL that uses it\n- feat(per-app): 复用图床直传用户应用名单\n- fix(backup): return the declared size from the try block so the download compiles\n- ci(test): drop the unsupported setup-gradle input that failed the workflow\n- fix(backup): repair the LAN share build and clear the scanned code through a callback\n- feat: add LAN backup QR transfer"
     }
   ]
 }
