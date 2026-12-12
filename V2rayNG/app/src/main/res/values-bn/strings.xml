@@ -810,7 +810,7 @@
     <string name="update_retry_skipped">আবার চেষ্টা %1$s</string>
     <string name="update_card_install">ইনস্টল</string>
     <string name="title_installer">ইনস্টলার</string>
-    <string name="installer_auto">স্বয়ংক্রিয় · থাকলে InstallerX</string>
+    <string name="installer_auto">নীরব ইনস্টল · ব্যর্থ হলে সিস্টেম ইনস্টলার</string>
     <string name="installer_system">সিস্টেম ইনস্টলার</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

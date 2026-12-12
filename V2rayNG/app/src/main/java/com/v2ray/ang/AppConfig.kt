@@ -251,10 +251,9 @@ object AppConfig {
     /**
      * 静默安装全失败之后，把包装给谁。
      *
-     * `auto` 走系统安装器（与 unicanta 的默认回退一致）；`system` 永远走系统安装器；
-     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。更新流程优先尝试静默 Shizuku/root。
-     * 见
-     * [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
+     * `auto` 走系统安装器（静默通道失败后的默认回退）；`system` 永远走系统安装器；
+     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。安装入口会先尝试静默 Shizuku/root。
+     * 见 [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
      */
     const val PREF_INSTALLER = "pref_installer"
     const val INSTALLER_AUTO = "auto"

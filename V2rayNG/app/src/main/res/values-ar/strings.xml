@@ -818,7 +818,7 @@
     <string name="update_retry_skipped">إعادة المحاولة %1$s</string>
     <string name="update_card_install">تثبيت</string>
     <string name="title_installer">المثبّت</string>
-    <string name="installer_auto">تلقائي · استخدم InstallerX إن وُجد</string>
+    <string name="installer_auto">تثبيت صامت · مثبّت النظام عند الفشل</string>
     <string name="installer_system">مثبّت النظام</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

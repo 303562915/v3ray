@@ -808,7 +808,7 @@
     <string name="update_retry_skipped">Thử lại %1$s</string>
     <string name="update_card_install">Cài đặt</string>
     <string name="title_installer">Trình cài đặt</string>
-    <string name="installer_auto">Tự động · dùng InstallerX nếu có</string>
+    <string name="installer_auto">Cài đặt im lặng · trình cài đặt hệ thống nếu lỗi</string>
     <string name="installer_system">Trình cài đặt hệ thống</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

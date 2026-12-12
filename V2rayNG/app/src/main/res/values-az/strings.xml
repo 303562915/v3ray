@@ -812,7 +812,7 @@
     <string name="update_retry_skipped">Yenidən cəhd et %1$s</string>
     <string name="update_card_install">Quraşdır</string>
     <string name="title_installer">Quraşdırıcı</string>
-    <string name="installer_auto">Avtomatik · varsa InstallerX</string>
+    <string name="installer_auto">Səssiz quraşdırma · xəta olarsa sistem quraşdırıcısı</string>
     <string name="installer_system">Sistem quraşdırıcısı</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

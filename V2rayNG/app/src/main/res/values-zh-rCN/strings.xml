@@ -860,7 +860,7 @@
     <string name="update_retry_skipped">重新尝试 %1$s</string>
     <string name="update_card_install">安装</string>
     <string name="title_installer">安装器</string>
-    <string name="installer_auto">自动（装了 InstallerX 就用它）</string>
+    <string name="installer_auto">自动静默（失败再系统安装）</string>
     <string name="installer_system">系统安装器</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">正在下载更新…</string>

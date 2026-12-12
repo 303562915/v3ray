@@ -810,7 +810,7 @@
     <string name="update_retry_skipped">تلاش دوباره %1$s</string>
     <string name="update_card_install">نصب</string>
     <string name="title_installer">نصب‌کننده</string>
-    <string name="installer_auto">خودکار · اگر InstallerX باشد</string>
+    <string name="installer_auto">نصب خاموش · نصب‌کننده سیستم در صورت خطا</string>
     <string name="installer_system">نصب‌کننده سیستم</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

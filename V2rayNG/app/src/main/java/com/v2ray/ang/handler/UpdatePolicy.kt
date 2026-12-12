@@ -1,5 +1,6 @@
 package com.v2ray.ang.handler
 
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.UpdateInstallStage
 
 /**
@@ -90,6 +91,16 @@ internal object UpdatePolicy {
     /** 这一版的自动重试额度已经用尽，不该再自动下一遍。 */
     fun failureGateClosed(counts: Map<String, Int>, label: String): Boolean =
         (counts[label] ?: 0) >= NOT_READY_RETRY_DELAYS_MILLIS.size
+
+    /**
+     * Old combined-picker selection that disabled both silent routes becomes automatic silent install.
+     */
+    fun migrateLegacyInstallerChoice(silentRoute: String, installer: String): Pair<String, String> =
+        if (silentRoute == AppConfig.INSTALL_ROUTE_OFF && installer == AppConfig.INSTALLER_X) {
+            AppConfig.INSTALL_ROUTE_AUTO to AppConfig.INSTALLER_AUTO
+        } else {
+            silentRoute to installer
+        }
 
     /**
      * 这次安装失败该不该「等一会儿自己再试」。

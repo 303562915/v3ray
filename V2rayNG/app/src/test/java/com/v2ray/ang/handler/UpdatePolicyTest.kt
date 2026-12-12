@@ -163,6 +163,37 @@ class UpdatePolicyTest {
         assertNull(UpdatePolicy.shownPercent(UpdateInstallStage.PUSHING, -1))
     }
 
+    // ---- 安装通道偏好迁移 ----
+
+    @Test
+    fun `legacy installer x choice migrates to silent auto`() {
+        assertEquals(
+            AppConfig.INSTALL_ROUTE_AUTO to AppConfig.INSTALLER_AUTO,
+            UpdatePolicy.migrateLegacyInstallerChoice(
+                AppConfig.INSTALL_ROUTE_OFF,
+                AppConfig.INSTALLER_X,
+            ),
+        )
+    }
+
+    @Test
+    fun `explicit shizuku and system choices stay unchanged`() {
+        assertEquals(
+            AppConfig.INSTALL_ROUTE_SHIZUKU to AppConfig.INSTALLER_AUTO,
+            UpdatePolicy.migrateLegacyInstallerChoice(
+                AppConfig.INSTALL_ROUTE_SHIZUKU,
+                AppConfig.INSTALLER_AUTO,
+            ),
+        )
+        assertEquals(
+            AppConfig.INSTALL_ROUTE_OFF to AppConfig.INSTALLER_SYSTEM,
+            UpdatePolicy.migrateLegacyInstallerChoice(
+                AppConfig.INSTALL_ROUTE_OFF,
+                AppConfig.INSTALLER_SYSTEM,
+            ),
+        )
+    }
+
     // ---- 「该不该等运行时」 ----
 
     @Test

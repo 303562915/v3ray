@@ -863,7 +863,7 @@
     <string name="update_retry_skipped">Retry %1$s</string>
     <string name="update_card_install">Install</string>
     <string name="title_installer">Installer</string>
-    <string name="installer_auto">Auto · use InstallerX when present</string>
+    <string name="installer_auto">Auto silent install · system installer on failure</string>
     <string name="installer_system">System installer</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

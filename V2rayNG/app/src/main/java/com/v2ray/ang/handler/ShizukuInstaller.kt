@@ -148,15 +148,13 @@ object ShizukuInstaller {
     private val commandScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /**
-     * A ready Shizuku binder must connect quickly. Do not spend tens of seconds retrying a cold
-     * installer-only user service: the reference app reuses its already-warm shared shell, while this
-     * updater has to create its service on demand. One short attempt keeps the normal path instant and
-     * hands a genuinely unavailable runtime to root/system fallback instead of looking hung.
+     * Shizuku user-service startup may need a retry when cold. Match the reference shared-shell
+     * startup window so a slow first bind does not prematurely fall through to an interactive installer.
      */
-    private const val BIND_ROUNDS = 1
+    private const val BIND_ROUNDS = 3
 
-    /** Maximum time allowed to establish the on-demand installer service. */
-    private const val BIND_TIMEOUT_MS = 2_500L
+    /** Maximum wait for each cold user-service bind, matching unicanta. */
+    private const val BIND_TIMEOUT_MS = 10_000L
 
     /** Wait between two bind attempts; the previous one is dropped first. */
     private const val BIND_RETRY_DELAY_MS = 1_000L

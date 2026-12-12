@@ -814,7 +814,7 @@
     <string name="update_retry_skipped">Повторить %1$s</string>
     <string name="update_card_install">Установить</string>
     <string name="title_installer">Установщик</string>
-    <string name="installer_auto">Авто · InstallerX, если установлен</string>
+    <string name="installer_auto">Тихая установка · системный установщик при ошибке</string>
     <string name="installer_system">Системный установщик</string>
     <string name="installer_x">InstallerX</string>
     <string name="update_downloading_started">Downloading update…</string>

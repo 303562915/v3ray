@@ -217,6 +217,8 @@ fun AboutScreen(
                         onSelected = { channel ->
                             installChannel = channel
                             applyInstallChannel(channel)
+                            // 对齐 unicanta：安装通道的 Auto 表示先试 Shizuku/root 静默 pm install，
+                            // 只有静默路径失败才交系统安装器；InstallerX 保留为显式选择。
                             // 选中 Shizuku 就顺带申请授权：已授权时 requestPermission 直接按已授权回报，
                             // 不会重复弹框。
                             if (channel == CHANNEL_SHIZUKU) {
@@ -321,14 +323,22 @@ private fun detectEnv(context: Context): EnvDetection = EnvDetection(
 
 /** 两个 pref 的当前组合对应哪个通道。 */
 private fun currentInstallChannel(): String {
-    val silent = MmkvManager.decodeSettingsString(
+    var silent = MmkvManager.decodeSettingsString(
         AppConfig.PREF_SILENT_INSTALL_ROUTE,
         AppConfig.INSTALL_ROUTE_AUTO,
     ) ?: AppConfig.INSTALL_ROUTE_AUTO
-    val installer = MmkvManager.decodeSettingsString(
+    var installer = MmkvManager.decodeSettingsString(
         AppConfig.PREF_INSTALLER,
         AppConfig.INSTALLER_AUTO,
     ) ?: AppConfig.INSTALLER_AUTO
+    // Existing installs may retain the old combined-picker value, which explicitly disabled pm routes.
+    val migrated = UpdatePolicy.migrateLegacyInstallerChoice(silent, installer)
+    if (migrated.first != silent || migrated.second != installer) {
+        silent = migrated.first
+        installer = migrated.second
+        MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, silent)
+        MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, installer)
+    }
     return when {
         silent == AppConfig.INSTALL_ROUTE_SHIZUKU -> CHANNEL_SHIZUKU
         silent == AppConfig.INSTALL_ROUTE_ROOT -> CHANNEL_ROOT

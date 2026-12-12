@@ -335,12 +335,24 @@ object AppUpdateManager {
             return InstallResult(InstallOutcome.FAILED, "安装包不见了")
         }
 
-        // The chosen channel decides whether the silent path runs at all; `auto` keeps the old
-        // behaviour of trying Shizuku first and falling back to root.
-        val installRoute = MmkvManager.decodeSettingsString(
+        // The chosen channel decides which silent `pm install` routes run before installer fallback.
+        var installRoute = MmkvManager.decodeSettingsString(
             AppConfig.PREF_SILENT_INSTALL_ROUTE,
             AppConfig.INSTALL_ROUTE_AUTO
         ) ?: AppConfig.INSTALL_ROUTE_AUTO
+        // Migrate the previous combined-picker choice: InstallerX had disabled both silent routes,
+        // which guaranteed this app skipped pm install even when Shizuku/root were ready.
+        val savedInstaller = MmkvManager.decodeSettingsString(
+            AppConfig.PREF_INSTALLER,
+            AppConfig.INSTALLER_AUTO,
+        ) ?: AppConfig.INSTALLER_AUTO
+        val migrated = UpdatePolicy.migrateLegacyInstallerChoice(installRoute, savedInstaller)
+        if (migrated.first != installRoute || migrated.second != savedInstaller) {
+            installRoute = migrated.first
+            MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, migrated.first)
+            MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, migrated.second)
+            UpdateLog.i("安装偏好迁移：旧 InstallerX 选择改为自动静默安装")
+        }
         // 这台手机既没有 Shizuku 也没有 root：静默通道一条都走不通。别在这儿等 ——
         // 等下去只有 20 → 30 → 60 → 120 秒的空转，屏幕上什么都不会弹，读到的就是「它一直在这等」。
         // 直接交给安装器，那才是这一步真正能做成事的地方。
