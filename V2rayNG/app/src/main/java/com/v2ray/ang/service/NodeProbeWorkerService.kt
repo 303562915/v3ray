@@ -42,25 +42,10 @@ class NodeProbeWorkerService(
     override fun start() {
         scope.launch {
             try {
-                // 相同 server 地址的节点共享一次探测：机场常把同一 IP 拆成多个备注/端口，它们的
-                // 出口国家、线路类型、纯净度和带宽完全一致，重复探测只是重复花钱和时间。
-                val addressOf = HashMap<String, String>()
-                val groupByAddress = LinkedHashMap<String, MutableList<String>>()
-                for (guid in guids) {
-                    val profile = MmkvManager.decodeServerConfig(guid)
-                    val addr = profile
-                        ?.let { (it.server.orEmpty().trim()) + ":" + (it.serverPort.orEmpty()) }
-                        .orEmpty()
-                    addressOf[guid] = addr
-                    if (addr.isNotBlank() && addr != ":") {
-                        groupByAddress.getOrPut(addr) { ArrayList() }.add(guid)
-                    }
-                }
-                val representatives = groupByAddress.values.mapTo(HashSet()) { it.first() }
-                val toProbe = guids.filter { guid ->
-                    val addr = addressOf[guid].orEmpty()
-                    addr.isBlank() || addr == ":" || guid in representatives
-                }
+                // 每个 GUID 都是独立配置：同一个 server 可能有不同端口、协议、TLS 或密钥，
+                // 不能按 server:port 合并。每个节点都必须拿自己的配置真实测量，避免一个代表
+                // 节点的结果污染同地址的其它节点。
+                val toProbe = guids.distinct()
 
                 val total = toProbe.size
                 val batchStartedAt = System.currentTimeMillis()
@@ -134,21 +119,6 @@ class NodeProbeWorkerService(
                                     onEvent(RealPingEvent.Progress("$finished / $total"))
                                 }
                             }
-                        }
-                    }
-                }
-                // 把代表节点的结果复制给同地址的其它节点，它们不重复探测就拿到同样的出口/纯净度/带宽。
-                if (isActive) {
-                    for ((_, group) in groupByAddress) {
-                        val rep = group.firstOrNull() ?: continue
-                        val probe = MmkvManager.decodeServerProbe(rep) ?: continue
-                        for (target in group.drop(1)) {
-                            val storedDelay =
-                                MmkvManager.decodeServerAffiliationInfo(target)?.testDelayMillis ?: 0L
-                            if (storedDelay <= 0L) {
-                                MmkvManager.encodeServerTestDelayMillis(target, probe.delayMillis)
-                            }
-                            MmkvManager.encodeServerProbe(target, probe)
                         }
                     }
                 }
