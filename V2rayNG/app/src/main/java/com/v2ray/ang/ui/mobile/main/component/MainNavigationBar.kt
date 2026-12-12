@@ -473,8 +473,8 @@ private val NAV_DOCKED_SHAPE: Shape = RoundedCornerShape(0.dp)
  */
 internal fun isGlassBackdropSupported(
     sdkInt: Int = Build.VERSION.SDK_INT,
-    manufacturer: String = Build.MANUFACTURER,
-    brand: String = Build.BRAND,
+    manufacturer: String = Build.MANUFACTURER.orEmpty(),
+    brand: String = Build.BRAND.orEmpty(),
 ): Boolean {
     if (sdkInt < Build.VERSION_CODES.S) return false
 
