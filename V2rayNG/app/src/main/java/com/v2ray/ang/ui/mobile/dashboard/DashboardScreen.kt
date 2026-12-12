@@ -143,7 +143,7 @@ internal fun DashboardScreen(
         val transition = rememberInfiniteTransition(label = "dashboardEditSway")
         val phase by transition.animateFloat(
             initialValue = 0f,
-            targetValue = 1f,
+            targetValue = (2f * Math.PI).toFloat(),
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = 3_600, easing = LinearEasing),
             ),
@@ -370,7 +370,12 @@ internal fun DashboardScreen(
                             callbacks = callbacks,
                             onRemove = { cards = cards.filterNot { it == card } },
                             dragHandle = reorderableDragHandle(),
-                            sway = if (editing) editSway else 0f,
+                            sway = if (editing) {
+                                editSway * EDIT_SWAYS_PER_LOOP[cards.indexOf(card).mod(EDIT_SWAYS_PER_LOOP.size)] +
+                                    card.key.hashCode() * 1.7f
+                            } else {
+                                0f
+                            },
                         )
                     }
                 }
@@ -447,9 +452,8 @@ private fun EditableCard(
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
             .graphicsLayer {
-                val phase = sway * 2f * Math.PI + card.key.hashCode() * 1.7f
-                rotationZ = kotlin.math.sin(phase).toFloat() * 0.7f
-                translationY = kotlin.math.cos(phase).toFloat() * 1.25f * density
+                rotationZ = kotlin.math.sin(sway).toFloat() * 0.7f
+                translationY = kotlin.math.cos(sway).toFloat() * 1.25f * density
             },
     ) {
         DashboardCardBody(card = card, view = view, callbacks = callbacks)
@@ -558,6 +562,7 @@ private fun AddSection(
 
 /** Quiet period before a rearranged card list is written to the settings store. */
 private const val LAYOUT_SAVE_DEBOUNCE_MS = 400L
+private val EDIT_SWAYS_PER_LOOP = floatArrayOf(6f, 7f, 5f)
 
 /**
  * The stored routing policies as map nodes. The list is small and the decode is bounded by it, so
