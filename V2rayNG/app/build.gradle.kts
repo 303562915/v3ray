@@ -244,6 +244,10 @@ dependencies {
     // Shizuku (silent install)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.dhizuku.api)
+    implementation(libs.hiddenapibypass)
+    implementation(libs.libsu.core)
 
     // Testing Libraries
     testImplementation(platform(libs.junit.bom))

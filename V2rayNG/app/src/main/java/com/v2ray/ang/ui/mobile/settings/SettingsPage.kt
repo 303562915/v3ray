@@ -55,6 +55,7 @@ import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.AppPolicyActivity
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
+import com.v2ray.ang.ui.mobile.telemetry.TelemetryCleanerPage
 import com.v2ray.ang.ui.mobile.base.BackPreview
 import com.v2ray.ang.ui.mobile.base.BackPreviewScrim
 import com.v2ray.ang.ui.mobile.base.PredictiveBackGesture
@@ -100,6 +101,7 @@ enum class SettingsPage(
     Tuning(R.string.title_tuning, R.drawable.ic_edit_24dp, depth = 2),
     General(R.string.title_general_settings, R.drawable.ic_settings_24dp),
     Network(R.string.title_network_settings, R.drawable.ic_routing_24dp),
+    TelemetryCleaner(R.string.tc_app_name, R.drawable.ic_delete_24dp),
 }
 
 /**
@@ -323,6 +325,11 @@ private fun SettingsSectionScreen(
     isRunning: Boolean,
     onBack: () -> Unit
 ) {
+    if (page == SettingsPage.TelemetryCleaner) {
+        TelemetryCleanerPage(onBack = onBack)
+        return
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -364,6 +371,7 @@ private fun SettingsSectionScreen(
                     isRunning = isRunning
                 )
                 SettingsPage.Network -> NetworkSettingsPage(onPageSelected = onPageSelected)
+                SettingsPage.TelemetryCleaner -> Unit
             }
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
@@ -465,6 +473,13 @@ private fun SettingsHomeScreen(
                     title = stringResource(R.string.title_general_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.General) },
+                    divider = true,
+                )
+                SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_delete_24dp),
+                    title = stringResource(R.string.tc_app_name),
+                    showChevron = true,
+                    onClick = { onPageSelected(SettingsPage.TelemetryCleaner) },
                     divider = true,
                 )
                 // The log lives on the tab itself: finding it used to mean two levels down (general
