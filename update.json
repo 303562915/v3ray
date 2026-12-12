@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T09:32:34Z",
-  "version": "2.4.4.393",
-  "versionCode": 100393,
+  "generatedAt": "2026-12-12T10:09:30Z",
+  "version": "2.4.4.394",
+  "versionCode": 100394,
   "tag": "dev",
-  "notes": "dev build 393 · 0a290e33\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 394 · 99921165\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.393_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.393_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.394_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.394_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100393,
-    "armeabi-v7a": 4100393
+    "arm64-v8a": 4100394,
+    "armeabi-v7a": 4100394
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.393_arm64-v8a.apk": "33bb204141ae7e7c3b51b5c736c5566da0c2b314cb07bd17722d42e5d5e24865",
-    "v3ray_2.4.4.393_armeabi-v7a.apk": "01010682a86181ba78a215f11b745dce70dceee8e091d8c60c2139f7ee529621"
+    "v3ray_2.4.4.394_arm64-v8a.apk": "27106582f41c0e09a7ee7195da917aafaa42d79c24e77590d0bd8baf18af4bf1",
+    "v3ray_2.4.4.394_armeabi-v7a.apk": "c76db61986d06efc97090c149e3e8eafb8d0aba2a8b7b901320a0d356770429f"
   },
   "history": [
     {
-      "version_name": "2.4.4.393",
-      "build_number": 393,
-      "published_at": "2026-12-12T09:32:34Z",
-      "notes": "- feat: tag update installation diagnostics\n- fix: precompute dashboard backdrop styles\n- fix: resolve dashboard shadow composable error\n- fix: keep update fallback on system installer\n- fix: resolve dashboard Compose compilation errors\n- 优化首页编辑态玻璃与卡片摆动"
+      "version_name": "2.4.4.394",
+      "build_number": 394,
+      "published_at": "2026-12-12T10:09:30Z",
+      "notes": "- fix(probe): measure every GUID with its own configuration\n- feat: tag update installation diagnostics\n- fix: precompute dashboard backdrop styles\n- fix: resolve dashboard shadow composable error\n- fix: keep update fallback on system installer\n- fix: resolve dashboard Compose compilation errors"
     }
   ]
 }
