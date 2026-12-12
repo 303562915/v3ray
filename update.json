@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T03:27:44Z",
-  "version": "2.4.4.383",
-  "versionCode": 100383,
+  "generatedAt": "2026-12-12T03:40:47Z",
+  "version": "2.4.4.386",
+  "versionCode": 100386,
   "tag": "dev",
-  "notes": "dev build 383 · 7b33ceff\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 386 · dd3b3be1\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.383_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.383_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.386_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.386_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100383,
-    "armeabi-v7a": 4100383
+    "arm64-v8a": 4100386,
+    "armeabi-v7a": 4100386
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.383_arm64-v8a.apk": "f926324c79bfeba3dba8a97ef2c20ba7210fa8ef6064712ad020b9bccf46af33",
-    "v3ray_2.4.4.383_armeabi-v7a.apk": "cb00bada9ba7397ea9c866025cef77720d8a29c343af408380e78a53ad2762ca"
+    "v3ray_2.4.4.386_arm64-v8a.apk": "2c20bf025adc060530b6b04ff544e34d2600eadd8cc06cd22df40d18224a0c1a",
+    "v3ray_2.4.4.386_armeabi-v7a.apk": "f419d9ade2b4b87c5909e0c4f3e4618642af0038e83e44786534787069f322c4"
   },
   "history": [
     {
-      "version_name": "2.4.4.383",
-      "build_number": 383,
-      "published_at": "2026-12-12T03:27:44Z",
-      "notes": "- fix(config): declare the image bed base before the upload URL that uses it\n- feat(per-app): 复用图床直传用户应用名单\n- fix(backup): return the declared size from the try block so the download compiles\n- ci(test): drop the unsupported setup-gradle input that failed the workflow\n- fix(backup): repair the LAN share build and clear the scanned code through a callback\n- feat: add LAN backup QR transfer"
+      "version_name": "2.4.4.386",
+      "build_number": 386,
+      "published_at": "2026-12-12T03:40:47Z",
+      "notes": "- fix: avoid test helper dependency in settings UI\n- fix(about): import UpdatePolicy for the migrated installer choice\n- fix: route legacy updater choice through silent install\n- fix(config): declare the image bed base before the upload URL that uses it\n- feat(per-app): 复用图床直传用户应用名单\n- fix(backup): return the declared size from the try block so the download compiles"
     }
   ]
 }
