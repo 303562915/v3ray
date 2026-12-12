@@ -13,8 +13,8 @@ import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -235,10 +235,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                                     hash.digest().joinToString("") { "%02x".format(it) }
                                 }
                                 if (!digest.equals(expectedHash, ignoreCase = true)) throw IOException("LAN backup checksum mismatch")
+                                // The try block is this lambda's expression, so its value is the
+                                // declared size; the finally clause only closes the connection.
+                                headerSize
                             } finally {
                                 connection.disconnect()
                             }
-                            headerSize
                         }
                         if (receivedBytes != declaredSize) throw IOException("LAN backup content length mismatch")
                         if (performRestore(cacheDir, target)) {
@@ -339,7 +341,6 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
             throw IOException("Unable to generate share QR code")
         }
         val state = LanShareState(server, qr, file = file)
-        val readyEvent = BackupViewModelEvent.LanShareReady(qr)
         synchronized(lanShareLock) {
             if (shareJob?.isActive != true) {
                 server.close()
