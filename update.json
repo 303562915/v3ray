@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-11T17:42:11Z",
-  "version": "2.4.4.376",
-  "versionCode": 100376,
+  "generatedAt": "2026-12-12T03:00:26Z",
+  "version": "2.4.4.377",
+  "versionCode": 100377,
   "tag": "dev",
-  "notes": "dev build 376 · 2b2f9e8c\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 377 · d3956a42\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.376_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.376_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.377_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.377_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100376,
-    "armeabi-v7a": 4100376
+    "arm64-v8a": 4100377,
+    "armeabi-v7a": 4100377
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.376_arm64-v8a.apk": "22e15f29d416a23fa4baa0cf4ad8e3ca7e3e500eb4a241059bc5810fe73c6204",
-    "v3ray_2.4.4.376_armeabi-v7a.apk": "b3728213d3457ee771de951ac3f1bfb7156dd0715c35044e40882b8399fd7111"
+    "v3ray_2.4.4.377_arm64-v8a.apk": "111a6f4d072d5ab31b92e29fe5b79d2158d69087315f1a8590b809ef3ff08b4a",
+    "v3ray_2.4.4.377_armeabi-v7a.apk": "c3dbf395ac1dab4b40a3d628f7fcaf5c3a5c985317d46b5f5f332c8cf9ee5f10"
   },
   "history": [
     {
-      "version_name": "2.4.4.376",
-      "build_number": 376,
-      "published_at": "2026-12-11T17:42:11Z",
-      "notes": "- revert: restore original v3ray bottom bar\n- fix: keep liquid glass tiers compatible\n- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls\n- fix(ui): match the test and update icons to their actions"
+      "version_name": "2.4.4.377",
+      "build_number": 377,
+      "published_at": "2026-12-12T03:00:26Z",
+      "notes": "- feat(nodes): a purity column in the table layout and the policy sheet\n- revert: restore original v3ray bottom bar\n- fix: keep liquid glass tiers compatible\n- feat: match reference liquid glass bottom bar\n- 优化首页状态加载与编辑交互\n- fix: avoid hanging on Shizuku install calls"
     }
   ]
 }
