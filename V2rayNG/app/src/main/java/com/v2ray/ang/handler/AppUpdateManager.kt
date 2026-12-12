@@ -369,17 +369,8 @@ object AppUpdateManager {
         if (installRoute != AppConfig.INSTALL_ROUTE_OFF && !runtimeThere) {
             UpdateLog.i("静默安装跳过：这台手机没有 Shizuku、也没有 root，直接交给安装器")
         } else if (installRoute != AppConfig.INSTALL_ROUTE_OFF) {
-            // Authorization is asked for here, but the attempt goes ahead either way: inside
-            // `install` an unavailable or unauthorized Shizuku only skips its own channels, so the
-            // root route still gets its turn instead of the whole silent path being abandoned.
-            if (ShizukuInstaller.isAvailable() && !ShizukuInstaller.hasPermission()) {
-                UpdateLog.w("Shizuku 在运行但本应用没被授权：发起授权，等 2.5 秒后再看")
-                ShizukuInstaller.requestPermission()
-                // Give the grant dialog a moment before deciding: continuing immediately reads the
-                // permission as still denied and drops to the system installer over a grant the
-                // user is in the middle of giving.
-                delay(2_500)
-            }
+            // Keep Shizuku availability, permission prompting and bounded binding in one place.
+            // Pre-requesting here added a fixed 2.5-second wait and duplicated that permission flow.
             val silent = ShizukuInstaller.install(context, apkFile, onStage)
             if (silent.installed) {
                 UpdateLog.installI("静默 pm install 完成 APK=${apkFile.name}")

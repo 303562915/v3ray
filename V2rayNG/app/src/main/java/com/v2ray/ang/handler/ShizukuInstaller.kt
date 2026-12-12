@@ -851,7 +851,7 @@ object ShizukuInstaller {
         timeoutMs: Long = SHELL_TIMEOUT_MS,
     ): CommandResult {
         val raw = withTimeoutOrNull(timeoutMs) {
-            exec(context, arrayOf(SHELL, "-c", script))
+            exec(context, arrayOf(SHELL, "-c", script), timeoutMs)
         }
         if (raw == null) {
             // A failed bind and a slow call both land here. They are reported separately:
@@ -871,15 +871,19 @@ object ShizukuInstaller {
     }
 
     /** One call on the Shizuku user service binder; null when it never answered. */
-    private suspend fun exec(context: Context, command: Array<String>): String? {
+    private suspend fun exec(
+        context: Context,
+        command: Array<String>,
+        timeoutMs: Long,
+    ): String? {
         val remote = ensureBinder(context) ?: return null
         return runCatching {
             val call = commandScope.async {
                 IUserService.Stub.asInterface(remote).exec(command)
             }
-            withTimeoutOrNull(SHELL_TIMEOUT_MS) { call.await() }
+            withTimeoutOrNull(timeoutMs) { call.await() }
                 ?: run {
-                    UpdateLog.w("Shizuku 用户服务 ${SHELL_TIMEOUT_MS / 1000} 秒内没有回复")
+                    UpdateLog.w("Shizuku 用户服务 ${timeoutMs / 1000} 秒内没有回复")
                     if (!remote.isBinderAlive) binder = null
                     null
                 }
