@@ -320,6 +320,8 @@ internal fun DashboardScreen(
                     // FlClash puts editing behind a round pencil button and swaps it for a check.
                     val actionShape = CircleShape
                     val shadowColor = MaterialTheme.colorScheme.onSurface
+                    val highlight = Highlight.Default
+                    val shadow = Shadow(radius = 8.dp, color = shadowColor)
                     Box(
                         modifier = Modifier
                             .padding(end = 12.dp)
@@ -333,8 +335,8 @@ internal fun DashboardScreen(
                                             blur(12.dp.toPx())
                                             lens(4.dp.toPx(), 4.dp.toPx())
                                         },
-                                        highlight = { Highlight.Default },
-                                        shadow = { Shadow(radius = 8.dp, color = shadowColor) }
+                                        highlight = { highlight },
+                                        shadow = { shadow }
                                     )
                                 } else {
                                     Modifier.clip(actionShape)
