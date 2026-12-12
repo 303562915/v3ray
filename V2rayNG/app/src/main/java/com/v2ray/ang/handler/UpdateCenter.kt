@@ -460,8 +460,7 @@ object UpdateCenter {
         if (installing) return
         installing = true
         // 「为什么不自动装」的第一条线索就是这里：谁发起的、包在哪、走哪条通道、运行时什么状态。
-        UpdateLog.i("开始安装 ${ready.version}：${ready.apkFile.absolutePath}")
-        if (auto) UpdateLog.i("开始自动安装：${ready.apkFile.absolutePath}")
+        UpdateLog.installI("开始安装 version=${ready.version} source=${if (auto) "auto" else "manual"} file=${ready.apkFile.name}")
         _state.value = State.Installing(
             ready.version,
             ready.apkFile,
@@ -476,7 +475,7 @@ object UpdateCenter {
             AppUpdateManager.install(context, ready.apkFile) { stage, percent ->
                 // 只记阶段变化：推送阶段每 18 KB 回调一次，逐条写会把整页日志冲掉。
                 if (stage != lastStage) {
-                    UpdateLog.i("安装阶段：$stage${if (percent >= 0) " $percent%" else ""}")
+                    UpdateLog.installI("阶段=$stage${if (percent >= 0) " $percent%" else ""}")
                     lastStage = stage
                 }
                 _state.value = State.Installing(ready.version, ready.apkFile, stage, percent)
@@ -485,7 +484,7 @@ object UpdateCenter {
             installing = false
             throw e
         } catch (e: Exception) {
-            UpdateLog.e("安装更新失败", e)
+            UpdateLog.installE("更新安装异常", e)
             installing = false
             _state.value = State.FailedWith(e.message.orEmpty())
             return
@@ -497,7 +496,7 @@ object UpdateCenter {
                 UpdateGate.clearFailure(ready.version)
                 UpdateGate.clearSkipped()
                 MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, "")
-                UpdateLog.i("装上了：${ready.version}")
+                UpdateLog.installI("静默安装成功 version=${ready.version}")
                 // 包已经替换了应用本身，留着只是再占 30–75 MB。失败 / 交给安装器的那两路不删：
                 // 那时它是用户唯一的退路。
                 AppUpdateManager.deleteDownloadedPackage(ready.apkFile)
@@ -514,10 +513,10 @@ object UpdateCenter {
             result.notReady -> {
                 // 环境没就绪：这个包本身没问题。记一笔，等一下自己再来一次。
                 val wait = noteNotReady(ready.version)
-                UpdateLog.w(if (wait > 0L) {
-                        "没装上（运行时没就绪，${wait} ms 后自己再试）：${result.detail}"
+                UpdateLog.installW(if (wait > 0L) {
+                        "运行时未就绪，${wait} ms 后重试：${result.detail}"
                     } else {
-                        "没装上（运行时始终没就绪，额度用尽）：${result.detail}"
+                        "运行时重试额度用尽：${result.detail}"
                     }
                 )
                 _state.value = State.ReadyToInstall(ready.version, ready.apkFile)
@@ -561,11 +560,11 @@ object UpdateCenter {
         ready: State.ReadyToInstall,
         detail: String,
     ) {
-        UpdateLog.w("决定：${ready.version} 不再自动装，交给安装器（原因见上）")
+        UpdateLog.installW("静默通道未完成，交给系统安装器 version=${ready.version} detail=$detail")
         UpdateGate.markSkipped(ready.version)
         UpdateGate.bumpFailure(ready.version)
         if (AppUpdateManager.requestInstall(context, ready.apkFile)) {
-            UpdateLog.i("交给安装器：${ready.version}")
+            UpdateLog.installI("系统安装器已打开 version=${ready.version}")
             _state.value = State.HandedOff(ready.version)
             withContext(Dispatchers.Main) {
                 context.toast(context.getString(R.string.update_install_handed_off, ready.version))

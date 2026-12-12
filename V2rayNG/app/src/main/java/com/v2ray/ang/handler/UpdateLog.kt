@@ -15,6 +15,9 @@ import com.v2ray.ang.util.LogUtil
  */
 object UpdateLog {
 
+    /** 安装诊断子分类，保持主 tag=Update，日志页仍能统一筛选。 */
+    private const val INSTALL_PREFIX = "软件更新安装 · "
+
     /** 更新这一整条链路：检查、下载、安装、闸门。 */
     const val TAG = "Update"
 
@@ -27,6 +30,11 @@ object UpdateLog {
     fun w(message: String, error: Throwable) = LogUtil.w(TAG, message, error)
     fun e(message: String) = LogUtil.e(TAG, message)
     fun e(message: String, error: Throwable) = LogUtil.e(TAG, message, error)
+
+    fun installI(message: String) = i(INSTALL_PREFIX + message)
+    fun installW(message: String) = w(INSTALL_PREFIX + message)
+    fun installE(message: String) = e(INSTALL_PREFIX + message)
+    fun installE(message: String, error: Throwable) = e(INSTALL_PREFIX + message, error)
 
     /** 一条线路记录：`更新包 · 国内图床`。 */
     fun route(line: String) = LogUtil.i(ROUTE_TAG, line)

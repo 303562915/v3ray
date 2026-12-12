@@ -422,7 +422,7 @@ object ShizukuInstaller {
         suspend fun attempt(channel: String, block: suspend () -> String?): Boolean {
             // 与参考项目同一形制：每试一条通道先留一行，成功再说 `更新包由「X」装上`，
             // 失败再说一句为什么 —— 日志按顺序读下来就是这一趟安装走过的路。
-            UpdateLog.i("试通道：$channel")
+            UpdateLog.installI("尝试通道=$channel")
             val failure = try {
                 block()
             } catch (e: CancellationException) {
@@ -434,7 +434,7 @@ object ShizukuInstaller {
             }
             if (failure == null) return true
             attempts[channel] = failure
-            UpdateLog.w("更新包通道「$channel」没成：$failure")
+            UpdateLog.installW("通道失败=$channel 原因=$failure")
             return false
         }
 
@@ -525,7 +525,7 @@ object ShizukuInstaller {
         // failed" from "it succeeded and the shell was cut short" — without it the system
         // installer opens over an update that is already in place, which reads as「又弹安装」.
         if (wasReplacedSince(context, startedAt)) {
-            UpdateLog.i("pm 说失败，但包已经被替换（实际装上了）：${report(attempts, rootSkipped)}")
+            UpdateLog.installI("pm 返回异常但包已替换，判定成功：${report(attempts, rootSkipped)}")
             return@withContext Outcome(true, "pm 被切断，包已替换")
         }
 
@@ -549,7 +549,7 @@ object ShizukuInstaller {
     }.getOrDefault(false)
 
     private fun succeeded(attempts: Map<String, String>, channel: String, file: File): Outcome {
-        UpdateLog.i("更新包由「$channel」装上；前面失败：${attempts.keys.joinToString().ifBlank { "无" }}"
+        UpdateLog.installI("安装成功 channel=$channel 先前失败=${attempts.keys.joinToString().ifBlank { "无" }}"
         )
         // The package is installed, so the copy on disk has no further use. A failure here only
         // leaves a 30 MB file behind; it must never turn a successful install into a failed one.
@@ -928,7 +928,7 @@ object ShizukuInstaller {
                     val started = runCatching { Shizuku.bindUserService(args, connection) }
                     if (started.isFailure) {
                         val why = started.exceptionOrNull()
-                        UpdateLog.w("Failed to bind the Shizuku user service: $why")
+                        UpdateLog.installW("Shizuku 用户服务绑定未完成：$why")
                         // 「requires permission」不是"服务起不来"，是 Shizuku 认为本应用没被授权：
                         // 服务端 `enforceCallingPermission("addUserService")` 查到
                         // `clientRecord.allowed=false` 就抛这句。这个 allowed 只在 attachApplication
@@ -952,7 +952,7 @@ object ShizukuInstaller {
                             boundOnce = true
                             return@withLock bound
                         }
-                        UpdateLog.w("Shizuku 用户服务 ${BIND_TIMEOUT_MS / 1000} 秒内没连上（第 ${round + 1} 轮）"
+                        UpdateLog.installW("Shizuku 用户服务连接超时（第 ${round + 1}/$BIND_ROUNDS 轮，${BIND_TIMEOUT_MS}ms）"
                         )
                     }
                 } finally {

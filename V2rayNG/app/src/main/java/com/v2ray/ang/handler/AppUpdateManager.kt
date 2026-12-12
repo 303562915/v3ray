@@ -360,9 +360,9 @@ object AppUpdateManager {
         val access = ShizukuInstaller.access(context)
         val rootAvailable = ShizukuInstaller.rootLikely(context)
         val installerX = installerXPackage(context)
-        UpdateLog.i(
-            "安装通道：$installRoute · Shizuku=$access · root=$rootAvailable · " +
-                "InstallerX=${installerX ?: "无"}"
+        UpdateLog.installI(
+            "偏好=$installRoute Shizuku=$access rootAvailable=$rootAvailable " +
+                "InstallerX=${installerX ?: "无"} APK=${apkFile.name}"
         )
         val runtimeThere = access != ShizukuInstaller.Access.MISSING || rootAvailable
         var silentReport = ""
@@ -382,7 +382,7 @@ object AppUpdateManager {
             }
             val silent = ShizukuInstaller.install(context, apkFile, onStage)
             if (silent.installed) {
-                UpdateLog.i("静默安装完成：${apkFile.name}")
+                UpdateLog.installI("静默 pm install 完成 APK=${apkFile.name}")
                 return InstallResult(InstallOutcome.INSTALLED_SILENTLY)
             }
             silentReport = silent.report
@@ -432,10 +432,10 @@ object AppUpdateManager {
         // InstallerX 时才指定它，避免设备上装了 InstallerX 就悄悄改变默认安装流程。
         if (target == AppConfig.INSTALLER_X) {
             if (installerX != null && openInstallerX(context, apkFile, installerX)) {
-                UpdateLog.i("交给 InstallerX：${apkFile.name}")
+                UpdateLog.installI("显式选择 InstallerX，已启动 APK=${apkFile.name}")
                 return true
             }
-            UpdateLog.w("设置里选了 InstallerX，但它未接收更新包，改用系统安装器")
+            UpdateLog.installW("InstallerX 未接收 APK，回退系统安装器：${apkFile.name}")
         }
         return openSystemInstaller(context, apkFile)
     }
@@ -452,7 +452,7 @@ object AppUpdateManager {
             context.startActivity(intent)
             true
         }.getOrElse {
-            UpdateLog.e("Failed to launch the package installer", it)
+            UpdateLog.installE("启动系统 APK 安装界面失败", it)
             false
         }
     }
@@ -474,7 +474,7 @@ object AppUpdateManager {
             context.startActivity(intent)
             true
         }.getOrElse {
-            UpdateLog.w("启动 InstallerX 失败：${it.message}")
+            UpdateLog.installW("启动 InstallerX 失败：${it.message}")
             false
         }
     }
