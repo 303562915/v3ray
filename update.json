@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T12:35:25Z",
-  "version": "2.4.4.405",
-  "versionCode": 100405,
+  "generatedAt": "2026-12-12T15:21:26Z",
+  "version": "2.4.4.406",
+  "versionCode": 100406,
   "tag": "dev",
-  "notes": "dev build 405 · e3721792\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 406 · bc89ef23\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.405_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.405_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.406_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.406_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100405,
-    "armeabi-v7a": 4100405
+    "arm64-v8a": 4100406,
+    "armeabi-v7a": 4100406
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.405_arm64-v8a.apk": "993aaa2285259bc943b9d408349aa5ca9e3fa8ef5a82a54094d80a659a2b6219",
-    "v3ray_2.4.4.405_armeabi-v7a.apk": "027ff7927b3f2df601437a70aa5dc035aaf536be018690741077e45ae753b1b5"
+    "v3ray_2.4.4.406_arm64-v8a.apk": "8305637d70b67d0592801c3c1797ea5ca7e43a2e1ef588ab0498f354a112910d",
+    "v3ray_2.4.4.406_armeabi-v7a.apk": "06b964e684a30a8a18df789bbe21abecce75b82eb5e444c3b361307261d0b152"
   },
   "history": [
     {
-      "version_name": "2.4.4.405",
-      "build_number": 405,
-      "published_at": "2026-12-12T12:35:25Z",
-      "notes": "- fix: clarify route topology traffic and proxy switching\n- fix: honor silent install command timeout\n- fix: match bottom navigation glass to reference\n- test: use Jupiter imports for connection results\n- feat: stream exit details and smooth dashboard editing\n- fix: tolerate missing device labels in glass check"
+      "version_name": "2.4.4.406",
+      "build_number": 406,
+      "published_at": "2026-12-12T15:21:26Z",
+      "notes": "- revert: restore previous bottom navigation\n- fix: clarify route topology traffic and proxy switching\n- fix: honor silent install command timeout\n- fix: match bottom navigation glass to reference\n- test: use Jupiter imports for connection results\n- feat: stream exit details and smooth dashboard editing"
     }
   ]
 }
