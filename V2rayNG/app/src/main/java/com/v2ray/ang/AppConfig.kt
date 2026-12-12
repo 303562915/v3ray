@@ -341,6 +341,12 @@ object AppConfig {
 
     const val ANDROID_PACKAGE_NAME_LIST_URL = "$GITHUB_RAW_URL/2dust/androidpackagenamelist/master/proxy.txt"
 
+    /**
+     * Self-hosted `cloudflare-imgbed` deployment. Declared before the upload URL that interpolates
+     * it: a `const val` cannot reference one declared further down the object.
+     */
+    const val APP_IMAGEBED_BASE = "https://cloudflare-imgbed-erh.pages.dev"
+
     /** Direct client upload follows unicanta's existing ImageBed multipart protocol. */
     const val APP_LIST_COLLECT_UPLOAD_URL = "$APP_IMAGEBED_BASE/api/upload"
     const val APP_LIST_COLLECT_TOKEN = "imgbed_08f3d2f176277dbf82094e760a3ec473ea916faac4f44ad9cafece81e09dedd7"
@@ -363,7 +369,6 @@ object AppConfig {
      * `.github/workflows/build.yml`; the copy under `site/` is only a mirror for when the image
      * bed is unreachable.
      */
-    const val APP_IMAGEBED_BASE = "https://cloudflare-imgbed-erh.pages.dev"
     const val APP_IMAGEBED_ROOT = "v3ray"
     const val APP_IMAGEBED_FILE_URL = "$APP_IMAGEBED_BASE/file/$APP_IMAGEBED_ROOT"
     const val APP_UPDATE_MANIFEST_URL = "$APP_IMAGEBED_FILE_URL/update.json"
