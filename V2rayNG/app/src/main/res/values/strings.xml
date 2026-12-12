@@ -624,7 +624,11 @@
     <string name="message_profile_storage_cleanup">Delete profile data that is no longer used by any group? Selected profiles and data that cannot be safely classified will be kept.</string>
     <string name="toast_profile_storage_cleanup">Unused profiles removed: %1$d</string>
     <string name="toast_profile_storage_cleanup_skipped">Profile storage could not be safely classified. Nothing was removed.</string>
-    <string name="title_configuration_share">Share config</string>
+    <string name="title_configuration_share">Share backup over LAN</string>
+    <string name="backup_lan_receive">Scan to receive backup</string>
+    <string name="backup_lan_share_title">Waiting for another device to scan</string>
+    <string name="backup_lan_share_hint">Keep both devices on the same LAN. The QR code expires in 2 minutes and allows one transfer.</string>
+    <string name="backup_lan_restore_confirm">Receive a backup over the LAN and replace the current configuration. Continue?</string>
     <string name="title_webdav_config_setting">WebDAV Settings</string>
     <string name="title_webdav_config_setting_unknown">Please configure WebDAV first.</string>
     <string name="title_webdav_url">WebDAV server URL</string>

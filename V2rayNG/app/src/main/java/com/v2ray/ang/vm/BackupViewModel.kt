@@ -9,17 +9,35 @@ import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.WebDavManager
+import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.UUID
 
 class BackupViewModel(application: Application) : BaseViewModel(application) {
 
@@ -29,12 +47,18 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
     sealed interface BackupViewModelEvent : ViewModelEvent {
         data class ShareFile(val filePath: String) : BackupViewModelEvent
         object RestoreSuccess : BackupViewModelEvent
+        data class LanShareReady(val qrCode: android.graphics.Bitmap) : BackupViewModelEvent
     }
 
     fun saveWebDavConfig(config: WebDavConfig) {
         MmkvManager.encodeWebDavConfig(config)
         _webDavConfig.value = config
         toastSuccess(R.string.toast_success)
+    }
+
+    override fun onCleared() {
+        stopLanBackupShare()
+        super.onCleared()
     }
 
     fun cleanupProfileStorage() {
@@ -63,15 +87,341 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         return "${appName}_${dateFormatted}.zip"
     }
 
+    private data class LanShareState(
+        val server: ServerSocket,
+        val qrCode: android.graphics.Bitmap,
+        var client: Socket? = null,
+        val file: File
+    )
+
+    private val lanShareLock = Any()
+    private var lanShareState: LanShareState? = null
+    private val receiveLock = Any()
+    private var receiveJob: Job? = null
+    private var receiveInProgress = false
+    private var shareJob: Job? = null
+    private var shareStarting = false
+
     fun shareBackup(cacheDir: File, appName: String) {
         launchLoading {
-            val ret = backupConfigurationToCache(cacheDir, appName)
+            val ret = withContext(Dispatchers.IO) { backupConfigurationToCache(cacheDir, appName) }
             if (ret.first) {
                 _viewModelEvent.send(BackupViewModelEvent.ShareFile(ret.second))
             } else {
                 toastError(R.string.toast_failure)
             }
         }
+    }
+
+    fun startLanBackupShare(cacheDir: File, appName: String) {
+        stopLanBackupShare()
+        if (_isLoading.value) return
+        synchronized(lanShareLock) {
+            if (shareStarting) return
+            shareStarting = true
+            shareJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                try {
+                    startLanBackupShareInternal(cacheDir, appName)
+                } finally {
+                    synchronized(lanShareLock) {
+                        if (shareJob === kotlinx.coroutines.currentCoroutineContext()[Job]) {
+                            shareStarting = false
+                            shareJob = null
+                        }
+                    }
+                }
+            }
+            shareJob?.start()
+        }
+    }
+
+    private suspend fun startLanBackupShareInternal(cacheDir: File, appName: String) {
+        var backupFile: File? = null
+        try {
+            val file = withContext(Dispatchers.IO) {
+                val result = backupConfigurationToCache(cacheDir, appName)
+                if (!result.first) throw IOException("Unable to create configuration backup")
+                File(result.second)
+            }
+            backupFile = file
+            withContext(Dispatchers.IO) { createLanShare(file) }
+            val qrCode = synchronized(lanShareLock) { lanShareState?.qrCode } ?: return
+            _viewModelEvent.send(BackupViewModelEvent.LanShareReady(qrCode))
+        } catch (e: Exception) {
+            stopLanBackupShare()
+            LogUtil.e(AppConfig.TAG, "Failed to start LAN backup share", e)
+            toastError(R.string.toast_failure)
+            if (backupFile != null && synchronized(lanShareLock) { lanShareState?.file != backupFile }) backupFile?.delete()
+        }
+    }
+
+    fun receiveLanBackupShare(qrText: String, cacheDir: File) {
+        if (qrText.length > 2048) {
+            toastError(R.string.toast_failure)
+            return
+        }
+        val uri = runCatching { Uri.parse(qrText) }.getOrNull()
+        if (uri?.scheme != "v3ray-backup" || uri.host != "share") {
+            toastError(R.string.toast_failure)
+            return
+        }
+        val host = uri.getQueryParameter("host") ?: run { toastError(R.string.toast_failure); return }
+        val port = uri.getQueryParameter("port")?.toIntOrNull() ?: run { toastError(R.string.toast_failure); return }
+        val token = uri.getQueryParameter("token") ?: run { toastError(R.string.toast_failure); return }
+        val expectedHash = uri.getQueryParameter("sha256") ?: run { toastError(R.string.toast_failure); return }
+        if (port !in 1..65535 || token.length !in 16..128 || !expectedHash.matches(Regex("[a-fA-F0-9]{64}"))) {
+            toastError(R.string.toast_failure)
+            return
+        }
+
+        synchronized(receiveLock) {
+            if (receiveInProgress || _isLoading.value || shareJob?.isActive == true) return
+            receiveInProgress = true
+            val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                _isLoading.value = true
+                try {
+                    val hostAddress = host.removePrefix("[").removeSuffix("]")
+                    if (hostAddress.length !in 1..45) {
+                        toastError(R.string.toast_failure)
+                        return@launch
+                    }
+                    if (hostAddress.contains(":") && (!hostAddress.matches(Regex("[0-9a-fA-F:]+")) || runCatching { InetAddress.getByName(hostAddress) }.getOrNull() !is Inet6Address)) {
+                        toastError(R.string.toast_failure)
+                        return@launch
+                    }
+                    if (!hostAddress.contains(":") && (hostAddress.split(".").size != 4 || hostAddress.split(".").any { part -> part.toIntOrNull()?.let { it !in 0..255 } != false })) {
+                        toastError(R.string.toast_failure)
+                        return@launch
+                    }
+                    val target = File(cacheDir, "lan_restore_${UUID.randomUUID()}.zip")
+                    var receivedBytes = 0L
+                    try {
+                        val declaredSize = withContext(Dispatchers.IO) {
+                            val urlHost = if (hostAddress.contains(":")) "[$hostAddress]" else hostAddress
+                            val connection = URL("http://$urlHost:$port/backup").openConnection() as HttpURLConnection
+                            connection.connectTimeout = 5_000
+                            connection.readTimeout = 30_000
+                            connection.requestMethod = "GET"
+                            connection.setRequestProperty("Authorization", "Bearer $token")
+                            try {
+                                if (connection.responseCode != 200) throw IOException("LAN backup server returned ${connection.responseCode}")
+                                val declaredSize = connection.getHeaderFieldLong("Content-Length", -1L)
+                                if (declaredSize !in 1..(128L * 1024 * 1024)) throw IOException("Invalid LAN backup size")
+                                connection.inputStream.use { input -> target.outputStream().use { output ->
+                                    val buffer = ByteArray(16 * 1024)
+                                    var total = 0L
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        if (total > 128L * 1024 * 1024) throw IOException("LAN backup exceeds size limit")
+                                        output.write(buffer, 0, count)
+                                    }
+                                    receivedBytes = total
+                                } }
+                                val digest = target.inputStream().use { stream ->
+                                    val hash = MessageDigest.getInstance("SHA-256")
+                                    val buffer = ByteArray(16 * 1024)
+                                    while (true) {
+                                        val count = stream.read(buffer)
+                                        if (count < 0) break
+                                        hash.update(buffer, 0, count)
+                                    }
+                                    hash.digest().joinToString("") { "%02x".format(it) }
+                                }
+                                if (!digest.equals(expectedHash, ignoreCase = true)) throw IOException("LAN backup checksum mismatch")
+                            } finally {
+                                connection.disconnect()
+                            }
+                            declaredSize
+                        }
+                        if (receivedBytes != declaredSize) throw IOException("LAN backup content length mismatch")
+                        if (performRestore(cacheDir, target)) {
+                            toastSuccess(R.string.toast_success)
+                            _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
+                        } else toastError(R.string.toast_failure)
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "Failed to receive LAN backup", e)
+                        toastError(R.string.toast_failure)
+                    } finally {
+                        target.delete()
+                    }
+                } finally {
+                    _isLoading.value = false
+                    synchronized(receiveLock) {
+                        receiveInProgress = false
+                        receiveJob = null
+                    }
+                }
+            }
+            receiveJob = job
+            job.start()
+        }
+    }
+
+    fun stopLanBackupShare() {
+        synchronized(lanShareLock) {
+            shareStarting = false
+            shareJob?.cancel()
+            shareJob = null
+            lanShareState?.transferJob?.cancel()
+            lanShareState?.client?.close()
+            lanShareState?.server?.close()
+            lanShareState?.file?.delete()
+            lanShareState = null
+        }
+    }
+
+    private fun createLanShare(file: File): LanShareState {
+        val interfaces = try {
+            NetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList()
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        val hostAddress = try {
+            interfaces.asSequence()
+            .filter { it.isUp && !it.isLoopback && !it.name.startsWith("tun", ignoreCase = true) }
+            .flatMap { network ->
+                val wifi = network.name.startsWith("wlan", true) || network.name.startsWith("wifi", true)
+                (network.inetAddresses?.toList() ?: emptyList()).asSequence().filterIsInstance<Inet4Address>()
+                    .filter { it.isSiteLocalAddress && !it.isLinkLocalAddress }
+                    .map { address -> (if (wifi) 0 else 1) to address }
+            }.sortedBy { it.first }.map { it.second }.firstOrNull()
+            ?: throw SocketException("No LAN IPv4 address")
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        val server = try {
+            ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(hostAddress, 0), 1)
+                soTimeout = 120_000
+            }
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        val token = UUID.randomUUID().toString()
+        val host = hostAddress.hostAddress
+        val hash = try {
+            file.inputStream().use { stream ->
+                val digest = MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }
+        } catch (e: Exception) {
+            server.close()
+            file.delete()
+            throw e
+        }
+        val qrText = "v3ray-backup://share?host=${URLEncoder.encode(host, "UTF-8")}&port=${server.localPort}&token=$token&sha256=$hash"
+        val qr = try {
+            com.v2ray.ang.util.QRCodeDecoder.createQRCode(qrText, 600)
+        } catch (e: Exception) {
+            server.close()
+            file.delete()
+            throw IOException("Unable to generate share QR code", e)
+        } ?: run {
+            server.close()
+            file.delete()
+            throw IOException("Unable to generate share QR code")
+        }
+        val state = LanShareState(server, qr, file = file)
+        val readyEvent = BackupViewModelEvent.LanShareReady(qr)
+        synchronized(lanShareLock) {
+            if (shareJob?.isActive != true) {
+                server.close()
+                file.delete()
+                throw IOException("LAN share request was canceled")
+            }
+            lanShareState?.let { previous ->
+                previous.transferJob?.cancel()
+                previous.client?.close()
+                previous.server.close()
+                previous.file.delete()
+            }
+            lanShareState = state
+        }
+        val transferJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                withTimeout(120_000) {
+                    server.accept().use { socket ->
+                        synchronized(lanShareLock) {
+                            val current = lanShareState?.takeIf { it.server === server }
+                            if (current == null) socket.close() else current.client = socket
+                        }
+                        if (!socket.isClosed) withTimeout(120_000) { serveBackup(socket, file, token) }
+                    }
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "LAN backup transfer ended", e)
+            } finally {
+                server.close()
+                synchronized(lanShareLock) {
+                    if (lanShareState?.server === server) {
+                        lanShareState?.client?.close()
+                        lanShareState = null
+                    }
+                }
+                file.delete()
+            }
+        }
+        val activeState = state.copy(transferJob = transferJob)
+        synchronized(lanShareLock) { lanShareState = activeState }
+        transferJob.start()
+        return activeState
+    }
+
+    private fun serveBackup(socket: Socket, file: File, expectedToken: String) {
+        socket.soTimeout = 10_000
+        val input = BufferedInputStream(socket.getInputStream())
+        val requestLine = readHttpLine(input) ?: return
+        if (requestLine.length > 2048) return
+        val authValues = mutableListOf<String>()
+        var headerCount = 0
+        var headerBytes = 0
+        while (true) {
+            val line = readHttpLine(input) ?: return
+            headerBytes += line.length
+            if (headerBytes > 8192) return
+            if (line.isEmpty()) break
+            headerCount++
+            if (headerCount > 64) return
+            if (line.startsWith("Authorization:", ignoreCase = true)) {
+                authValues += line.substringAfter(":").trim()
+            }
+        }
+        val auth = authValues.singleOrNull()
+        val authorized = requestLine == "GET /backup HTTP/1.1" && auth == "Bearer $expectedToken"
+        val output = socket.getOutputStream()
+        if (!authorized) {
+            output.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+            return
+        }
+        output.write("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: ${file.length()}\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+        file.inputStream().use { it.copyTo(output) }
+        output.flush()
+    }
+
+    private fun readHttpLine(input: BufferedInputStream): String? {
+        val bytes = java.io.ByteArrayOutputStream()
+        while (bytes.size() <= 2048) {
+            val value = input.read()
+            if (value < 0) return if (bytes.size() == 0) null else bytes.toString(Charsets.US_ASCII.name())
+            if (value == '\n'.code) {
+                val line = bytes.toByteArray().toString(Charsets.US_ASCII)
+                return line.removeSuffix("\r")
+            }
+            bytes.write(value)
+        }
+        throw IOException("HTTP header line exceeds limit")
     }
 
     fun exportBackupToUri(cacheDir: File, appName: String, targetUri: Uri) {
@@ -141,7 +491,7 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         launchLoading {
             var tempFile: File? = null
             try {
-                val ret = backupConfigurationToCache(cacheDir, appName)
+                val ret = withContext(Dispatchers.IO) { backupConfigurationToCache(cacheDir, appName) }
                 if (!ret.first) {
                     toastError(R.string.toast_failure)
                     return@launchLoading
@@ -204,7 +554,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private fun backupConfigurationToCache(cacheDir: File, appName: String): Pair<Boolean, String> {
+    private fun backupConfigurationToCache(cacheDir: File, appName: String): Pair<Boolean, String> =
+        synchronized(backupLock) { backupConfigurationToCacheLocked(cacheDir, appName) }
+
+    private val backupLock = Any()
+
+    private fun backupConfigurationToCacheLocked(cacheDir: File, appName: String): Pair<Boolean, String> {
         val dateFormatted = SimpleDateFormat(
             "yyyy-MM-dd-HH-mm-ss",
             Locale.getDefault()
@@ -221,6 +576,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         return if (ZipUtil.zipFromFolder(backupDir, outputZipFilePath)) {
             Pair(true, outputZipFilePath)
         } else {
+            File(outputZipFilePath).delete()
+            File(backupDir).deleteRecursively()
             Pair(false, "")
         }
     }

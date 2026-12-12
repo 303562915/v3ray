@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -8,19 +9,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,6 +45,7 @@ import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
@@ -54,6 +65,8 @@ enum class BackupLocation(@StringRes val labelRes: Int) {
 class BackupActivity : HelperBaseComponentActivity() {
 
     private val viewModel: BackupViewModel by viewModels()
+    private var lanShareQrCode by mutableStateOf<Bitmap?>(null)
+    private var pendingLanShare by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +86,10 @@ class BackupActivity : HelperBaseComponentActivity() {
                             SettingsManager.initApp(this@BackupActivity)
                         }
 
+                        is BackupViewModel.BackupViewModelEvent.LanShareReady -> {
+                            lanShareQrCode = event.qrCode
+                        }
+
                         else -> {}
                     }
                 }
@@ -80,18 +97,36 @@ class BackupActivity : HelperBaseComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        viewModel.stopLanBackupShare()
+        lanShareQrCode?.recycle()
+        lanShareQrCode = null
+        super.onDestroy()
+    }
+
     @Composable
     override fun ScreenContent() {
         BackupScreen(
             isLoadingState = viewModel.isLoading,
             webDavConfigState = viewModel.webDavConfig,
+            pendingLanShare = pendingLanShare,
+            onLanRestoreConfirm = { qr -> viewModel.receiveLanBackupShare(qr, cacheDir) },
             onBackupOptionSelected = { location ->
                 when (location) {
                     BackupLocation.Local -> backupViaLocal()
                     BackupLocation.WebDav -> viewModel.backupViaWebDav(cacheDir, getString(R.string.app_name))
                 }
             },
-            onShareClick = { viewModel.shareBackup(cacheDir, getString(R.string.app_name)) },
+            onShareClick = { viewModel.startLanBackupShare(cacheDir, getString(R.string.app_name)) },
+            onReceiveLanShare = { launchQRCodeScanner { qr ->
+                if (!qr.isNullOrBlank()) pendingLanShare = qr
+            } },
+            lanShareQrCode = lanShareQrCode,
+            onDismissLanShare = {
+                viewModel.stopLanBackupShare()
+                lanShareQrCode?.recycle()
+                lanShareQrCode = null
+            },
             onRestoreOptionSelected = { location ->
                 when (location) {
                     BackupLocation.Local -> restoreViaLocal()
@@ -146,8 +181,13 @@ class BackupActivity : HelperBaseComponentActivity() {
 fun BackupScreen(
     isLoadingState: StateFlow<Boolean>,
     webDavConfigState: StateFlow<WebDavConfig?>,
+    pendingLanShare: String?,
+    onLanRestoreConfirm: (String) -> Unit,
     onBackupOptionSelected: (BackupLocation) -> Unit,
     onShareClick: () -> Unit,
+    onReceiveLanShare: () -> Unit,
+    lanShareQrCode: Bitmap?,
+    onDismissLanShare: () -> Unit,
     onRestoreOptionSelected: (BackupLocation) -> Unit,
     onCleanupProfiles: () -> Unit,
     onWebDavSave: (WebDavConfig) -> Unit,
@@ -156,11 +196,16 @@ fun BackupScreen(
     val isLoading by isLoadingState.collectAsState()
     val currentWebDavConfig by webDavConfigState.collectAsState()
     var showBackupDialog by remember { mutableStateOf(false) }
+    var pendingShare by remember { mutableStateOf<String?>(null) }
     var showRestoreDialog by remember { mutableStateOf(false) }
     var showCleanupDialog by remember { mutableStateOf(false) }
     var showWebDavDialog by remember { mutableStateOf(false) }
 
     val webDavSummary = currentWebDavConfig?.baseUrl
+    LaunchedEffect(pendingShare) {
+        pendingShare?.let(onLanRestoreConfirm)
+        pendingShare = null
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -191,6 +236,12 @@ fun BackupScreen(
                 divider = true,
             )
             SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_share_24dp),
+                title = stringResource(R.string.backup_lan_receive),
+                onClick = onReceiveLanShare,
+                divider = true,
+            )
+            SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_restore_24dp),
                 title = stringResource(R.string.title_configuration_restore),
                 onClick = { showRestoreDialog = true },
@@ -210,6 +261,42 @@ fun BackupScreen(
                 onClick = { showWebDavDialog = true }
             )
             NavigationBarsSpacer()
+        }
+    }
+
+    if (pendingLanShare != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.backup_lan_receive),
+            message = stringResource(R.string.backup_lan_restore_confirm),
+            onConfirm = {
+                pendingShare = pendingLanShare
+                pendingLanShare = null
+            },
+            onDismiss = { pendingLanShare = null }
+        )
+    }
+
+    if (lanShareQrCode != null) {
+        Dialog(onDismissRequest = onDismissLanShare) {
+            androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(stringResource(R.string.backup_lan_share_title), style = MaterialTheme.typography.titleLarge)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Image(
+                        bitmap = lanShareQrCode!!.asImageBitmap(),
+                        contentDescription = stringResource(R.string.acc_qr_code),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(stringResource(R.string.backup_lan_share_hint))
+                    TextButton(onClick = onDismissLanShare) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
+            }
         }
     }
 

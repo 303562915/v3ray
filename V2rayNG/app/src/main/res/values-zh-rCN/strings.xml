@@ -622,7 +622,11 @@
     <string name="message_profile_storage_cleanup">要删除已不再被任何分组使用的配置数据吗？当前选中的配置以及无法安全判定为未使用的数据将会保留。</string>
     <string name="toast_profile_storage_cleanup">已删除未使用的配置：%1$d</string>
     <string name="toast_profile_storage_cleanup_skipped">无法安全判定哪些配置数据未被使用。未删除任何数据。</string>
-    <string name="title_configuration_share">分享配置</string>
+    <string name="title_configuration_share">局域网分享备份</string>
+    <string name="backup_lan_receive">扫码接收备份</string>
+    <string name="backup_lan_share_title">等待另一台设备扫码</string>
+    <string name="backup_lan_share_hint">请保持两台设备连接同一局域网；二维码有效 2 分钟，仅允许一次传输。</string>
+    <string name="backup_lan_restore_confirm">将从局域网接收配置备份，并覆盖当前配置。确认继续？</string>
     <string name="title_webdav_config_setting">WebDAV 设置</string>
     <string name="title_webdav_config_setting_unknown">请先设置 WebDAV</string>
     <string name="title_webdav_url">WebDAV 服务器地址</string>

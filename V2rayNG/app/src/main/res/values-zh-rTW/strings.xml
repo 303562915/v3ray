@@ -622,7 +622,11 @@
     <string name="message_profile_storage_cleanup">要刪除已不再由任何群組使用的設定檔資料嗎？目前選取的設定檔，以及無法安全判定為未使用的資料，都會予以保留。</string>
     <string name="toast_profile_storage_cleanup">已刪除未使用的設定檔：%1$d</string>
     <string name="toast_profile_storage_cleanup_skipped">無法安全判定哪些設定檔資料未被使用。未刪除任何資料。</string>
-    <string name="title_configuration_share">分享設定</string>
+    <string name="title_configuration_share">區域網路分享備份</string>
+    <string name="backup_lan_receive">掃碼接收備份</string>
+    <string name="backup_lan_share_title">等待另一台裝置掃碼</string>
+    <string name="backup_lan_share_hint">請保持兩台裝置連接同一區域網路；二維碼有效 2 分鐘，僅允許一次傳輸。</string>
+    <string name="backup_lan_restore_confirm">將從區域網路接收設定備份並覆蓋目前設定。確定繼續？</string>
     <string name="title_webdav_config_setting">WebDAV 設定</string>
     <string name="title_webdav_config_setting_unknown">請先設定 WebDAV</string>
     <string name="title_webdav_url">WebDAV 伺服器 URL</string>
