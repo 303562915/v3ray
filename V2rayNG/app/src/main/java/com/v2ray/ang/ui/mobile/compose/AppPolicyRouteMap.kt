@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,9 +141,14 @@ internal fun AppIconRow(
     colorScheme: ColorScheme,
     /** Edge length of one icon; the dashboard sketch draws them larger than the policy page. */
     iconSize: Dp = 15.dp,
-    /** Inactive/direct/blocked app icons stay subdued; only proxied apps are vivid. */
+    /** Direct, blocked, or disabled app icons are gray; proxied apps stay in color. */
     proxied: Boolean = node.isProxied
 ) {
+    val iconColorFilter = remember(proxied) {
+        if (proxied) null else ColorFilter.colorMatrix(
+            ColorMatrix().apply { setToSaturation(0f) }
+        )
+    }
     if (node.iconPackages.isEmpty()) {
         Text(
             text = stringResource(R.string.app_policy_all_apps),
@@ -166,7 +173,8 @@ internal fun AppIconRow(
                     modifier = Modifier
                         .size(iconSize)
                         .clip(RoundedCornerShape(4.dp)),
-                    alpha = if (proxied) 1f else 0.38f
+                    colorFilter = iconColorFilter,
+                    alpha = if (proxied) 1f else 0.72f
                 )
             } else {
                 // Placeholder while the icon loads, so the row keeps its height and does not jump.
