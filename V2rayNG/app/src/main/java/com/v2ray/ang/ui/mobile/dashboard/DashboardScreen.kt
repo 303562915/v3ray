@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -332,7 +333,7 @@ internal fun DashboardScreen(
                                             lens(4.dp.toPx(), 4.dp.toPx())
                                         },
                                         highlight = { Highlight.Default },
-                                        shadow = { Shadow(radius = 8.dp, color = MaterialTheme.colorScheme.shadow) }
+                                        shadow = { Shadow(radius = 8.dp, color = MaterialTheme.colorScheme.onSurface) }
                                     )
                                 } else {
                                     Modifier.clip(actionShape)
