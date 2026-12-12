@@ -117,6 +117,8 @@ open class MainActivity : HelperBaseComponentActivity() {
         // The `auto` night mode follows the clock, and the clock keeps running while the app is in
         // the background: re-read it here so a return after 19:00 does not stay light.
         ThemeManager.refreshNight()
+        // Another screen may have changed the current proxy while this activity was paused.
+        mainViewModel.refreshSelectedGuid()
         // Back from a profile screen: load what changed while this window was paused. The marker is
         // in MMKV, so it also covers an update finished by `:tasks` or by WorkManager.
         if (mainViewModel.consumeNodesChanged()) {

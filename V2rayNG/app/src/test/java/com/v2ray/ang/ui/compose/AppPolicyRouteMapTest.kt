@@ -5,6 +5,7 @@ import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -42,6 +43,22 @@ class AppPolicyRouteMapTest {
         assertTrue(nodes[1].untitled)
         assertTrue(!nodes[1].enabled)
         assertEquals(AppConfig.TAG_PROXY, nodes[1].tag)
+    }
+
+    @Test
+    fun isProxied_onlyHighlightsEnabledNonDirectNonBlockedPolicies() {
+        assertTrue(AppPolicyItem(id = "proxy").let {
+            buildAppPolicyRouteNodes(listOf(it)).single().isProxied
+        })
+        assertFalse(buildAppPolicyRouteNodes(listOf(
+            AppPolicyItem(id = "direct", outboundTag = AppConfig.TAG_DIRECT)
+        )).single().isProxied)
+        assertFalse(buildAppPolicyRouteNodes(listOf(
+            AppPolicyItem(id = "blocked", outboundTag = AppConfig.TAG_BLOCKED)
+        )).single().isProxied)
+        assertFalse(buildAppPolicyRouteNodes(listOf(
+            AppPolicyItem(id = "disabled", enabled = false)
+        )).single().isProxied)
     }
 
     @Test

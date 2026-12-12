@@ -12,8 +12,8 @@ import java.io.Serializable
  * Policy-group members report under `proxy-<group tag>-…`, so a caller that wants the whole group
  * has to add those together — see the dashboard's edge rate lookup.
  *
- * [running] is false only for the sample the monitor sends as it stops, which is how a reader tells
- * "idle tunnel" apart from "no tunnel": every periodic sample carries true.
+ * [running] is false before the monitor publishes its first sample and after the tunnel stops.
+ * Every periodic sample from the active monitor explicitly carries true.
  */
 data class TrafficSample(
     val proxyUpBps: Long = 0L,
@@ -25,7 +25,7 @@ data class TrafficSample(
     val proxyByTagBps: Map<String, Long> = emptyMap(),
     /** Cumulative bytes per outbound tag since the tunnel came up; reset on the next connect. */
     val proxyByTagTotal: Map<String, Long> = emptyMap(),
-    val running: Boolean = true,
+    val running: Boolean = false,
     /** Actual default-route TUN payload rates; shared UID and unknown owners are omitted. */
     val defaultProxyApps: List<DefaultProxyAppTraffic> = emptyList(),
 ) : Serializable {

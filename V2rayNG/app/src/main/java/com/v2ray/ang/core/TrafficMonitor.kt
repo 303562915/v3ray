@@ -141,6 +141,7 @@ object TrafficMonitor {
                     totalDown = totalDown,
                     proxyByTagBps = tagBytes.mapValues { (_, bytes) -> (bytes / seconds).toLong() },
                     proxyByTagTotal = totalByTag.toMap(),
+                    running = true,
                     defaultProxyApps = apps,
                 )
                 sample = next

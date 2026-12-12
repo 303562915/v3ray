@@ -216,7 +216,7 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
      * on the next resume — after the policy was supposed to be live.
      */
     private fun restartRunningCore() {
-        LauncherManager.restartServiceOrStart(app) { }
+        LauncherManager.restartService(app)
     }
 
     private companion object {

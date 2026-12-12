@@ -111,13 +111,10 @@ import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
-import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_BUSY_MILLIS
-import com.v2ray.ang.ui.mobile.compose.TOPOLOGY_FLOW_QUIET_MILLIS
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeTotal
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
-import com.v2ray.ang.ui.mobile.compose.topologyEdgeCycleMillis
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
@@ -1666,7 +1663,8 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
                 onSetOutbound = callbacks.onTopologySetOutbound,
                 onToggleEnabled = callbacks.onTopologyToggleEnabled,
-                onMove = callbacks.onTopologyMove
+                onMove = callbacks.onTopologyMove,
+                onSwitchProxy = callbacks.onOpenGroupSheet
             )
         }
     }
@@ -1687,7 +1685,8 @@ internal fun TopologyGraph(
     onOpenPolicy: (String) -> Unit,
     onSetOutbound: (String, String) -> Unit,
     onToggleEnabled: (String, Boolean) -> Unit,
-    onMove: (fromPolicyId: String, toPolicyId: String) -> Unit
+    onMove: (fromPolicyId: String, toPolicyId: String) -> Unit,
+    onSwitchProxy: (() -> Unit)?
 ) {
     val scheme = MaterialTheme.colorScheme
     // Live rate per node, from the same per-tag counters the edges read. A tag with no per-policy
@@ -1822,7 +1821,6 @@ internal fun TopologyGraph(
                     TopologyPolicyBox(
                         node = node,
                         appIcons = appIcons,
-                        heat = activityHeat(nodeBps[node.policyId] ?: 0L),
                         rateBps = nodeBps[node.policyId] ?: 0L,
                         totalBytes = nodeTotal[node.policyId] ?: 0L,
                         onClick = if (interactive) ({ menuOpen = true }) else null,
@@ -1877,7 +1875,16 @@ internal fun TopologyGraph(
                     selected = highlightedTag == tag,
                     status = targetStatus[tag],
                     onClick = if (interactive) {
-                        { highlightedTag = if (highlightedTag == tag) null else tag }
+                        if (tag == AppConfig.TAG_PROXY && onSwitchProxy != null) {
+                            onSwitchProxy
+                        } else {
+                            { highlightedTag = if (highlightedTag == tag) null else tag }
+                        }
+                    } else {
+                        null
+                    },
+                    onSwitchProxy = if (interactive && tag == AppConfig.TAG_PROXY) {
+                        onSwitchProxy
                     } else {
                         null
                     },
@@ -1984,35 +1991,19 @@ private fun TopologyPolicyBox(
     appIcons: Map<String, ImageBitmap>,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    /** 0..1 how busy this node's outbound is right now; drives the heat ring and the idle fade. */
-    heat: Float = 0f,
     /** Bytes per second this policy's own outbound is carrying right now. */
     rateBps: Long = 0L,
     /** Bytes this policy's own outbound has carried since the tunnel came up. */
     totalBytes: Long = 0L,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val tagColor = topologyColor(node.tag, scheme)
-    // Heat eases in fast so a burst feels immediate; cooling is lazier so the end of a transfer
-    // settles instead of snapping the ring off. An idle node fades back without disappearing.
-    val glow by animateFloatAsState(
-        targetValue = heat,
-        animationSpec = tween(durationMillis = 500),
-        label = "policyHeat"
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (heat <= 0f) 0.5f else 1f,
-        animationSpec = tween(durationMillis = 700),
-        label = "policyAlpha"
-    )
     Column(
         modifier = modifier
-            .alpha(alpha)
             .clip(TOPOLOGY_NODE_SHAPE)
-            .background(scheme.surface)
+            .background(scheme.surfaceContainerHigh)
             .border(
-                width = if (glow > 0.01f) 1.6.dp else 0.6.dp,
-                color = lerp(scheme.outlineVariant, tagColor, (glow * glow).coerceIn(0f, 1f)),
+                width = 0.6.dp,
+                color = scheme.outlineVariant,
                 shape = TOPOLOGY_NODE_SHAPE
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -2047,7 +2038,8 @@ private fun TopologyPolicyBox(
                 node = node,
                 appIcons = appIcons,
                 colorScheme = scheme,
-                iconSize = 20.dp
+                iconSize = 20.dp,
+                proxied = node.isProxied
             )
             Spacer(Modifier.height(3.dp))
             Text(
@@ -2088,7 +2080,8 @@ private fun TopologyTargetBox(
     selected: Boolean = false,
     /** The node behind this outbound and its last delay, when the page managed to resolve them. */
     status: RouteTargetStatus? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onSwitchProxy: (() -> Unit)? = null
 ) {
     val nodeName = status?.nodeName?.takeIf { it.isNotBlank() && it != tag }
     val delayMillis = status?.delayMillis ?: 0L
@@ -2126,8 +2119,27 @@ private fun TopologyTargetBox(
                 text = tag,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            if (onSwitchProxy != null) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.dashboard_topology_outbound),
+                            onClick = onSwitchProxy
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_qu_switch_24dp),
+                        contentDescription = stringResource(R.string.dashboard_topology_outbound),
+                        tint = color,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
         }
         if (nodeName != null || delayMillis > 0L) {
             Row(
@@ -2175,15 +2187,6 @@ private fun allAppsNode(): AppPolicyRouteNode = AppPolicyRouteNode(
     enabled = true,
     tag = AppConfig.TAG_PROXY,
 )
-
-/** Log-scaled heat 0..1 matching the edge animation, so a hot app glows exactly as its edge moves. */
-private fun activityHeat(bps: Long): Float {
-    if (bps <= 0L) return 0f
-    val cycle = topologyEdgeCycleMillis(bps)
-    val quiet = TOPOLOGY_FLOW_QUIET_MILLIS.toFloat()
-    val busy = TOPOLOGY_FLOW_BUSY_MILLIS.toFloat()
-    return ((quiet - cycle) / (quiet - busy)).coerceIn(0f, 1f)
-}
 
 /** A measured outbound rate and, for a group, its sole member observed in this sample. */
 internal data class DefaultProxySample(val rateBps: Long, val observedMember: String? = null)
@@ -2324,19 +2327,39 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                 Column(
                     modifier = Modifier.size(exitWidth, 72.dp).then(tile)
                         .clickable(
-                            enabled = callbacks.interactive && view.isRunning && !view.testing,
-                            onClickLabel = stringResource(R.string.dashboard_test_current),
-                            onClick = callbacks.onTestCurrent
+                            enabled = callbacks.interactive,
+                            onClickLabel = stringResource(R.string.dashboard_topology_default_proxy),
+                            onClick = selectGroup
                         )
                         .padding(horizontal = 6.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = if (flag != null) "$flag $activePolicy" else activePolicy,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (flag != null) "$flag $activePolicy" else activePolicy,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clickable(
+                                    enabled = callbacks.interactive && view.isRunning && !view.testing,
+                                    onClickLabel = stringResource(R.string.dashboard_test_current),
+                                    onClick = callbacks.onTestCurrent
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_speed_24dp),
+                                contentDescription = stringResource(R.string.dashboard_test_current),
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                     if (testedIp != null) {
                         Text(testedIp, style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant, maxLines = 1,

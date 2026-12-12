@@ -44,7 +44,11 @@ internal data class AppPolicyRouteNode(
     val nestedCount: Int,
     val enabled: Boolean,
     val tag: String,
-)
+) {
+    /** A configured app route is proxied unless it is disabled, direct, or blocked. */
+    val isProxied: Boolean
+        get() = enabled && tag != AppConfig.TAG_DIRECT && tag != AppConfig.TAG_BLOCKED
+}
 
 /** A policy without an outbound falls back to the main proxy, same as the expanded rule does. */
 internal fun AppPolicyItem.resolvedOutboundTag(): String =
@@ -83,6 +87,7 @@ internal fun AppPolicyRouteMapCard(
     onSetOutbound: (String, String) -> Unit,
     onToggleEnabled: (String, Boolean) -> Unit,
     onMove: (fromPolicyId: String, toPolicyId: String) -> Unit,
+    onSwitchProxy: (() -> Unit)?,
 ) {
     val nodes = remember(policies) { buildAppPolicyRouteNodes(policies) }
     val traffic = rememberTopologyTraffic()
@@ -119,7 +124,8 @@ internal fun AppPolicyRouteMapCard(
                     onOpenPolicy = onOpenPolicy,
                     onSetOutbound = onSetOutbound,
                     onToggleEnabled = onToggleEnabled,
-                    onMove = onMove
+                    onMove = onMove,
+                    onSwitchProxy = onSwitchProxy
                 )
             }
         }
@@ -132,7 +138,9 @@ internal fun AppIconRow(
     appIcons: Map<String, ImageBitmap>,
     colorScheme: ColorScheme,
     /** Edge length of one icon; the dashboard sketch draws them larger than the policy page. */
-    iconSize: Dp = 15.dp
+    iconSize: Dp = 15.dp,
+    /** Inactive/direct/blocked app icons stay subdued; only proxied apps are vivid. */
+    proxied: Boolean = node.isProxied
 ) {
     if (node.iconPackages.isEmpty()) {
         Text(
@@ -157,7 +165,8 @@ internal fun AppIconRow(
                     contentDescription = null,
                     modifier = Modifier
                         .size(iconSize)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(4.dp)),
+                    alpha = if (proxied) 1f else 0.38f
                 )
             } else {
                 // Placeholder while the icon loads, so the row keeps its height and does not jump.
@@ -165,7 +174,7 @@ internal fun AppIconRow(
                     modifier = Modifier
                         .size(iconSize)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(colorScheme.surfaceVariant)
+                        .background(colorScheme.surfaceVariant.copy(alpha = if (proxied) 1f else 0.5f))
                 )
             }
         }
@@ -174,7 +183,7 @@ internal fun AppIconRow(
             Text(
                 text = "+$hidden",
                 style = MaterialTheme.typography.labelSmall,
-                color = colorScheme.onSurfaceVariant,
+                color = colorScheme.onSurfaceVariant.copy(alpha = if (proxied) 1f else 0.5f),
                 maxLines = 1
             )
         }
