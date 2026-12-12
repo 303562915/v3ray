@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T10:44:45Z",
-  "version": "2.4.4.400",
-  "versionCode": 100400,
+  "generatedAt": "2026-12-12T11:45:25Z",
+  "version": "2.4.4.401",
+  "versionCode": 100401,
   "tag": "dev",
-  "notes": "dev build 400 · 43421c82\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 401 · c3642f89\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.400_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.400_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.401_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.401_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100400,
-    "armeabi-v7a": 4100400
+    "arm64-v8a": 4100401,
+    "armeabi-v7a": 4100401
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.400_arm64-v8a.apk": "9d01eff51d032ebbc3adc38bf770b858fcd194f55ea481f3edbca0f169f2f58c",
-    "v3ray_2.4.4.400_armeabi-v7a.apk": "0131e462643d82fd5868c4c7a710ce7cdbb30f55cb31da36a5a8514954e8e3ee"
+    "v3ray_2.4.4.401_arm64-v8a.apk": "e0de0343d1d6a5e0be616087b8cf2303e19e07b9df4588caec7e782b070d4e8b",
+    "v3ray_2.4.4.401_armeabi-v7a.apk": "81997bc26953bd8727e8d8a751110fccd1ebbe39c315037b1628f82b4fa8b471"
   },
   "history": [
     {
-      "version_name": "2.4.4.400",
-      "build_number": 400,
-      "published_at": "2026-12-12T10:44:45Z",
-      "notes": "- fix: tolerate missing device labels in glass check\n- fix: retain device checks for backdrop glass\n- 校正首页卡片摆动节奏\n- 恢复底栏液态玻璃效果\n- fix(probe): serialize native probe cores to prevent task-process crashes\n- 修复首页编辑态闪退"
+      "version_name": "2.4.4.401",
+      "build_number": 401,
+      "published_at": "2026-12-12T11:45:25Z",
+      "notes": "- feat: stream exit details and smooth dashboard editing\n- fix: tolerate missing device labels in glass check\n- fix: retain device checks for backdrop glass\n- 校正首页卡片摆动节奏\n- 恢复底栏液态玻璃效果\n- fix(probe): serialize native probe cores to prevent task-process crashes"
     }
   ]
 }
