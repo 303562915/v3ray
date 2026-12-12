@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T09:16:06Z",
-  "version": "2.4.4.392",
-  "versionCode": 100392,
+  "generatedAt": "2026-12-12T09:32:34Z",
+  "version": "2.4.4.393",
+  "versionCode": 100393,
   "tag": "dev",
-  "notes": "dev build 392 · 1787fe72\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 393 · 0a290e33\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.392_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.392_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.393_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.393_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100392,
-    "armeabi-v7a": 4100392
+    "arm64-v8a": 4100393,
+    "armeabi-v7a": 4100393
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.392_arm64-v8a.apk": "a3a01360f9112726414a67b08e6a51e28702b5a3b89c4a3c47a49ca5cbb81ba0",
-    "v3ray_2.4.4.392_armeabi-v7a.apk": "65c5cbb076bf059936785a5c0e38ffb5cf983f344dfc49fc0d399edc544928df"
+    "v3ray_2.4.4.393_arm64-v8a.apk": "33bb204141ae7e7c3b51b5c736c5566da0c2b314cb07bd17722d42e5d5e24865",
+    "v3ray_2.4.4.393_armeabi-v7a.apk": "01010682a86181ba78a215f11b745dce70dceee8e091d8c60c2139f7ee529621"
   },
   "history": [
     {
-      "version_name": "2.4.4.392",
-      "build_number": 392,
-      "published_at": "2026-12-12T09:16:06Z",
-      "notes": "- fix: precompute dashboard backdrop styles\n- fix: resolve dashboard shadow composable error\n- fix: keep update fallback on system installer\n- fix: resolve dashboard Compose compilation errors\n- 优化首页编辑态玻璃与卡片摆动\n- test(update): import AppConfig in the update policy tests"
+      "version_name": "2.4.4.393",
+      "build_number": 393,
+      "published_at": "2026-12-12T09:32:34Z",
+      "notes": "- feat: tag update installation diagnostics\n- fix: precompute dashboard backdrop styles\n- fix: resolve dashboard shadow composable error\n- fix: keep update fallback on system installer\n- fix: resolve dashboard Compose compilation errors\n- 优化首页编辑态玻璃与卡片摆动"
     }
   ]
 }
