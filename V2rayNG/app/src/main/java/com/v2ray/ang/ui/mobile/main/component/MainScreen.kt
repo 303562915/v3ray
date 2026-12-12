@@ -607,8 +607,7 @@ fun MainScreen(
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
-                                contentPaddingBottom = navBarHeight,
-                                glassBackdrop = backdrop.takeIf { glassActive },
+                                contentPaddingBottom = navBarHeight
                             )
                         }
 

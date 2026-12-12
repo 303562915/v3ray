@@ -54,12 +54,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
@@ -113,7 +107,6 @@ internal fun DashboardScreen(
     traffic: TrafficSample,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
-    glassBackdrop: LayerBackdrop? = null,
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -319,30 +312,12 @@ internal fun DashboardScreen(
                 actions = {
                     // FlClash puts editing behind a round pencil button and swaps it for a check.
                     val actionShape = CircleShape
-                    val shadowColor = MaterialTheme.colorScheme.onSurface
-                    val highlight = Highlight.Default
-                    val shadow = Shadow(radius = 8.dp, color = shadowColor)
                     Box(
                         modifier = Modifier
                             .padding(end = 12.dp)
                             .size(40.dp)
-                            .then(
-                                if (glassBackdrop != null) {
-                                    Modifier.drawBackdrop(
-                                        backdrop = glassBackdrop,
-                                        shape = { actionShape },
-                                        effects = {
-                                            blur(12.dp.toPx())
-                                            lens(4.dp.toPx(), 4.dp.toPx())
-                                        },
-                                        highlight = { highlight },
-                                        shadow = { shadow }
-                                    )
-                                } else {
-                                    Modifier.clip(actionShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                }
-                            ),
+                            .clip(actionShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center
                     ) {
                         IconButton(onClick = { editing = !editing }) {
