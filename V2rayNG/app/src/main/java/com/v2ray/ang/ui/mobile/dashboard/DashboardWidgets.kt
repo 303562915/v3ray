@@ -114,6 +114,7 @@ import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeTotal
+import com.v2ray.ang.ui.mobile.compose.activePolicyIconPackages
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorPing
@@ -158,6 +159,7 @@ internal data class DashboardViewState(
     val trafficByTag: Map<String, Long> = emptyMap(),
     /** Cumulative bytes per outbound tag since connect; drives the per-policy "used" figures. */
     val trafficByTagTotal: Map<String, Long> = emptyMap(),
+    val activePolicyApps: Map<String, Set<String>> = emptyMap(),
     val defaultProxyApps: List<DefaultProxyAppTraffic> = emptyList(),
 )
 
@@ -1658,6 +1660,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 targetStatus = view.topologyTargets,
                 trafficByTag = view.trafficByTag,
                 trafficByTagTotal = view.trafficByTagTotal,
+                activePolicyApps = view.activePolicyApps,
                 running = view.isRunning,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
@@ -1679,6 +1682,8 @@ internal fun TopologyGraph(
     trafficByTag: Map<String, Long>,
     /** Cumulative bytes per outbound tag since connect, for the per-policy "used" figures. */
     trafficByTagTotal: Map<String, Long>,
+    /** Package names with actual proxy payload in this sample, grouped by matched policy. */
+    activePolicyApps: Map<String, Set<String>>,
     /** False while the tunnel is down: no packets then, because nothing is being carried. */
     running: Boolean,
     interactive: Boolean,
@@ -2039,7 +2044,7 @@ private fun TopologyPolicyBox(
                 appIcons = appIcons,
                 colorScheme = scheme,
                 iconSize = 20.dp,
-                proxied = node.isProxied
+                activePackages = activePolicyIconPackages(node, activePolicyApps, running)
             )
             Spacer(Modifier.height(3.dp))
             Text(

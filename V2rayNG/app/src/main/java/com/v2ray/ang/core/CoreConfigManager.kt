@@ -1303,10 +1303,12 @@ object CoreConfigManager {
                 protocol = expanded.protocol,
                 process = uids,
                 outboundTag = expanded.outboundTag,
-                // Record app overrides targeting the same default selection, even when cloned.
+                // Attribute app traffic to the matched policy, not to every rule using its outlet.
                 ruleTag = if (expanded.outboundTag in defaultAliases) {
-                    "v3ray.dashboard.default-app-$index"
-                } else null,
+                    "v3ray.dashboard.default-app-$index-${expanded.policyId}"
+                } else {
+                    "v3ray.dashboard.policy-app-$index-${expanded.policyId}"
+                },
             )
             val route = policyRoutes.getOrPut(expanded.policyId) {
                 cloneOutboundForAppPolicy(

@@ -76,6 +76,16 @@ internal const val TOPOLOGY_FLOW_STAGGER = 0.17f
  * the same sketch. Showing that total on each of those edges would claim the whole link for each
  * app, so it is divided by [sharedBy]: the most the shared counter can honestly say about one edge.
  */
+internal fun activePolicyIconPackages(
+    node: AppPolicyRouteNode,
+    activePolicyApps: Map<String, Set<String>>,
+    running: Boolean,
+): Set<String> {
+    if (!running || !node.isProxied) return emptySet()
+    val activePackages = activePolicyApps[node.policyId].orEmpty()
+    return node.iconPackages.filterTo(HashSet()) { it in activePackages }
+}
+
 internal fun topologyEdgeBps(node: AppPolicyRouteNode, byTag: Map<String, Long>, sharedBy: Int = 1): Long {
     if (byTag.isEmpty()) return 0L
 
@@ -263,6 +273,7 @@ internal fun rememberTopologyFlow(
 internal data class TopologyTraffic(
     val byTagBps: Map<String, Long> = emptyMap(),
     val byTagTotal: Map<String, Long> = emptyMap(),
+    val activePolicyApps: Map<String, Set<String>> = emptyMap(),
     val running: Boolean = false,
 )
 
@@ -306,6 +317,7 @@ internal fun rememberTopologyTraffic(): TopologyTraffic {
     return TopologyTraffic(
         byTagBps = newest?.proxyByTagBps.orEmpty(),
         byTagTotal = newest?.proxyByTagTotal.orEmpty(),
+        activePolicyApps = newest?.activePolicyApps.orEmpty(),
         running = newest?.running == true,
     )
 }

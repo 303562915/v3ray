@@ -199,6 +199,7 @@ internal fun DashboardScreen(
         // whatever it was carrying a second before.
         trafficByTag = if (isRunning && traffic.running) traffic.proxyByTagBps else emptyMap(),
         trafficByTagTotal = if (isRunning && traffic.running) traffic.proxyByTagTotal else emptyMap(),
+        activePolicyApps = if (isRunning && traffic.running) traffic.activePolicyApps else emptyMap(),
         defaultProxyApps = if (isRunning && traffic.running) traffic.defaultProxyApps else emptyList(),
     )
     // The routing sketch edits the stored policies in place: a node action is the same write the

@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.compose
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.AppPolicyItem
+import com.v2ray.ang.ui.mobile.compose.activePolicyIconPackages
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -59,6 +60,42 @@ class AppPolicyRouteMapTest {
         assertFalse(buildAppPolicyRouteNodes(listOf(
             AppPolicyItem(id = "disabled", enabled = false)
         )).single().isProxied)
+    }
+
+    @Test
+    fun iconBrightnessFollowsPerPackageProxyTrafficNotTheConfiguredPolicy() {
+        val node = buildAppPolicyRouteNodes(listOf(
+            AppPolicyItem(id = "policy", packages = listOf("com.active", "com.idle"))
+        )).single()
+
+        assertTrue(node.isProxied)
+        assertTrue(activePolicyIconPackages(node, emptyMap(), running = true).isEmpty())
+        assertEquals(
+            setOf("com.active"),
+            activePolicyIconPackages(
+                node,
+                mapOf("policy" to setOf("com.active")),
+                running = true,
+            )
+        )
+        assertTrue(
+            activePolicyIconPackages(
+                node,
+                mapOf("policy" to setOf("com.active", "com.idle")),
+                running = false,
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun directPolicyNeverShowsActiveProxyIcons() {
+        val node = buildAppPolicyRouteNodes(listOf(
+            AppPolicyItem(id = "direct", packages = listOf("com.app"), outboundTag = AppConfig.TAG_DIRECT)
+        )).single()
+
+        assertTrue(
+            activePolicyIconPackages(node, mapOf("direct" to setOf("com.app")), running = true).isEmpty()
+        )
     }
 
     @Test

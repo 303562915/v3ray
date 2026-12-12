@@ -28,10 +28,12 @@ data class TrafficSample(
     val running: Boolean = false,
     /** Actual default-route TUN payload rates; shared UID and unknown owners are omitted. */
     val defaultProxyApps: List<DefaultProxyAppTraffic> = emptyList(),
+    /** Packages with measured proxy payload this tick, keyed by the policy that matched. */
+    val activePolicyApps: Map<String, Set<String>> = emptyMap(),
 ) : Serializable {
 
     companion object {
-        private const val serialVersionUID = 5L
+        private const val serialVersionUID = 6L
     }
 }
 
