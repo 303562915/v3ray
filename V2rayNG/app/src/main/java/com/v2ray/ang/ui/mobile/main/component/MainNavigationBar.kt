@@ -1,6 +1,5 @@
 package com.v2ray.ang.ui.mobile.main.component
 
-import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -471,26 +470,8 @@ private val NAV_DOCKED_SHAPE: Shape = RoundedCornerShape(0.dp)
  * Backdrop effects are RenderEffect based, which Android only offers from API 31 on. Below that the
  * bar keeps a solid surface instead of drawing a sharp copy of the page under the glass.
  */
-internal fun isGlassBackdropSupported(
-    sdkInt: Int = Build.VERSION.SDK_INT,
-    manufacturer: String = Build.MANUFACTURER,
-    brand: String = Build.BRAND,
-): Boolean {
-    if (sdkInt < Build.VERSION_CODES.S) return false
-
-    val isXiaomiFamilyDevice =
-        manufacturer.equals("Xiaomi", ignoreCase = true) ||
-            manufacturer.equals("Redmi", ignoreCase = true) ||
-            manufacturer.equals("POCO", ignoreCase = true) ||
-            brand.equals("Xiaomi", ignoreCase = true) ||
-            brand.equals("Redmi", ignoreCase = true) ||
-            brand.equals("POCO", ignoreCase = true)
-
-    // HyperOS 4 / Android 17 crashes in MiBackgroundBlurBlend while a RenderEffect backdrop
-    // is prepared on RenderThread. Use the normal solid-surface fallback on Xiaomi devices
-    // running Android 17+.
-    return !(sdkInt >= Build.VERSION_CODES.CINNAMON_BUN && isXiaomiFamilyDevice)
-}
+internal fun isGlassBackdropSupported(): Boolean =
+    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
 /**
  * Scales the destinations while the bar is held, the way the reference bar swells its tabs.
