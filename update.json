@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T03:51:05Z",
-  "version": "2.4.4.387",
-  "versionCode": 100387,
+  "generatedAt": "2026-12-12T09:06:58Z",
+  "version": "2.4.4.391",
+  "versionCode": 100391,
   "tag": "dev",
-  "notes": "dev build 387 · c55396b8\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 391 · aa2f4d93\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.387_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.387_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.391_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.391_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100387,
-    "armeabi-v7a": 4100387
+    "arm64-v8a": 4100391,
+    "armeabi-v7a": 4100391
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.387_arm64-v8a.apk": "9a8170a6e347e22f9d259255aa0092df4ce1befee656206628423b0cd0dc856a",
-    "v3ray_2.4.4.387_armeabi-v7a.apk": "e0dd86c9f03651b694bfd22791cb5812990d3f1657ee8ca8c4c28c7e18e65938"
+    "v3ray_2.4.4.391_arm64-v8a.apk": "55f0b462bfbf9c0e5b282d6d56084cb2f6a36e6f7d8f86591c4b16217d4b1a52",
+    "v3ray_2.4.4.391_armeabi-v7a.apk": "4eb08fa999e42ee47f65e19a3b97d4975fcc551d95298312d94b7cfba19eb191"
   },
   "history": [
     {
-      "version_name": "2.4.4.387",
-      "build_number": 387,
-      "published_at": "2026-12-12T03:51:05Z",
-      "notes": "- test(update): import AppConfig in the update policy tests\n- fix: avoid test helper dependency in settings UI\n- fix(about): import UpdatePolicy for the migrated installer choice\n- fix: route legacy updater choice through silent install\n- fix(config): declare the image bed base before the upload URL that uses it\n- feat(per-app): 复用图床直传用户应用名单"
+      "version_name": "2.4.4.391",
+      "build_number": 391,
+      "published_at": "2026-12-12T09:06:58Z",
+      "notes": "- fix: resolve dashboard shadow composable error\n- fix: keep update fallback on system installer\n- fix: resolve dashboard Compose compilation errors\n- 优化首页编辑态玻璃与卡片摆动\n- test(update): import AppConfig in the update policy tests\n- fix: avoid test helper dependency in settings UI"
     }
   ]
 }
