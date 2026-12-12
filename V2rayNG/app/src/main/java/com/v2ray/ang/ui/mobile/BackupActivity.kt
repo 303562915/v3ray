@@ -111,6 +111,9 @@ class BackupActivity : HelperBaseComponentActivity() {
             webDavConfigState = viewModel.webDavConfig,
             pendingLanShare = pendingLanShare,
             onLanRestoreConfirm = { qr -> viewModel.receiveLanBackupShare(qr, cacheDir) },
+            // The scanned text lives in the activity; the screen only reads it, so clearing it has
+            // to go back through this callback instead of assigning to the parameter.
+            onConsumeLanShare = { pendingLanShare = null },
             onBackupOptionSelected = { location ->
                 when (location) {
                     BackupLocation.Local -> backupViaLocal()
@@ -183,6 +186,7 @@ fun BackupScreen(
     webDavConfigState: StateFlow<WebDavConfig?>,
     pendingLanShare: String?,
     onLanRestoreConfirm: (String) -> Unit,
+    onConsumeLanShare: () -> Unit,
     onBackupOptionSelected: (BackupLocation) -> Unit,
     onShareClick: () -> Unit,
     onReceiveLanShare: () -> Unit,
@@ -270,9 +274,9 @@ fun BackupScreen(
             message = stringResource(R.string.backup_lan_restore_confirm),
             onConfirm = {
                 pendingShare = pendingLanShare
-                pendingLanShare = null
+                onConsumeLanShare()
             },
-            onDismiss = { pendingLanShare = null }
+            onDismiss = onConsumeLanShare
         )
     }
 

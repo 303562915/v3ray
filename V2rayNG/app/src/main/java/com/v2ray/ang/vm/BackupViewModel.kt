@@ -91,7 +91,9 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         val server: ServerSocket,
         val qrCode: android.graphics.Bitmap,
         var client: Socket? = null,
-        val file: File
+        val file: File,
+        /** The job accepting the one transfer this share allows; canceled when the share stops. */
+        var transferJob: Job? = null,
     )
 
     private val lanShareLock = Any()
@@ -119,19 +121,22 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         synchronized(lanShareLock) {
             if (shareStarting) return
             shareStarting = true
-            shareJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                // Read outside the lock: a suspension point may not sit inside a critical section.
+                val self = kotlinx.coroutines.currentCoroutineContext()[Job]
                 try {
                     startLanBackupShareInternal(cacheDir, appName)
                 } finally {
                     synchronized(lanShareLock) {
-                        if (shareJob === kotlinx.coroutines.currentCoroutineContext()[Job]) {
+                        if (shareJob === self) {
                             shareStarting = false
                             shareJob = null
                         }
                     }
                 }
             }
-            shareJob?.start()
+            shareJob = job
+            job.start()
         }
     }
 
@@ -205,8 +210,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                             connection.setRequestProperty("Authorization", "Bearer $token")
                             try {
                                 if (connection.responseCode != 200) throw IOException("LAN backup server returned ${connection.responseCode}")
-                                val declaredSize = connection.getHeaderFieldLong("Content-Length", -1L)
-                                if (declaredSize !in 1..(128L * 1024 * 1024)) throw IOException("Invalid LAN backup size")
+                                val headerSize = connection.getHeaderFieldLong("Content-Length", -1L)
+                                if (headerSize !in 1..(128L * 1024 * 1024)) throw IOException("Invalid LAN backup size")
                                 connection.inputStream.use { input -> target.outputStream().use { output ->
                                     val buffer = ByteArray(16 * 1024)
                                     var total = 0L
@@ -233,7 +238,7 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                             } finally {
                                 connection.disconnect()
                             }
-                            declaredSize
+                            headerSize
                         }
                         if (receivedBytes != declaredSize) throw IOException("LAN backup content length mismatch")
                         if (performRestore(cacheDir, target)) {
