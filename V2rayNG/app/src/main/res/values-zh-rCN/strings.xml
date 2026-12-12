@@ -966,6 +966,7 @@
     <string name="nodes_table_name">名称</string>
     <string name="nodes_table_delay">延时</string>
     <string name="nodes_table_speed">速度</string>
+    <string name="nodes_table_purity">纯净</string>
     <string name="nodes_view_tab">分组视图</string>
     <string name="nodes_card_density">卡片密度</string>
     <string name="nodes_density_loose">宽松</string>

@@ -928,6 +928,7 @@
     <string name="nodes_table_name">الاسم</string>
     <string name="nodes_table_delay">التأخير</string>
     <string name="nodes_table_speed">السرعة</string>
+    <string name="nodes_table_purity">النقاء</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>

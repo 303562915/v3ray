@@ -82,12 +82,16 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import com.v2ray.ang.ui.mobile.main.component.PURITY_FAIR
+import com.v2ray.ang.ui.mobile.main.component.PURITY_GOOD
 import com.v2ray.ang.ui.mobile.main.component.TABLE_DELAY_WIDTH
 import com.v2ray.ang.ui.mobile.main.component.TABLE_EDGE_PADDING
+import com.v2ray.ang.ui.mobile.main.component.TABLE_PURITY_WIDTH
 import com.v2ray.ang.ui.mobile.main.component.TABLE_SPEED_WIDTH
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -128,6 +132,12 @@ internal fun GroupServersSheet(
     val tableLayout = remember {
         runCatching { SettingsManager.nodesDisplayMode() }
             .getOrDefault(AppConfig.NODES_DISPLAY_GRID) == AppConfig.NODES_DISPLAY_TABLE
+    }
+    // Same switch as the node page: a table whose purity column was turned off there stays two
+    // measured columns here instead of showing an empty one.
+    val showPurity = remember {
+        runCatching { MmkvManager.decodeSettingsBool(AppConfig.PREF_NODE_SHOW_PURITY, true) }
+            .getOrDefault(true)
     }
 
     // Where the member list should land when it appears: the exit itself when the exit is one of the
@@ -285,7 +295,8 @@ internal fun GroupServersSheet(
                         members = members,
                         selectedGuid = selectedGuid,
                         onSelect = onSelectMember,
-                        state = tableState
+                        state = tableState,
+                        showPurity = showPurity
                     )
                 } else {
                     LazyVerticalGrid(
@@ -622,6 +633,7 @@ private fun MemberTable(
     selectedGuid: String?,
     onSelect: (String) -> Unit,
     state: LazyListState,
+    showPurity: Boolean = true,
 ) {
     LazyColumn(
         state = state,
@@ -631,20 +643,21 @@ private fun MemberTable(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
     ) {
         // The header is an item, so it scrolls with the members rather than floating over them.
-        item(key = "member-table-header") { MemberTableHeader() }
+        item(key = "member-table-header") { MemberTableHeader(showPurity = showPurity) }
         listItems(items = members, key = { it.guid }) { member ->
             MemberTableRow(
                 member = member,
                 selected = member.guid == selectedGuid,
-                onClick = { onSelect(member.guid) }
+                onClick = { onSelect(member.guid) },
+                showPurity = showPurity
             )
         }
     }
 }
 
-/** The three column titles, matching the node page's table header. */
+/** The column titles, matching the node page's table header. */
 @Composable
-private fun MemberTableHeader() {
+private fun MemberTableHeader(showPurity: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -676,15 +689,23 @@ private fun MemberTableHeader() {
             modifier = Modifier.width(TABLE_SPEED_WIDTH),
             color = colors.onSurfaceVariant
         )
+        if (showPurity) {
+            MemberTableCell(
+                text = stringResource(R.string.nodes_table_purity),
+                modifier = Modifier.width(TABLE_PURITY_WIDTH),
+                color = colors.onSurfaceVariant
+            )
+        }
     }
 }
 
-/** One member row: name, delay, speed, with the selected row tinted the way the node table does. */
+/** One member row: name, delay, speed and purity, with the selected row tinted as on the node page. */
 @Composable
 private fun MemberTableRow(
     member: DashboardGroupMember,
     selected: Boolean,
     onClick: () -> Unit,
+    showPurity: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val delayColor = when {
@@ -729,6 +750,24 @@ private fun MemberTableRow(
             modifier = Modifier.width(TABLE_SPEED_WIDTH),
             color = if (member.downMbps > 0.0) colorPing else colors.onSurfaceVariant
         )
+        if (showPurity) {
+            val purity = member.purity
+            val purityText = if (purity != null) {
+                stringResource(R.string.node_probe_purity, purity)
+            } else {
+                "—"
+            }
+            MemberTableCell(
+                text = purityText,
+                modifier = Modifier.width(TABLE_PURITY_WIDTH),
+                color = when {
+                    purity == null -> colors.onSurfaceVariant
+                    purity >= PURITY_GOOD -> colorPing
+                    purity >= PURITY_FAIR -> colors.tertiary
+                    else -> colors.onSurfaceVariant
+                }
+            )
+        }
     }
 }
 

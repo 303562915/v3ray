@@ -922,6 +922,7 @@
     <string name="nodes_table_name">Ad</string>
     <string name="nodes_table_delay">Gecikmə</string>
     <string name="nodes_table_speed">Sürət</string>
+    <string name="nodes_table_purity">Təmizlik</string>
     <string name="nodes_view_tab">Group tabs</string>
     <string name="nodes_card_density">Card density</string>
     <string name="nodes_density_loose">Loose</string>

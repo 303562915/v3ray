@@ -1233,5 +1233,5 @@ internal suspend fun PagerState.navigateToPageOptimized(
 }
 
 /** Purity thresholds for the node card's cleanliness chip, mirroring the home IP tag. */
-private const val PURITY_GOOD = 85
-private const val PURITY_FAIR = 60
+internal const val PURITY_GOOD = 85
+internal const val PURITY_FAIR = 60

@@ -1114,6 +1114,7 @@ class MainViewModel(
                 name = row.remarks,
                 delayMillis = affiliation?.testDelayMillis ?: 0L,
                 downMbps = affiliation?.probe?.downMbps ?: 0.0,
+                purity = affiliation?.probe?.purity,
             )
         }
     }

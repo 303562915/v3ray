@@ -514,7 +514,7 @@ private fun LazyListScope.nodeItems(
     if (displayMode == AppConfig.NODES_DISPLAY_TABLE) {
         // The column header repeats per group: a long page keeps the columns readable without
         // scrolling back to the first table, and a group with no rows still says what it lacks.
-        item(key = "$keyPrefix:table-header") { NodeTableHeader() }
+        item(key = "$keyPrefix:table-header") { NodeTableHeader(showPurity = showPurity) }
         items(items = rows, key = { "$keyPrefix:table:${it.guid}" }) { row ->
             NodeTableRow(
                 row = row,
@@ -523,7 +523,8 @@ private fun LazyListScope.nodeItems(
                 onMoreServer = onMoreServer,
                 testing = row.guid == testingGuid,
                 testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
-                testingSamples = if (row.guid == testingGuid) testingSamples else emptyList()
+                testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
+                showPurity = showPurity
             )
         }
         return
@@ -584,7 +585,8 @@ private fun NodeTableRow(
     onMoreServer: (String, ProfileItem) -> Unit,
     testing: Boolean,
     testingMbps: Double,
-    testingSamples: List<Double> = emptyList()
+    testingSamples: List<Double> = emptyList(),
+    showPurity: Boolean = true
 ) {
     // The real-connection figure wins; a TCPing value only fills the cell while nothing better
     // exists, the same rule the cards follow.
@@ -617,6 +619,20 @@ private fun NodeTableRow(
         colorPing
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    // Purity describes the last probe, so the cell stays empty until one produced a score; the
+    // thresholds are the chip's own, so both layouts agree on what counts as clean.
+    val purity = probe?.purity
+    val purityText = if (purity != null) {
+        stringResource(R.string.node_probe_purity, purity)
+    } else {
+        TABLE_EMPTY_CELL
+    }
+    val purityColor = when {
+        purity == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        purity >= PURITY_GOOD -> colorPing
+        purity >= PURITY_FAIR -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val nameColor = if (isSelected) {
         MaterialTheme.colorScheme.primary
@@ -690,15 +706,26 @@ private fun NodeTableRow(
             maxLines = 1,
             textAlign = TextAlign.End
         )
+        if (showPurity) {
+            Text(
+                text = purityText,
+                modifier = Modifier.width(TABLE_PURITY_WIDTH),
+                style = MaterialTheme.typography.labelMedium,
+                color = purityColor,
+                maxLines = 1,
+                textAlign = TextAlign.End
+            )
+        }
     }
 }
 
 /**
- * The header row of one group's table: the three columns the layout keeps, named once per group so
- * a long page stays readable without scrolling back to the first table.
+ * The header row of one group's table: the columns the layout keeps, named once per group so a long
+ * page stays readable without scrolling back to the first table. The purity column follows the node
+ * page's switch, so hiding it there also hides it here instead of leaving an empty column.
  */
 @Composable
-private fun NodeTableHeader() {
+private fun NodeTableHeader(showPurity: Boolean = true) {
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
@@ -727,6 +754,13 @@ private fun NodeTableHeader() {
             modifier = Modifier.width(TABLE_SPEED_WIDTH),
             color = labelColor
         )
+        if (showPurity) {
+            NodeTableColumnLabel(
+                text = stringResource(R.string.nodes_table_purity),
+                modifier = Modifier.width(TABLE_PURITY_WIDTH),
+                color = labelColor
+            )
+        }
     }
 }
 
@@ -758,6 +792,9 @@ internal val TABLE_DELAY_WIDTH = 76.dp
 
 /** Width of the speed column of the table layout. */
 internal val TABLE_SPEED_WIDTH = 92.dp
+
+/** Width of the purity column; wide enough for the "纯 88" chip text at the label scale. */
+internal val TABLE_PURITY_WIDTH = 64.dp
 
 /** Size of the live probe wave drawn at the end of a table row's name cell. */
 private val TABLE_SPARK_WIDTH = 40.dp
