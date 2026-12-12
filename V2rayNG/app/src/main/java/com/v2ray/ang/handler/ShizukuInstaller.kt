@@ -447,9 +447,9 @@ object ShizukuInstaller {
         var runtimeAbsent = false
         if (!allowShizuku) {
             attempts["Shizuku"] = "设置里选的是 root 通道，跳过"
-        } else if (!isAvailable() || !hasPermission()) {
+        } else if (!isAvailable()) {
             runtimeAbsent = true
-            attempts["Shizuku"] = if (!isAvailable()) "没在运行：改用下面的通道" else "没被授权：改用下面的通道"
+            attempts["Shizuku"] = "没在运行：改用下面的通道"
             UpdateLog.w("Shizuku 不可用（${attempts["Shizuku"]}），跳过静默通道")
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             onStage(UpdateInstallStage.STAGING, UpdateInstallStage.PROGRESS_UNKNOWN)

@@ -395,10 +395,10 @@ object AppUpdateManager {
             UpdateLog.w("静默通道全部没成（不再等运行时）：$silentReport")
         }
 
-        if (!canRequestPackageInstalls(context) && installerX == null) {
-            // InstallerX 自带自己的安装通道（Shizuku / shell），不需要本应用拿到「安装未知应用」
-            // 的授权；只有真的要用系统安装器时，这个权限才是前提。
-            UpdateLog.w("没有「安装未知应用」权限，也没有 InstallerX：打开系统设置页")
+        if (!canRequestPackageInstalls(context)) {
+            // 静默 pm 通道全部失败后统一交给系统安装器；不再因设备上安装了第三方安装器
+            // 而绕过未知来源权限或改变安装路径。
+            UpdateLog.w("没有「安装未知应用」权限：打开系统设置页")
             openInstallPermissionSettings(context)
             return InstallResult(InstallOutcome.PERMISSION_REQUIRED, silentReport)
         }
