@@ -17,6 +17,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.mergePartialUpdate
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.GroupMapItem
@@ -425,8 +426,15 @@ class MainViewModel(
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
             is MainServiceEvent.MeasureDelayResult -> {
-                if (!uiState.value.isRunning) return
-                _uiState.update { it.copy(isTesting = false, status = MainStatus.ConnectionTest(event.result)) }
+                _uiState.update { state ->
+                    if (!state.isRunning) return@update state
+                    val previous = (state.status as? MainStatus.ConnectionTest)?.result
+                    val result = event.result.mergePartialUpdate(previous)
+                    state.copy(
+                        isTesting = !result.delayComplete,
+                        status = MainStatus.ConnectionTest(result),
+                    )
+                }
             }
 
             is MainServiceEvent.MeasureConfigSuccess -> {
@@ -541,6 +549,7 @@ class MainViewModel(
     }
 
     private fun formatConnectionTestResult(result: ConnectionTestResult): String {
+        if (!result.delayComplete) return getString(R.string.connection_test_testing)
         val status = if (result.delayMillis >= 0) {
             val delay = getString(R.string.server_test_delay_value, result.delayMillis)
             getString(R.string.connection_test_available, delay)
@@ -1084,20 +1093,26 @@ class MainViewModel(
             val ip = info?.ipAddress ?: return@launch
             directQualityJob = launch(ioDispatcher) {
                 try {
-                    val refined = SpeedtestManager.getRemoteIpQuality(ip, 0) ?: return@launch
+                    val refined = try {
+                        SpeedtestManager.getRemoteIpQuality(ip, 0)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        LogUtil.e(AppConfig.TAG, "Failed to refine the direct exit address", error)
+                        null
+                    }
                     val current = _directExit.value
                     if (!uiState.value.isRunning && current?.ipAddress == ip) {
                         _directExit.value = current.copy(
-                            quality = refined.quality,
-                            organization = refined.organization?.takeIf { it.isNotBlank() }
+                            quality = refined?.quality ?: current.quality,
+                            organization = refined?.organization?.takeIf { it.isNotBlank() }
                                 ?: current.organization,
-                            purity = refined.purity,
+                            purity = refined?.purity,
+                            qualityChecked = true,
                         )
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (error: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Failed to refine the direct exit address", error)
                 }
             }
         }

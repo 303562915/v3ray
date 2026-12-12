@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -34,11 +34,13 @@ private const val SHIMMER_MS = 1_100
 internal fun SkeletonBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(6.dp),
+    sweepState: State<Float>? = null,
 ) {
     val base = MaterialTheme.colorScheme.surfaceContainerHighest
     val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    val sweep by transition.animateFloat(
+    val activeSweep = sweepState ?: rememberInfiniteTransition(
+        label = "skeleton"
+    ).animateFloat(
         initialValue = -1f,
         targetValue = 2f,
         animationSpec = infiniteRepeatable(
@@ -52,6 +54,7 @@ internal fun SkeletonBox(
             .clip(shape)
             .drawBehind {
                 if (size.width <= 0f || size.height <= 0f) return@drawBehind
+                val sweep = activeSweep.value
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(base, highlight, base),

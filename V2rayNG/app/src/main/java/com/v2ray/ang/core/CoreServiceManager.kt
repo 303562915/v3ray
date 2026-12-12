@@ -332,8 +332,9 @@ object CoreServiceManager {
 
     /**
      * Measures the connection delay for the current V2Ray configuration.
-     * Tests with primary URL first, then falls back to alternative URL if needed.
-     * Also fetches remote IP information if the delay test was successful.
+     * Tests with primary URL first, then falls back to alternative URL if needed. Exit geo and
+     * quality lookups run independently: the address can reach the home card before either probe
+     * finishes, while the slower quality result only refines it later.
      */
     private fun measureV2rayDelay(requestId: String) {
         val service = getService() ?: return
@@ -344,9 +345,75 @@ object CoreServiceManager {
 
         connectionTestScope.coroutineContext.cancelChildren()
         connectionTestScope.launch {
+            suspend fun reportResult(result: ConnectionTestResult): Boolean {
+                ensureActive()
+                return withContext(Dispatchers.Main.immediate) {
+                    if (isRunning()) {
+                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, result, requestId)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+
+            // Start geo immediately instead of putting it behind the delay probe. Quality depends
+            // on the address, so it naturally follows geo but never holds the IP/flag update back.
+            val geoJob = launch {
+                val geo = try {
+                    SpeedtestManager.getRemoteIpGeo()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Failed to read the exit geo information", error)
+                    null
+                } ?: return@launch
+
+                if (geo.country == null && geo.ipAddress == null) return@launch
+                if (!reportResult(
+                        ConnectionTestResult(
+                            delayMillis = -1L,
+                            country = geo.country,
+                            ipAddress = geo.ipAddress,
+                            ipQuality = geo.quality,
+                            ipOrganization = geo.organization,
+                            delayComplete = false,
+                        )
+                    )
+                ) {
+                    return@launch
+                }
+
+                val refined = geo.ipAddress?.let { ip ->
+                    try {
+                        SpeedtestManager.getRemoteIpQuality(ip, SettingsManager.getHttpPort())
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        LogUtil.e(AppConfig.TAG, "Failed to refine the exit quality", error)
+                        null
+                    }
+                }
+                ensureActive()
+                // Publish completion even on timeout/failure so the card stops shimmering and
+                // keeps its geo-derived type rather than pretending the IP lookup is still running.
+                reportResult(
+                    ConnectionTestResult(
+                        delayMillis = -1L,
+                        country = geo.country,
+                        ipAddress = geo.ipAddress,
+                        ipQuality = refined?.quality ?: geo.quality,
+                        ipPurity = refined?.purity,
+                        ipOrganization = refined?.organization?.takeIf { it.isNotBlank() }
+                            ?: geo.organization,
+                        delayComplete = false,
+                        ipQualityChecked = true,
+                    )
+                )
+            }
+
             var time = -1L
             var errorStr = ""
-
             try {
                 time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
             } catch (e: Exception) {
@@ -363,72 +430,20 @@ object CoreServiceManager {
                 }
             }
 
-            // The status card's first result after connect is this test; record it so a timeout on
-            // connect is never invisible in the session log.
+            // Record the delay result so a timeout on connect is never invisible in the session log.
             SwitchLog.node(if (time >= 0) "[TEST] ${time}ms" else "[TEST] timeout")
 
-            ensureActive()
             val initialResult = ConnectionTestResult(
                 delayMillis = time,
                 errorMessage = errorStr,
-                country = null,
-                ipAddress = null,
+                delayComplete = true,
             )
-            withContext(Dispatchers.Main.immediate) {
-                if (isRunning()) {
-                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, initialResult, requestId)
-                } else {
-                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
-                    return@withContext
-                }
+            if (!reportResult(initialResult)) {
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
+                geoJob.cancel()
+                return@launch
             }
-
-            if (time >= 0) {
-                val geo = SpeedtestManager.getRemoteIpGeo()
-                if (geo != null && (geo.country != null || geo.ipAddress != null)) {
-                    ensureActive()
-                    // IP + country + operator-derived class first, so the address shows without
-                    // waiting on the quality endpoint.
-                    val geoResult = ConnectionTestResult(
-                        delayMillis = time,
-                        errorMessage = errorStr,
-                        country = geo.country,
-                        ipAddress = geo.ipAddress,
-                        ipQuality = geo.quality,
-                        ipPurity = null,
-                        ipOrganization = geo.organization,
-                    )
-                    withContext(Dispatchers.Main.immediate) {
-                        if (isRunning()) {
-                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, geoResult, requestId)
-                        } else {
-                            return@withContext
-                        }
-                    }
-                    // Then refine class/purity from the quality endpoint; its failure leaves the
-                    // geo-derived estimate in place.
-                    geo.ipAddress?.let { ip ->
-                        val refined = SpeedtestManager.getRemoteIpQuality(ip, SettingsManager.getHttpPort())
-                        if (refined != null) {
-                            ensureActive()
-                            val fullResult = ConnectionTestResult(
-                                delayMillis = time,
-                                errorMessage = errorStr,
-                                country = geo.country,
-                                ipAddress = geo.ipAddress,
-                                ipQuality = refined.quality,
-                                ipPurity = refined.purity,
-                                ipOrganization = refined.organization,
-                            )
-                            withContext(Dispatchers.Main.immediate) {
-                                if (isRunning()) {
-                                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, fullResult, requestId)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            geoJob.join()
         }.invokeOnCompletion { cause ->
             if (cause is CancellationException) {
                 MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)

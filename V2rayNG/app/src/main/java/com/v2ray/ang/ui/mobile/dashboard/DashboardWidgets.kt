@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,6 +132,10 @@ internal data class DashboardViewState(
     val country: String?,
     val ipAddress: String?,
     val ipQuality: IpQuality?,
+    /** Whether the slower type/purity lookup has settled for this exit. */
+    val ipQualityChecked: Boolean = false,
+    /** One status-card shimmer phase, shared by all placeholders and read only while drawing. */
+    val skeletonSweep: State<Float>? = null,
     /** 0-100 cleanliness of the exit; null when the type lookup never answered. */
     val ipPurity: Int? = null,
     val ipOrganization: String?,
@@ -911,7 +916,10 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     val exitCountry = if (view.isRunning) view.country else view.direct?.country
     val exitIp = if (view.isRunning) view.ipAddress else view.direct?.ipAddress
     val exitQuality = if (view.isRunning) view.ipQuality else view.direct?.quality
-    val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity
+    val exitQualityChecked = if (view.isRunning) view.ipQualityChecked else view.direct?.qualityChecked == true
+    // The direct geo endpoint can make an operator-based estimate, but the card reserves its
+    // cleanliness number for the dedicated quality lookup, matching the running-tunnel path.
+    val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity?.takeIf { exitQualityChecked }
     val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
     // The button answers the tap, not the tunnel. Starting takes a few hundred milliseconds while
     // the core builds its config, and waiting for that made the whole card look stuck — FlClash
@@ -931,6 +939,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
         }
     }
     // Keep room for the toggle shadow now that the background no longer sets the card height.
+    // All status placeholders sample the same sweep State; SkeletonBox reads it during drawing.
     DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -949,6 +958,13 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                         ) {
                             StatusChip(shownRunning, view.testing, view.delayMillis)
                             IpTagChip(quality = exitQuality, purity = exitPurity)
+                            if (!exitIp.isNullOrBlank() && !exitQualityChecked) {
+                                SkeletonBox(
+                                    modifier = Modifier.size(width = 48.dp, height = 22.dp),
+                                    shape = CHIP_SHAPE,
+                                    sweepState = view.skeletonSweep,
+                                )
+                            }
                         }
                     }
                 )
@@ -956,9 +972,10 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CountryBadge(
                         country = exitCountry,
-                        checking = view.testing,
+                        checking = view.testing || (!exitQualityChecked && !exitIp.isNullOrBlank()),
                         enabled = callbacks.interactive,
-                        onClick = callbacks.onTestCurrent
+                        onClick = callbacks.onTestCurrent,
+                        sweepState = view.skeletonSweep,
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(
@@ -978,7 +995,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                                     modifier = Modifier
                                         .fillMaxWidth(0.6f)
                                         .height(28.dp),
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    sweepState = view.skeletonSweep,
                                 )
                             } else {
                                 FitText(
@@ -1012,11 +1030,14 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                                 )
                             }
                             if (exitOrganization.isNullOrBlank()) {
-                                if (!view.isRunning && view.direct == null) {
+                                if ((!view.isRunning && view.direct == null) ||
+                                    (!exitIp.isNullOrBlank() && !exitQualityChecked)
+                                ) {
                                     SkeletonBox(
                                         modifier = Modifier
                                             .width(EXIT_ORG_SKELETON_WIDTH)
-                                            .height(11.dp)
+                                            .height(11.dp),
+                                        sweepState = view.skeletonSweep,
                                     )
                                 }
                             } else {
@@ -1039,7 +1060,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                         // No tunnel is a loading state, not a dash: the cell keeps its shape and shows the
                         // same skeleton every other unknown figure on this page uses.
                         value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else null,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        sweepState = view.skeletonSweep,
                     )
                     // Bettbox puts the current selection on the profile card; here it is the policy line:
                     // the group when a group is the exit, the node when one node is pinned, and a tap opens
@@ -1090,12 +1112,14 @@ private fun CountryBadge(
     checking: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    sweepState: State<Float>? = null,
 ) {
     val code = remember(country) { countryCodeOf(country) }
     if (code == null) {
         SkeletonBox(
             modifier = Modifier.size(48.dp),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(16.dp),
+            sweepState = sweepState,
         )
         return
     }
@@ -1261,7 +1285,12 @@ private const val PURITY_FAIR = 60
 /** Small label-over-value pair; FlClash puts run time and the exit details side by side. A null
  * [value] is still loading, so it draws the page's skeleton instead of a dash. */
 @Composable
-private fun MetricCell(label: String, value: String?, modifier: Modifier = Modifier) {
+private fun MetricCell(
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    sweepState: State<Float>? = null,
+) {
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -1274,7 +1303,8 @@ private fun MetricCell(label: String, value: String?, modifier: Modifier = Modif
             SkeletonBox(
                 modifier = Modifier
                     .fillMaxWidth(0.55f)
-                    .height(16.dp)
+                    .height(16.dp),
+                sweepState = sweepState,
             )
         } else {
             Text(

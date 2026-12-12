@@ -42,6 +42,8 @@ object SpeedtestManager {
         val organization: String? = null,
         /** Local 0-100 cleanliness estimate; null when the line type never answered. */
         val purity: Int? = null,
+        /** Whether the separate, slower quality lookup has completed (successfully or not). */
+        val qualityChecked: Boolean = false,
     )
 
     /** One answer from the quality endpoint: the class, who runs it, and how clean it looks. */
@@ -111,9 +113,10 @@ object SpeedtestManager {
                 // rather than blanking the organisation the geo endpoint already knew.
                 organization = refined.organization?.takeIf { it.isNotBlank() } ?: geo.organization,
                 purity = refined.purity,
+                qualityChecked = true,
             )
         } else {
-            geo
+            geo.copy(qualityChecked = true)
         }
     }
 

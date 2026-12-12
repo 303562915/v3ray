@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -140,8 +141,7 @@ internal fun DashboardScreen(
     }
     val tick = rememberDashboardTick(isRunning, traffic)
     val editSway = if (editing) {
-        val transition = rememberInfiniteTransition(label = "dashboardEditSway")
-        val phase by transition.animateFloat(
+        rememberInfiniteTransition(label = "dashboardEditSway").animateFloat(
             initialValue = 0f,
             targetValue = (2f * Math.PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -149,24 +149,39 @@ internal fun DashboardScreen(
             ),
             label = "dashboardEditSwayPhase"
         )
-        phase
     } else {
-        0f
+        null
     }
 
     val profile = remember(selectedGuid) {
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
     }
     val test = (status as? MainStatus.ConnectionTest)?.result
+    val showStatusSkeleton = !isRunning || test?.country.isNullOrBlank() ||
+        test?.ipAddress.isNullOrBlank() || (test != null && !test.ipQualityChecked)
+    val skeletonSweep = if (showStatusSkeleton) {
+        rememberInfiniteTransition(label = "dashboardStatusSkeleton").animateFloat(
+            initialValue = -1f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_100, easing = LinearEasing),
+            ),
+            label = "dashboardStatusSkeletonSweep",
+        )
+    } else {
+        null
+    }
 
     val view = DashboardViewState(
         isRunning = isRunning,
         statusText = displayText,
         delayMillis = test?.delayMillis,
-        testing = status is MainStatus.Testing,
+        testing = status is MainStatus.Testing || (test != null && !test.delayComplete),
         country = test?.country,
         ipAddress = test?.ipAddress,
         ipQuality = test?.ipQuality,
+        ipQualityChecked = test?.ipQualityChecked ?: false,
+        skeletonSweep = skeletonSweep,
         ipPurity = test?.ipPurity,
         ipOrganization = test?.ipOrganization,
         profileName = profile?.remarks.orEmpty(),
@@ -370,12 +385,8 @@ internal fun DashboardScreen(
                             callbacks = callbacks,
                             onRemove = { cards = cards.filterNot { it == card } },
                             dragHandle = reorderableDragHandle(),
-                            sway = if (editing) {
-                                editSway * EDIT_SWAYS_PER_LOOP[cards.indexOf(card).mod(EDIT_SWAYS_PER_LOOP.size)] +
-                                    card.key.hashCode() * 1.7f
-                            } else {
-                                0f
-                            },
+                            sway = editSway,
+                            swayIndex = cards.indexOf(card),
                         )
                     }
                 }
@@ -444,34 +455,51 @@ private fun EditableCard(
     callbacks: DashboardCallbacks,
     onRemove: () -> Unit,
     dragHandle: Modifier,
-    sway: Float,
+    sway: State<Float>?,
+    swayIndex: Int,
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
-            .graphicsLayer {
-                rotationZ = kotlin.math.sin(sway).toFloat() * 0.7f
-                translationY = kotlin.math.cos(sway).toFloat() * 1.25f * density
-            },
+            .then(
+                if (editing) {
+                    Modifier.graphicsLayer {
+                        // Read the shared animation inside the layer block, not this composable.
+                        // Each card updates only its transform per frame instead of recomposing
+                        // the whole dashboard (graphs, icons, cards and list content included).
+                        val phase = if (dragging) {
+                            0f
+                        } else {
+                            (sway?.value ?: 0f) *
+                                EDIT_SWAYS_PER_LOOP[swayIndex.mod(EDIT_SWAYS_PER_LOOP.size)] +
+                                card.key.hashCode() * 1.7f
+                        }
+                        rotationZ = kotlin.math.sin(phase.toDouble()).toFloat() * 0.7f
+                        translationY = kotlin.math.cos(phase.toDouble()).toFloat() * 1.25f * density
+                    }
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         DashboardCardBody(card = card, view = view, callbacks = callbacks)
         if (editing && card.removable) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.TopEnd)
                     .padding(8.dp)
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.error)
+                    .background(MaterialTheme.colorScheme.errorContainer)
                     .clickable(onClick = onRemove),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_remove_24dp),
                     contentDescription = stringResource(R.string.dashboard_remove_widget),
-                    tint = MaterialTheme.colorScheme.onError,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.size(16.dp)
                 )
             }
