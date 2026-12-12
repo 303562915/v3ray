@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T10:09:30Z",
-  "version": "2.4.4.394",
-  "versionCode": 100394,
+  "generatedAt": "2026-12-12T10:17:05Z",
+  "version": "2.4.4.396",
+  "versionCode": 100396,
   "tag": "dev",
-  "notes": "dev build 394 · 99921165\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 396 · bd81b68a\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.394_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.394_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.396_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.396_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100394,
-    "armeabi-v7a": 4100394
+    "arm64-v8a": 4100396,
+    "armeabi-v7a": 4100396
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.394_arm64-v8a.apk": "27106582f41c0e09a7ee7195da917aafaa42d79c24e77590d0bd8baf18af4bf1",
-    "v3ray_2.4.4.394_armeabi-v7a.apk": "c76db61986d06efc97090c149e3e8eafb8d0aba2a8b7b901320a0d356770429f"
+    "v3ray_2.4.4.396_arm64-v8a.apk": "3aac55068e44356f86a3f3b18ab73fd175d1e642ce2efc5c53b62e0d77319dc6",
+    "v3ray_2.4.4.396_armeabi-v7a.apk": "6addb85c5d4fa84d907ca6a91f63f1035cec3354f8f8fdc00a713bc573184d6f"
   },
   "history": [
     {
-      "version_name": "2.4.4.394",
-      "build_number": 394,
-      "published_at": "2026-12-12T10:09:30Z",
-      "notes": "- fix(probe): measure every GUID with its own configuration\n- feat: tag update installation diagnostics\n- fix: precompute dashboard backdrop styles\n- fix: resolve dashboard shadow composable error\n- fix: keep update fallback on system installer\n- fix: resolve dashboard Compose compilation errors"
+      "version_name": "2.4.4.396",
+      "build_number": 396,
+      "published_at": "2026-12-12T10:17:05Z",
+      "notes": "- fix(probe): serialize native probe cores to prevent task-process crashes\n- 修复首页编辑态闪退\n- fix(probe): measure every GUID with its own configuration\n- feat: tag update installation diagnostics\n- fix: precompute dashboard backdrop styles\n- fix: resolve dashboard shadow composable error"
     }
   ]
 }
