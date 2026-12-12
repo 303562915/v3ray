@@ -252,7 +252,7 @@ object AppConfig {
      * 静默安装全失败之后，把包装给谁。
      *
      * `auto` 走系统安装器（静默通道失败后的默认回退）；`system` 永远走系统安装器；
-     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。安装入口会先尝试静默 Shizuku/root。
+     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。静默安装设置独立控制 Shizuku/root。
      * 见 [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
      */
     const val PREF_INSTALLER = "pref_installer"

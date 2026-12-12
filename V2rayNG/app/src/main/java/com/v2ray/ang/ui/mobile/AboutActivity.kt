@@ -34,7 +34,6 @@ import com.v2ray.ang.handler.AppUpdateManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.handler.UpdateCenter
-import com.v2ray.ang.handler.UpdatePolicy
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -333,10 +332,9 @@ private fun currentInstallChannel(): String {
         AppConfig.INSTALLER_AUTO,
     ) ?: AppConfig.INSTALLER_AUTO
     // Existing installs may retain the old combined-picker value, which explicitly disabled pm routes.
-    val migrated = UpdatePolicy.migrateLegacyInstallerChoice(silent, installer)
-    if (migrated.first != silent || migrated.second != installer) {
-        silent = migrated.first
-        installer = migrated.second
+    if (silent == AppConfig.INSTALL_ROUTE_OFF && installer == AppConfig.INSTALLER_X) {
+        silent = AppConfig.INSTALL_ROUTE_AUTO
+        installer = AppConfig.INSTALLER_AUTO
         MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, silent)
         MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, installer)
     }
