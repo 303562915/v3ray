@@ -1826,6 +1826,8 @@ internal fun TopologyGraph(
                     TopologyPolicyBox(
                         node = node,
                         appIcons = appIcons,
+                        activePolicyApps = activePolicyApps,
+                        running = running,
                         rateBps = nodeBps[node.policyId] ?: 0L,
                         totalBytes = nodeTotal[node.policyId] ?: 0L,
                         onClick = if (interactive) ({ menuOpen = true }) else null,
@@ -1994,6 +1996,8 @@ private fun topologyColor(tag: String, scheme: ColorScheme): Color = when (tag) 
 private fun TopologyPolicyBox(
     node: AppPolicyRouteNode,
     appIcons: Map<String, ImageBitmap>,
+    activePolicyApps: Map<String, Set<String>>,
+    running: Boolean,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     /** Bytes per second this policy's own outbound is carrying right now. */
