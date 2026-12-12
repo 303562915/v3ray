@@ -45,8 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -90,8 +88,8 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
@@ -133,7 +131,7 @@ enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) 
 // Geometry of the dock, taken from the reference implementation it copies (FlClash's
 // `NavigationDock`, whose layout lives in its `prism_ui` package): a 62 dp bar, 4 dp of inner
 // padding, a 21 dp side margin, an 8 dp band above the bar for its drop shadow, a 28 dp glyph over
-// a 10 sp / 14.5 sp label, and a selection lens that is *wider* than a cell and overlaps its
+// a 10 sp / 12 sp label, and a selection lens that is *wider* than a cell and overlaps its
 // neighbours. Cell widths are set out from the measured labels rather than by equal weights, which
 // is why the bar needs the layout maths below instead of a plain `Row` of `weight(1f)` slots.
 private val NAV_HEIGHT = 62.dp
@@ -142,8 +140,8 @@ private val NAV_EDGE_MARGIN = 21.dp
 private val NAV_SHADOW_ROOM = 8.dp
 private val NAV_ICON_SIZE = 28.dp
 private val NAV_LABEL_SIZE = 10.sp
-private val NAV_LABEL_LINE = 14.5.sp
-private val NAV_LABEL_GAP = 2.dp
+private val NAV_LABEL_LINE = 12.sp
+private val NAV_LABEL_GAP = 1.dp
 private val NAV_LABEL_INSET = 2.dp
 
 /** The 1 dp the reference lifts a destination's glyph and label off its cell's centre line. */
@@ -503,7 +501,7 @@ internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
 /**
  * The floating glass bar over the page, built to the reference app's look (FlClash's
  * `NavigationDock`, whose dock and glass live in its `prism_ui` package): one capsule of milky,
- * vibrant glass; the current destination marked by a raised-surface platter *under* it; and,
+ * saturated glass; the current destination marked by a platter in the secondary hue *under* it; and,
  * while a destination is held, a clear lens that refracts the row and magnifies it by 16 %.
  *
  * The lens is the piece that makes the effect read as liquid glass rather than a tinted box: it
@@ -572,14 +570,19 @@ fun MainNavigationBar(
         lineHeight = NAV_LABEL_LINE * labelTextScale
     )
 
-    // Use the same floating surface and tint alpha as unicanta's V3Ray glass style. Keeping the
-    // raised surface under the blur makes the glass read as one pane instead of a cutout.
+    // The tint over the frost is the reference's own: a near-white pane at 57.6 % in the light
+    // scheme (prism_ui `LiquidGlassStyle.pill`, 0x93F4F4F4) and a surface colour lifted seven tone
+    // steps at 48 % in the dark one. It is deliberately a *thick* pane — the milkiness is what makes
+    // the dock read as one piece of glass instead of a window cut into the page.
     val surface = FlSurfaceLevel.floatingOf(colors).colorOf(colors)
-    val glassTintAlpha = if (isDarkTheme) liquidGlass.tintAlphaDark else liquidGlass.tintAlphaLight
+    val darkGlassTint = colors.surfaceContainer.let { card ->
+        card.atTone(card.toneOf() + 7f)
+    }
     val containerColor = when {
         plainSelection -> surface
         !floating -> surface.copy(alpha = 0.94f)
-        else -> surface.copy(alpha = glassTintAlpha * liquidGlass.paneAlpha)
+        isDarkTheme -> darkGlassTint.copy(alpha = liquidGlass.tintAlphaDark * liquidGlass.paneAlpha)
+        else -> Color(0xFFF4F4F4).copy(alpha = liquidGlass.tintAlphaLight * liquidGlass.paneAlpha)
     }
     val barShape: Shape = if (docked) NAV_DOCKED_SHAPE else NAV_STADIUM
     // Compose's M3 scheme has no `shadow` role (Flutter's has); the reference resolves to black.
@@ -716,18 +719,10 @@ private fun GlassDockLayout(
     val tabsCount = tabs.size
     val scheme = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    // Match unicanta's V3Ray glass style: the resting selection is the raised surface, not an
-    // accent-colored pill. The stronger tier keeps its own lighter opacity.
-    val platterSurface = FlSurfaceLevel.floatingOf(scheme).raised.colorOf(scheme)
-    val platterAlpha = when (glass) {
-        LiquidGlass.NONE -> 1f
-        LiquidGlass.STANDARD, LiquidGlass.ULTRA -> if (isDarkTheme) 0.58f else 0.74f
-        LiquidGlass.MAX -> if (isDarkTheme) 0.48f else 0.64f
+    // The reference's selection platter: the secondary hue at tone 90 (light) or tone 4 (dark).
+    val platterColor = remember(scheme.secondary, isDarkTheme) {
+        scheme.secondary.atTone(if (isDarkTheme) 4f else 90f).copy(alpha = 0.85f)
     }
-    val platterColor = remember(platterSurface, platterAlpha) {
-        platterSurface.copy(alpha = platterAlpha)
-    }
-    val pressLensHighlight = Color.White.copy(alpha = if (isDarkTheme) 0.26f else 0.95f)
 
     // A private layer holding the tinted destination row. The pill's lens samples it, so what shows
     // inside the pill is the *same* glyphs the row draws, refracted rather than redrawn.
@@ -1004,7 +999,7 @@ private fun GlassDockLayout(
                                 backdrop = backdrop,
                                 shape = { NAV_STADIUM },
                                 effects = {
-                                    vibrancy()
+                                    colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
                                     lens(glass.lens.toPx(), glass.lens.toPx())
                                 },
                                 highlight = null,
@@ -1020,7 +1015,7 @@ private fun GlassDockLayout(
                             backdrop = backdrop,
                             shape = { NAV_STADIUM },
                             effects = {
-                                vibrancy()
+                                colorControls(saturation = if (isDarkTheme) 1.925f else 2.1f)
                                 blur(glass.blur.toPx() * (1f + 0.15f * (1f - glass.paneAlpha)))
                                 lens(glass.lens.toPx(), glass.lens.toPx())
                             },
@@ -1120,8 +1115,10 @@ private fun GlassDockLayout(
                         .fillMaxSize()
                         .padding(NAV_PADDING)
                 ) {
-                    // The raised-surface selection sits under the destinations and fades as a
-                    // press turns it into the clear lens below.
+                    // The selection at rest: the reference's platter in the secondary hue at tone 90
+                    // in the light scheme (tone 4 in the dark one), drawn *under* the destinations
+                    // rather than washed over them, at 85 %. It fades out as a press turns it into
+                    // the clear lens below.
                     Box(
                         modifier = Modifier
                             .graphicsLayer {
@@ -1193,7 +1190,9 @@ private fun GlassDockLayout(
                                     shape = { NAV_STADIUM },
                                     effects = {
                                         val progress = motion.lift.value
-                                        vibrancy()
+                                        colorControls(
+                                            saturation = if (isDarkTheme) 1.925f else 2.1f
+                                        )
                                         blur(glass.blur.toPx() * (1f + 0.15f * (1f - glass.paneAlpha)))
                                         lens(
                                             glass.lens.toPx() * progress,
@@ -1236,23 +1235,38 @@ private fun GlassDockLayout(
                                 backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                                 shape = { NAV_STADIUM },
                                 effects = {
-                                    vibrancy()
-                                    // Match unicanta's lifted V3Ray lens: a 5.5 dp bevel, 4.3 dp
-                                    // refraction and chromatic edge, instead of reusing the much
-                                    // stronger full-bar lens settings.
+                                    // The reference's lens is far subtler than the bar's: a 4.3 dp
+                                    // refraction with a 5.5 dp bevel and a 6.5 dispersion, not a
+                                    // bubble. Keep it small so the glyph reads through, bent only
+                                    // at the rim.
                                     val progress = motion.lift.value
                                     lens(
-                                        refractionHeight = 5.5.dp.toPx() * progress,
-                                        refractionAmount = 4.3.dp.toPx() * progress,
-                                        chromaticAberration = true
+                                        6.dp.toPx() * progress,
+                                        6.dp.toPx() * progress,
+                                        // The standard tier's `_standard` style drops the
+                                        // reference's dispersion; ultra keeps it.
+                                        chromaticAberration = glass.chromaticAberration
                                     )
                                 },
-                                highlight = null,
-                                onDrawSurface = {
-                                    // The lifted V3Ray lens keeps only a faint trace of its platter.
-                                    drawRect(platterSurface.copy(alpha = 0.14f * motion.lift.value))
+                                highlight = {
+                                    // `rimWidth: 1.1`, `rim: 0.6` on the reference's lens.
+                                    Highlight(
+                                        width = 1.1.dp,
+                                        blurRadius = 0.55.dp,
+                                        alpha = motion.lift.value * 0.6f
+                                    )
                                 },
-                                shadow = null,
+                                shadow = {
+                                    // `_lensShadows`: 5 dp of blur, 8 dp down, 5.5 % in the light
+                                    // scheme and three times that in the dark one.
+                                    Shadow(
+                                        radius = 5.dp,
+                                        offset = DpOffset(0.dp, 8.dp),
+                                        alpha = motion.lift.value *
+                                            (if (isDarkTheme) 0.165f else 0.055f),
+                                        color = shadowColor
+                                    )
+                                },
                                 innerShadow = null,
                                 layerBlock = {
                                     val progress = motion.lift.value
@@ -1273,19 +1287,6 @@ private fun GlassDockLayout(
                                     alpha = progress
                                 }
                             )
-                            .drawWithContent {
-                                drawContent()
-                                // The reference paints its restrained white sheen above the lens,
-                                // not as a second blurred rim inside the backdrop shader.
-                                drawRoundRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to pressLensHighlight,
-                                        1f to Color.Transparent
-                                    ),
-                                    size = Size(size.width, size.height * 0.40f),
-                                    cornerRadius = CornerRadius(size.minDimension / 2f)
-                                )
-                            }
                             .width(maxLensDp)
                             .fillMaxHeight()
                     )
@@ -1319,8 +1320,12 @@ private fun PlainDockLayout(
     val scheme = MaterialTheme.colorScheme
     val slotShape: Shape = if (floating) NAV_STADIUM else RoundedCornerShape(percent = 34)
     val tapState = rememberUpdatedState(onTap)
-    // With glass off, use the same solid Material selection as unicanta's plain bar.
-    val selectedSlot = scheme.secondaryContainer
+    // The same platter the glass bar rests its selection on: tone 90 of the secondary hue in the
+    // light scheme, tone 4 in the dark one, so switching the glass off does not change where the
+    // selection sits or how strongly it reads.
+    val selectedSlot = remember(scheme.secondary, isDarkTheme) {
+        scheme.secondary.atTone(if (isDarkTheme) 4f else 90f)
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Row(
