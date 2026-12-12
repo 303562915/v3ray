@@ -27,8 +27,8 @@ enum class DockStyle(val stored: String) {
  *
  * The numbers come from the reference dock this app copies (FlClash's `NavigationDock`, whose glass
  * is `prism_ui`'s `LiquidGlassStyle.pill`): a thick, near-white pane at 57.6 % over a 15.6 dp frost
- * in the light scheme, and a surface colour from the same raised level in the dark one. The
- * backdrop uses the reference's vibrancy, blur and lens passes rather than a plain tinted surface.
+ * in the light scheme, and a surface colour lifted seven tone steps at 48 % in the dark one — both
+ * heavily saturated (2.1 / 1.925) rather than merely blurred.
  *
  * FlClash's own two glass tiers are not two tints: [STANDARD] is its *standard* quality, where the
  * whole frost is the 15.6 dp haze; [ULTRA] is its *ultra* quality, where the shader mixes 72 % of
