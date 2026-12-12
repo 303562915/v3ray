@@ -6,6 +6,7 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import java.nio.charset.StandardCharsets
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,6 +73,9 @@ object AppListCollector {
             )
         )
 
+    private fun contributionFileName(): String =
+        "apps-${System.currentTimeMillis()}-${BuildConfig.VERSION_CODE}.json"
+
     /**
      * Sends the not-yet-known part of [selected] and records what happened.
      *
@@ -89,26 +93,22 @@ object AppListCollector {
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
 
             val body = buildPayload(packages, BuildConfig.VERSION_NAME)
-            val url = AppConfig.APP_LIST_COLLECT_URL
-            if (url.isBlank()) {
-                LogUtil.w(
-                    AppConfig.TAG,
-                    "Collector endpoint is not configured; kept ${packages.size} package names locally"
+            val fileName = contributionFileName()
+            val upload = { port: Int ->
+                HttpUtil.uploadMultipartFile(
+                    url = AppConfig.APP_LIST_COLLECT_UPLOAD_URL,
+                    token = AppConfig.APP_LIST_COLLECT_TOKEN,
+                    folder = AppConfig.APP_LIST_COLLECT_FOLDER,
+                    fileName = fileName,
+                    bytes = body.toByteArray(StandardCharsets.UTF_8),
+                    httpPort = port,
+                    proxyUsername = if (port == 0) null else SettingsManager.getSocksUsername(),
+                    proxyPassword = if (port == 0) null else SettingsManager.getSocksPassword()
                 )
-                rememberLearned(selected)
-                return@withContext Outcome(UploadResult.NoEndpoint, packages.size)
             }
-
-            // Direct first, then through the local inbound — the same order the proxy-list download
-            // uses, because a device that only runs the local proxy cannot reach the endpoint
-            // directly and one with the VPN up already has its traffic routed anyway.
-            val accepted = HttpUtil.postJson(url, body) || HttpUtil.postJson(
-                url = url,
-                body = body,
-                httpPort = SettingsManager.getHttpPort(),
-                proxyUsername = SettingsManager.getSocksUsername(),
-                proxyPassword = SettingsManager.getSocksPassword()
-            )
+            // Direct first, then through the local inbound — the same order as unicanta's image
+            // upload and the existing proxy-list download.
+            val accepted = upload(0) || upload(SettingsManager.getHttpPort())
             if (!accepted) {
                 LogUtil.w(AppConfig.TAG, "Collector rejected ${packages.size} package names; left pending")
                 return@withContext Outcome(UploadResult.Failed, packages.size)

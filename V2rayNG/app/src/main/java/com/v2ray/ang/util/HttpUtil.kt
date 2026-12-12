@@ -9,6 +9,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -188,6 +189,52 @@ object HttpUtil {
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to post JSON", e)
+            false
+        }
+    }
+
+    /**
+     * Uploads one small JSON document using the same multipart contract as unicanta's ImageBed.
+     * The caller chooses the object name; the server returns success only after accepting the file.
+     */
+    fun uploadMultipartFile(
+        url: String,
+        token: String,
+        folder: String,
+        fileName: String,
+        bytes: ByteArray,
+        contentType: String = "application/json",
+        overwrite: Boolean = false,
+        timeout: Int = 10000,
+        httpPort: Int = 0,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null
+    ): Boolean {
+        if (url.isBlank() || token.isBlank() || fileName.isBlank() || bytes.isEmpty()) return false
+        val fileBody = bytes.toRequestBody(contentType.toMediaType())
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("uid", token)
+            .addFormDataPart("folder", folder)
+            .addFormDataPart("fileName", fileName)
+            .addFormDataPart("overwrite", if (overwrite) "1" else "0")
+            .addFormDataPart("file", fileName, fileBody)
+            .build()
+        val client = buildOkHttpClient(timeout, httpPort, proxyUsername, proxyPassword, followRedirects = true)
+        val request = Request.Builder()
+            .url(url)
+            .post(body)
+            .header("Connection", "close")
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "ImageBed upload rejected, code=${response.code}")
+                }
+                response.isSuccessful
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "ImageBed upload failed", e)
             false
         }
     }

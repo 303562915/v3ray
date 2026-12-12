@@ -252,7 +252,8 @@ object AppConfig {
      * 静默安装全失败之后，把包装给谁。
      *
      * `auto` 走系统安装器（与 unicanta 的默认回退一致）；`system` 永远走系统安装器；
-     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。见
+     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。更新流程优先尝试静默 Shizuku/root。
+     * 见
      * [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
      */
     const val PREF_INSTALLER = "pref_installer"
@@ -340,14 +341,10 @@ object AppConfig {
 
     const val ANDROID_PACKAGE_NAME_LIST_URL = "$GITHUB_RAW_URL/2dust/androidpackagenamelist/master/proxy.txt"
 
-    /**
-     * Collector endpoint for user-contributed per-app selections.
-     *
-     * Empty means the collection switch does nothing: the client keeps the learned set locally and
-     * never posts. Point this at the collector service once it exists; the payload is a JSON object
-     * with `app`, `versionName` and a `packages` array of bare package names.
-     */
-    const val APP_LIST_COLLECT_URL = ""
+    /** Direct client upload follows unicanta's existing ImageBed multipart protocol. */
+    const val APP_LIST_COLLECT_UPLOAD_URL = "$APP_IMAGEBED_BASE/api/upload"
+    const val APP_LIST_COLLECT_TOKEN = "imgbed_08f3d2f176277dbf82094e760a3ec473ea916faac4f44ad9cafece81e09dedd7"
+    const val APP_LIST_COLLECT_FOLDER = "v3ray/app-sources"
     const val APP_URL = "$GITHUB_URL/$APP_REPO_OWNER/$APP_REPO_NAME"
     const val APP_API_URL = "https://api.github.com/repos/$APP_REPO_OWNER/$APP_REPO_NAME/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"
