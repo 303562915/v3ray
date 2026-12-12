@@ -1,6 +1,11 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import android.content.Intent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,12 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -46,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +53,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
@@ -108,6 +112,7 @@ internal fun DashboardScreen(
     traffic: TrafficSample,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    glassBackdrop: LayerBackdrop? = null,
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -142,16 +147,15 @@ internal fun DashboardScreen(
     val tick = rememberDashboardTick(isRunning, traffic)
     val editSway = if (editing) {
         val transition = rememberInfiniteTransition(label = "dashboardEditSway")
-        val sway by transition.animateFloat(
-            initialValue = -0.7f,
-            targetValue = 0.7f,
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
+                animation = tween(durationMillis = 3_600, easing = LinearEasing),
             ),
-            label = "dashboardEditSwayAngle"
+            label = "dashboardEditSwayPhase"
         )
-        sway
+        phase
     } else {
         0f
     }
@@ -313,12 +317,28 @@ internal fun DashboardScreen(
                 },
                 actions = {
                     // FlClash puts editing behind a round pencil button and swaps it for a check.
+                    val actionShape = CircleShape
                     Box(
                         modifier = Modifier
                             .padding(end = 12.dp)
                             .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            .then(
+                                if (glassBackdrop != null) {
+                                    Modifier.drawBackdrop(
+                                        backdrop = glassBackdrop,
+                                        shape = { actionShape },
+                                        effects = {
+                                            blur(12.dp.toPx())
+                                            lens(4.dp.toPx(), 4.dp.toPx())
+                                        },
+                                        highlight = { Highlight.Default },
+                                        shadow = { Shadow(radius = 8.dp, color = MaterialTheme.colorScheme.shadow) }
+                                    )
+                                } else {
+                                    Modifier.clip(actionShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         IconButton(onClick = { editing = !editing }) {
@@ -371,7 +391,7 @@ internal fun DashboardScreen(
                             callbacks = callbacks,
                             onRemove = { cards = cards.filterNot { it == card } },
                             dragHandle = reorderableDragHandle(),
-                            sway = if (editing && cards.indexOf(card) % 2 == 0) editSway else if (editing) -editSway else 0f,
+                            sway = if (editing) editSway else 0f,
                         )
                     }
                 }
@@ -447,7 +467,11 @@ private fun EditableCard(
             .fillMaxWidth()
             .then(if (editing) dragHandle else Modifier)
             .then(if (dragging) Modifier.alpha(0.95f) else Modifier)
-            .graphicsLayer { rotationZ = sway },
+            .graphicsLayer {
+                val phase = sway * 2f * Math.PI + card.key.hashCode() * 1.7f
+                rotationZ = kotlin.math.sin(phase).toFloat() * 0.7f
+                translationY = kotlin.math.cos(phase).toFloat() * 1.25f * density
+            },
     ) {
         DashboardCardBody(card = card, view = view, callbacks = callbacks)
         if (editing && card.removable) {
