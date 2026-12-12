@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T12:02:51Z",
-  "version": "2.4.4.403",
-  "versionCode": 100403,
+  "generatedAt": "2026-12-12T12:10:49Z",
+  "version": "2.4.4.404",
+  "versionCode": 100404,
   "tag": "dev",
-  "notes": "dev build 403 · c2b6e39b\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 404 · a3b1bd60\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.403_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.403_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.404_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.404_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100403,
-    "armeabi-v7a": 4100403
+    "arm64-v8a": 4100404,
+    "armeabi-v7a": 4100404
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.403_arm64-v8a.apk": "2174a06f9bb68389a9153e4d965d9b57df83c3370e0af3cf59c699afb3ba650c",
-    "v3ray_2.4.4.403_armeabi-v7a.apk": "552f029d5936db2fd1a71458b821b0bf893ab4c59a58475005caa60e0561a116"
+    "v3ray_2.4.4.404_arm64-v8a.apk": "2562a2e275b7df3c7c5c27fd6280fa6b41894176b14931555bde4eb658fc545b",
+    "v3ray_2.4.4.404_armeabi-v7a.apk": "b34b73e4ea5ea6c95da70cdac9eb7e720500ce249ecfc073bcafb4627254348b"
   },
   "history": [
     {
-      "version_name": "2.4.4.403",
-      "build_number": 403,
-      "published_at": "2026-12-12T12:02:51Z",
-      "notes": "- fix: match bottom navigation glass to reference\n- test: use Jupiter imports for connection results\n- feat: stream exit details and smooth dashboard editing\n- fix: tolerate missing device labels in glass check\n- fix: retain device checks for backdrop glass\n- 校正首页卡片摆动节奏"
+      "version_name": "2.4.4.404",
+      "build_number": 404,
+      "published_at": "2026-12-12T12:10:49Z",
+      "notes": "- fix: honor silent install command timeout\n- fix: match bottom navigation glass to reference\n- test: use Jupiter imports for connection results\n- feat: stream exit details and smooth dashboard editing\n- fix: tolerate missing device labels in glass check\n- fix: retain device checks for backdrop glass"
     }
   ]
 }
