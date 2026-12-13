@@ -127,13 +127,16 @@ fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuI
  * "new policy group" stays in that page's overflow menu ([MainMoreMenuAction.NewPolicyGroup]).
  */
 @Composable
-fun ImportMenuButton(onAction: (MainAction) -> Unit) {
+fun ImportMenuButton(
+    onAction: (MainAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var expanded by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val maxMenuHeight = LocalConfiguration.current.screenHeightDp.dp - statusBarHeight - navBarHeight - 20.dp
-    Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
+    Box(modifier = modifier.wrapContentSize(Alignment.TopEnd)) {
         IconButton(onClick = { expanded = true }) {
             Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add))
         }

@@ -265,6 +265,7 @@
     <string name="dashboard_upload">Upload</string>
     <string name="dashboard_shortcuts">Shortcuts</string>
     <string name="dashboard_test_current">Test current</string>
+    <string name="dashboard_select_policy_accessibility">Select current policy: %1$s</string>
     <string name="dashboard_test_all">Test all</string>
     <string name="dashboard_update_subscriptions">Update subscriptions</string>
     <string name="dashboard_delay">Delay</string>

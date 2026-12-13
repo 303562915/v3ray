@@ -265,6 +265,7 @@
     <string name="dashboard_upload">আপলোড</string>
     <string name="dashboard_shortcuts">শর্টকাট</string>
     <string name="dashboard_test_current">বর্তমান পরীক্ষা</string>
+    <string name="dashboard_select_policy_accessibility">বর্তমান নীতি নির্বাচন করুন: %1$s</string>
     <string name="dashboard_test_all">সব পরীক্ষা</string>
     <string name="dashboard_update_subscriptions">সাবস্ক্রিপশন আপডেট</string>
     <string name="dashboard_delay">বিলম্ব</string>
