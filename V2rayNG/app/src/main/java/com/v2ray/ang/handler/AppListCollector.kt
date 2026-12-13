@@ -33,8 +33,9 @@ object AppListCollector {
     data class Outcome(val result: UploadResult, val count: Int = 0)
 
     /**
-     * The part of [selected] that no known list, no earlier upload and no recorded contribution
-     * already has.
+     * The current selection plus legacy ImageBed contribution history, minus names already known
+     * or successfully sent to Appwrite. Legacy ImageBed history is a backfill source, not proof
+     * that those names reached the new Appwrite table.
      *
      * Compared by whole package name, not by substring: the legacy `contains` matching is how the
      * proxy list is applied, but the same looseness here would let a prefix of an installed
@@ -43,12 +44,12 @@ object AppListCollector {
     fun pending(
         selected: Collection<String>,
         known: Set<String>,
-        learned: Set<String>,
-        uploaded: Set<String>
+        uploaded: Set<String>,
+        legacyLearned: Set<String> = emptySet()
     ): List<String> =
-        selected.asSequence()
+        (selected.asSequence() + legacyLearned.asSequence())
             .filter { it.isNotBlank() }
-            .filterNot { it in known || it in learned || it in uploaded }
+            .filterNot { it in known || it in uploaded }
             .distinct()
             .sorted()
             .toList()
@@ -79,7 +80,7 @@ object AppListCollector {
                 return@withContext Outcome(UploadResult.NoSwitch)
             }
             val known = knownFromAsset(context)
-            val packages = pending(selected, known, learnedSet(), uploadedSet())
+            val packages = pending(selected, known, uploadedSet(), learnedSet())
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
 
             // Keep the public Appwrite request bounded; a failed later chunk is safe to retry
@@ -111,26 +112,26 @@ object AppListCollector {
             }
 
             rememberLearned(selected)
-            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_UPLOADED_SET, (uploadedSet() + packages).toMutableSet())
+            MmkvManager.encodeSettings(
+                AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET,
+                (uploadedSet() + packages).toMutableSet()
+            )
             Outcome(UploadResult.Success, packages.size)
         }
 
-    /** Merges [selected] into the local learned set; returns whether anything was new. */
-    fun rememberLearned(selected: Set<String>): Boolean {
-        val learned = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_LEARNED_SET)?.toMutableSet()
-            ?: mutableSetOf()
-        val added = learned.addAll(selected.filter { it.isNotBlank() })
-        if (added) {
-            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_LEARNED_SET, learned)
-        }
-        return added
-    }
-
     /** Package names this device has contributed successfully. */
     fun uploadedSet(): Set<String> =
-        MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_UPLOADED_SET)?.toSet().orEmpty()
+        MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET)?.toSet().orEmpty()
 
-    /** Package names this device has contributed, uploaded or kept locally. */
+    /** Package names the legacy ImageBed collector remembers as locally contributed. */
     fun learnedSet(): Set<String> =
         MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_LEARNED_SET)?.toSet().orEmpty()
+
+    /** Retains prior collector behavior so opted-in selections remain available for backfill. */
+    private fun rememberLearned(selected: Set<String>) {
+        val learned = learnedSet().toMutableSet()
+        if (learned.addAll(selected.filter { it.isNotBlank() })) {
+            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_LEARNED_SET, learned)
+        }
+    }
 }

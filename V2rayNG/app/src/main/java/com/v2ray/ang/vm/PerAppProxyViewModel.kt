@@ -120,10 +120,10 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             val known = knownPackages ?: withContext(Dispatchers.IO) {
                 AppListCollector.knownFromAsset(app)
             }.also { knownPackages = it }
-            val learned = AppListCollector.learnedSet()
             val uploaded = AppListCollector.uploadedSet()
+            val learned = AppListCollector.learnedSet()
             _collectPending.value =
-                AppListCollector.pending(_blacklist.value, known, learned, uploaded).size
+                AppListCollector.pending(_blacklist.value, known, uploaded, learned).size
             _collectUploaded.value = uploaded.size
         }
     }
