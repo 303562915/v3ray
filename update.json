@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T14:14:01Z",
-  "version": "2.4.4.421",
-  "versionCode": 100421,
+  "generatedAt": "2026-12-13T18:17:33Z",
+  "version": "2.4.4.422",
+  "versionCode": 100422,
   "tag": "dev",
-  "notes": "dev build 421 · 5ad83b8d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 422 · 67aeb9c3\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.421_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.421_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.422_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.422_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100421,
-    "armeabi-v7a": 4100421
+    "arm64-v8a": 4100422,
+    "armeabi-v7a": 4100422
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.421_arm64-v8a.apk": "00b4078caacd296a677123e82b5265b98a2f36f4c53860b1d1a3222dfb34f3cf",
-    "v3ray_2.4.4.421_armeabi-v7a.apk": "c7c24683ee9195e395b12bd41ab344a41dfd2766838fcdc29fe6aeee8721b909"
+    "v3ray_2.4.4.422_arm64-v8a.apk": "e2f93424d718574121ab840661cd805bdd3ede1296c91495ba6441f3a2b00ce2",
+    "v3ray_2.4.4.422_armeabi-v7a.apk": "914d1775b62ebaa012baeba08e52be60d4796af1fc80309b69c14445e6f8c063"
   },
   "history": [
     {
-      "version_name": "2.4.4.421",
-      "build_number": 421,
-      "published_at": "2026-12-13T14:14:01Z",
-      "notes": "- feat: store opt-in app list contributions in Appwrite (#93)\n- fix: remove dashboard glass edit effect\n- Merge remote-tracking branch 'origin/master'\n- fix: avoid Xiaomi Android 17 dashboard glass crash\n- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'"
+      "version_name": "2.4.4.422",
+      "build_number": 422,
+      "published_at": "2026-12-13T18:17:33Z",
+      "notes": "- Merge pull request #94 from 303562915/codex/appwrite-list-backfill-20261214\n- fix: backfill legacy app list contributions to Appwrite\n- fix: backfill legacy app list contributions to Appwrite\n- feat: store opt-in app list contributions in Appwrite (#93)\n- fix: remove dashboard glass edit effect\n- Merge remote-tracking branch 'origin/master'"
     }
   ]
 }
