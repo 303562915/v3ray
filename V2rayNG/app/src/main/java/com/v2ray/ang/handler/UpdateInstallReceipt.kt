@@ -26,9 +26,23 @@ internal object UpdateInstallReceipt {
             }
         }.getOrDefault(-1L)
         val receipt = createReceipt(version, source, fileName, versionCode, System.currentTimeMillis())
-        MmkvManager.encodeSettings(KEY, receipt.toString())
+        val serializedReceipt = JSONObject()
+            .put("version", receipt.version)
+            .put("source", receipt.source)
+            .put("file", receipt.fileName)
+            .put("versionCode", receipt.versionCode)
+            .put("startedAt", receipt.startedAt)
+        MmkvManager.encodeSettings(KEY, serializedReceipt.toString())
         UpdateLog.installI("安装尝试已持久化 version=$version source=$source file=$fileName")
     }
+
+    internal data class ReceiptData(
+        val version: String,
+        val source: String,
+        val fileName: String,
+        val versionCode: Long,
+        val startedAt: Long,
+    )
 
     internal fun createReceipt(
         version: String,
@@ -36,12 +50,13 @@ internal object UpdateInstallReceipt {
         fileName: String,
         versionCode: Long,
         startedAt: Long,
-    ): JSONObject = JSONObject()
-        .put("version", version)
-        .put("source", source)
-        .put("file", fileName)
-        .put("versionCode", versionCode)
-        .put("startedAt", startedAt)
+    ): ReceiptData = ReceiptData(
+        version = version,
+        source = source,
+        fileName = fileName,
+        versionCode = versionCode,
+        startedAt = startedAt,
+    )
 
     internal fun confirmsInstall(
         expectedVersion: String,

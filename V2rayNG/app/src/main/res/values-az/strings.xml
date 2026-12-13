@@ -1005,6 +1005,7 @@
     <string name="logcat_category_all">All</string>
     <string name="logcat_category_subscription">Subscription</string>
     <string name="logcat_category_update">Update</string>
+    <string name="logcat_category_update_install">Update install</string>
     <string name="logcat_category_core">Core</string>
     <string name="logcat_category_probe">Sürət testi</string>
     <string name="logcat_category_error">Error</string>
