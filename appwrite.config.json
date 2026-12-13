@@ -1,0 +1,8 @@
+{
+  "projectId": "v3ray-app-list",
+  "projectName": "v3ray App List",
+  "endpoint": "https://sgp.cloud.appwrite.io/v1",
+  "includes": {
+    "functions": "appwrite/functions.json"
+  }
+}

@@ -452,6 +452,12 @@ private fun AppListCollectRow(
                 )
             }
         }
+        Text(
+            text = stringResource(R.string.summary_app_list_collect_privacy),
+            modifier = Modifier.padding(start = 45.dp, end = 15.dp, bottom = 10.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 15.dp),
             thickness = 0.6.dp,

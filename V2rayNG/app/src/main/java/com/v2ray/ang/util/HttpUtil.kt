@@ -166,6 +166,7 @@ object HttpUtil {
     fun postJson(
         url: String,
         body: String,
+        projectId: String? = null,
         timeout: Int = 8000,
         httpPort: Int = 0,
         proxyUsername: String? = null,
@@ -177,6 +178,9 @@ object HttpUtil {
             .url(url)
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .header("Connection", "close")
+        if (!projectId.isNullOrBlank()) {
+            requestBuilder.header("X-Appwrite-Project", projectId)
+        }
         if (httpPort != 0 && !proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
             requestBuilder.header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
         }
