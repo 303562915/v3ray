@@ -266,6 +266,7 @@
     <string name="dashboard_shortcuts">میان‌برا</string>
     <string name="dashboard_test_current">تست گره هیمی</string>
     <string name="dashboard_select_policy_accessibility">انتخاب سیاست هیمی: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">تست خروجی هیمی: %1$s</string>
     <string name="dashboard_test_all">تست همو</string>
     <string name="dashboard_update_subscriptions">به‌روزرسانی اشتراکا</string>
     <string name="dashboard_delay">تأخیر</string>

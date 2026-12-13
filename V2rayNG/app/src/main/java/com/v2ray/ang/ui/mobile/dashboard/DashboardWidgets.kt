@@ -1150,7 +1150,7 @@ private fun CountryBadge(
     }
     val fill = MaterialTheme.colorScheme.surfaceContainerHigh
     val accessibilityLabel = stringResource(
-        R.string.dashboard_select_policy_accessibility,
+        R.string.dashboard_test_current_exit_accessibility,
         Locale("", code).getDisplayCountry()
     )
     Box(

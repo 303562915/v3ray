@@ -266,6 +266,7 @@
     <string name="dashboard_shortcuts">快捷操作</string>
     <string name="dashboard_test_current">測速目前</string>
     <string name="dashboard_select_policy_accessibility">選擇目前策略：%1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">測速目前出口：%1$s</string>
     <string name="dashboard_test_all">測速全部</string>
     <string name="dashboard_update_subscriptions">更新訂閱</string>
     <string name="dashboard_delay">延遲</string>
