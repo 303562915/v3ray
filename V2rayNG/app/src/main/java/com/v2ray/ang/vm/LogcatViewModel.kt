@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.handler.UpdateLog
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -168,6 +169,7 @@ enum class LogCategory(@StringRes val labelRes: Int) {
     Strategy(R.string.logcat_category_strategy),
     Subscription(R.string.logcat_category_subscription),
     Update(R.string.logcat_category_update),
+    UpdateInstall(R.string.logcat_category_update_install),
     Probe(R.string.logcat_category_probe),
     Core(R.string.logcat_category_core),
     Error(R.string.logcat_category_error);
@@ -180,6 +182,7 @@ enum class LogCategory(@StringRes val labelRes: Int) {
         Probe -> line.contains("[PROBE]", ignoreCase = true)
         Subscription -> SUBSCRIPTION_KEYS.any { line.contains(it, ignoreCase = true) }
         Update -> UPDATE_KEYS.any { line.contains(it, ignoreCase = true) }
+        UpdateInstall -> INSTALL_KEYS.any { line.contains(it, ignoreCase = true) }
         Core -> CORE_KEYS.any { line.contains(it, ignoreCase = true) }
         Error -> ERROR_LEVEL_PATTERN.containsMatchIn(line)
     }
@@ -187,6 +190,7 @@ enum class LogCategory(@StringRes val labelRes: Int) {
     private companion object {
         val SUBSCRIPTION_KEYS = listOf("Subscription", "PolicyGroup")
         val UPDATE_KEYS = listOf("Update", "Route", "PackageInstaller", "InstallPackageHelper")
+        val INSTALL_KEYS = listOf(UpdateLog.INSTALL_PREFIX, "PackageInstaller", "InstallPackageHelper")
         val CORE_KEYS = listOf("GoLog", "kernel")
 
         /** logcat's `time` format prints ` E/tag` for error and ` F/tag` for fatal. */
