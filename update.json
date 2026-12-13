@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-12T17:39:59Z",
-  "version": "2.4.4.410",
-  "versionCode": 100410,
+  "generatedAt": "2026-12-13T06:01:46Z",
+  "version": "2.4.4.411",
+  "versionCode": 100411,
   "tag": "dev",
-  "notes": "dev build 410 · 138003d2\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 411 · 49971124\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.410_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.410_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.411_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.411_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100410,
-    "armeabi-v7a": 4100410
+    "arm64-v8a": 4100411,
+    "armeabi-v7a": 4100411
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.410_arm64-v8a.apk": "3fa6341291ced7a95f261a7c230b077e13e8652c41fc0067c57b175f8f492fbf",
-    "v3ray_2.4.4.410_armeabi-v7a.apk": "ff9e3cc2952c753dd87c8d7347f007ab85d55a8ce27733051d0526c048d7abad"
+    "v3ray_2.4.4.411_arm64-v8a.apk": "c89e4062530900d944c619db63fdd109226ac45f909e15ba27e01a107ed23499",
+    "v3ray_2.4.4.411_armeabi-v7a.apk": "0fceef0f875bae79f5140a8b7275743ce192ffa905f8ba14950c0e4f8c87aadd"
   },
   "history": [
     {
-      "version_name": "2.4.4.410",
-      "build_number": 410,
-      "published_at": "2026-12-12T17:39:59Z",
-      "notes": "- fix: pass live traffic state to topology boxes\n- fix: drive topology app icons from live proxy traffic\n- Merge remote-tracking branch 'origin/master'\n- fix: gray icons for apps not routed through proxy\n- fix: restore glass dock feedback on Android 17 Xiaomi devices\n- revert: restore previous bottom navigation"
+      "version_name": "2.4.4.411",
+      "build_number": 411,
+      "published_at": "2026-12-13T06:01:46Z",
+      "notes": "- fix: restore visible dashboard edit sway\n- fix: pass live traffic state to topology boxes\n- fix: drive topology app icons from live proxy traffic\n- Merge remote-tracking branch 'origin/master'\n- fix: gray icons for apps not routed through proxy\n- fix: restore glass dock feedback on Android 17 Xiaomi devices"
     }
   ]
 }
