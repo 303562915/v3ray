@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T07:41:14Z",
-  "version": "2.4.4.420",
-  "versionCode": 100420,
+  "generatedAt": "2026-12-13T14:14:01Z",
+  "version": "2.4.4.421",
+  "versionCode": 100421,
   "tag": "dev",
-  "notes": "dev build 420 · 8189a18f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 421 · 5ad83b8d\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.420_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.420_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.421_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.421_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100420,
-    "armeabi-v7a": 4100420
+    "arm64-v8a": 4100421,
+    "armeabi-v7a": 4100421
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.420_arm64-v8a.apk": "91acf9d3b12fa1f3d38efea31cb212a47b20b6033b66f2ca2723a2ac88306a5a",
-    "v3ray_2.4.4.420_armeabi-v7a.apk": "48ff157c3a5ed223a91578bbb342ff7a527a90bf138685cd126f8e00709d0036"
+    "v3ray_2.4.4.421_arm64-v8a.apk": "00b4078caacd296a677123e82b5265b98a2f36f4c53860b1d1a3222dfb34f3cf",
+    "v3ray_2.4.4.421_armeabi-v7a.apk": "c7c24683ee9195e395b12bd41ab344a41dfd2766838fcdc29fe6aeee8721b909"
   },
   "history": [
     {
-      "version_name": "2.4.4.420",
-      "build_number": 420,
-      "published_at": "2026-12-13T07:41:14Z",
-      "notes": "- fix: remove dashboard glass edit effect\n- Merge remote-tracking branch 'origin/master'\n- fix: avoid Xiaomi Android 17 dashboard glass crash\n- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'\n- fix: test update receipt without Android JSON stubs"
+      "version_name": "2.4.4.421",
+      "build_number": 421,
+      "published_at": "2026-12-13T14:14:01Z",
+      "notes": "- feat: store opt-in app list contributions in Appwrite (#93)\n- fix: remove dashboard glass edit effect\n- Merge remote-tracking branch 'origin/master'\n- fix: avoid Xiaomi Android 17 dashboard glass crash\n- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'"
     }
   ]
 }
