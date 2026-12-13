@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -62,8 +63,16 @@ import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
+import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -106,6 +115,8 @@ internal fun DashboardScreen(
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
+    glassBackdrop: LayerBackdrop?,
+    liquidGlass: LiquidGlass,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
@@ -326,14 +337,51 @@ internal fun DashboardScreen(
                     )
                 },
                 actions = {
-                    // FlClash puts editing behind a round pencil button and swaps it for a check.
+                    // FlClash routes both edit and confirmation actions through its glass-aware
+                    // AppBarActionButton. Sample the page layer instead of painting an opaque pill.
                     val actionShape = CircleShape
+                    val isDarkTheme = LocalDarkTheme.current
+                    val actionTint = if (isDarkTheme) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                            alpha = liquidGlass.tintAlphaDark * liquidGlass.paneAlpha
+                        )
+                    } else {
+                        Color(0xFFF4F4F4).copy(
+                            alpha = liquidGlass.tintAlphaLight * liquidGlass.paneAlpha
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .padding(end = 12.dp)
                             .size(40.dp)
-                            .clip(actionShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            .then(
+                                if (liquidGlass.isGlass && glassBackdrop != null) {
+                                    Modifier.drawBackdrop(
+                                        backdrop = glassBackdrop,
+                                        shape = { actionShape },
+                                        effects = {
+                                            colorControls(
+                                                saturation = if (isDarkTheme) 1.925f else 2.1f
+                                            )
+                                            blur(
+                                                liquidGlass.blur.toPx() *
+                                                    (1f + 0.15f * (1f - liquidGlass.paneAlpha))
+                                            )
+                                            lens(
+                                                liquidGlass.lens.toPx(),
+                                                liquidGlass.lens.toPx(),
+                                                chromaticAberration = liquidGlass.chromaticAberration
+                                            )
+                                        },
+                                        highlight = { Highlight.Default },
+                                        onDrawSurface = { drawRect(actionTint) }
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(actionShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         IconButton(onClick = { editing = !editing }) {
