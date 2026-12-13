@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/xtls/xray-core/common"
@@ -21,12 +21,20 @@ import (
 type DefaultProxyTelemetry struct {
 	mu sync.Mutex
 	apps map[int]defaultProxyApp
+	activePolicyApps map[policyApp]struct{}
 	lookups chan struct{}
 	events []dashboardEvent
 }
 
+type policyApp struct {
+	uid int
+	policyID string
+}
+
+// Policy rows use only UID and PolicyID. The other rows keep the default route's rates and presence.
 type defaultProxyApp struct {
 	UID int `json:"uid"`
+	PolicyID string `json:"policyId,omitempty"`
 	Up int64 `json:"up"`
 	Down int64 `json:"down"`
 	Tag string `json:"tag,omitempty"`
@@ -98,10 +106,17 @@ func (t *DefaultProxyTelemetry) DrainEvents() string {
 	return string(payload)
 }
 
-func (t *DefaultProxyTelemetry) add(uid int, tag string, up, down int64) {
+func (t *DefaultProxyTelemetry) add(uid int, tag string, up, down int64, route dashboardProxyRoute) {
 	if up == 0 && down == 0 { return }
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	// Only real payload on an identified flow makes an app active. Keep at most one entry per
+	// (policy, UID) per sample, with no history or idle connections retained for policy icons.
+	if route.policyID != "" && len(t.activePolicyApps) < 256 {
+		if t.activePolicyApps == nil { t.activePolicyApps = make(map[policyApp]struct{}) }
+		t.activePolicyApps[policyApp{uid: uid, policyID: route.policyID}] = struct{}{}
+	}
+	if !route.defaultProxy { return }
 	a, ok := t.apps[uid]
 	if !ok { return }
 	a.UID = uid
@@ -112,7 +127,7 @@ func (t *DefaultProxyTelemetry) add(uid int, tag string, up, down int64) {
 	t.apps[uid] = a
 }
 
-// Drain resets rates but retains recently active UIDs briefly, so icons don't flicker between bursts.
+// Drain resets the current sample and retains only default-route presence between bursts.
 func (t *DefaultProxyTelemetry) Drain() string {
 	now := time.Now()
 	t.mu.Lock()
@@ -128,25 +143,51 @@ func (t *DefaultProxyTelemetry) Drain() string {
 		entry.Up, entry.Down, entry.Tag, entry.mixed = 0, 0, "", false
 		t.apps[uid] = entry
 	}
+	policyApps := t.activePolicyApps
+	t.activePolicyApps = nil
 	t.mu.Unlock()
-	if len(snapshot) == 0 { return "" }
+	if len(snapshot) == 0 && len(policyApps) == 0 { return "" }
 	sort.Slice(snapshot, func(i, j int) bool {
 		a, b := snapshot[i], snapshot[j]
 		if a.Up+a.Down != b.Up+b.Down { return a.Up+a.Down > b.Up+b.Down }
 		if !a.last.Equal(b.last) { return a.last.After(b.last) }
 		return a.UID < b.UID
 	})
+	for app := range policyApps {
+		snapshot = append(snapshot, defaultProxyApp{UID: app.uid, PolicyID: app.policyID})
+	}
 	// Keep all bounded entries for correct aggregate and outlet agreement. The UI only draws its slots.
 	payload, _ := json.Marshal(snapshot)
 	return string(payload)
 }
 
 const defaultProxyDashboardRule = "v3ray.dashboard.default-proxy"
+const defaultProxyAppRulePrefix = "v3ray.dashboard.default-app-"
+const policyAppRulePrefix = "v3ray.dashboard.policy-app-"
+
+type dashboardProxyRoute struct {
+	defaultProxy bool
+	policyID string
+}
+
+func classifyDashboardProxyRoute(pick int, rule, tag string) dashboardProxyRoute {
+	route := dashboardProxyRoute{defaultProxy: isDefaultProxyRoute(pick, rule, tag)}
+	if pick != 2 || tag == "" || tag == "direct" || tag == "block" { return route }
+	// App-policy rule tags encode an expansion index followed by the stable policy ID. Split
+	// only once after the prefix because the ID itself may contain hyphens.
+	for _, prefix := range []string{defaultProxyAppRulePrefix, policyAppRulePrefix} {
+		if suffix, ok := strings.CutPrefix(rule, prefix); ok {
+			_, route.policyID, _ = strings.Cut(suffix, "-")
+			break
+		}
+	}
+	return route
+}
 
 func isDefaultProxyRoute(pick int, rule, tag string) bool {
 	if pick == 1 { return false }
 	if pick == 0 { return tag == "proxy" }
-	return pick == 2 && (rule == defaultProxyDashboardRule || strings.HasPrefix(rule, "v3ray.dashboard.default-app-")) && tag != "" && tag != "direct" && tag != "block"
+	return pick == 2 && (rule == defaultProxyDashboardRule || strings.HasPrefix(rule, defaultProxyAppRulePrefix)) && tag != "" && tag != "direct" && tag != "block"
 }
 
 func isProxyHandler(handler outbound.Handler) bool {
@@ -155,7 +196,8 @@ func isProxyHandler(handler outbound.Handler) bool {
 }
 
 func (t *DefaultProxyTelemetry) observe(ctx context.Context, ob *session.Outbound, link *transport.Link, pick int, rule, tag string) {
-	if !isDefaultProxyRoute(pick, rule, tag) { return }
+	route := classifyDashboardProxyRoute(pick, rule, tag)
+	if !route.defaultProxy && route.policyID == "" { return }
 	in := session.InboundFromContext(ctx)
 	if in == nil || in.Name != "tun" { return }
 	src, dst := in.Source, ob.OriginalTarget
@@ -175,7 +217,7 @@ func (t *DefaultProxyTelemetry) observe(ctx context.Context, ob *session.Outboun
 	default:
 		return
 	}
-	flow := &defaultProxyFlow{telemetry: t, tag: tag}
+	flow := &defaultProxyFlow{telemetry: t, tag: tag, route: route}
 	link.Reader = &defaultProxyReader{Reader: link.Reader, flow: flow}
 	link.Writer = &defaultProxyWriter{Writer: link.Writer, flow: flow}
 	go func() {
@@ -231,18 +273,21 @@ type defaultProxyFlow struct {
 	mu sync.Mutex
 	telemetry *DefaultProxyTelemetry
 	tag string
+	route dashboardProxyRoute
 	uid int
 	up, down int64
 }
 
+// bind returns whether the caller needs to release retained default-route presence on close.
 func (f *defaultProxyFlow) bind(uid int) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.telemetry.open(uid) { return false }
+	f.route.defaultProxy = f.route.defaultProxy && f.telemetry.open(uid)
+	if !f.route.defaultProxy && f.route.policyID == "" { return false }
 	f.uid = uid
-	f.telemetry.add(uid, f.tag, f.up, f.down)
+	f.telemetry.add(uid, f.tag, f.up, f.down, f.route)
 	f.up, f.down = 0, 0
-	return true
+	return f.route.defaultProxy
 }
 
 func (f *defaultProxyFlow) add(up, down int64) {
@@ -253,7 +298,7 @@ func (f *defaultProxyFlow) add(up, down int64) {
 		f.up += up
 		f.down += down
 	} else {
-		f.telemetry.add(f.uid, f.tag, up, down)
+		f.telemetry.add(f.uid, f.tag, up, down, f.route)
 	}
 }
 

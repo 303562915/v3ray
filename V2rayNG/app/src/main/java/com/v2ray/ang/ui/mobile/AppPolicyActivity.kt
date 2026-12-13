@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,11 +41,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.dto.DashboardGroupEntry
+import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteMapCard
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.dashboard.GroupServersSheet
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
@@ -52,13 +57,17 @@ import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.AppPolicyViewModel
+import com.v2ray.ang.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 class AppPolicyActivity : BaseComponentActivity() {
 
     private val viewModel: AppPolicyViewModel by viewModels()
+    // Reuse the main screen's strategy-group data and selection lifecycle for the topology switch.
+    private val mainViewModel: MainViewModel by viewModels()
 
     override fun onResume() {
         super.onResume()
@@ -72,6 +81,8 @@ class AppPolicyActivity : BaseComponentActivity() {
         val knownOutboundTags by viewModel.knownOutboundTags.collectAsStateWithLifecycle()
         val appIcons by viewModel.appIcons.collectAsStateWithLifecycle()
         val targetStatus by viewModel.targetStatus.collectAsStateWithLifecycle()
+        val dashboardGroups by mainViewModel.dashboardGroups.collectAsStateWithLifecycle()
+        val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
 
         // Only the packages the map can show are resolved, and the view model cancels the previous
         // load when the list changes.
@@ -86,6 +97,17 @@ class AppPolicyActivity : BaseComponentActivity() {
             knownOutboundTags = knownOutboundTags,
             appIcons = appIcons,
             targetStatus = targetStatus,
+            dashboardGroups = dashboardGroups,
+            selectedGuid = mainState.selectedGuid,
+            loadGroupMembers = mainViewModel::groupMembers,
+            onSelectServer = { guid ->
+                if (guid != mainState.selectedGuid) {
+                    mainViewModel.updateSelectedGuid(guid)
+                    // Restart messages do not start the service when the tunnel is stopped.
+                    LauncherManager.restartService(this)
+                }
+            },
+            onRefreshGroups = { mainViewModel.onAction(MainAction.UpdateSubscriptions) },
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, AppPolicyEditActivity::class.java)) },
             onEditClick = { position ->
@@ -106,6 +128,11 @@ fun AppPolicyScreen(
     knownOutboundTags: Set<String>,
     appIcons: Map<String, ImageBitmap>,
     targetStatus: Map<String, RouteTargetStatus>,
+    dashboardGroups: List<DashboardGroupEntry>,
+    selectedGuid: String?,
+    loadGroupMembers: suspend (String) -> List<DashboardGroupMember>,
+    onSelectServer: (String) -> Unit,
+    onRefreshGroups: () -> Unit,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Int) -> Unit,
@@ -122,6 +149,18 @@ fun AppPolicyScreen(
         onMove(fromIndex, toIndex)
     }
     var showRuntimeConfirm by rememberSaveable { mutableStateOf(false) }
+    var sheetGroupId by remember { mutableStateOf<String?>(null) }
+    var sheetMembers by remember { mutableStateOf<List<DashboardGroupMember>?>(null) }
+
+    fun openProxyPicker() {
+        val selectedGroup = dashboardGroups.firstOrNull { it.id == selectedGuid }
+            ?: dashboardGroups.firstOrNull { selectedGuid != null && selectedGuid in it.memberGuids }
+            ?: dashboardGroups.firstOrNull()
+        if (selectedGroup != null) {
+            sheetMembers = null
+            sheetGroupId = selectedGroup.id
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -183,6 +222,11 @@ fun AppPolicyScreen(
                             val from = policies.indexOfFirst { it.id == fromId }
                             val to = policies.indexOfFirst { it.id == toId }
                             if (from >= 0 && to >= 0) onMove(from, to)
+                        },
+                        onSwitchProxy = if (dashboardGroups.isNotEmpty()) {
+                            ::openProxyPicker
+                        } else {
+                            null
                         }
                     )
                 }
@@ -232,6 +276,43 @@ fun AppPolicyScreen(
                 }
             }
         }
+    }
+
+    val openGroup = sheetGroupId?.let { id ->
+        dashboardGroups.firstOrNull { it.id == id } ?: dashboardGroups.firstOrNull()
+    }
+    if (openGroup != null) {
+        LaunchedEffect(openGroup) {
+            sheetMembers = loadGroupMembers(openGroup.id)
+        }
+        GroupServersSheet(
+            groups = dashboardGroups,
+            group = openGroup,
+            members = sheetMembers,
+            selectedGuid = selectedGuid,
+            refreshing = false,
+            isTesting = false,
+            showTcpTest = false,
+            showRealPingTest = false,
+            showProbeTest = false,
+            onCancelTest = {},
+            onDismiss = {
+                sheetGroupId = null
+                sheetMembers = null
+            },
+            onSelectGroup = { entry ->
+                onSelectServer(entry.id)
+                if (entry.id != openGroup.id) sheetMembers = null
+                sheetGroupId = entry.id
+            },
+            onSelectMember = { guid ->
+                onSelectServer(guid)
+                sheetGroupId = null
+                sheetMembers = null
+            },
+            onRefresh = onRefreshGroups,
+            onTest = {}
+        )
     }
 
     if (showRuntimeConfirm) {
