@@ -63,7 +63,7 @@ class AppPolicyRouteMapTest {
     }
 
     @Test
-    fun iconBrightnessFollowsPerPackageProxyTrafficNotTheConfiguredPolicy() {
+    fun activePackagesAreTrackedPerAppAndOnlyWhileTheTunnelRuns() {
         val node = buildAppPolicyRouteNodes(listOf(
             AppPolicyItem(id = "policy", packages = listOf("com.active", "com.idle"))
         )).single()
