@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T07:26:14Z",
-  "version": "2.4.4.418",
-  "versionCode": 100418,
+  "generatedAt": "2026-12-13T07:33:21Z",
+  "version": "2.4.4.419",
+  "versionCode": 100419,
   "tag": "dev",
-  "notes": "dev build 418 · 2f616b7d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 419 · 2d5bc0d5\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.418_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.418_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.419_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.419_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100418,
-    "armeabi-v7a": 4100418
+    "arm64-v8a": 4100419,
+    "armeabi-v7a": 4100419
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.418_arm64-v8a.apk": "b606d1a6d4e832c51f5eb378b53d504cba643c6407dc9aa44aa101c58ac405a4",
-    "v3ray_2.4.4.418_armeabi-v7a.apk": "f8c500de673bdb7f7061cf88de6e08dcfec382242460ea19be0ec62b6195951f"
+    "v3ray_2.4.4.419_arm64-v8a.apk": "2f87e4ae8feaee9c1a1e4a75e13f5bfe5980b6c33d0f8bbc4934c1647b5c9c02",
+    "v3ray_2.4.4.419_armeabi-v7a.apk": "98dc87cfa2860a91def46d6ff42adda22c96d59d259e3f0f5a7fa59862846546"
   },
   "history": [
     {
-      "version_name": "2.4.4.418",
-      "build_number": 418,
-      "published_at": "2026-12-13T07:26:14Z",
-      "notes": "- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'\n- fix: test update receipt without Android JSON stubs\n- fix: use supported tonal toggle button API\n- Merge remote-tracking branch 'origin/master'\n- fix: use current Material3 tonal toggle API"
+      "version_name": "2.4.4.419",
+      "build_number": 419,
+      "published_at": "2026-12-13T07:33:21Z",
+      "notes": "- Merge remote-tracking branch 'origin/master'\n- fix: avoid Xiaomi Android 17 dashboard glass crash\n- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'\n- fix: test update receipt without Android JSON stubs\n- fix: use supported tonal toggle button API"
     }
   ]
 }
