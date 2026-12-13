@@ -2,11 +2,9 @@ package com.v2ray.ang.handler
 
 import android.content.Context
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
-import java.nio.charset.StandardCharsets
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,6 +24,7 @@ object AppListCollector {
 
     /** Bundled list consulted before anything is sent. */
     const val ASSET_PACKAGE_LIST = "proxy_package_name"
+    private const val MAX_UPLOAD_BATCH_SIZE = 100
 
     /** What one collection attempt did, so the caller can report it without guessing. */
     enum class UploadResult { NoSwitch, NothingNew, NoEndpoint, Success, Failed }
@@ -63,24 +62,15 @@ object AppListCollector {
             .toSet()
     }
 
-    /** Payload shape the collector service reads. */
-    fun buildPayload(packages: List<String>, versionName: String): String =
-        JsonUtil.toJson(
-            mapOf(
-                "app" to "v3ray",
-                "versionName" to versionName,
-                "packages" to packages
-            )
-        )
-
-    private fun contributionFileName(): String =
-        "apps-${System.currentTimeMillis()}-${BuildConfig.VERSION_CODE}.json"
+    /** Payload contains only the contributed package identifiers. */
+    fun buildPayload(packages: List<String>): String =
+        JsonUtil.toJson(mapOf("packages" to packages))
 
     /**
      * Sends the not-yet-known part of [selected] and records what happened.
      *
-     * The learned set is written only when the contribution reached a destination — the endpoint or,
-     * with no endpoint configured, this device. A failed request writes nothing, so the same names
+     * The learned set is written only when the contribution reached Appwrite. A failed request
+     * writes nothing, so the same names
      * stay pending and the user can retry instead of losing them to a silent local mark.
      */
     suspend fun collect(context: Context, selected: Set<String>): Outcome =
@@ -92,26 +82,32 @@ object AppListCollector {
             val packages = pending(selected, known, learnedSet(), uploadedSet())
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
 
-            val body = buildPayload(packages, BuildConfig.VERSION_NAME)
-            val fileName = contributionFileName()
-            val upload = { port: Int ->
-                HttpUtil.uploadMultipartFile(
-                    url = AppConfig.APP_LIST_COLLECT_UPLOAD_URL,
-                    token = AppConfig.APP_LIST_COLLECT_TOKEN,
-                    folder = AppConfig.APP_LIST_COLLECT_FOLDER,
-                    fileName = fileName,
-                    bytes = body.toByteArray(StandardCharsets.UTF_8),
-                    httpPort = port,
-                    proxyUsername = if (port == 0) null else SettingsManager.getSocksUsername(),
-                    proxyPassword = if (port == 0) null else SettingsManager.getSocksPassword()
+            // Keep the public Appwrite request bounded; a failed later chunk is safe to retry
+            // because the function stores each package under a deterministic row ID.
+            for (packagesChunk in packages.chunked(MAX_UPLOAD_BATCH_SIZE)) {
+                val body = JsonUtil.toJson(
+                    mapOf(
+                        "body" to buildPayload(packagesChunk),
+                        "async" to false,
+                        "method" to "POST"
+                    )
                 )
-            }
-            // Direct first, then through the local inbound — the same order as unicanta's image
-            // upload and the existing proxy-list download.
-            val accepted = upload(0) || upload(SettingsManager.getHttpPort())
-            if (!accepted) {
-                LogUtil.w(AppConfig.TAG, "Collector rejected ${packages.size} package names; left pending")
-                return@withContext Outcome(UploadResult.Failed, packages.size)
+                val upload = { port: Int ->
+                    HttpUtil.postAppwriteFunctionExecution(
+                        url = AppConfig.APP_LIST_COLLECT_UPLOAD_URL,
+                        body = body,
+                        projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
+                        httpPort = port,
+                        proxyUsername = if (port == 0) null else SettingsManager.getSocksUsername(),
+                        proxyPassword = if (port == 0) null else SettingsManager.getSocksPassword()
+                    )
+                }
+                // Direct first, then through the local inbound, matching other app requests.
+                val accepted = upload(0) || upload(SettingsManager.getHttpPort())
+                if (!accepted) {
+                    LogUtil.w(AppConfig.TAG, "Collector rejected ${packages.size} package names; left pending")
+                    return@withContext Outcome(UploadResult.Failed, packages.size)
+                }
             }
 
             rememberLearned(selected)

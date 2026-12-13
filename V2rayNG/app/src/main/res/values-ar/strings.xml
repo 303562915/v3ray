@@ -189,6 +189,7 @@
     <string name="switch_app_list_collect_title">Contribute app list</string>
     <string name="summary_app_list_collect">Pending %1$d · uploaded %2$d</string>
     <string name="action_app_list_collect_upload">Upload</string>
+    <string name="summary_app_list_collect_privacy">يتم رفع أسماء الحزم فقط. تتضمن سجلات تنفيذ Appwrite أيضًا عنوان IP للطلب.</string>
     <string name="toast_app_list_collect_success">Uploaded %1$d package names</string>
     <string name="toast_app_list_collect_local_only">No collector configured; kept %1$d package names locally</string>
     <string name="toast_app_list_collect_nothing_new">No new apps to contribute</string>

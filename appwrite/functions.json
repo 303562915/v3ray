@@ -1,0 +1,15 @@
+[
+  {
+    "$id": "app-list-contributor",
+    "name": "App list contributor",
+    "enabled": true,
+    "logging": false,
+    "runtime": "node-22",
+    "timeout": 30,
+    "entrypoint": "src/main.js",
+    "commands": "npm install",
+    "scopes": ["rows.write"],
+    "execute": ["any"],
+    "path": "../functions/app-list-contributor"
+  }
+]

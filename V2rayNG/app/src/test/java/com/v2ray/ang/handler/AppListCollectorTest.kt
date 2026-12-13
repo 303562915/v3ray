@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -58,11 +59,11 @@ class AppListCollectorTest {
     }
 
     @Test
-    fun payloadCarriesOnlyTheVersionAndPackageNames() {
-        val payload = AppListCollector.buildPayload(listOf("com.a", "com.b"), "2.4.4.120")
+    fun payloadCarriesOnlyPackageNames() {
+        val payload = AppListCollector.buildPayload(listOf("com.a", "com.b"))
 
-        assertTrue(payload.contains("\"app\":\"v3ray\""))
-        assertTrue(payload.contains("\"versionName\":\"2.4.4.120\""))
         assertTrue(payload.contains("\"packages\":[\"com.a\",\"com.b\"]"))
+        assertFalse(payload.contains("versionName"))
+        assertFalse(payload.contains("\"app\""))
     }
 }

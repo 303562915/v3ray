@@ -189,6 +189,7 @@
     <string name="switch_app_list_collect_title">上传我的分应用名单</string>
     <string name="summary_app_list_collect">待上传 %1$d · 已上传 %2$d</string>
     <string name="action_app_list_collect_upload">上传</string>
+    <string name="summary_app_list_collect_privacy">仅上传应用包名；Appwrite 执行记录还会包含请求来源 IP。</string>
     <string name="toast_app_list_collect_success">已上传 %1$d 个应用包名</string>
     <string name="toast_app_list_collect_local_only">采集地址未配置，已在本地记录 %1$d 个包名</string>
     <string name="toast_app_list_collect_nothing_new">没有新的应用需要上传</string>
