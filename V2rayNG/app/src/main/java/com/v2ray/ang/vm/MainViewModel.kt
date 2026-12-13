@@ -1103,13 +1103,7 @@ class MainViewModel(
                     }
                     val current = _directExit.value
                     if (!uiState.value.isRunning && current?.ipAddress == ip) {
-                        _directExit.value = current.copy(
-                            quality = refined?.quality ?: current.quality,
-                            organization = refined?.organization?.takeIf { it.isNotBlank() }
-                                ?: current.organization,
-                            purity = refined?.purity,
-                            qualityChecked = true,
-                        )
+                        _directExit.value = current.withQualityRefinement(refined)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled

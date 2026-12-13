@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -180,23 +182,29 @@ internal fun AppIconRow(
                         .size(iconSize + 6.dp)
                         .drawBehind {
                             if (haloAlpha > 0f) {
-                                val radius = size.minDimension * 0.5f
                                 val haloColor = colorScheme.primary
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            haloColor.copy(alpha = 0.38f * haloAlpha),
-                                            haloColor.copy(alpha = 0.12f * haloAlpha),
-                                            Color.Transparent
-                                        ),
-                                        radius = radius
-                                    ),
-                                    radius = radius
+                                val inset = 1.5.dp.toPx()
+                                val outlineTopLeft = Offset(inset, inset)
+                                val outlineSize = Size(
+                                    width = size.width - inset * 2f,
+                                    height = size.height - inset * 2f,
                                 )
-                                drawCircle(
-                                    color = haloColor.copy(alpha = 0.9f * haloAlpha),
-                                    radius = size.minDimension * 0.43f,
-                                    style = Stroke(width = size.minDimension * 0.035f)
+                                val outlineRadius = CornerRadius(7.dp.toPx())
+                                // A soft, substantial rounded-square stroke follows the app icon
+                                // instead of putting a circular ring around it.
+                                drawRoundRect(
+                                    color = haloColor.copy(alpha = 0.28f * haloAlpha),
+                                    topLeft = outlineTopLeft,
+                                    size = outlineSize,
+                                    cornerRadius = outlineRadius,
+                                    style = Stroke(width = 4.dp.toPx())
+                                )
+                                drawRoundRect(
+                                    color = haloColor.copy(alpha = 0.96f * haloAlpha),
+                                    topLeft = outlineTopLeft,
+                                    size = outlineSize,
+                                    cornerRadius = outlineRadius,
+                                    style = Stroke(width = 2.4.dp.toPx())
                                 )
                             }
                         },

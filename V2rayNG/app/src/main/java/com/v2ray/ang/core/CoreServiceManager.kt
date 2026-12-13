@@ -396,16 +396,17 @@ object CoreServiceManager {
                 }
                 ensureActive()
                 // Publish completion even on timeout/failure so the card stops shimmering and
-                // keeps its geo-derived type rather than pretending the IP lookup is still running.
+                // keeps its geo-derived type and purity estimate instead of pretending the IP
+                // lookup is still running.
+                val resolved = geo.withQualityRefinement(refined)
                 reportResult(
                     ConnectionTestResult(
                         delayMillis = -1L,
-                        country = geo.country,
-                        ipAddress = geo.ipAddress,
-                        ipQuality = refined?.quality ?: geo.quality,
-                        ipPurity = refined?.purity,
-                        ipOrganization = refined?.organization?.takeIf { it.isNotBlank() }
-                            ?: geo.organization,
+                        country = resolved.country,
+                        ipAddress = resolved.ipAddress,
+                        ipQuality = resolved.quality,
+                        ipPurity = resolved.purity,
+                        ipOrganization = resolved.organization,
                         delayComplete = false,
                         ipQualityChecked = true,
                     )
