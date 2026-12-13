@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T06:01:46Z",
-  "version": "2.4.4.411",
-  "versionCode": 100411,
+  "generatedAt": "2026-12-13T06:17:21Z",
+  "version": "2.4.4.413",
+  "versionCode": 100413,
   "tag": "dev",
-  "notes": "dev build 411 · 49971124\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 413 · f13a3261\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.411_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.411_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.413_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.413_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100411,
-    "armeabi-v7a": 4100411
+    "arm64-v8a": 4100413,
+    "armeabi-v7a": 4100413
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.411_arm64-v8a.apk": "c89e4062530900d944c619db63fdd109226ac45f909e15ba27e01a107ed23499",
-    "v3ray_2.4.4.411_armeabi-v7a.apk": "0fceef0f875bae79f5140a8b7275743ce192ffa905f8ba14950c0e4f8c87aadd"
+    "v3ray_2.4.4.413_arm64-v8a.apk": "44e8875c40e80d4b9c8ca9e6c56b625dec950342199d11405e1eda94e8b66d08",
+    "v3ray_2.4.4.413_armeabi-v7a.apk": "97ce83766586b9d5d76005ea2ce858e1dee55ff926619aaa20d0732e38de5aad"
   },
   "history": [
     {
-      "version_name": "2.4.4.411",
-      "build_number": 411,
-      "published_at": "2026-12-13T06:01:46Z",
-      "notes": "- fix: restore visible dashboard edit sway\n- fix: pass live traffic state to topology boxes\n- fix: drive topology app icons from live proxy traffic\n- Merge remote-tracking branch 'origin/master'\n- fix: gray icons for apps not routed through proxy\n- fix: restore glass dock feedback on Android 17 Xiaomi devices"
+      "version_name": "2.4.4.413",
+      "build_number": 413,
+      "published_at": "2026-12-13T06:17:21Z",
+      "notes": "- fix: import Compose delegate accessor for topology halo\n- Merge remote-tracking branch 'origin/master'\n- style: highlight active topology apps with halo\n- fix: restore visible dashboard edit sway\n- fix: pass live traffic state to topology boxes\n- fix: drive topology app icons from live proxy traffic"
     }
   ]
 }
