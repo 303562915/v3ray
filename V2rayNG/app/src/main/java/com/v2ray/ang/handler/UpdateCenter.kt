@@ -459,6 +459,8 @@ object UpdateCenter {
     ) {
         if (installing) return
         installing = true
+        // 在 `pm install` 替换并结束旧进程前，把这次安装写进 MMKV；新进程启动时再补记结论。
+        UpdateInstallReceipt.begin(context, ready.version, if (auto) "auto" else "manual", ready.apkFile.name)
         // 「为什么不自动装」的第一条线索就是这里：谁发起的、包在哪、走哪条通道、运行时什么状态。
         UpdateLog.installI("开始安装 version=${ready.version} source=${if (auto) "auto" else "manual"} file=${ready.apkFile.name}")
         _state.value = State.Installing(

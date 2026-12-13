@@ -7,6 +7,7 @@ import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.UpdateInstallReceipt
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 
 /**
@@ -44,6 +45,8 @@ class AngApplication : Application(), Configuration.Provider {
         super.onCreate()
 
         MmkvManager.initialize(this)
+
+        UpdateInstallReceipt.finish(this)
 
         AppLocaleManager.initialize(this)
 

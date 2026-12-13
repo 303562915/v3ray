@@ -1,0 +1,112 @@
+package com.v2ray.ang.handler
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import org.json.JSONObject
+
+/**
+ * Persists the in-flight updater attempt before `pm install` can replace and kill this process.
+ * The next process consumes the receipt once and compares the installed package version.
+ */
+internal object UpdateInstallReceipt {
+    private const val KEY = "update_install_pending_receipt"
+
+    fun begin(context: Context, version: String, source: String, fileName: String) {
+        val versionCode = runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        }.getOrDefault(-1L)
+        val receipt = createReceipt(version, source, fileName, versionCode, System.currentTimeMillis())
+        MmkvManager.encodeSettings(KEY, receipt.toString())
+        UpdateLog.installI("安装尝试已持久化 version=$version source=$source file=$fileName")
+    }
+
+    internal fun createReceipt(
+        version: String,
+        source: String,
+        fileName: String,
+        versionCode: Long,
+        startedAt: Long,
+    ): JSONObject = JSONObject()
+        .put("version", version)
+        .put("source", source)
+        .put("file", fileName)
+        .put("versionCode", versionCode)
+        .put("startedAt", startedAt)
+
+    internal fun confirmsInstall(
+        expectedVersion: String,
+        actualVersion: String,
+        startedVersionCode: Long,
+        actualVersionCode: Long,
+        updatedAt: Long,
+        startedAt: Long,
+    ): Boolean = actualVersion == expectedVersion && (
+        startedVersionCode < 0L || actualVersionCode > startedVersionCode ||
+            updatedAt >= startedAt - 2_000L
+        )
+
+    fun finish(context: Context) {
+        val raw = MmkvManager.decodeSettingsString(KEY) ?: return
+        val receipt = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        val expected = receipt.optString("version")
+        val source = receipt.optString("source")
+        val file = receipt.optString("file")
+        val startedAt = receipt.optLong("startedAt", 0L)
+        val startedVersionCode = receipt.optLong("versionCode", -1L)
+        val installed = runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }
+            val actualVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode.toString()
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toString()
+            }
+            val actualVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            val updatedAt = info.lastUpdateTime
+            confirmsInstall(
+                expectedVersion = expected,
+                actualVersion = actualVersion,
+                startedVersionCode = startedVersionCode,
+                actualVersionCode = actualVersionCode,
+                updatedAt = updatedAt,
+                startedAt = startedAt,
+            )
+        }.getOrDefault(false)
+
+        if (expected.isBlank()) {
+            MmkvManager.encodeSettings(KEY, "")
+            return
+        }
+        // A mismatch leaves the receipt pending: the system installer may still be awaiting the
+        // user's confirmation, and this launch is not the final outcome. Consume only once the
+        // target version (or a package replacement after the start marker) is observable.
+        if (installed) {
+            MmkvManager.encodeSettings(KEY, "")
+            UpdateLog.installI("上次安装在进程退出前完成 version=$expected source=$source file=$file")
+        } else if (!receipt.optBoolean("pendingLogged", false)) {
+            receipt.put("pendingLogged", true)
+            MmkvManager.encodeSettings(KEY, receipt.toString())
+            UpdateLog.installW("上次安装结果待确认 version=$expected source=$source file=$file")
+        }
+    }
+}
