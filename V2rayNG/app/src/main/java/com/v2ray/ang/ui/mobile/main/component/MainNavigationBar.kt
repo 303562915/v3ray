@@ -476,6 +476,29 @@ internal fun isGlassBackdropSupported(
 ): Boolean = sdkInt >= Build.VERSION_CODES.S
 
 /**
+ * The dashboard edit action was added after the bottom-bar backdrop path had been exercised on
+ * Xiaomi devices. Keep that new RenderEffect path on the solid-surface fallback for Android 17
+ * Xiaomi-family devices where HyperOS can crash in MiBackgroundBlurBlend.
+ */
+internal fun isDashboardActionGlassBackdropSupported(
+    sdkInt: Int = Build.VERSION.SDK_INT,
+    manufacturer: String = Build.MANUFACTURER.orEmpty(),
+    brand: String = Build.BRAND.orEmpty(),
+): Boolean {
+    if (sdkInt < Build.VERSION_CODES.CINNAMON_BUN) return true
+
+    val isXiaomiFamilyDevice =
+        manufacturer.equals("Xiaomi", ignoreCase = true) ||
+            manufacturer.equals("Redmi", ignoreCase = true) ||
+            manufacturer.equals("POCO", ignoreCase = true) ||
+            brand.equals("Xiaomi", ignoreCase = true) ||
+            brand.equals("Redmi", ignoreCase = true) ||
+            brand.equals("POCO", ignoreCase = true)
+
+    return !isXiaomiFamilyDevice
+}
+
+/**
  * Scales the destinations while the bar is held, the way the reference bar swells its tabs.
  * A lambda rather than a float so the read happens inside each destination's graphics layer.
  */
