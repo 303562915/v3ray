@@ -458,6 +458,10 @@ private fun EditableCard(
     sway: State<Float>?,
     swayIndex: Int,
 ) {
+    // Keep the per-card offset small enough for Float to preserve each animation frame.
+    val phaseOffset = remember(card.key) {
+        ((card.key.hashCode() and Int.MAX_VALUE) % 6_283) / 1_000f
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -474,7 +478,7 @@ private fun EditableCard(
                         } else {
                             (sway?.value ?: 0f) *
                                 EDIT_SWAYS_PER_LOOP[swayIndex.mod(EDIT_SWAYS_PER_LOOP.size)] +
-                                card.key.hashCode() * 1.7f
+                                phaseOffset
                         }
                         rotationZ = kotlin.math.sin(phase.toDouble()).toFloat() * 0.7f
                         translationY = kotlin.math.cos(phase.toDouble()).toFloat() * 1.25f * density
