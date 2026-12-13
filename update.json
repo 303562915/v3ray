@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T07:33:21Z",
-  "version": "2.4.4.419",
-  "versionCode": 100419,
+  "generatedAt": "2026-12-13T07:41:14Z",
+  "version": "2.4.4.420",
+  "versionCode": 100420,
   "tag": "dev",
-  "notes": "dev build 419 · 2d5bc0d5\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 420 · 8189a18f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.419_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.419_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.420_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.420_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100419,
-    "armeabi-v7a": 4100419
+    "arm64-v8a": 4100420,
+    "armeabi-v7a": 4100420
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.419_arm64-v8a.apk": "2f87e4ae8feaee9c1a1e4a75e13f5bfe5980b6c33d0f8bbc4934c1647b5c9c02",
-    "v3ray_2.4.4.419_armeabi-v7a.apk": "98dc87cfa2860a91def46d6ff42adda22c96d59d259e3f0f5a7fa59862846546"
+    "v3ray_2.4.4.420_arm64-v8a.apk": "91acf9d3b12fa1f3d38efea31cb212a47b20b6033b66f2ca2723a2ac88306a5a",
+    "v3ray_2.4.4.420_armeabi-v7a.apk": "48ff157c3a5ed223a91578bbb342ff7a527a90bf138685cd126f8e00709d0036"
   },
   "history": [
     {
-      "version_name": "2.4.4.419",
-      "build_number": 419,
-      "published_at": "2026-12-13T07:33:21Z",
-      "notes": "- Merge remote-tracking branch 'origin/master'\n- fix: avoid Xiaomi Android 17 dashboard glass crash\n- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'\n- fix: test update receipt without Android JSON stubs\n- fix: use supported tonal toggle button API"
+      "version_name": "2.4.4.420",
+      "build_number": 420,
+      "published_at": "2026-12-13T07:41:14Z",
+      "notes": "- fix: remove dashboard glass edit effect\n- Merge remote-tracking branch 'origin/master'\n- fix: avoid Xiaomi Android 17 dashboard glass crash\n- Merge pull request #92 from 303562915/codex/update-install-log-category-20261213\n- Merge remote-tracking branch 'origin/master'\n- fix: test update receipt without Android JSON stubs"
     }
   ]
 }
