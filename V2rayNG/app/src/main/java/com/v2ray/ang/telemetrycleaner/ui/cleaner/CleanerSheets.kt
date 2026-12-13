@@ -29,7 +29,7 @@ import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TonalToggleButton
+import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,7 +110,7 @@ internal fun CleanerSheetContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    TonalToggleButton(
+                    FilledTonalToggleButton(
                         checked = !freezeOnly,
                         onCheckedChange = { if (it) onIntent(CleanerIntent.SetFreezeOnly(false)) },
                         enabled = state.readyForActions,
@@ -125,7 +125,7 @@ internal fun CleanerSheetContent(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.tc_uninstall), maxLines = 1)
                     }
-                    TonalToggleButton(
+                    FilledTonalToggleButton(
                         checked = freezeOnly,
                         onCheckedChange = { if (it) onIntent(CleanerIntent.SetFreezeOnly(true)) },
                         enabled = state.readyForActions,
