@@ -58,11 +58,10 @@ class UpdateInstallReceiptTest {
             startedAt = 1_800_000_000_000L,
         )
 
-        assertEquals("4.3.46 (dev 1604)", receipt.getString("version"))
-        assertEquals("auto", receipt.getString("source"))
-        assertEquals("canta-dev-1604.apk", receipt.getString("file"))
-        assertEquals(101604L, receipt.getLong("versionCode"))
-        assertEquals(1_800_000_000_000L, receipt.getLong("startedAt"))
-        assertFalse(receipt.optBoolean("pendingLogged", false))
+        assertEquals("4.3.46 (dev 1604)", receipt.version)
+        assertEquals("auto", receipt.source)
+        assertEquals("canta-dev-1604.apk", receipt.fileName)
+        assertEquals(101604L, receipt.versionCode)
+        assertEquals(1_800_000_000_000L, receipt.startedAt)
     }
 }
