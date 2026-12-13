@@ -340,6 +340,9 @@ object AppConfig {
 
     const val ANDROID_PACKAGE_NAME_LIST_URL = "$GITHUB_RAW_URL/2dust/androidpackagenamelist/master/proxy.txt"
 
+    /** Public image-bed base retained for the rolling update manifest mirror. */
+    const val APP_IMAGEBED_BASE = "https://cloudflare-imgbed-erh.pages.dev"
+
     /** Appwrite public execution endpoint; execution access is limited by server-side validation. */
     const val APP_LIST_COLLECT_UPLOAD_URL =
         "https://sgp.cloud.appwrite.io/v1/functions/app-list-contributor/executions"
