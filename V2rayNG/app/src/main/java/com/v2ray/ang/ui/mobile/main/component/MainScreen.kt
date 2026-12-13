@@ -134,7 +134,6 @@ fun MainScreen(
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
     val tabAnimation by ThemeManager.tabAnimation.collectAsStateWithLifecycle()
     val glassActive = glassBottomBar && isGlassBackdropSupported()
-    val dashboardActionGlassActive = glassActive && isDashboardActionGlassBackdropSupported()
     val backdrop = rememberLayerBackdrop()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Home.ordinal) }
@@ -608,8 +607,6 @@ fun MainScreen(
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
-                                glassBackdrop = backdrop.takeIf { dashboardActionGlassActive },
-                                liquidGlass = liquidGlass,
                                 contentPaddingBottom = navBarHeight
                             )
                         }
