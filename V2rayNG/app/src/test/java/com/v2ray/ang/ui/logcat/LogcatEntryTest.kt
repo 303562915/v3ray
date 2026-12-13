@@ -1,11 +1,28 @@
 package com.v2ray.ang.ui.logcat
 
+import com.v2ray.ang.handler.UpdateLog
+import com.v2ray.ang.vm.LogCategory
 import com.v2ray.ang.vm.createLogcatEntries
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LogcatEntryTest {
+    @Test
+    fun updateInstallCategoryOnlyMatchesInstallDiagnostics() {
+        val category = LogCategory.UpdateInstall
+        val updateInstall = "12-12 09:30:00.000 I/Update (321): ${UpdateLog.INSTALL_PREFIX}silent install timed out"
+        val packageInstaller = "12-12 09:30:01.000 E/PackageInstaller (321): INSTALL_FAILED"
+        val download = "12-12 09:29:00.000 I/Update (321): download completed"
+        val route = "12-12 09:29:00.000 I/Route (321): image bed"
+
+        assertTrue(category.matches(updateInstall))
+        assertTrue(category.matches(packageInstaller))
+        assertFalse(category.matches(download))
+        assertFalse(category.matches(route))
+    }
+
     @Test
     fun emptyLogProducesNoEntries() {
         assertTrue(createLogcatEntries(emptyList()).isEmpty())

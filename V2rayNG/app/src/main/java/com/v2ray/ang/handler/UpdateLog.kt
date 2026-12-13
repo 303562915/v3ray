@@ -16,7 +16,7 @@ import com.v2ray.ang.util.LogUtil
 object UpdateLog {
 
     /** 安装诊断子分类，保持主 tag=Update，日志页仍能统一筛选。 */
-    private const val INSTALL_PREFIX = "软件更新安装 · "
+    const val INSTALL_PREFIX = "软件更新安装 · "
 
     /** 更新这一整条链路：检查、下载、安装、闸门。 */
     const val TAG = "Update"
