@@ -31,7 +31,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TonalToggleButton
+import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
@@ -143,7 +143,7 @@ private fun DetailPages(
                 .padding(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            TonalToggleButton(
+            FilledTonalToggleButton(
                 checked = pager.currentPage == 0,
                 onCheckedChange = { if (it) scope.launch { pager.animateScrollToPage(0) } },
                 modifier = Modifier.weight(1f),
@@ -151,7 +151,7 @@ private fun DetailPages(
             ) {
                 Text(stringResource(R.string.tc_details_overview_tab), maxLines = 1)
             }
-            TonalToggleButton(
+            FilledTonalToggleButton(
                 checked = pager.currentPage == 1,
                 onCheckedChange = { if (it) scope.launch { pager.animateScrollToPage(1) } },
                 modifier = Modifier.weight(1f),
