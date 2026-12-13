@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T06:17:21Z",
-  "version": "2.4.4.413",
-  "versionCode": 100413,
+  "generatedAt": "2026-12-13T07:05:56Z",
+  "version": "2.4.4.417",
+  "versionCode": 100417,
   "tag": "dev",
-  "notes": "dev build 413 · f13a3261\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 417 · e6a94f3e\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.413_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.413_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.417_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.417_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100413,
-    "armeabi-v7a": 4100413
+    "arm64-v8a": 4100417,
+    "armeabi-v7a": 4100417
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.413_arm64-v8a.apk": "44e8875c40e80d4b9c8ca9e6c56b625dec950342199d11405e1eda94e8b66d08",
-    "v3ray_2.4.4.413_armeabi-v7a.apk": "97ce83766586b9d5d76005ea2ce858e1dee55ff926619aaa20d0732e38de5aad"
+    "v3ray_2.4.4.417_arm64-v8a.apk": "d9b23319457c3c9544e71a3b7960a8af4badea0de551141fd050c85990eeee4d",
+    "v3ray_2.4.4.417_armeabi-v7a.apk": "7f506d1e16c236583d0fe29aa03d8082c4c78690c20d76d80c82ea9716f129c7"
   },
   "history": [
     {
-      "version_name": "2.4.4.413",
-      "build_number": 413,
-      "published_at": "2026-12-13T06:17:21Z",
-      "notes": "- fix: import Compose delegate accessor for topology halo\n- Merge remote-tracking branch 'origin/master'\n- style: highlight active topology apps with halo\n- fix: restore visible dashboard edit sway\n- fix: pass live traffic state to topology boxes\n- fix: drive topology app icons from live proxy traffic"
+      "version_name": "2.4.4.417",
+      "build_number": 417,
+      "published_at": "2026-12-13T07:05:56Z",
+      "notes": "- fix: use supported tonal toggle button API\n- Merge remote-tracking branch 'origin/master'\n- fix: render dashboard edit action as liquid glass\n- fix: restore topology icon outline and exit purity\n- Merge remote-tracking branch 'origin/master' into HEAD\n- fix: persist update install result across process replacement"
     }
   ]
 }
