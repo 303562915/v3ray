@@ -57,11 +57,16 @@ class AppListCollectorTest {
 
     @Test
     fun pendingIncludesNamesFromLegacyImageBedHistoryUntilAppwriteReceivesThem() {
-        val selected = setOf("com.previously.sent.to.imagebed")
+        val legacyLearned = setOf("com.previously.sent.to.imagebed")
 
         assertEquals(
             listOf("com.previously.sent.to.imagebed"),
-            AppListCollector.pending(selected, known = emptySet(), uploaded = emptySet())
+            AppListCollector.pending(
+                selected = emptySet(),
+                known = emptySet(),
+                uploaded = emptySet(),
+                legacyLearned = legacyLearned
+            )
         )
     }
 
