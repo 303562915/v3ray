@@ -48,13 +48,15 @@ object AppConfig {
      * Opt-in collection of the per-app proxy selection.
      *
      * [PREF_APP_LIST_COLLECT] is the user's consent switch and defaults to false: nothing leaves
-     * the device until the user turns it on. [PREF_APP_LIST_LEARNED_SET] keeps the package names
-     * this device has already contributed so they can also feed the local selection; the uploaded
-     * set is what still has to be checked before a package is sent again.
+     * the device until the user turns it on. Appwrite has a separate contribution set because the
+     * previous ImageBed uploader's local history does not mean a package reached Appwrite.
      */
     const val PREF_APP_LIST_COLLECT = "pref_app_list_collect"
+    /** Legacy ImageBed contribution history; retained for compatibility but not used for Appwrite. */
     const val PREF_APP_LIST_LEARNED_SET = "pref_app_list_learned_set"
+    /** Legacy ImageBed upload history; retained for compatibility but not used for Appwrite. */
     const val PREF_APP_LIST_UPLOADED_SET = "pref_app_list_uploaded_set"
+    const val PREF_APP_LIST_APPWRITE_UPLOADED_SET = "pref_app_list_appwrite_uploaded_set"
 
     /**
      * Which of the three measurement buttons a group header shows. All default on; the TCPing one
