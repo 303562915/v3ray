@@ -44,7 +44,18 @@ object SpeedtestManager {
         val purity: Int? = null,
         /** Whether the separate, slower quality lookup has completed (successfully or not). */
         val qualityChecked: Boolean = false,
-    )
+    ) {
+        /**
+         * Applies the slower lookup without discarding the useful estimate from the geo response.
+         * A timeout is not a negative purity score; it means the estimate is all we have.
+         */
+        fun withQualityRefinement(refined: RemoteEndpointInfo?): RemoteEndpointInfo = copy(
+            quality = refined?.quality ?: quality,
+            organization = refined?.organization?.takeIf { it.isNotBlank() } ?: organization,
+            purity = refined?.purity ?: purity,
+            qualityChecked = true,
+        )
+    }
 
     /** One answer from the quality endpoint: the class, who runs it, and how clean it looks. */
     private data class QualityLookup(
@@ -106,18 +117,7 @@ object SpeedtestManager {
         val ip = geo.ipAddress ?: return geo
         val httpPort = httpPortOverride ?: if (direct) 0 else SettingsManager.getHttpPort()
         val refined = getRemoteIpQuality(ip, httpPort)
-        return if (refined != null) {
-            geo.copy(
-                quality = refined.quality,
-                // The quality endpoint may classify without naming an operator; keep the geo answer
-                // rather than blanking the organisation the geo endpoint already knew.
-                organization = refined.organization?.takeIf { it.isNotBlank() } ?: geo.organization,
-                purity = refined.purity,
-                qualityChecked = true,
-            )
-        } else {
-            geo.copy(qualityChecked = true)
-        }
+        return geo.withQualityRefinement(refined)
     }
 
     /**
