@@ -40,7 +40,7 @@ class AppPolicyEditViewModel(application: Application) : BaseViewModel(applicati
         if (policy.enabled && SettingsManager.ensureAppPolicyRuntimeMode()) {
             // The run mode changed; restart the running core now so the policy is live without
             // waiting for the main screen to resume.
-            LauncherManager.restartServiceOrStart(app) { }
+            LauncherManager.restartService(app)
         }
         toastSuccess(R.string.toast_success)
         viewModelScope.launch {

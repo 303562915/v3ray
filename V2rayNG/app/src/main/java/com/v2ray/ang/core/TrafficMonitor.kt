@@ -30,6 +30,8 @@ import org.json.JSONArray
  */
 object TrafficMonitor {
     private const val TICK_INTERVAL_MS = 1_000L
+    // Native telemetry keeps at most 32 default UIDs and 256 current policy/UID pairs.
+    private const val MAX_DASHBOARD_APP_TRAFFIC_ROWS = 32 + 256
 
     private var scope: CoroutineScope? = null
     private var job: Job? = null
@@ -117,11 +119,11 @@ object TrafficMonitor {
                 tagBytes.forEach { (tag, bytes) ->
                     totalByTag[tag] = (totalByTag[tag] ?: 0L) + bytes
                 }
-                val apps = resolveDefaultProxyApps(appContext, appCounters, seconds)
+                val (defaultApps, activePolicyApps) = resolveDashboardApps(appContext, appCounters, seconds)
                 // A change of the traffic-dominant member is the observable effect of the balancer
                 // switching nodes (a probe timed out, or another member became faster). Record it so
                 // a timeout-driven switch is never silent.
-                val dominant = apps.asSequence()
+                val dominant = defaultApps.asSequence()
                     .filter { it.outboundTag != null && it.rateBps > 0L }
                     .groupBy { it.outboundTag!! }
                     .maxByOrNull { (_, list) -> list.sumOf { it.rateBps } }
@@ -141,7 +143,9 @@ object TrafficMonitor {
                     totalDown = totalDown,
                     proxyByTagBps = tagBytes.mapValues { (_, bytes) -> (bytes / seconds).toLong() },
                     proxyByTagTotal = totalByTag.toMap(),
-                    defaultProxyApps = apps,
+                    running = true,
+                    defaultProxyApps = defaultApps,
+                    activePolicyApps = activePolicyApps,
                 )
                 sample = next
                 MessageHelper.sendMsg2UI(appContext, AppConfig.MSG_TRAFFIC_STATS, next)
@@ -170,28 +174,44 @@ object TrafficMonitor {
     }
 
     // A shared UID does not identify which of its packages owns the flow; omit it instead of guessing.
-    private fun resolveDefaultProxyApps(context: Context, payload: String, seconds: Double): List<DefaultProxyAppTraffic> {
-        if (payload.isEmpty()) return emptyList()
+    private data class DashboardApps(
+        val defaultApps: List<DefaultProxyAppTraffic> = emptyList(),
+        val activePolicyApps: Map<String, Set<String>> = emptyMap(),
+    )
+
+    private fun resolveDashboardApps(context: Context, payload: String, seconds: Double): DashboardApps {
+        if (payload.isEmpty()) return DashboardApps()
         return try {
             val data = JSONArray(payload)
-            buildList {
-                for (i in 0 until minOf(data.length(), 32)) {
-                    val row = data.getJSONObject(i)
-                    val uid = row.getInt("uid")
-                    val pkg = context.packageManager.getPackagesForUid(uid)?.singleOrNull() ?: continue
-                    if (pkg == context.packageName) continue
-                    add(DefaultProxyAppTraffic(
-                        packageName = pkg,
-                        upBps = (row.getLong("up") / seconds).toLong(),
-                        downBps = (row.getLong("down") / seconds).toLong(),
-                        outboundTag = row.optString("tag").takeIf { it.isNotBlank() },
-                        connected = row.optBoolean("connected"),
-                    ))
+            val rowCount = minOf(data.length(), MAX_DASHBOARD_APP_TRAFFIC_ROWS)
+            val defaultApps = ArrayList<DefaultProxyAppTraffic>()
+            val activePolicyApps = HashMap<String, MutableSet<String>>()
+            val packageByUid = HashMap<Int, String?>()
+            for (i in 0 until rowCount) {
+                val row = data.getJSONObject(i)
+                val uid = row.getInt("uid")
+                if (!packageByUid.containsKey(uid)) {
+                    packageByUid[uid] = context.packageManager.getPackagesForUid(uid)?.singleOrNull()
                 }
+                val pkg = packageByUid[uid] ?: continue
+                if (pkg == context.packageName) continue
+                val policyId = row.optString("policyId")
+                if (policyId.isNotBlank()) {
+                    activePolicyApps.getOrPut(policyId) { HashSet() }.add(pkg)
+                    continue
+                }
+                defaultApps.add(DefaultProxyAppTraffic(
+                    packageName = pkg,
+                    upBps = (row.getLong("up") / seconds).toLong(),
+                    downBps = (row.getLong("down") / seconds).toLong(),
+                    outboundTag = row.optString("tag").takeIf { it.isNotBlank() },
+                    connected = row.optBoolean("connected"),
+                ))
             }
+            DashboardApps(defaultApps, activePolicyApps)
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "TrafficMonitor: resolve default proxy app counters", e)
-            emptyList()
+            LogUtil.e(AppConfig.TAG, "TrafficMonitor: resolve dashboard app counters", e)
+            DashboardApps()
         }
     }
 
