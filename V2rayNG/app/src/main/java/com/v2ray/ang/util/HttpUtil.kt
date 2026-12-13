@@ -157,16 +157,16 @@ object HttpUtil {
     }
 
     /**
-     * Posts a JSON body and reports whether the peer accepted it.
+     * Creates an Appwrite Function execution and reports whether the Function accepted it.
      *
-     * One small body, no retry, no response parsing: the only consumer is the optional per-app
-     * selection collector, where a lost contribution is accepted and a failed one is reported by
-     * returning false instead of throwing.
+     * Appwrite returns HTTP 201 when it creates the execution record, even if the Function itself
+     * returns an error. Require `responseStatusCode == 200` in the execution body so failed writes
+     * remain pending and can be retried by the per-app selection collector.
      */
-    fun postJson(
+    fun postAppwriteFunctionExecution(
         url: String,
         body: String,
-        projectId: String? = null,
+        projectId: String,
         timeout: Int = 8000,
         httpPort: Int = 0,
         proxyUsername: String? = null,
@@ -178,24 +178,38 @@ object HttpUtil {
             .url(url)
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .header("Connection", "close")
-        if (!projectId.isNullOrBlank()) {
-            requestBuilder.header("X-Appwrite-Project", projectId)
-        }
+            .header("X-Appwrite-Project", projectId)
         if (httpPort != 0 && !proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
             requestBuilder.header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
         }
         return try {
             client.newCall(requestBuilder.build()).execute().use { response ->
+                val executionBody = response.body?.string()
+                val functionStatusCode = JsonUtil.parseString(executionBody)
+                    ?.get("responseStatusCode")
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+                    ?.asInt
                 if (!response.isSuccessful) {
-                    LogUtil.w(AppConfig.TAG, "Collector rejected the payload, code=${response.code}")
+                    LogUtil.w(AppConfig.TAG, "Appwrite execution request failed, code=${response.code}")
+                } else if (functionStatusCode != 200) {
+                    LogUtil.w(
+                        AppConfig.TAG,
+                        "Appwrite Function rejected the payload, code=$functionStatusCode"
+                    )
                 }
-                response.isSuccessful
+                response.isSuccessful && isAppwriteExecutionAccepted(executionBody)
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to post JSON", e)
+            LogUtil.e(AppConfig.TAG, "Failed to create Appwrite Function execution", e)
             false
         }
     }
+
+    internal fun isAppwriteExecutionAccepted(executionBody: String?): Boolean =
+        JsonUtil.parseString(executionBody)
+            ?.get("responseStatusCode")
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+            ?.asInt == 200
 
     /**
      * Uploads one small JSON document using the same multipart contract as unicanta's ImageBed.

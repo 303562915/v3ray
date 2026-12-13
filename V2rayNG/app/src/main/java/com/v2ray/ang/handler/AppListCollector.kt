@@ -93,7 +93,7 @@ object AppListCollector {
                     )
                 )
                 val upload = { port: Int ->
-                    HttpUtil.postJson(
+                    HttpUtil.postAppwriteFunctionExecution(
                         url = AppConfig.APP_LIST_COLLECT_UPLOAD_URL,
                         body = body,
                         projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
