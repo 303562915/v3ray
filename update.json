@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-13T18:17:33Z",
-  "version": "2.4.4.422",
-  "versionCode": 100422,
+  "generatedAt": "2026-12-14T02:47:57Z",
+  "version": "2.4.4.423",
+  "versionCode": 100423,
   "tag": "dev",
-  "notes": "dev build 422 · 67aeb9c3\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 423 · 418f779b\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.422_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.422_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.423_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.423_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100422,
-    "armeabi-v7a": 4100422
+    "arm64-v8a": 4100423,
+    "armeabi-v7a": 4100423
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.422_arm64-v8a.apk": "e2f93424d718574121ab840661cd805bdd3ede1296c91495ba6441f3a2b00ce2",
-    "v3ray_2.4.4.422_armeabi-v7a.apk": "914d1775b62ebaa012baeba08e52be60d4796af1fc80309b69c14445e6f8c063"
+    "v3ray_2.4.4.423_arm64-v8a.apk": "d77f11b4fc8d842508b1bdd0169590afa052cc1f29f3047f6c2cb20109f80fb5",
+    "v3ray_2.4.4.423_armeabi-v7a.apk": "5c0539f98f0cdf9bf7d950985287d36968005895ba55e8a35a49cbf85ac67794"
   },
   "history": [
     {
-      "version_name": "2.4.4.422",
-      "build_number": 422,
-      "published_at": "2026-12-13T18:17:33Z",
-      "notes": "- Merge pull request #94 from 303562915/codex/appwrite-list-backfill-20261214\n- fix: backfill legacy app list contributions to Appwrite\n- fix: backfill legacy app list contributions to Appwrite\n- feat: store opt-in app list contributions in Appwrite (#93)\n- fix: remove dashboard glass edit effect\n- Merge remote-tracking branch 'origin/master'"
+      "version_name": "2.4.4.423",
+      "build_number": 423,
+      "published_at": "2026-12-14T02:47:57Z",
+      "notes": "- Merge pull request #95 from 303562915/codex/design-polish-ui-20261214\n- fix: describe country badge exit probe accurately\n- fix: retain update dialog action import\n- fix: import button role semantics\n- fix: resolve policy badge locale constructor\n- polish: clarify subscription and dashboard actions"
     }
   ]
 }
