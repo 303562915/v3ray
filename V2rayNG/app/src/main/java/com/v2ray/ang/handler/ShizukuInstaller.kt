@@ -456,12 +456,18 @@ object ShizukuInstaller {
             val staged = stageInDownloads(context, file, onStage)
             try {
                 val stagedPath = staged?.first
+                var stagedRowDeleted = false
+                fun deleteStagedRowBeforeInstall() {
+                    if (stagedRowDeleted) return
+                    stagedRowDeleted = true
+                    staged?.second?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+                }
                 // 1) Public Downloads → one `cp` → /data/local/tmp → `pm install`. The shell reads
                 //    shared storage, system_server reads tmp, so both ends can see the bytes.
                 if (stagedPath != null &&
                     attempt("Shizuku·临时目录") {
                         copyToTmpAndInstall(context, stagedPath, expectedBytes, onStage) {
-                            staged?.second?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+                            deleteStagedRowBeforeInstall()
                         }
                     }
                 ) {
@@ -471,6 +477,7 @@ object ShizukuInstaller {
                 // 2) MediaStore wrote nothing (no downloads access / storage full) or the shell
                 //    cannot read shared storage: push chunk by chunk. Slower, but it only needs
                 //    Shizuku to work.
+                deleteStagedRowBeforeInstall()
                 if (attempt("Shizuku·临时目录（推送）") { pushToTmpAndInstall(context, file, onStage) }) {
                     return@withContext succeeded(attempts, "Shizuku·临时目录（推送）", file)
                 }
@@ -481,7 +488,10 @@ object ShizukuInstaller {
                 if (attempt("Shizuku·应用目录") { installFrom(context, file.absolutePath, onStage) }) {
                     return@withContext succeeded(attempts, "Shizuku·应用目录", file)
                 }
-                if (stagedPath != null && attempt("Shizuku·下载目录") { installFrom(context, stagedPath, onStage) }) {
+                if (stagedPath != null && attempt("Shizuku·下载目录") {
+                        deleteStagedRowBeforeInstall()
+                        installFrom(context, stagedPath, onStage)
+                    }) {
                     return@withContext succeeded(attempts, "Shizuku·下载目录", file)
                 }
             } finally {

@@ -33,7 +33,7 @@ internal object UpdateInstallReceipt {
             .put("file", receipt.fileName)
             .put("versionCode", receipt.versionCode)
             .put("startedAt", receipt.startedAt)
-            .put("channel", "Shizuku·临时目录")
+            .put("channel", "安装准备中")
         MmkvManager.encodeSettings(KEY, serializedReceipt.toString())
         UpdateLog.installI("安装尝试已持久化 version=$version source=$source file=$fileName")
     }
@@ -81,6 +81,13 @@ internal object UpdateInstallReceipt {
         receipt.put("channel", channel)
         MmkvManager.encodeSettings(KEY, receipt.toString())
         UpdateLog.installI("开始尝试安装通道：$channel")
+    }
+
+    fun finishWithoutInstall(channel: String) {
+        val raw = MmkvManager.decodeSettingsString(KEY) ?: return
+        val receipt = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        UpdateLog.installW("已交给$channel，等待系统确认 version=${receipt.optString("version")}")
+        MmkvManager.encodeSettings(KEY, "")
     }
 
     fun finish(context: Context) {
