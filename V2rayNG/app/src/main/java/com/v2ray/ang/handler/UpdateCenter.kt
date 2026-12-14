@@ -593,6 +593,7 @@ object UpdateCenter {
         }
         when {
             installerOpened -> {
+                UpdateGate.markSkipped(ready.version)
                 UpdateLog.installI("系统安装器已打开 version=${ready.version}")
                 _state.value = State.HandedOff(ready.version)
                 withContext(Dispatchers.Main) {
