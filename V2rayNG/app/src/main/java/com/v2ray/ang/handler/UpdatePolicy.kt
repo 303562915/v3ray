@@ -94,12 +94,17 @@ internal object UpdatePolicy {
 
     /**
      * Old combined-picker selection that disabled both silent routes becomes automatic silent install.
+     *
+     * InstallerX is no longer one of the channels the picker offers, so any stored `installer_x`
+     * falls back to the automatic fallback installer: the `off + installer_x` pair returns to the
+     * automatic silent route it used to disable, and every other pair keeps its silent route.
      */
     fun migrateLegacyInstallerChoice(silentRoute: String, installer: String): Pair<String, String> =
-        if (silentRoute == AppConfig.INSTALL_ROUTE_OFF && installer == AppConfig.INSTALLER_X) {
-            AppConfig.INSTALL_ROUTE_AUTO to AppConfig.INSTALLER_AUTO
-        } else {
-            silentRoute to installer
+        when {
+            installer != AppConfig.INSTALLER_X -> silentRoute to installer
+            silentRoute == AppConfig.INSTALL_ROUTE_OFF ->
+                AppConfig.INSTALL_ROUTE_AUTO to AppConfig.INSTALLER_AUTO
+            else -> silentRoute to AppConfig.INSTALLER_AUTO
         }
 
     /**
