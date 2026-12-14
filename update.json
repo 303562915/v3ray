@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T03:19:57Z",
-  "version": "2.4.4.424",
-  "versionCode": 100424,
+  "generatedAt": "2026-12-14T03:39:00Z",
+  "version": "2.4.4.425",
+  "versionCode": 100425,
   "tag": "dev",
-  "notes": "dev build 424 · c177920d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 425 · 94a0ceaa\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.424_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.424_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.425_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.425_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100424,
-    "armeabi-v7a": 4100424
+    "arm64-v8a": 4100425,
+    "armeabi-v7a": 4100425
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.424_arm64-v8a.apk": "e80dcf5b49ca5c0a9fd6677ae8d61591ab91f91b526f1d26ae149800de8220f8",
-    "v3ray_2.4.4.424_armeabi-v7a.apk": "02ee57fb26b5561a130c92b8982722a87c97f52dec36c46c2a8e6761e3b19fdd"
+    "v3ray_2.4.4.425_arm64-v8a.apk": "52b751a9617ddcf0d3f83b57dd884108028cc70cb2a8ab726c9815c6b857920e",
+    "v3ray_2.4.4.425_armeabi-v7a.apk": "fc82de12cdacd0144f2ebd981552615ff9c633892300ed7bb221f8480f6d23e7"
   },
   "history": [
     {
-      "version_name": "2.4.4.424",
-      "build_number": 424,
-      "published_at": "2026-12-14T03:19:57Z",
-      "notes": "- Merge pull request #98 from 303562915/codex/group-menu-discoverability-20261214\n- polish: surface policy group menu action\n- Merge pull request #95 from 303562915/codex/design-polish-ui-20261214\n- fix: describe country badge exit probe accurately\n- fix: retain update dialog action import\n- fix: import button role semantics"
+      "version_name": "2.4.4.425",
+      "build_number": 425,
+      "published_at": "2026-12-14T03:39:00Z",
+      "notes": "- Merge pull request #96 from 303562915/codex/appwrite-autosync-20261214\n- Merge remote-tracking branch 'origin/master' into codex/appwrite-autosync-20261214\n- Merge pull request #98 from 303562915/codex/group-menu-discoverability-20261214\n- fix: keep Appwrite list lookups private\n- polish: surface policy group menu action\n- feat: auto-sync Appwrite app proxy list"
     }
   ]
 }
