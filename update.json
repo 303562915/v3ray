@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T05:14:41Z",
-  "version": "2.4.4.428",
-  "versionCode": 100428,
+  "generatedAt": "2026-12-14T06:27:50Z",
+  "version": "2.4.4.429",
+  "versionCode": 100429,
   "tag": "dev",
-  "notes": "dev build 428 · 8df6db42\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 429 · 3cb6a5ab\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.428_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.428_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.429_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.429_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100428,
-    "armeabi-v7a": 4100428
+    "arm64-v8a": 4100429,
+    "armeabi-v7a": 4100429
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.428_arm64-v8a.apk": "194ac5092930da95b93c8cd227ffe98ec0267b2a65c2073a8621988e2142f0d5",
-    "v3ray_2.4.4.428_armeabi-v7a.apk": "797d3e5b25f5e07e866d7d0d29bc9103eeab289d224cdfd7971cb9ef8014708f"
+    "v3ray_2.4.4.429_arm64-v8a.apk": "be831b0ada08a1cc4bf3354bfdd3d6b36ce0fa23ca45fcffb46548b1e04baabd",
+    "v3ray_2.4.4.429_armeabi-v7a.apk": "94aaf7e1ac6432704652406559f51d5f2f5d69c690b4a1c572b5f5279035ddda"
   },
   "history": [
     {
-      "version_name": "2.4.4.428",
-      "build_number": 428,
-      "published_at": "2026-12-14T05:14:41Z",
-      "notes": "- remove telemetry cleaner feature (#100)\n- Merge pull request #99 from 303562915/codex/predictive-back-jank-fix-20261214\n- fix(ui): reduce predictive back shape churn\n- Merge pull request #97 from 303562915/fix/update-install-single-flight-20261213\n- fix: remember installer handoff to prevent repeated prompts\n- fix: correct update install receipt and download handoff"
+      "version_name": "2.4.4.429",
+      "build_number": 429,
+      "published_at": "2026-12-14T06:27:50Z",
+      "notes": "- Merge pull request #102 from 303562915/codex/update-log-unicanta-20261214\n- fix: report actual install route and clean staging\n- fix: align self-update staging with reference\n- remove telemetry cleaner feature (#100)\n- Merge pull request #99 from 303562915/codex/predictive-back-jank-fix-20261214\n- fix(ui): reduce predictive back shape churn"
     }
   ]
 }
