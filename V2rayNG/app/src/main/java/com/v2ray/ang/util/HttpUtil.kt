@@ -160,13 +160,13 @@ object HttpUtil {
     fun getAppwritePackageRows(
         url: String,
         projectId: String,
-        packageNames: List<String>,
+        limit: Int,
+        offset: Int,
         timeout: Int = 5000,
         httpPort: Int = 0,
         proxyUsername: String? = null,
         proxyPassword: String? = null
     ): String? {
-        if (packageNames.isEmpty()) return null
         val requestUrl = runCatching {
             url.toHttpUrl().newBuilder()
                 .addQueryParameter(
@@ -175,13 +175,11 @@ object HttpUtil {
                 )
                 .addQueryParameter(
                     "queries[]",
-                    JsonUtil.toJson(
-                        mapOf("method" to "equal", "attribute" to "packageName", "values" to packageNames)
-                    )
+                    JsonUtil.toJson(mapOf("method" to "limit", "values" to listOf(limit)))
                 )
                 .addQueryParameter(
                     "queries[]",
-                    JsonUtil.toJson(mapOf("method" to "limit", "values" to listOf(packageNames.size)))
+                    JsonUtil.toJson(mapOf("method" to "offset", "values" to listOf(offset)))
                 )
                 .build()
         }.getOrNull() ?: return null

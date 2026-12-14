@@ -84,6 +84,10 @@ object AppListCollector {
             .distinct()
             .joinToString(System.lineSeparator())
 
+    /** Converts the screen's selected set to the positive proxy list shared with other users. */
+    fun proxyPackages(installed: Collection<String>, selected: Set<String>, bypassApps: Boolean): Set<String> =
+        if (bypassApps) installed.filterNot { it in selected }.toSet() else selected
+
     /** Payload contains only the contributed package identifiers. */
     fun buildPayload(packages: List<String>): String =
         JsonUtil.toJson(mapOf("packages" to packages))
@@ -95,13 +99,18 @@ object AppListCollector {
      * writes nothing, so the same names
      * stay pending and the user can retry instead of losing them to a silent local mark.
      */
-    suspend fun collect(context: Context, selected: Set<String>): Outcome =
+    suspend fun collect(
+        context: Context,
+        selected: Set<String>,
+        includeLegacyLearned: Boolean = true
+    ): Outcome =
         withContext(Dispatchers.IO) {
             if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_APP_LIST_COLLECT, false)) {
                 return@withContext Outcome(UploadResult.NoSwitch)
             }
             val known = knownFromAsset(context)
-            val packages = pending(selected, known, uploadedSet(), learnedSet())
+            val legacyLearned = if (includeLegacyLearned) learnedSet() else emptySet()
+            val packages = pending(selected, known, uploadedSet(), legacyLearned)
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
 
             // Keep the public Appwrite request bounded; a failed later chunk is safe to retry

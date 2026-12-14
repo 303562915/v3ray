@@ -125,9 +125,9 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 AppListCollector.knownFromAsset(app)
             }.also { knownPackages = it }
             val uploaded = AppListCollector.uploadedSet()
-            val learned = AppListCollector.learnedSet()
+            val learned = if (_bypassApps.value) emptySet() else AppListCollector.learnedSet()
             _collectPending.value =
-                AppListCollector.pending(_blacklist.value, known, uploaded, learned).size
+                AppListCollector.pending(proxyPackagesForContribution(), known, uploaded, learned).size
             _collectUploaded.value = uploaded.size
         }
     }
@@ -156,7 +156,11 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         autoUploadJob = viewModelScope.launch {
             if (delayMillis > 0) delay(delayMillis)
             if (!_collectEnabled.value) return@launch
-            val outcome = AppListCollector.collect(app, _blacklist.value)
+            val outcome = AppListCollector.collect(
+                context = app,
+                selected = proxyPackagesForContribution(),
+                includeLegacyLearned = !_bypassApps.value
+            )
             if (!_collectEnabled.value) return@launch
             _collectUploaded.value = AppListCollector.uploadedSet().size
             if (outcome.result == AppListCollector.UploadResult.Failed) {
@@ -205,7 +209,17 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         if (_bypassApps.value != enabled) {
             _bypassApps.value = enabled
             MmkvManager.encodeSettings(AppConfig.PREF_BYPASS_APPS, enabled)
+            refreshCollectStats()
+            scheduleAutoUpload(delayMillis = 0)
         }
+    }
+
+    /** In bypass mode `_blacklist` contains exceptions, so contribute its installed-app complement. */
+    private fun proxyPackagesForContribution(): Set<String> {
+        val selection = _blacklist.value
+        if (_bypassApps.value && _appListRestricted.value) return emptySet()
+        val installed = appsAll.orEmpty().map { it.packageName }
+        return AppListCollector.proxyPackages(installed, selection, _bypassApps.value)
     }
 
     // Load and filter apps
@@ -333,22 +347,30 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             }
             val appwritePackages = withContext(Dispatchers.IO) {
                 val allPackages = linkedSetOf<String>()
-                val installedNames = appsAll.orEmpty().map { it.packageName }
-                for (installedChunk in installedNames.chunked(100)) {
+                val installedNames = appsAll.orEmpty().mapTo(hashSetOf()) { it.packageName }
+                val pageSize = 500
+                var offset = 0
+                var total = Int.MAX_VALUE
+                while (offset < total && installedNames.isNotEmpty() && !allPackages.containsAll(installedNames)) {
                     val direct = HttpUtil.getAppwritePackageRows(
                         url = AppConfig.APP_LIST_PUBLIC_ROWS_URL,
                         projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
-                        packageNames = installedChunk
+                        limit = pageSize,
+                        offset = offset
                     )
                     val response = direct ?: HttpUtil.getAppwritePackageRows(
                         url = AppConfig.APP_LIST_PUBLIC_ROWS_URL,
                         projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
-                        packageNames = installedChunk,
+                        limit = pageSize,
+                        offset = offset,
                         httpPort = SettingsManager.getHttpPort(),
                         proxyUsername = SettingsManager.getSocksUsername(),
                         proxyPassword = SettingsManager.getSocksPassword()
-                    ) ?: continue
-                    allPackages.addAll(AppListCollector.parseAppwritePackageRows(response))
+                    ) ?: break
+                    val pagePackages = AppListCollector.parseAppwritePackageRows(response)
+                    allPackages.addAll(pagePackages.filter { it in installedNames })
+                    total = com.v2ray.ang.util.JsonUtil.parseString(response)?.get("total")?.asInt ?: break
+                    offset += pageSize
                 }
                 allPackages
             }

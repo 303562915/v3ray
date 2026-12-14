@@ -97,4 +97,13 @@ class AppListCollectorTest {
         assertEquals("com.upstream", AppListCollector.mergeProxyLists("com.upstream", emptySet()))
         assertTrue(AppListCollector.parseAppwritePackageRows("not json").isEmpty())
     }
+
+    @Test
+    fun bypassSelectionContributesOnlyAppsThatWillActuallyUseTheProxy() {
+        val installed = setOf("com.proxy", "com.bypass", "com.other")
+        val selected = setOf("com.bypass")
+
+        assertEquals(setOf("com.bypass"), AppListCollector.proxyPackages(installed, selected, false))
+        assertEquals(setOf("com.proxy", "com.other"), AppListCollector.proxyPackages(installed, selected, true))
+    }
 }
