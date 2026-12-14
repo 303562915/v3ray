@@ -1,7 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
 import android.content.Context
-import android.content.Intent
 import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,12 +8,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,11 +46,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -58,8 +57,8 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.handler.UpdateCenter
 import com.v2ray.ang.handler.UpdatePolicy
-import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
+import com.v2ray.ang.ui.mobile.compose.AppText
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ContributionBoard
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -84,37 +83,29 @@ class AboutActivity : BaseComponentActivity() {
             viewModel = viewModel,
             updateViewModel = updateViewModel,
             onBackClick = { finish() },
-            onTranslatorsClick = {
-                startActivity(Intent(this, TranslatorsActivity::class.java))
-            }
         )
     }
 }
 
-// 关于页的卡片几何与字号取自 unicanta 的关于页（`ui/screen/AboutScreen.kt` 与
-// `ui/component/AppCards.kt`、`ui/fl/FlTypography.kt`）：13dp 左右留白、12dp 圆角、每张卡片
-// 上下 4dp 呼吸、卡片之间 6dp；字号 22 / 15 / 13 / 12 / 11sp。页面里不再自己插 Spacer，
-// 卡片间距只有一个来源。
+// 关于页的卡片几何取自 unicanta 的关于页（`ui/screen/AboutScreen.kt`、`ui/component/AppCards.kt`）：
+// 13dp 左右留白、12dp 圆角、每张卡片上下 4dp 呼吸、卡片之间 6dp；卡内 14/9 与设置页的行高一致。
+// 字号统一在 `AppText` 里，页面不再自己写 TextStyle。页面里也不自己插 Spacer——卡片间距只有一个来源。
 
 private val CardInset = 13.dp
 private val CardCorner = 12.dp
 private val CardRowInset = 4.dp
 private val CardRowGap = 6.dp
 private val CardPaddingH = 14.dp
-private val CardPaddingV = 11.dp
+private val CardPaddingV = 9.dp
 
-private val TitleStyle = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.W700)
-private val RowTitleStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
-private val FootnoteStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
-private val CaptionStyle = TextStyle(fontSize = 11.sp, lineHeight = 14.sp)
-private val ActionStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+/** 两个并排块的统一最小高度：开关块与取值块边线对得齐。 */
+private val TileMinHeight = 52.dp
 
 @Composable
 fun AboutScreen(
     viewModel: AboutViewModel,
     updateViewModel: CheckUpdateViewModel,
     onBackClick: () -> Unit,
-    onTranslatorsClick: () -> Unit
 ) {
     val context = LocalContext.current
     var showSponsorCode by remember { mutableStateOf(false) }
@@ -212,7 +203,7 @@ fun AboutScreen(
             var confirmInstall by remember {
                 mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
             }
-            // 自动更新 + 开发版：两个开关并排，一行装下。
+            // 自动更新 + 开发版：两个开关并排，一行装下；两块最小高度一致，边线才对得齐。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -232,13 +223,17 @@ fun AboutScreen(
                             UpdateCenter.onAutoDownloadDisabled()
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = TileMinHeight),
                 )
                 AboutToggleTile(
                     title = stringResource(R.string.update_check_pre_release),
                     checked = checkPreRelease,
                     onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = TileMinHeight),
                 )
             }
 
@@ -256,18 +251,22 @@ fun AboutScreen(
                         confirmInstall = enabled
                         MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = TileMinHeight),
                 )
                 AboutActionTile(
                     title = stringResource(R.string.title_silent_install_route),
                     value = channelLabel,
                     // 「自动」时显示的就是它此刻会先落到哪一条，不是另写一个「自动」。
                     onClick = { showChannelPicker = true },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = TileMinHeight),
                 )
             }
 
-            // 「应用信息」只回答"这个包是谁做的"：翻译的人（另有名单页）、贡献榜、赞赏方式。
+            // 「应用信息」只回答"这个包是谁做的"：贡献榜、赞赏方式。
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,12 +274,6 @@ fun AboutScreen(
                     .clip(RoundedCornerShape(CardCorner))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
-                AboutLinkRow(
-                    iconRes = R.drawable.ic_translate_24dp,
-                    title = stringResource(R.string.title_translators),
-                    onClick = onTranslatorsClick,
-                )
-                AboutCardDivider()
                 ContributionBoard(
                     credits = credits,
                     expanded = boardExpanded,
@@ -405,12 +398,12 @@ private fun AboutHero(versionText: String) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.app_name),
-                style = TitleStyle,
+                style = AppText.title2,
                 color = scheme.onSurface,
             )
             Text(
                 text = versionText,
-                style = FootnoteStyle,
+                style = AppText.footnote,
                 color = scheme.onSurfaceVariant,
             )
         }
@@ -443,7 +436,7 @@ private fun AboutLinkRow(
         Spacer(Modifier.width(11.dp))
         Text(
             text = title,
-            style = RowTitleStyle,
+            style = AppText.subheadline,
             color = scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -451,7 +444,7 @@ private fun AboutLinkRow(
         )
         if (action != null) {
             Spacer(Modifier.width(8.dp))
-            Text(text = action, style = ActionStyle, color = scheme.primary, maxLines = 1)
+            Text(text = action, style = AppText.caption1, color = scheme.primary, maxLines = 1)
         }
     }
     if (divider) AboutCardDivider()
@@ -486,7 +479,7 @@ private fun AboutToggleTile(
     ) {
         Text(
             text = title,
-            style = CaptionStyle,
+            style = AppText.caption2,
             color = scheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -521,7 +514,7 @@ private fun AboutActionTile(
     ) {
         Text(
             text = title,
-            style = CaptionStyle,
+            style = AppText.caption2,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -529,7 +522,7 @@ private fun AboutActionTile(
         Spacer(Modifier.height(2.dp))
         Text(
             text = value,
-            style = ActionStyle,
+            style = AppText.caption1,
             color = scheme.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

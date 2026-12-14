@@ -89,7 +89,7 @@ fun ContributionBoard(
         Spacer(modifier = Modifier.width(LeadingGap))
         Text(
             text = stringResource(R.string.title_contribution_board),
-            style = MaterialTheme.typography.titleSmall,
+            style = AppText.subheadline,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -102,7 +102,7 @@ fun ContributionBoard(
                     stringResource(R.string.contribution_board_expand, credits.size)
                 else -> stringResource(R.string.contribution_board_expand_open)
             },
-            style = MaterialTheme.typography.bodySmall,
+            style = AppText.footnote,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1
         )
@@ -117,7 +117,7 @@ fun ContributionBoard(
             if (credits.isEmpty()) {
                 Text(
                     text = stringResource(R.string.contribution_board_empty),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = AppText.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
@@ -178,7 +178,7 @@ private fun CreditCell(credit: ContributionCredit, modifier: Modifier = Modifier
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = credit.name,
-            style = MaterialTheme.typography.bodySmall,
+            style = AppText.footnote,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -187,7 +187,7 @@ private fun CreditCell(credit: ContributionCredit, modifier: Modifier = Modifier
             Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = note,
-                style = MaterialTheme.typography.labelSmall,
+                style = AppText.caption2,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
