@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T17:18:35Z",
-  "version": "2.4.4.435",
-  "versionCode": 100435,
+  "generatedAt": "2026-12-14T17:43:18Z",
+  "version": "2.4.4.436",
+  "versionCode": 100436,
   "tag": "dev",
-  "notes": "dev build 435 · 3c974573\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 436 · 2938d7b3\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.435_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.435_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.436_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.436_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100435,
-    "armeabi-v7a": 4100435
+    "arm64-v8a": 4100436,
+    "armeabi-v7a": 4100436
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.435_arm64-v8a.apk": "00bfdb6f0c890980a6c3f0746f4d88cd94a46593be46166f452318795e83f651",
-    "v3ray_2.4.4.435_armeabi-v7a.apk": "707b7fff39efbc40991d8f79a74841f047209111addc07a8a77d993f0284dd4d"
+    "v3ray_2.4.4.436_arm64-v8a.apk": "69a958f1d0f91a43c18d68187ea91ec7a30dc4f34b3d1cad0f1c2a5fdca785fd",
+    "v3ray_2.4.4.436_armeabi-v7a.apk": "4da49551c15d80fc66a2606761ac11a0ce3e8424e59568f8f9ce83352348c68e"
   },
   "history": [
     {
-      "version_name": "2.4.4.435",
-      "build_number": 435,
-      "published_at": "2026-12-14T17:18:35Z",
-      "notes": "- Merge pull request #108 from 303562915/codex/about-unicanta-20261215\n- refactor(about): lay the page out like unicanta\n- fix: offer only root, shizuku and system install channels (#107)\n- Merge pull request #106 from 303562915/codex/fix-tab-swipe-crash-20261215\n- fix: stop about page crash and keep tab swipe without pager\n- Merge pull request #105 from 303562915/codex/main-tabs-tile-icon-20261214"
+      "version_name": "2.4.4.436",
+      "build_number": 436,
+      "published_at": "2026-12-14T17:43:18Z",
+      "notes": "- Merge pull request #110 from 303562915/codex/about-width-type-20261215\n- polish(about): align card geometry and type with the settings page\n- Merge pull request #108 from 303562915/codex/about-unicanta-20261215\n- refactor(about): lay the page out like unicanta\n- fix: offer only root, shizuku and system install channels (#107)\n- Merge pull request #106 from 303562915/codex/fix-tab-swipe-crash-20261215"
     }
   ]
 }
