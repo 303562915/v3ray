@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T03:39:00Z",
-  "version": "2.4.4.425",
-  "versionCode": 100425,
+  "generatedAt": "2026-12-14T03:54:11Z",
+  "version": "2.4.4.426",
+  "versionCode": 100426,
   "tag": "dev",
-  "notes": "dev build 425 · 94a0ceaa\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 426 · b4fa4789\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.425_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.425_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.426_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.426_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100425,
-    "armeabi-v7a": 4100425
+    "arm64-v8a": 4100426,
+    "armeabi-v7a": 4100426
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.425_arm64-v8a.apk": "52b751a9617ddcf0d3f83b57dd884108028cc70cb2a8ab726c9815c6b857920e",
-    "v3ray_2.4.4.425_armeabi-v7a.apk": "fc82de12cdacd0144f2ebd981552615ff9c633892300ed7bb221f8480f6d23e7"
+    "v3ray_2.4.4.426_arm64-v8a.apk": "5a977a7f074fa8600dd8abfd51c8de3ec2b9880119ae67e4b58f17f1682c27d9",
+    "v3ray_2.4.4.426_armeabi-v7a.apk": "a4166cbed38b8a8241dfda813daf2e7e6d56392b37590cd5202a721b1dcbe877"
   },
   "history": [
     {
-      "version_name": "2.4.4.425",
-      "build_number": 425,
-      "published_at": "2026-12-14T03:39:00Z",
-      "notes": "- Merge pull request #96 from 303562915/codex/appwrite-autosync-20261214\n- Merge remote-tracking branch 'origin/master' into codex/appwrite-autosync-20261214\n- Merge pull request #98 from 303562915/codex/group-menu-discoverability-20261214\n- fix: keep Appwrite list lookups private\n- polish: surface policy group menu action\n- feat: auto-sync Appwrite app proxy list"
+      "version_name": "2.4.4.426",
+      "build_number": 426,
+      "published_at": "2026-12-14T03:54:11Z",
+      "notes": "- Merge pull request #97 from 303562915/fix/update-install-single-flight-20261213\n- fix: remember installer handoff to prevent repeated prompts\n- fix: correct update install receipt and download handoff\n- Merge pull request #96 from 303562915/codex/appwrite-autosync-20261214\n- Merge remote-tracking branch 'origin/master' into codex/appwrite-autosync-20261214\n- Merge pull request #98 from 303562915/codex/group-menu-discoverability-20261214"
     }
   ]
 }
