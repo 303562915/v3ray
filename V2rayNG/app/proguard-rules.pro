@@ -40,11 +40,6 @@
 # --- MMKV static: native side registers callbacks reflectively ---
 -keep class com.tencent.mmkv.** { *; }
 
-# --- TelemetryCleaner: Shizuku app_process launches this fallback by exact class name ---
--keep class com.v2ray.ang.telemetrycleaner.shell.PackageUninstaller {
-    public static void main(java.lang.String[]);
-}
-
 # --- Shizuku: service + binder stubs are resolved by class name ---
 -keep class dev.rikka.shizuku.** { *; }
 -dontwarn dev.rikka.shizuku.**
