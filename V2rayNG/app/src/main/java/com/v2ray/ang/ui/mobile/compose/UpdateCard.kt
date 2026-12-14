@@ -96,7 +96,7 @@ fun UpdateCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.update_check_for_update),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = AppText.subheadline,
                     fontWeight = FontWeight.Medium,
                     color = scheme.onSurface,
                 )
@@ -122,7 +122,7 @@ fun UpdateCard(
                 }
                 Text(
                     text = status,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = AppText.footnote,
                     color = statusColor,
                     // 失败的理由里会点名代理或配额，允许换行，不要截成一个看不懂的省略号。
                     maxLines = if (failed) 3 else Int.MAX_VALUE,
@@ -137,25 +137,25 @@ fun UpdateCard(
         if (openable) {
             Text(
                 text = stringResource(R.string.update_card_open),
-                style = MaterialTheme.typography.labelLarge,
+                style = AppText.caption1,
                 color = scheme.primary,
             )
         } else if (state is UpdateCenter.State.Downloading) {
             Text(
                 text = stringResource(R.string.update_card_cancel),
-                style = MaterialTheme.typography.labelLarge,
+                style = AppText.caption1,
                 color = scheme.primary,
             )
         } else if (state is UpdateCenter.State.ReadyToInstall) {
             Text(
                 text = stringResource(R.string.update_card_install),
-                style = MaterialTheme.typography.labelLarge,
+                style = AppText.caption1,
                 color = scheme.primary,
             )
         } else if (!busy) {
             Text(
                 text = stringResource(R.string.update_card_check),
-                style = MaterialTheme.typography.labelLarge,
+                style = AppText.caption1,
                 color = scheme.primary,
             )
         }
@@ -307,7 +307,7 @@ fun UpdateHistoryCard(
         ) {
             Text(
                 text = stringResource(R.string.update_history_title),
-                style = MaterialTheme.typography.bodyLarge,
+                style = AppText.subheadline,
                 fontWeight = FontWeight.Medium,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
@@ -319,7 +319,7 @@ fun UpdateHistoryCard(
                 } else {
                     stringResource(R.string.update_history_expand, entries.size)
                 },
-                style = MaterialTheme.typography.labelLarge,
+                style = AppText.caption1,
                 color = scheme.primary,
             )
         }
@@ -328,14 +328,14 @@ fun UpdateHistoryCard(
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = historyHeading(entry),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = AppText.caption1,
                     color = scheme.primary,
                 )
                 entry.notes.forEach { note ->
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "· $note",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = AppText.footnote,
                         color = scheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
