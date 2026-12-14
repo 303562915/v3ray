@@ -159,13 +159,7 @@ object ShizukuInstaller {
     /** Wait between two bind attempts; the previous one is dropped first. */
     private const val BIND_RETRY_DELAY_MS = 1_000L
 
-    /**
-     * 重新申请 Shizuku 授权后给用户多久去点「允许」。
-     *
-     * 绑定被拒（`addUserService … requires permission`）时重新发起授权，这 6 秒是留给用户点
-     * 确认框的：不给这段等待就是白弹一次框，下一轮 `bindUserService` 会在用户点之前发出，
-     * 服务端仍然认为本应用没授权，这次安装就以「还是没授权」收场，然后退到系统安装器。
-     */
+    /** Wait for the single in-install Shizuku grant prompt before retrying the user-service bind. */
     private const val PERMISSION_PROMPT_WAIT_MS = 6_000L
 
     /** The user service binder, reused by every channel; see [ensureBinder]. */
@@ -217,6 +211,10 @@ object ShizukuInstaller {
      */
     @Volatile
     private var pmReached = false
+
+    /** Bound the install-time authorization prompt to one per update attempt. */
+    @Volatile
+    private var permissionRequestedThisAttempt = false
 
     /**
      * Whether a bind ever succeeded in this process.
@@ -975,19 +973,22 @@ object ShizukuInstaller {
                         UpdateLog.installW("Shizuku 用户服务绑定未完成：$why")
                         // 「requires permission」不是"服务起不来"，是 Shizuku 认为本应用没被授权：
                         // 服务端 `enforceCallingPermission("addUserService")` 查到
-                        // `clientRecord.allowed=false` 就抛这句。这个 allowed 只在 attachApplication
-                        // 那一刻从配置里读一次，本应用后来在管理器里获得授权，也不会自动同步到已
-                        // attach 的 ClientRecord 上 —— 必须主动重新走一次授权确认，让服务端重建
-                        // ClientRecord，而不是傻等重试（参考项目同样这么处理）。
+                        // `clientRecord.allowed=false` 就抛这句。安装时至多询问一次；未授权后由更新页提示，
+                        // 不在绑定重试里重复弹出 Shizuku 权限框。
                         if (isPermissionDenial(why) && runtimeAlive()) {
-                            // 服务端明确说没授权：记下，让 hasPermission() 不再信 checkSelfPermission
-                            // 那个「拿到一次就永远 GRANTED」的缓存，界面才会老实显示「未授权」。
                             noteServerDenied()
-                            withContext(Dispatchers.Main) { requestPermission() }
-                            // 弹框之后不能立刻重绑：用户还在看管理器的确认框，这一刻服务端仍然
-                            // 认为本应用没授权。给一段真的等待，用户点完「允许」再重试才有意义。
-                            delay(PERMISSION_PROMPT_WAIT_MS)
-                            if (!runtimeAlive()) return@withLock null
+                            if (InstallPermissionPolicy.shouldRequestDuringInstall(
+                                    shizukuDenied = true,
+                                    alreadyRequested = permissionRequestedThisAttempt,
+                                )
+                            ) {
+                                permissionRequestedThisAttempt = true
+                                withContext(Dispatchers.Main) { requestPermission() }
+                                delay(PERMISSION_PROMPT_WAIT_MS)
+                                if (!runtimeAlive()) return@withLock null
+                            }
+                            UpdateLog.installW("Shizuku 授权仍未完成；本次安装改走系统安装器")
+                            return@withLock null
                         }
                     } else {
                         val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }

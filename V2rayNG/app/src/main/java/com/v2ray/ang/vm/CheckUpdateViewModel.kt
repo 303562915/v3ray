@@ -69,7 +69,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         }
     }
 
-    /** Asks Shizuku for the grant and re-reads it once the user answers (rather than on a timer). */
+    /** Explicitly requests Shizuku once from the settings channel picker, then re-reads its state. */
     fun requestInstallAccess() {
         ShizukuInstaller.requestPermission { _ ->
             viewModelScope.launch {
