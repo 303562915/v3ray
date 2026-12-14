@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.settings
 
 import com.v2ray.ang.ui.mobile.base.backCardCornerDp
 import com.v2ray.ang.ui.mobile.base.backCardDrag
+import com.v2ray.ang.ui.mobile.base.backCardOutlineRadiusDp
 import com.v2ray.ang.ui.mobile.base.backCardProgress
 import com.v2ray.ang.ui.mobile.base.backCardScale
 import com.v2ray.ang.ui.mobile.compose.BackAnimation
@@ -96,6 +97,13 @@ class PredictiveBackTest {
         assertEquals(-up, down, 0.0001f)
         assertTrue(inset + up < 0f)
         assertTrue(inset - down < 0f)
+    }
+
+    @Test
+    fun outlineRadiusIsQuantizedToHalfDpSteps() {
+        assertEquals(0, backCardOutlineRadiusDp(0f))
+        assertEquals(24, backCardOutlineRadiusDp(0.25f))
+        assertEquals(96, backCardOutlineRadiusDp(1f))
     }
 
     @Test
