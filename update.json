@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T05:05:03Z",
-  "version": "2.4.4.427",
-  "versionCode": 100427,
+  "generatedAt": "2026-12-14T05:14:41Z",
+  "version": "2.4.4.428",
+  "versionCode": 100428,
   "tag": "dev",
-  "notes": "dev build 427 · fc834a5f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 428 · 8df6db42\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.427_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.427_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.428_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.428_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100427,
-    "armeabi-v7a": 4100427
+    "arm64-v8a": 4100428,
+    "armeabi-v7a": 4100428
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.427_arm64-v8a.apk": "d8b273a2dc82b865a6294323a06b474ae792f6d2d14eaad75a21624507dc4362",
-    "v3ray_2.4.4.427_armeabi-v7a.apk": "be481820ac70bf5a1d5980a29d85df6d5e473b95d30eb258a8eb71d15ad2843b"
+    "v3ray_2.4.4.428_arm64-v8a.apk": "194ac5092930da95b93c8cd227ffe98ec0267b2a65c2073a8621988e2142f0d5",
+    "v3ray_2.4.4.428_armeabi-v7a.apk": "797d3e5b25f5e07e866d7d0d29bc9103eeab289d224cdfd7971cb9ef8014708f"
   },
   "history": [
     {
-      "version_name": "2.4.4.427",
-      "build_number": 427,
-      "published_at": "2026-12-14T05:05:03Z",
-      "notes": "- Merge pull request #99 from 303562915/codex/predictive-back-jank-fix-20261214\n- fix(ui): reduce predictive back shape churn\n- Merge pull request #97 from 303562915/fix/update-install-single-flight-20261213\n- fix: remember installer handoff to prevent repeated prompts\n- fix: correct update install receipt and download handoff\n- Merge pull request #96 from 303562915/codex/appwrite-autosync-20261214"
+      "version_name": "2.4.4.428",
+      "build_number": 428,
+      "published_at": "2026-12-14T05:14:41Z",
+      "notes": "- remove telemetry cleaner feature (#100)\n- Merge pull request #99 from 303562915/codex/predictive-back-jank-fix-20261214\n- fix(ui): reduce predictive back shape churn\n- Merge pull request #97 from 303562915/fix/update-install-single-flight-20261213\n- fix: remember installer handoff to prevent repeated prompts\n- fix: correct update install receipt and download handoff"
     }
   ]
 }
