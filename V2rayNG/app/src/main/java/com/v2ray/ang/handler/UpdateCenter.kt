@@ -606,8 +606,17 @@ object UpdateCenter {
 
             result.outcome == AppUpdateManager.InstallOutcome.PERMISSION_REQUIRED ||
                 result.outcome == AppUpdateManager.InstallOutcome.SHIZUKU_PERMISSION_REQUIRED -> {
-                UpdateLog.installW("等待安装未知应用权限 version=${ready.version}")
+                UpdateLog.installW("安装权限未准备好，留在已下载状态；用户继续时只提示一次权限要求 version=${ready.version}")
                 _state.value = State.ReadyToInstall(ready.version, ready.apkFile)
+                if (result.outcome == AppUpdateManager.InstallOutcome.PERMISSION_REQUIRED) {
+                    withContext(Dispatchers.Main) {
+                        context.toast(R.string.update_install_permission_required)
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        context.toast(R.string.update_install_shizuku_permission)
+                    }
+                }
             }
 
             else -> {

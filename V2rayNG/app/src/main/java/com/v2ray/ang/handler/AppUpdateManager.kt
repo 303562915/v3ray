@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.UpdateChannel
@@ -136,20 +135,6 @@ object AppUpdateManager {
             context.packageManager.canRequestPackageInstalls()
         } else {
             true
-        }
-    }
-
-    /** Open the system page where the user can allow installs from this app. */
-    fun openInstallPermissionSettings(context: Context) {
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).setData(Uri.parse("package:${context.packageName}"))
-        } else {
-            Intent(Settings.ACTION_SECURITY_SETTINGS)
-        }
-        runCatching {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure {
-            UpdateLog.e("Failed to open unknown-app-source settings", it)
         }
     }
 
@@ -318,9 +303,8 @@ object AppUpdateManager {
     /**
      * Hand a downloaded package to an installer.
      *
-     * Shizuku is preferred when the user enabled it and already granted access, because it
-     * installs silently. Otherwise the system installer is opened, which needs the "install
-     * unknown apps" permission.
+     * Shizuku is preferred when already granted. Missing Shizuku authorization is requested only
+     * by the explicit channel picker; a failed check falls back without another permission dialog.
      *
      * [InstallResult.notReady] is answered **before** the system installer is opened on purpose:
      * "Shizuku was still starting" must not turn into "this build cannot install itself", which is
@@ -387,10 +371,7 @@ object AppUpdateManager {
         }
 
         if (!canRequestPackageInstalls(context)) {
-            // 静默 pm 通道全部失败后统一交给系统安装器；不再因设备上安装了第三方安装器
-            // 而绕过未知来源权限或改变安装路径。
-            UpdateLog.w("没有「安装未知应用」权限：打开系统设置页")
-            openInstallPermissionSettings(context)
+            UpdateLog.w("没有「安装未知应用」权限：更新页只提示一次，不自动打开权限页")
             return InstallResult(InstallOutcome.PERMISSION_REQUIRED, silentReport)
         }
 

@@ -187,7 +187,7 @@ fun AboutScreen(
                     )
                 }
 
-                // 安装前确认 + 静默安装通道：开关 + 选择并排。选中 Shizuku 且没授权时直接调授权。
+                // 安装前确认 + 静默安装通道：开关 + 选择并排。仅选 Shizuku 通道时请求一次授权。
                 SettingsPairRow(divider = true) {
                     SettingsPairSwitch(
                         title = stringResource(R.string.title_pref_confirm_install),
@@ -217,13 +217,8 @@ fun AboutScreen(
                         onSelected = { channel ->
                             installChannel = channel
                             applyInstallChannel(channel)
-                            // 对齐 unicanta：安装通道的 Auto 表示先试 Shizuku/root 静默 pm install，
-                            // 只有静默路径失败才交系统安装器；InstallerX 保留为显式选择。
-                            // 选中 Shizuku 就顺带申请授权：已授权时 requestPermission 直接按已授权回报，
-                            // 不会重复弹框。
-                            if (channel == CHANNEL_SHIZUKU) {
-                                updateViewModel.requestInstallAccess()
-                            }
+                            // Auto 先试现有 Shizuku/root 授权；未授权时在更新页提示一次，
+                            // 不随选择项变化自动打开权限页。
                         },
                         optionSummaries = listOf(
                             shizukuSummary,
