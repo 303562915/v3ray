@@ -163,7 +163,12 @@ object AppConfig {
     const val PREF_TEXT_SCALE_VALUE = "pref_text_scale_value"
     const val PREF_USE_SHIZUKU_INSTALL = "pref_use_shizuku_install"
 
-    /** Which channel may install updates silently: off, auto, shizuku, root. */
+    /**
+     * Which channel may install updates silently: off, auto, shizuku, root.
+     *
+     * `auto`（首装默认）按 root → shizuku → 系统安装器的顺序自己试，界面上没有对应选项；
+     * 其余三个值就是界面上能选的那三项。
+     */
     const val PREF_SILENT_INSTALL_ROUTE = "pref_silent_install_route"
     const val INSTALL_ROUTE_OFF = "off"
     const val INSTALL_ROUTE_AUTO = "auto"
@@ -253,9 +258,9 @@ object AppConfig {
     /**
      * 静默安装全失败之后，把包装给谁。
      *
-     * `auto` 走系统安装器（静默通道失败后的默认回退）；`system` 永远走系统安装器；
-     * `installer_x` 才指定 InstallerX（没装时回退系统安装器）。静默安装设置独立控制 Shizuku/root。
-     * 见 [com.v2ray.ang.handler.AppUpdateManager.requestInstall]。
+     * `auto` 走系统安装器（静默通道失败后的默认回退）；`system` 永远走系统安装器。
+     * `installer_x` 已从通道列表下线，只作为存量值保留，读到时归一回 `auto`
+     * （见 [com.v2ray.ang.handler.UpdatePolicy.migrateLegacyInstallerChoice]）。
      */
     const val PREF_INSTALLER = "pref_installer"
     const val INSTALLER_AUTO = "auto"

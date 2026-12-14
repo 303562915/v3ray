@@ -408,8 +408,8 @@ object ShizukuInstaller {
         // See [Outcome.notReady]: a fresh attempt has not reached `pm` yet.
         pmReached = false
 
-        // `auto` walks both privileged routes; an explicit choice limits the walk to that one, so
-        // a phone with both root and Shizuku installed does not get an su prompt the user did not ask for.
+        // `auto` 的顺序是 root → Shizuku → 系统安装器；显式选择只走那一条，装了 root 和 Shizuku
+        // 的手机不会因为一次更新就收到用户没要的 su 授权框。
         val route = MmkvManager.decodeSettingsString(
             AppConfig.PREF_SILENT_INSTALL_ROUTE,
             AppConfig.INSTALL_ROUTE_AUTO
@@ -442,7 +442,16 @@ object ShizukuInstaller {
         // [runtimeAbsent] 与「等一会儿再试」是两件事（参考项目同样是这么分的）：「没在运行」是用户
         // 把它关了，等 20 → 30 → 60 → 120 秒也不会自己起来，那种要**立刻**交给安装器；只有「在运行、
         // 但这次没绑上」才值得再试。
+
+        // 「自动」的第一段：这台手机有 su 就先走 root。没有 root 的手机在这里只做一次文件 /
+        // root 管理器的存在性检查，不弹任何框，接着才轮到 Shizuku。
         var runtimeAbsent = false
+        if (route == AppConfig.INSTALL_ROUTE_AUTO && rootMayBeAvailable(context)) {
+            if (attempt("root") { installAsRoot(file, onStage) }) {
+                return@withContext succeeded(attempts, "root", file)
+            }
+        }
+
         if (!allowShizuku) {
             attempts["Shizuku"] = "设置里选的是 root 通道，跳过"
         } else if (!isAvailable()) {
@@ -509,10 +518,8 @@ object ShizukuInstaller {
             }
         }
 
-        // root is the last privileged route, and it is only worth asking for when a channel failed
-        // for a reason root can actually change — the APK could not be read, or the runtime was not
-        // there. An `INSTALL_FAILED_*` answer is about the package: it comes back the same whoever
-        // asks, so a root prompt for it would be a prompt for nothing.
+        // 显式选 root 时这里是最后一步；「自动」已经在最前面试过 root，不再重复弹授权框。
+        // `INSTALL_FAILED_*` 这种答复是包本身的问题，换谁来装都是同一句，不值得再弹一次 su。
         //
         //「这台手机没有 su」不算一条失败尝试，只算这条路没得走：把它塞进 attempts 会让报告多一行
         // 与本次失败无关的内容。
@@ -521,9 +528,9 @@ object ShizukuInstaller {
             rootSkipped = "root：设置里选的是 Shizuku 通道，跳过"
         } else if (!rootMayBeAvailable(context)) {
             rootSkipped = "root：这台手机没有 su"
-        } else if (route != AppConfig.INSTALL_ROUTE_ROOT &&
-            !attempts.values.any { looksLikeAccessProblem(it) }
-        ) {
+        } else if (route == AppConfig.INSTALL_ROUTE_AUTO) {
+            rootSkipped = ""
+        } else if (!attempts.values.any { looksLikeAccessProblem(it) }) {
             rootSkipped = "root：没试：上面的失败不是权限或路径问题"
         } else if (attempt("root") { installAsRoot(file, onStage) }) {
             return@withContext succeeded(attempts, "root", file)
@@ -1006,6 +1013,14 @@ object ShizukuInstaller {
             }
             // Every round failed: remember it for the rest of this attempt so the next channel does
             // not spend the same wait again before falling through to root / the system installer.
+            //
+            // 「授权过了还是连不上」最先要看的一行：服务端版本、本端 tag/version。服务端的
+            // user-service 进程没起来（被系统回收、无线调试断了）时，权限是好的，绑定照样超时。
+            UpdateLog.installW(
+                "Shizuku 用户服务没连上：clientVersion=" +
+                    "${runCatching { Shizuku.getVersion() }.getOrDefault(-1)} " +
+                    "tag=$USER_SERVICE_TAG version=$USER_SERVICE_VERSION"
+            )
             bindGaveUp = true
             null
         }

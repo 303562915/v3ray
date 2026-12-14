@@ -195,6 +195,25 @@ class UpdatePolicyTest {
         )
     }
 
+    @Test
+    fun `installer x on any other route only drops the fallback installer`() {
+        // InstallerX 已从通道列表下线：silent 通道照旧，兜底安装器退回 auto。
+        assertEquals(
+            AppConfig.INSTALL_ROUTE_AUTO to AppConfig.INSTALLER_AUTO,
+            UpdatePolicy.migrateLegacyInstallerChoice(
+                AppConfig.INSTALL_ROUTE_AUTO,
+                AppConfig.INSTALLER_X,
+            ),
+        )
+        assertEquals(
+            AppConfig.INSTALL_ROUTE_SHIZUKU to AppConfig.INSTALLER_AUTO,
+            UpdatePolicy.migrateLegacyInstallerChoice(
+                AppConfig.INSTALL_ROUTE_SHIZUKU,
+                AppConfig.INSTALLER_X,
+            ),
+        )
+    }
+
     // ---- 「该不该等运行时」 ----
 
     @Test

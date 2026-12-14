@@ -48,10 +48,10 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.ContributionCredit
 import com.v2ray.ang.dto.ContributionCreditsParser
-import com.v2ray.ang.handler.AppUpdateManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ShizukuInstaller
 import com.v2ray.ang.handler.UpdateCenter
+import com.v2ray.ang.handler.UpdatePolicy
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -162,7 +162,11 @@ fun AboutScreen(
                 var confirmInstall by remember {
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
                 }
-                var installChannel by remember { mutableStateOf(currentInstallChannel()) }
+                // 存的是「自动」时界面上没有这一项：直接显示它此刻会先落到哪一条通道。
+                var installChannel by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    installChannel = withContext(Dispatchers.IO) { currentInstallChannel(context) }
+                }
                 val envDetection by produceState(initialValue = EnvDetection()) {
                     value = withContext(Dispatchers.IO) { detectEnv(context) }
                 }
@@ -177,11 +181,6 @@ fun AboutScreen(
                     stringResource(R.string.install_route_root_present)
                 } else {
                     stringResource(R.string.install_route_root_absent)
-                }
-                val installerXSummary = if (envDetection.installerX) {
-                    stringResource(R.string.install_route_installer_x_present)
-                } else {
-                    stringResource(R.string.install_route_installer_x_absent)
                 }
                 val systemSummary = stringResource(R.string.install_route_system_ready)
 
@@ -209,51 +208,48 @@ fun AboutScreen(
                 }
 
                 // 安装前确认 + 静默安装通道：开关 + 选择并排。选中 Shizuku 且没授权时直接调授权。
-                SettingsPairRow(divider = true) {
-                    SettingsPairSwitch(
-                        title = stringResource(R.string.title_pref_confirm_install),
-                        checked = confirmInstall,
-                        onCheckedChange = { enabled ->
-                            confirmInstall = enabled
-                            MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
-                        },
-                    )
-                    SettingsPairPicker(
-                        title = stringResource(R.string.title_silent_install_route),
-                        entries = listOf(
-                            stringResource(R.string.install_route_auto),
-                            stringResource(R.string.install_route_shizuku),
-                            stringResource(R.string.install_route_root),
-                            stringResource(R.string.installer_x),
-                            stringResource(R.string.installer_system),
-                        ),
-                        values = listOf(
-                            CHANNEL_AUTO,
-                            CHANNEL_SHIZUKU,
-                            CHANNEL_ROOT,
-                            CHANNEL_INSTALLER_X,
-                            CHANNEL_SYSTEM,
-                        ),
-                        selectedValue = installChannel,
-                        onSelected = { channel ->
-                            installChannel = channel
-                            applyInstallChannel(channel)
-                            // 对齐 unicanta：安装通道的 Auto 表示先试 Shizuku/root 静默 pm install，
-                            // 只有静默路径失败才交系统安装器；InstallerX 保留为显式选择。
-                            // 选中 Shizuku 就顺带申请授权：已授权时 requestPermission 直接按已授权回报，
-                            // 不会重复弹框。
-                            if (channel == CHANNEL_SHIZUKU) {
-                                updateViewModel.requestInstallAccess()
-                            }
-                        },
-                        optionSummaries = listOf(
-                            shizukuSummary,
-                            shizukuSummary,
-                            rootSummary,
-                            installerXSummary,
-                            systemSummary,
-                        ),
-                    )
+                // 只有 root / Shizuku / 系统安装器三项：没固定过（默认「自动」）时界面上不出现第四项，
+                // 显示的是它此刻会先落到哪一条，实际顺序是 root → Shizuku → 系统安装器。
+                val channel = installChannel
+                if (channel != null) {
+                    SettingsPairRow(divider = true) {
+                        SettingsPairSwitch(
+                            title = stringResource(R.string.title_pref_confirm_install),
+                            checked = confirmInstall,
+                            onCheckedChange = { enabled ->
+                                confirmInstall = enabled
+                                MmkvManager.encodeSettings(AppConfig.PREF_CONFIRM_INSTALL, enabled)
+                            },
+                        )
+                        SettingsPairPicker(
+                            title = stringResource(R.string.title_silent_install_route),
+                            entries = listOf(
+                                stringResource(R.string.install_route_root),
+                                stringResource(R.string.install_route_shizuku),
+                                stringResource(R.string.installer_system),
+                            ),
+                            values = listOf(
+                                CHANNEL_ROOT,
+                                CHANNEL_SHIZUKU,
+                                CHANNEL_SYSTEM,
+                            ),
+                            selectedValue = channel,
+                            onSelected = { selected ->
+                                installChannel = selected
+                                applyInstallChannel(selected)
+                                // 选中 Shizuku 就顺带申请授权：已授权时 requestPermission 直接按已授权回报，
+                                // 不会重复弹框。
+                                if (selected == CHANNEL_SHIZUKU) {
+                                    updateViewModel.requestInstallAccess()
+                                }
+                            },
+                            optionSummaries = listOf(
+                                rootSummary,
+                                shizukuSummary,
+                                systemSummary,
+                            ),
+                        )
+                    }
                 }
 
                 // 最新版本（原「下载页」）。
@@ -375,47 +371,50 @@ private fun AboutHero(versionText: String) {
 // ---------------------------------------------------------------- 安装通道检测与映射
 
 /** 安装通道的选择值：把「静默通道」和「兜底安装器」两个 pref 合成的一个单选。 */
-private const val CHANNEL_AUTO = "auto"
 private const val CHANNEL_SHIZUKU = "shizuku"
 private const val CHANNEL_ROOT = "root"
-private const val CHANNEL_INSTALLER_X = "installer_x"
 private const val CHANNEL_SYSTEM = "system"
 
 /** 各通道此刻能不能用，进页面读一次；检测的是环境，不是选择。 */
-private data class EnvDetection(
-    val root: Boolean = false,
-    val installerX: Boolean = false,
-)
+private data class EnvDetection(val root: Boolean = false)
 
-private fun detectEnv(context: Context): EnvDetection = EnvDetection(
-    root = ShizukuInstaller.rootLikely(context),
-    installerX = AppUpdateManager.installerXPresent(context),
-)
+private fun detectEnv(context: Context): EnvDetection =
+    EnvDetection(root = ShizukuInstaller.rootLikely(context))
 
-/** 两个 pref 的当前组合对应哪个通道。 */
-private fun currentInstallChannel(): String {
-    var silent = MmkvManager.decodeSettingsString(
+/**
+ * 两个 pref 的当前组合对应哪个通道。
+ *
+ * 没固定过（`auto`，首装默认）时列表里没有第四项可显示：按安装时真正会走的顺序回落到第一条
+ * 可用的，也就是 root → Shizuku → 系统安装器，显示的正是它此刻会先落到哪一条。
+ */
+private fun currentInstallChannel(context: Context): String {
+    val silent = MmkvManager.decodeSettingsString(
         AppConfig.PREF_SILENT_INSTALL_ROUTE,
         AppConfig.INSTALL_ROUTE_AUTO,
     ) ?: AppConfig.INSTALL_ROUTE_AUTO
-    var installer = MmkvManager.decodeSettingsString(
+    val installer = MmkvManager.decodeSettingsString(
         AppConfig.PREF_INSTALLER,
         AppConfig.INSTALLER_AUTO,
     ) ?: AppConfig.INSTALLER_AUTO
-    // Existing installs may retain the old combined-picker value, which explicitly disabled pm routes.
-    if (silent == AppConfig.INSTALL_ROUTE_OFF && installer == AppConfig.INSTALLER_X) {
-        silent = AppConfig.INSTALL_ROUTE_AUTO
-        installer = AppConfig.INSTALLER_AUTO
-        MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, silent)
-        MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, installer)
+    // 存量里可能还是旧的合并选择（含已下线的 InstallerX）：先归一，再按归一后的值显示。
+    val (route, fallback) = UpdatePolicy.migrateLegacyInstallerChoice(silent, installer)
+    if (route != silent || fallback != installer) {
+        MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, route)
+        MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, fallback)
     }
-    return when {
-        silent == AppConfig.INSTALL_ROUTE_SHIZUKU -> CHANNEL_SHIZUKU
-        silent == AppConfig.INSTALL_ROUTE_ROOT -> CHANNEL_ROOT
-        silent == AppConfig.INSTALL_ROUTE_OFF && installer == AppConfig.INSTALLER_X -> CHANNEL_INSTALLER_X
-        silent == AppConfig.INSTALL_ROUTE_OFF && installer == AppConfig.INSTALLER_SYSTEM -> CHANNEL_SYSTEM
-        else -> CHANNEL_AUTO
+    return when (route) {
+        AppConfig.INSTALL_ROUTE_SHIZUKU -> CHANNEL_SHIZUKU
+        AppConfig.INSTALL_ROUTE_ROOT -> CHANNEL_ROOT
+        AppConfig.INSTALL_ROUTE_OFF -> CHANNEL_SYSTEM
+        else -> autoChannel(context)
     }
+}
+
+/** 「自动」此刻会先试哪一条：root 有没有、Shizuku 在不在，其余交给系统安装器。 */
+private fun autoChannel(context: Context): String = when {
+    ShizukuInstaller.rootLikely(context) -> CHANNEL_ROOT
+    ShizukuInstaller.access(context) != ShizukuInstaller.Access.MISSING -> CHANNEL_SHIZUKU
+    else -> CHANNEL_SYSTEM
 }
 
 /** 选中 [channel] 后写回两个 pref；安装逻辑仍分别读它们，这里只是入口。 */
@@ -423,9 +422,7 @@ private fun applyInstallChannel(channel: String) {
     val (silent, installer) = when (channel) {
         CHANNEL_SHIZUKU -> AppConfig.INSTALL_ROUTE_SHIZUKU to AppConfig.INSTALLER_AUTO
         CHANNEL_ROOT -> AppConfig.INSTALL_ROUTE_ROOT to AppConfig.INSTALLER_AUTO
-        CHANNEL_INSTALLER_X -> AppConfig.INSTALL_ROUTE_OFF to AppConfig.INSTALLER_X
-        CHANNEL_SYSTEM -> AppConfig.INSTALL_ROUTE_OFF to AppConfig.INSTALLER_SYSTEM
-        else -> AppConfig.INSTALL_ROUTE_AUTO to AppConfig.INSTALLER_AUTO
+        else -> AppConfig.INSTALL_ROUTE_OFF to AppConfig.INSTALLER_SYSTEM
     }
     MmkvManager.encodeSettings(AppConfig.PREF_SILENT_INSTALL_ROUTE, silent)
     MmkvManager.encodeSettings(AppConfig.PREF_INSTALLER, installer)
