@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T16:59:15Z",
-  "version": "2.4.4.434",
-  "versionCode": 100434,
+  "generatedAt": "2026-12-14T17:18:35Z",
+  "version": "2.4.4.435",
+  "versionCode": 100435,
   "tag": "dev",
-  "notes": "dev build 434 · a84fa942\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 435 · 3c974573\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.434_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.434_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.435_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.435_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100434,
-    "armeabi-v7a": 4100434
+    "arm64-v8a": 4100435,
+    "armeabi-v7a": 4100435
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.434_arm64-v8a.apk": "f36c488ac6341e6ac2cd6fc02b250a748b63fd025d3e498902f1d962920d6588",
-    "v3ray_2.4.4.434_armeabi-v7a.apk": "332c2c069a1ada1cc8350f65a75f30253f1059b3ccee8c01527fa5f81f1b01bf"
+    "v3ray_2.4.4.435_arm64-v8a.apk": "00bfdb6f0c890980a6c3f0746f4d88cd94a46593be46166f452318795e83f651",
+    "v3ray_2.4.4.435_armeabi-v7a.apk": "707b7fff39efbc40991d8f79a74841f047209111addc07a8a77d993f0284dd4d"
   },
   "history": [
     {
-      "version_name": "2.4.4.434",
-      "build_number": 434,
-      "published_at": "2026-12-14T16:59:15Z",
-      "notes": "- fix: offer only root, shizuku and system install channels (#107)\n- Merge pull request #106 from 303562915/codex/fix-tab-swipe-crash-20261215\n- fix: stop about page crash and keep tab swipe without pager\n- Merge pull request #105 from 303562915/codex/main-tabs-tile-icon-20261214\n- feat: enable swiping between main tabs and enlarge tile icon\n- Merge pull request #104 from 303562915/codex/simplify-update-permissions-20261214"
+      "version_name": "2.4.4.435",
+      "build_number": 435,
+      "published_at": "2026-12-14T17:18:35Z",
+      "notes": "- Merge pull request #108 from 303562915/codex/about-unicanta-20261215\n- refactor(about): lay the page out like unicanta\n- fix: offer only root, shizuku and system install channels (#107)\n- Merge pull request #106 from 303562915/codex/fix-tab-swipe-crash-20261215\n- fix: stop about page crash and keep tab swipe without pager\n- Merge pull request #105 from 303562915/codex/main-tabs-tile-icon-20261214"
     }
   ]
 }
