@@ -41,7 +41,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,10 +89,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
-import com.v2ray.ang.dto.GroupMapItem
-import com.v2ray.ang.dto.LocateTarget
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.LocateTarget
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +137,9 @@ fun MainScreen(
     val backdrop = rememberLayerBackdrop()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Home.ordinal) }
-    val currentTab = MainTab.entries.getOrElse(selectedTab) { MainTab.Home }
+    val tabs = MainTab.entries
+    val currentTab = tabs.getOrElse(selectedTab) { MainTab.Home }
+    var horizontalDrag by remember { mutableStateOf(0f) }
     var rawNodesOpen by rememberSaveable { mutableStateOf(false) }
     val rawNodesVisible = currentTab == MainTab.Subscriptions && rawNodesOpen
 
@@ -560,35 +562,39 @@ fun MainScreen(
                     .fillMaxSize()
                     .then(if (glassActive) Modifier.layerBackdrop(backdrop) else Modifier)
             ) {
-                // The tab animation runs at cross-fade length in both modes because the outgoing and
-                // the incoming page are composed side by side until it ends, and every page here is a
-                // list on top of the layer the glass dock records. No SizeTransform is applied on
-                // purpose: both branches fill the same box, so animating the container size would buy
-                // nothing and cost a second measurement pass per frame.
-                AnimatedContent(
-                    targetState = currentTab,
+                // The pager arbitrates horizontal swipes with page-level pagers; the existing
+                // cross-fade remains for bottom-bar taps and its outgoing/incoming content pair.
+                MainTabSwipePager(
+                    pageCount = tabs.size,
+                    selectedIndex = selectedTab,
+                    onPageSelected = { selectedTab = it },
                     modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        // Moving down the bar order means moving forward, so the incoming page enters
-                        // from the end side and the outgoing one leaves towards the start side.
-                        val forward = targetState.ordinal > initialState.ordinal
-                        when (tabAnimation) {
-                            TabAnimation.SLIDE ->
-                                (slideInHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
-                                    if (forward) width else -width
-                                } + fadeIn(tween(durationMillis = TAB_SLIDE_MS))) togetherWith
-                                    (slideOutHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
-                                        if (forward) -width else width
-                                    } + fadeOut(tween(durationMillis = TAB_FADE_MS)))
+                ) { page ->
+                    val targetTab = tabs.getOrElse(page) { MainTab.Home }
+                    AnimatedContent(
+                        targetState = targetTab,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            // Moving down the bar order means moving forward, so the incoming page enters
+                            // from the end side and the outgoing one leaves towards the start side.
+                            val forward = targetState.ordinal > initialState.ordinal
+                            when (tabAnimation) {
+                                TabAnimation.SLIDE ->
+                                    (slideInHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
+                                        if (forward) width else -width
+                                    } + fadeIn(tween(durationMillis = TAB_SLIDE_MS))) togetherWith
+                                        (slideOutHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
+                                            if (forward) -width else width
+                                        } + fadeOut(tween(durationMillis = TAB_FADE_MS)))
 
-                            TabAnimation.FADE ->
-                                fadeIn(tween(durationMillis = TAB_FADE_MS)) togetherWith
-                                    fadeOut(tween(durationMillis = TAB_FADE_MS))
-                        }
-                    },
-                    contentKey = { it },
-                    label = "tabContent"
-                ) { targetTab ->
+                                TabAnimation.FADE ->
+                                    fadeIn(tween(durationMillis = TAB_FADE_MS)) togetherWith
+                                        fadeOut(tween(durationMillis = TAB_FADE_MS))
+                            }
+                        },
+                        contentKey = { it },
+                        label = "tabContent"
+                    ) { targetTab ->
                     when (targetTab) {
                         MainTab.Home -> {
                             DashboardScreen(
@@ -796,6 +802,7 @@ fun MainScreen(
                             )
                         }
                     }
+                }
                 }
             }
 

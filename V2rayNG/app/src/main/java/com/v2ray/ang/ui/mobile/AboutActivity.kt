@@ -3,15 +3,26 @@ package com.v2ray.ang.ui.mobile
 import android.content.Context
 import android.content.Intent
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,10 +31,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
@@ -47,7 +60,6 @@ import com.v2ray.ang.ui.mobile.compose.SettingsPairSwitch
 import com.v2ray.ang.ui.mobile.compose.SponsorCodeDialog
 import com.v2ray.ang.ui.mobile.compose.UpdateCard
 import com.v2ray.ang.ui.mobile.compose.UpdateHistoryCard
-import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.AboutViewModel
 import com.v2ray.ang.vm.CheckUpdateViewModel
@@ -123,7 +135,11 @@ fun AboutScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
+                .padding(top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            AboutHero(versionText = updateViewModel.versionText)
+
             // 更新这件事的画面就是这张卡：状态、进度、速度、线路、失败原因都在上面。整行可点 ——
             // 查到新版本时点它就是「开始下载」，下载中点它是「停止」。
             UpdateCard(
@@ -134,7 +150,7 @@ fun AboutScreen(
                 onInstall = { updateViewModel.installReady() },
             )
 
-            SettingsGroupCard(title = stringResource(R.string.settings_group_update), modifier = Modifier.padding(top = 8.dp)) {
+            SettingsGroupCard(title = stringResource(R.string.settings_group_update)) {
                 var autoUpdate by remember {
                     mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false))
                 }
@@ -187,7 +203,7 @@ fun AboutScreen(
                     )
                 }
 
-                // 安装前确认 + 静默安装通道：开关 + 选择并排。仅选 Shizuku 通道时请求一次授权。
+                // 安装前确认 + 静默安装通道：开关 + 选择并排。选中 Shizuku 且没授权时直接调授权。
                 SettingsPairRow(divider = true) {
                     SettingsPairSwitch(
                         title = stringResource(R.string.title_pref_confirm_install),
@@ -217,8 +233,13 @@ fun AboutScreen(
                         onSelected = { channel ->
                             installChannel = channel
                             applyInstallChannel(channel)
-                            // Auto 先试现有 Shizuku/root 授权；未授权时在更新页提示一次，
-                            // 不随选择项变化自动打开权限页。
+                            // 对齐 unicanta：安装通道的 Auto 表示先试 Shizuku/root 静默 pm install，
+                            // 只有静默路径失败才交系统安装器；InstallerX 保留为显式选择。
+                            // 选中 Shizuku 就顺带申请授权：已授权时 requestPermission 直接按已授权回报，
+                            // 不会重复弹框。
+                            if (channel == CHANNEL_SHIZUKU) {
+                                updateViewModel.requestInstallAccess()
+                            }
                         },
                         optionSummaries = listOf(
                             shizukuSummary,
@@ -241,7 +262,6 @@ fun AboutScreen(
             // 「最近更新」放最下面、默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西。
             // 展开与否记在设置里，下次进来还是这个样子。
             if (history.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
                 UpdateHistoryCard(
                     entries = history,
                     expanded = historyExpanded,
@@ -263,7 +283,7 @@ fun AboutScreen(
                 )
             }
 
-            // 应用信息只回答"这个包是谁做的"：翻译的人（另有名单页）、贡献榜、赞助方式。
+            // 应用信息只回答"这个包是谁做的"：翻译的人（另有名单页）、贡献榜、赞赏方式。
             // 源码、开源许可、反馈、群、隐私那几行都去掉了——它们是"去哪里找上游"，不是这个包的作者。
             SettingsGroupCard(title = stringResource(R.string.settings_group_app_info)) {
                 SettingsMenuItem(
@@ -284,7 +304,6 @@ fun AboutScreen(
                 )
             }
 
-            VersionInfoBlock(versionText = updateViewModel.versionText)
             NavigationBarsSpacer()
         }
     }
@@ -293,6 +312,46 @@ fun AboutScreen(
 
     if (showSponsorCode) {
         SponsorCodeDialog(onDismiss = { showSponsorCode = false })
+    }
+}
+
+@Composable
+private fun AboutHero(versionText: String) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.mipmap.ic_launcher),
+                contentDescription = stringResource(R.string.app_name),
+                modifier = Modifier.size(62.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = versionText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
