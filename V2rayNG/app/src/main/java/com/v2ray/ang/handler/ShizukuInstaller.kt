@@ -422,7 +422,7 @@ object ShizukuInstaller {
         suspend fun attempt(channel: String, block: suspend () -> String?): Boolean {
             // 与参考项目同一形制：每试一条通道先留一行，成功再说 `更新包由「X」装上`，
             // 失败再说一句为什么 —— 日志按顺序读下来就是这一趟安装走过的路。
-            UpdateLog.installI("尝试通道=$channel")
+            UpdateInstallReceipt.updateChannel(channel)
             val failure = try {
                 block()
             } catch (e: CancellationException) {
@@ -459,7 +459,11 @@ object ShizukuInstaller {
                 // 1) Public Downloads → one `cp` → /data/local/tmp → `pm install`. The shell reads
                 //    shared storage, system_server reads tmp, so both ends can see the bytes.
                 if (stagedPath != null &&
-                    attempt("Shizuku·临时目录") { copyToTmpAndInstall(context, stagedPath, expectedBytes, onStage) }
+                    attempt("Shizuku·临时目录") {
+                        copyToTmpAndInstall(context, stagedPath, expectedBytes, onStage) {
+                            staged?.second?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+                        }
+                    }
                 ) {
                     return@withContext succeeded(attempts, "Shizuku·临时目录", file)
                 }
@@ -667,6 +671,7 @@ object ShizukuInstaller {
         source: String,
         expectedBytes: Long,
         onStage: (UpdateInstallStage, Int) -> Unit,
+        beforeInstall: () -> Unit,
     ): String? {
         onStage(UpdateInstallStage.STAGING, UpdateInstallStage.PROGRESS_UNKNOWN)
         run(context, "rm -f '$TMP_APK'")
@@ -680,6 +685,7 @@ object ShizukuInstaller {
             run(context, "rm -f '$TMP_APK'")
             return "复制到 /data/local/tmp 失败：${copy.output.ifBlank { "没有输出" }}"
         }
+        beforeInstall()
         val failure = installFrom(context, TMP_APK, onStage)
         run(context, "rm -f '$TMP_APK'")
         return failure
@@ -782,6 +788,7 @@ object ShizukuInstaller {
                 val resolver = context.contentResolver
                 val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 val folder = "${Environment.DIRECTORY_DOWNLOADS}/v3ray/"
+                sweepStagedApks(context, collection, folder, keep = file.name)
 
                 // Reuse this app's own row when it is already there, so a retry replaces the file.
                 val existing = resolver.query(
@@ -833,6 +840,29 @@ object ShizukuInstaller {
                 where to uri
             }.getOrNull()
         }
+
+    /** Removes orphaned package-owned staging rows left behind if the prior self-update killed its process. */
+    private fun sweepStagedApks(context: Context, collection: Uri, folder: String, keep: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            context.contentResolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                    "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND " +
+                    "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(folder, "%.apk", context.packageName),
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) != keep) {
+                        val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                        context.contentResolver.delete(uri, null, null)
+                    }
+                }
+            }
+        }.onFailure { UpdateLog.w("清理旧的 Download/v3ray 更新暂存包失败", it) }
+    }
 
     /** What running one script did: its exit code and everything it printed. */
     private data class CommandResult(val exitCode: Int, val output: String)

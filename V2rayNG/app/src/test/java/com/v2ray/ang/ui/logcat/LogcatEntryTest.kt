@@ -10,6 +10,19 @@ import org.junit.jupiter.api.Test
 
 class LogcatEntryTest {
     @Test
+    fun persistedUpdateEntriesKeepInstallPrefixAndRouteCategory() {
+        val persistedInstall = com.v2ray.ang.util.LogUtil.formatPersistedLogEntry(
+            'I',
+            UpdateLog.TAG,
+            "${UpdateLog.INSTALL_PREFIX}开始尝试安装通道：Shizuku·临时目录",
+        )
+        val persistedRoute = com.v2ray.ang.util.LogUtil.formatPersistedLogEntry('I', UpdateLog.ROUTE_TAG, "更新包 · 国内图床")
+
+        assertTrue(LogCategory.UpdateInstall.matches(persistedInstall))
+        assertTrue(LogCategory.Update.matches(persistedRoute))
+    }
+
+    @Test
     fun updateInstallCategoryOnlyMatchesInstallDiagnostics() {
         val category = LogCategory.UpdateInstall
         val updateInstall = "12-12 09:30:00.000 I/Update (321): ${UpdateLog.INSTALL_PREFIX}silent install timed out"

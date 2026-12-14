@@ -33,6 +33,7 @@ internal object UpdateInstallReceipt {
             .put("file", receipt.fileName)
             .put("versionCode", receipt.versionCode)
             .put("startedAt", receipt.startedAt)
+            .put("channel", "Shizuku·临时目录")
         MmkvManager.encodeSettings(KEY, serializedReceipt.toString())
         UpdateLog.installI("安装尝试已持久化 version=$version source=$source file=$fileName")
     }
@@ -43,6 +44,7 @@ internal object UpdateInstallReceipt {
         val fileName: String,
         val versionCode: Long,
         val startedAt: Long,
+        val channel: String = "未知通道",
     )
 
     internal fun createReceipt(
@@ -51,12 +53,14 @@ internal object UpdateInstallReceipt {
         fileName: String,
         versionCode: Long,
         startedAt: Long,
+        channel: String = "未知通道",
     ): ReceiptData = ReceiptData(
         version = version,
         source = source,
         fileName = fileName,
         versionCode = versionCode,
         startedAt = startedAt,
+        channel = channel,
     )
 
     internal fun confirmsInstall(
@@ -71,12 +75,21 @@ internal object UpdateInstallReceipt {
             updatedAt >= startedAt - 2_000L
         )
 
+    fun updateChannel(channel: String) {
+        val raw = MmkvManager.decodeSettingsString(KEY) ?: return
+        val receipt = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        receipt.put("channel", channel)
+        MmkvManager.encodeSettings(KEY, receipt.toString())
+        UpdateLog.installI("开始尝试安装通道：$channel")
+    }
+
     fun finish(context: Context) {
         val raw = MmkvManager.decodeSettingsString(KEY) ?: return
         val receipt = runCatching { JSONObject(raw) }.getOrNull() ?: return
         val expected = receipt.optString("version")
         val source = receipt.optString("source")
         val file = receipt.optString("file")
+        val channel = receipt.optString("channel", "未知通道")
         val startedAt = receipt.optLong("startedAt", 0L)
         val startedVersionCode = receipt.optLong("versionCode", -1L)
         val installed = runCatching {
@@ -116,11 +129,11 @@ internal object UpdateInstallReceipt {
             UpdateGate.clearFailure(expected)
             UpdateGate.clearSkipped()
             MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, "")
-            UpdateLog.installI("上次安装在进程退出前完成 version=$expected source=$source file=$file")
+            UpdateLog.installI("上次安装确认成功：$expected；实际安装通道：$channel；source=$source file=$file；耗时约 ${(System.currentTimeMillis() - startedAt).coerceAtLeast(0L)} ms")
         } else if (!receipt.optBoolean("pendingLogged", false)) {
             receipt.put("pendingLogged", true)
             MmkvManager.encodeSettings(KEY, receipt.toString())
-            UpdateLog.installW("上次安装结果待确认 version=$expected source=$source file=$file")
+            UpdateLog.installW("上次安装结果待确认：$expected；最后尝试通道：$channel；当前版本仍未确认完成，source=$source file=$file")
         }
     }
 }
