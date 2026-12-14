@@ -37,6 +37,13 @@
 # --- AIDL-generated service (silent install via Shizuku) ---
 -keep class com.v2ray.ang.IUserService** { *; }
 
+# --- Shizuku user service: started by class name, in a process Shizuku creates ---
+# Shizuku reads the name from the ComponentName this app hands it and instantiates the class
+# reflectively inside `app_process`, so neither the name nor the constructors may be renamed or
+# removed. Without this the release build (isMinifyEnabled = true) starts nothing, the bind never
+# connects, and every install falls back to the system installer after the 10 s timeout.
+-keep class com.v2ray.ang.service.UserService { *; }
+
 # --- MMKV static: native side registers callbacks reflectively ---
 -keep class com.tencent.mmkv.** { *; }
 

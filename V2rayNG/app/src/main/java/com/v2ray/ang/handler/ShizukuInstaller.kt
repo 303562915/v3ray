@@ -216,16 +216,6 @@ object ShizukuInstaller {
     @Volatile
     private var permissionRequestedThisAttempt = false
 
-    /**
-     * Whether a bind ever succeeded in this process.
-     *
-     * `unbindUserService` throws `IllegalArgumentException: conn or args is null` when Shizuku
-     * has no such binding, which is every case where the previous round never connected — a
-     * warning on the log for something that is simply not there to drop.
-     */
-    @Volatile
-    private var boundOnce = false
-
     @Volatile
     private var userServiceArgs: Shizuku.UserServiceArgs? = null
 
@@ -960,16 +950,20 @@ object ShizukuInstaller {
             val args = argsFor(context)
             for (round in 0 until BIND_ROUNDS) {
                 if (round > 0) {
-                    // Drop the previous attempt before retrying: Shizuku will not answer a second
-                    // connection for a user service it still believes is bound. Only when one
-                    // actually connected — otherwise there is nothing to drop and Shizuku
-                    // answers with an argument error instead.
-                    if (boundOnce) {
-                        runCatching { Shizuku.unbindUserService(args, connection, true) }
-                            .onFailure { UpdateLog.w("Could not drop the user service: $it") }
-                    }
+                    // Drop the previous attempt before retrying, connected or not: Shizuku keys a
+                    // user service by app + tag and answers a second bind for the same key with the
+                    // record it already has — the one that just failed to deliver a binder. Leaving
+                    // it in place makes every round time out on the same dead entry, which is what
+                    // 「每轮都 10 秒超时、从不成功」 looks like. Passing `remove = true` asks
+                    // Shizuku to throw the instance away so the next bind really starts it again.
+                    //
+                    // A first-round failure never bound anything, so this throws
+                    // `IllegalArgumentException: conn or args is null`; that is expected here and
+                    // only ever explains itself on the log.
+                    runCatching { Shizuku.unbindUserService(args, connection, true) }
+                        .onFailure { UpdateLog.w("Could not drop the user service: $it") }
                     delay(BIND_RETRY_DELAY_MS)
-                    if (!isAvailable()) return@withLock null
+                    if (!runtimeAlive()) return@withLock null
                 }
                 val pending = CompletableDeferred<IBinder?>()
                 pendingRef.set(pending)
@@ -1001,7 +995,6 @@ object ShizukuInstaller {
                         val bound = withTimeoutOrNull(BIND_TIMEOUT_MS) { pending.await() }
                         if (bound != null) {
                             binder = bound
-                            boundOnce = true
                             return@withLock bound
                         }
                         UpdateLog.installW("Shizuku 用户服务连接超时（第 ${round + 1}/$BIND_ROUNDS 轮，${BIND_TIMEOUT_MS}ms）"
@@ -1014,17 +1007,23 @@ object ShizukuInstaller {
             // Every round failed: remember it for the rest of this attempt so the next channel does
             // not spend the same wait again before falling through to root / the system installer.
             //
-            // 「授权过了还是连不上」最先要看的一行：服务端版本、本端 tag/version。服务端的
-            // user-service 进程没起来（被系统回收、无线调试断了）时，权限是好的，绑定照样超时。
+            // 「授权过了还是连不上」最先要看的一行：服务端版本、本端 tag/version、uid/ping。
+            // 服务端的 user-service 进程没起来（被系统回收、无线调试断了）或用户服务类被
+            // R8 改掉/删掉时，权限和历史都是好的，绑定照样超时。
             UpdateLog.installW(
-                "Shizuku 用户服务没连上：clientVersion=" +
-                    "${runCatching { Shizuku.getVersion() }.getOrDefault(-1)} " +
+                "Shizuku 用户服务没连上：${runtimeState()} " +
                     "tag=$USER_SERVICE_TAG version=$USER_SERVICE_VERSION"
             )
             bindGaveUp = true
             null
         }
     }
+
+    /** Shizuku 现在长什么样，一句话；只在绑定失败时读，`getUid()` 在未授权时会抛。 */
+    private fun runtimeState(): String = runCatching {
+        "ping=${Shizuku.pingBinder()} uid=${Shizuku.getUid()} " +
+            "clientVersion=${Shizuku.getVersion()} preV11=${Shizuku.isPreV11()}"
+    }.getOrElse { "读不到 Shizuku 状态：${it.message ?: it}" }
 
     private fun argsFor(context: Context): Shizuku.UserServiceArgs =
         userServiceArgs ?: Shizuku.UserServiceArgs(ComponentName(context, UserService::class.java))
