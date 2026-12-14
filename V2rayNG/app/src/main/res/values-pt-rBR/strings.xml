@@ -261,6 +261,8 @@
     <string name="dashboard_upload">Upload</string>
     <string name="dashboard_shortcuts">Atalhos</string>
     <string name="dashboard_test_current">Testar atual</string>
+    <string name="dashboard_select_policy_accessibility">Selecionar política atual: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">Testar saída atual: %1$s</string>
     <string name="dashboard_test_all">Testar todos</string>
     <string name="dashboard_update_subscriptions">Atualizar assinaturas</string>
     <string name="dashboard_delay">Latência</string>

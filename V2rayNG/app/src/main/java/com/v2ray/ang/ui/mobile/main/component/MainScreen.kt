@@ -521,18 +521,19 @@ fun MainScreen(
                     title = { Text(stringResource(currentTab.labelRes)) },
                     actions = {
                         if (currentTab == MainTab.Subscriptions) {
-                            // Importing a configuration is a profiles-page action: it adds the
-                            // configurations this list feeds, so the plus lives here rather than on
-                            // the node page, which only lists what was already imported. Creating a
-                            // new subscription stays on the floating button below.
-                            TextButton(onClick = {
+                            // Import leads this tab's actions; subscription creation stays on the FAB,
+                            // while node browsing remains a secondary navigation action.
+                            ImportMenuButton(onAction = onAction)
+                            IconButton(onClick = {
                                 onAction(MainAction.Search(""))
                                 showSearch = false
                                 rawNodesOpen = true
                             }) {
-                                Text(stringResource(R.string.menu_nodes))
+                                Icon(
+                                    painterResource(R.drawable.ic_explore_24dp),
+                                    contentDescription = stringResource(R.string.menu_nodes)
+                                )
                             }
-                            ImportMenuButton(onAction = onAction)
                             IconButton(onClick = { subscriptionsViewModel.updateSubscriptions() }) {
                                 Icon(
                                     painterResource(R.drawable.ic_restore_24dp),

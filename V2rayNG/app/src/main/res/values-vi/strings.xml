@@ -265,6 +265,8 @@
     <string name="dashboard_upload">Tải lên</string>
     <string name="dashboard_shortcuts">Phím tắt</string>
     <string name="dashboard_test_current">Đo nút hiện tại</string>
+    <string name="dashboard_select_policy_accessibility">Chọn chính sách hiện tại: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">Kiểm tra lối ra hiện tại: %1$s</string>
     <string name="dashboard_test_all">Đo tất cả</string>
     <string name="dashboard_update_subscriptions">Cập nhật đăng ký</string>
     <string name="dashboard_delay">Độ trễ</string>

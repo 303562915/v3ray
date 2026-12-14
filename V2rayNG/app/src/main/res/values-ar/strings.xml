@@ -265,6 +265,8 @@
     <string name="dashboard_upload">رفع</string>
     <string name="dashboard_shortcuts">اختصارات</string>
     <string name="dashboard_test_current">اختبار الحالية</string>
+    <string name="dashboard_select_policy_accessibility">اختيار السياسة الحالية: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">اختبار الخروج الحالي: %1$s</string>
     <string name="dashboard_test_all">اختبار الكل</string>
     <string name="dashboard_update_subscriptions">تحديث الاشتراكات</string>
     <string name="dashboard_delay">التأخير</string>

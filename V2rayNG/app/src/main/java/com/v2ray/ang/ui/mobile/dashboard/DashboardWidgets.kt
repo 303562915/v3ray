@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -84,6 +85,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -1144,10 +1149,18 @@ private fun CountryBadge(
         }
     }
     val fill = MaterialTheme.colorScheme.surfaceContainerHigh
+    val accessibilityLabel = stringResource(
+        R.string.dashboard_test_current_exit_accessibility,
+        Locale("", code).getDisplayCountry()
+    )
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics {
+                role = Role.Button
+                contentDescription = accessibilityLabel
+            },
         contentAlignment = Alignment.Center
     ) {
         Canvas(
@@ -1334,9 +1347,11 @@ private fun ChoiceCell(
 ) {
     Column(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 2.dp)
+            .semantics { role = Role.Button }
+            .padding(vertical = 4.dp)
     ) {
         Text(
             text = label,

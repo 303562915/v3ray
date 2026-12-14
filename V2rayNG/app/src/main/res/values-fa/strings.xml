@@ -265,6 +265,8 @@
     <string name="dashboard_upload">ارسال</string>
     <string name="dashboard_shortcuts">میان‌برها</string>
     <string name="dashboard_test_current">تست گره فعلی</string>
+    <string name="dashboard_select_policy_accessibility">انتخاب سیاست فعلی: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">آزمایش خروجی فعلی: %1$s</string>
     <string name="dashboard_test_all">تست همه</string>
     <string name="dashboard_update_subscriptions">به‌روزرسانی اشتراک‌ها</string>
     <string name="dashboard_delay">تأخیر</string>

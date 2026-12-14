@@ -265,6 +265,8 @@
     <string name="dashboard_upload">Yükləmə</string>
     <string name="dashboard_shortcuts">Qısayollar</string>
     <string name="dashboard_test_current">Cari düyünü yoxla</string>
+    <string name="dashboard_select_policy_accessibility">Cari siyasəti seçin: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">Cari çıxışı sınayın: %1$s</string>
     <string name="dashboard_test_all">Hamısını yoxla</string>
     <string name="dashboard_update_subscriptions">Abunələri yenilə</string>
     <string name="dashboard_delay">Gecikmə</string>

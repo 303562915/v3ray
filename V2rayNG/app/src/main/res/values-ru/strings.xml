@@ -265,6 +265,8 @@
     <string name="dashboard_upload">Отдача</string>
     <string name="dashboard_shortcuts">Быстрые действия</string>
     <string name="dashboard_test_current">Проверить текущий</string>
+    <string name="dashboard_select_policy_accessibility">Выбрать текущую стратегию: %1$s</string>
+    <string name="dashboard_test_current_exit_accessibility">Проверить текущий выход: %1$s</string>
     <string name="dashboard_test_all">Проверить все</string>
     <string name="dashboard_update_subscriptions">Обновить подписки</string>
     <string name="dashboard_delay">Задержка</string>
