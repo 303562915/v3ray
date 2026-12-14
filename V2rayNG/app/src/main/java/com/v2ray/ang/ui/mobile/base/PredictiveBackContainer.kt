@@ -250,7 +250,7 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
 
 internal fun backCardScale(progress: Float): Float = 1f - 0.15f * progress
 
-internal fun backCardCornerDp(progress: Float): Float = 48f * progress
+internal fun backCardCornerDp(progress: Float): Float = 24f * progress
 
 internal fun backCardOutlineRadiusDp(progress: Float): Int =
     backCardCornerDp(progress).roundToInt()
