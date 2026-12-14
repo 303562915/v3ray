@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T06:27:50Z",
-  "version": "2.4.4.429",
-  "versionCode": 100429,
+  "generatedAt": "2026-12-14T07:10:01Z",
+  "version": "2.4.4.430",
+  "versionCode": 100430,
   "tag": "dev",
-  "notes": "dev build 429 · 3cb6a5ab\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 430 · 8c229021\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.429_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.429_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.430_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.430_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100429,
-    "armeabi-v7a": 4100429
+    "arm64-v8a": 4100430,
+    "armeabi-v7a": 4100430
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.429_arm64-v8a.apk": "be831b0ada08a1cc4bf3354bfdd3d6b36ce0fa23ca45fcffb46548b1e04baabd",
-    "v3ray_2.4.4.429_armeabi-v7a.apk": "94aaf7e1ac6432704652406559f51d5f2f5d69c690b4a1c572b5f5279035ddda"
+    "v3ray_2.4.4.430_arm64-v8a.apk": "9b5f519cc445310443f51c3294409fc9445ba4f0e4251535c58896bd468db62d",
+    "v3ray_2.4.4.430_armeabi-v7a.apk": "f394d85275dce86a6bded6f3407ed78a50b4f7299d55bc88559397f4aab4c617"
   },
   "history": [
     {
-      "version_name": "2.4.4.429",
-      "build_number": 429,
-      "published_at": "2026-12-14T06:27:50Z",
-      "notes": "- Merge pull request #102 from 303562915/codex/update-log-unicanta-20261214\n- fix: report actual install route and clean staging\n- fix: align self-update staging with reference\n- remove telemetry cleaner feature (#100)\n- Merge pull request #99 from 303562915/codex/predictive-back-jank-fix-20261214\n- fix(ui): reduce predictive back shape churn"
+      "version_name": "2.4.4.430",
+      "build_number": 430,
+      "published_at": "2026-12-14T07:10:01Z",
+      "notes": "- Merge pull request #103 from 303562915/fix/predictive-back-corner-radius-test-20261214\n- test(ui): align corner quantization expectations\n- fix(ui): halve predictive back corner radius\n- Merge pull request #102 from 303562915/codex/update-log-unicanta-20261214\n- fix: report actual install route and clean staging\n- fix: align self-update staging with reference"
     }
   ]
 }
