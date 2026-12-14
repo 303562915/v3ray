@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T11:17:55Z",
-  "version": "2.4.4.431",
-  "versionCode": 100431,
+  "generatedAt": "2026-12-14T15:37:31Z",
+  "version": "2.4.4.432",
+  "versionCode": 100432,
   "tag": "dev",
-  "notes": "dev build 431 · 1af39ce3\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 432 · 61184939\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.431_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.431_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.432_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.432_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100431,
-    "armeabi-v7a": 4100431
+    "arm64-v8a": 4100432,
+    "armeabi-v7a": 4100432
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.431_arm64-v8a.apk": "721fbb27dd882580929702b691093c942f39e19a438085c7d24376f05a0f7e33",
-    "v3ray_2.4.4.431_armeabi-v7a.apk": "7e761ec8cc7469c495d841f0dd9642c88e467e1ae90499ac805cf624b817a2b2"
+    "v3ray_2.4.4.432_arm64-v8a.apk": "230570448ef7f2f65883d345bb159feaf33360ebb4931816f3cb5e169ee69091",
+    "v3ray_2.4.4.432_armeabi-v7a.apk": "8ecd4ea54e5490efcdf8d59377d0ce885badbbeb3ee7106ac70e86bc7edad600"
   },
   "history": [
     {
-      "version_name": "2.4.4.431",
-      "build_number": 431,
-      "published_at": "2026-12-14T11:17:55Z",
-      "notes": "- Merge pull request #104 from 303562915/codex/simplify-update-permissions-20261214\n- fix: simplify update permission prompts\n- Merge pull request #103 from 303562915/fix/predictive-back-corner-radius-test-20261214\n- test(ui): align corner quantization expectations\n- fix(ui): halve predictive back corner radius\n- Merge pull request #102 from 303562915/codex/update-log-unicanta-20261214"
+      "version_name": "2.4.4.432",
+      "build_number": 432,
+      "published_at": "2026-12-14T15:37:31Z",
+      "notes": "- Merge pull request #105 from 303562915/codex/main-tabs-tile-icon-20261214\n- feat: enable swiping between main tabs and enlarge tile icon\n- Merge pull request #104 from 303562915/codex/simplify-update-permissions-20261214\n- fix: simplify update permission prompts\n- Merge pull request #103 from 303562915/fix/predictive-back-corner-radius-test-20261214\n- test(ui): align corner quantization expectations"
     }
   ]
 }
