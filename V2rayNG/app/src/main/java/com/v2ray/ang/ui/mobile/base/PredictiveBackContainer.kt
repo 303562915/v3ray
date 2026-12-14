@@ -250,10 +250,10 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
 
 internal fun backCardScale(progress: Float): Float = 1f - 0.15f * progress
 
-internal fun backCardCornerDp(progress: Float): Float = 48f * progress
+internal fun backCardCornerDp(progress: Float): Float = 24f * progress
 
 internal fun backCardOutlineRadiusDp(progress: Float): Int =
-    (backCardCornerDp(progress) * 2f).roundToInt()
+    backCardCornerDp(progress).roundToInt()
 
 internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
     preview.widthPx = it.width

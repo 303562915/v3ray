@@ -82,9 +82,9 @@ class PredictiveBackTest {
         val drag = backDragFraction(0f, 80f, 400, fromRight = false)
         val card = backCardProgress(drag, 0f)
         assertEquals(0.90625f, backCardScale(card), 0.0001f)
-        assertEquals(30f, backCardCornerDp(card), 0.0001f)
+        assertEquals(7.5f, backCardCornerDp(card), 0.0001f)
         assertEquals(0.85f, backCardScale(backCardProgress(drag, 1f)), 0.0001f)
-        assertEquals(48f, backCardCornerDp(backCardProgress(drag, 1f)), 0.0001f)
+        assertEquals(12f, backCardCornerDp(backCardProgress(drag, 1f)), 0.0001f)
         assertEquals(1f, backCardScale(0f), 0f)
         assertEquals(0f, backCardCornerDp(0f), 0f)
     }
@@ -100,10 +100,10 @@ class PredictiveBackTest {
     }
 
     @Test
-    fun outlineRadiusIsQuantizedToHalfDpSteps() {
+    fun outlineRadiusIsQuantizedToDpSteps() {
         assertEquals(0, backCardOutlineRadiusDp(0f))
-        assertEquals(24, backCardOutlineRadiusDp(0.25f))
-        assertEquals(96, backCardOutlineRadiusDp(1f))
+        assertEquals(6, backCardOutlineRadiusDp(0.25f))
+        assertEquals(24, backCardOutlineRadiusDp(1f))
     }
 
     @Test
