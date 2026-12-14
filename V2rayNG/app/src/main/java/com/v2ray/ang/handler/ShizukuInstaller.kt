@@ -1010,7 +1010,10 @@ object ShizukuInstaller {
             // 「授权过了还是连不上」最先要看的一行：服务端版本、本端 tag/version、uid/ping。
             // 服务端的 user-service 进程没起来（被系统回收、无线调试断了）或用户服务类被
             // R8 改掉/删掉时，权限和历史都是好的，绑定照样超时。
-            UpdateLog.installW("Shizuku 用户服务没连上：$runtimeState() tag=$USER_SERVICE_TAG version=$USER_SERVICE_VERSION")
+            UpdateLog.installW(
+                "Shizuku 用户服务没连上：${runtimeState()} " +
+                    "tag=$USER_SERVICE_TAG version=$USER_SERVICE_VERSION"
+            )
             bindGaveUp = true
             null
         }
