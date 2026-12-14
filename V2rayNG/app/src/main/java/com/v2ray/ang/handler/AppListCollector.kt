@@ -12,13 +12,12 @@ import kotlinx.coroutines.withContext
 /**
  * Opt-in collection of the per-app proxy selection.
  *
- * Both package lists this app consults (`assets/proxy_package_name` and the remote `proxy.txt`) are
- * inherited from upstream, so the project learns nothing from how people actually route apps. This
- * collector is the only path that could: it runs only after the user turns the switch on, sends
- * bare package names (no app labels, no UIDs, no device identifiers) and skips everything a known
- * list, the local learned set or an earlier upload already carries.
+ * The upstream lists do not reveal how people actually route apps. This collector runs only after
+ * the user turns the switch on, sends bare package names (no app labels, UIDs or device
+ * identifiers), and skips names already in the bundled list or this device's contribution history.
  *
- * Nothing here keeps a timer or a service alive; it is one request per explicit action.
+ * Nothing here keeps a timer or a service alive; uploads run only after opt-in and selection
+ * changes, with the ViewModel briefly debouncing rapid edits.
  */
 object AppListCollector {
 
@@ -28,6 +27,8 @@ object AppListCollector {
 
     /** What one collection attempt did, so the caller can report it without guessing. */
     enum class UploadResult { NoSwitch, NothingNew, NoEndpoint, Success, Failed }
+
+    private val packageNamePattern = Regex("^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+$")
 
     /** Outcome of [collect]: the result, plus how many package names it covered. */
     data class Outcome(val result: UploadResult, val count: Int = 0)
@@ -63,6 +64,30 @@ object AppListCollector {
             .toSet()
     }
 
+    /** Extracts only package identifiers from a TablesDB list response. */
+    fun parseAppwritePackageRows(content: String?): Set<String> {
+        val rows = JsonUtil.parseString(content)?.getAsJsonArray("rows") ?: return emptySet()
+        return rows.mapNotNull { row ->
+            row.takeIf { it.isJsonObject }
+                ?.asJsonObject
+                ?.get("packageName")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString
+                ?.takeIf { packageNamePattern.matches(it) }
+        }.toSet()
+    }
+
+    /** Joins the upstream GitHub list with Appwrite contributions as newline-separated names. */
+    fun mergeProxyLists(githubList: String?, appwritePackages: Collection<String>): String =
+        (githubList.orEmpty().lineSequence().map { it.trim() } + appwritePackages.asSequence())
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(System.lineSeparator())
+
+    /** Converts the screen's selected set to the positive proxy list shared with other users. */
+    fun proxyPackages(installed: Collection<String>, selected: Set<String>, bypassApps: Boolean): Set<String> =
+        if (bypassApps) installed.filterNot { it in selected }.toSet() else selected
+
     /** Payload contains only the contributed package identifiers. */
     fun buildPayload(packages: List<String>): String =
         JsonUtil.toJson(mapOf("packages" to packages))
@@ -74,13 +99,18 @@ object AppListCollector {
      * writes nothing, so the same names
      * stay pending and the user can retry instead of losing them to a silent local mark.
      */
-    suspend fun collect(context: Context, selected: Set<String>): Outcome =
+    suspend fun collect(
+        context: Context,
+        selected: Set<String>,
+        includeLegacyLearned: Boolean = true
+    ): Outcome =
         withContext(Dispatchers.IO) {
             if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_APP_LIST_COLLECT, false)) {
                 return@withContext Outcome(UploadResult.NoSwitch)
             }
             val known = knownFromAsset(context)
-            val packages = pending(selected, known, uploadedSet(), learnedSet())
+            val legacyLearned = if (includeLegacyLearned) learnedSet() else emptySet()
+            val packages = pending(selected, known, uploadedSet(), legacyLearned)
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
 
             // Keep the public Appwrite request bounded; a failed later chunk is safe to retry

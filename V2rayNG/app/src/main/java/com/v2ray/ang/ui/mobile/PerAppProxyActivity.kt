@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,7 +153,6 @@ class PerAppProxyActivity : BaseComponentActivity() {
             onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
             onCollectEnabledChanged = { viewModel.setCollectEnabled(it) },
-            onUploadSelection = { viewModel.uploadSelection() },
             onToggleApp = { viewModel.toggle(it) },
             onSearch = { viewModel.filterApps(it) },
             onSelectAll = { viewModel.selectAll() },
@@ -184,7 +181,6 @@ fun PerAppProxyScreen(
     onPerAppProxyChanged: (Boolean) -> Unit,
     onBypassAppsChanged: (Boolean) -> Unit,
     onCollectEnabledChanged: (Boolean) -> Unit,
-    onUploadSelection: () -> Unit,
     onToggleApp: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSelectAll: () -> Unit,
@@ -326,7 +322,6 @@ fun PerAppProxyScreen(
                 pending = collectPending,
                 uploaded = collectUploaded,
                 onCheckedChange = onCollectEnabledChanged,
-                onUploadClick = onUploadSelection
             )
 
             if (appListRestricted) {
@@ -367,23 +362,16 @@ fun PerAppProxyScreen(
 }
 
 /**
- * The contribution row: a switch, a pending/uploaded counter and a manual upload action.
- *
- * Sized like unicanta's settings list — 15/9 dp padding, a 44 dp floor, a 19 dp leading glyph and
- * the switch drawn at 0.78 of its Material size — so it reads as one settings line above the app
- * list instead of another full-height list item.
+ * Compact automatic-contribution switch, sized from unicanta's small home/settings rows.
  */
 @Composable
 private fun AppListCollectRow(
     checked: Boolean,
     pending: Int,
     uploaded: Int,
-    onCheckedChange: (Boolean) -> Unit,
-    onUploadClick: () -> Unit
+    onCheckedChange: (Boolean) -> Unit
 ) {
-    // Geometry follows unicanta's settings list: 15/9 dp row padding, a 44 dp floor, a 19 dp
-    // leading glyph and a switch drawn at 0.78 of its Material size, so the row reads as a
-    // settings line instead of another full-height list item.
+    // Keep a single compact line: 19dp leading icon, restrained padding and scaled switch.
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -394,7 +382,7 @@ private fun AppListCollectRow(
                     role = Role.Switch,
                     onValueChange = onCheckedChange
                 )
-                .padding(horizontal = 15.dp, vertical = 9.dp),
+                .padding(horizontal = 15.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -403,38 +391,21 @@ private fun AppListCollectRow(
                 modifier = Modifier.size(19.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.width(11.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.switch_app_list_collect_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-                Text(
-                    text = stringResource(
-                        R.string.summary_app_list_collect,
-                        pending,
-                        uploaded
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-            if (checked && pending > 0) {
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = onUploadClick,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_app_list_collect_upload),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
             Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.switch_app_list_collect_title),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+            Text(
+                text = stringResource(R.string.summary_app_list_collect, pending, uploaded),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             // The row above owns the toggle, so the switch only mirrors the state: it keeps its
             // 52x32 dp layout, scaled down to fit the row without shrinking any touch target.
             Box(
@@ -452,12 +423,6 @@ private fun AppListCollectRow(
                 )
             }
         }
-        Text(
-            text = stringResource(R.string.summary_app_list_collect_privacy),
-            modifier = Modifier.padding(start = 45.dp, end = 15.dp, bottom = 10.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 15.dp),
             thickness = 0.6.dp,

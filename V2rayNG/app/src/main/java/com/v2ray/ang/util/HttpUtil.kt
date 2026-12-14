@@ -156,6 +156,54 @@ object HttpUtil {
         return null
     }
 
+    /** Reads the public package-name rows from Appwrite without embedding a server API key. */
+    fun getAppwritePackageRows(
+        url: String,
+        projectId: String,
+        limit: Int,
+        offset: Int,
+        timeout: Int = 5000,
+        httpPort: Int = 0,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null
+    ): String? {
+        val requestUrl = runCatching {
+            url.toHttpUrl().newBuilder()
+                .addQueryParameter(
+                    "queries[]",
+                    JsonUtil.toJson(mapOf("method" to "select", "values" to listOf("packageName")))
+                )
+                .addQueryParameter(
+                    "queries[]",
+                    JsonUtil.toJson(mapOf("method" to "limit", "values" to listOf(limit)))
+                )
+                .addQueryParameter(
+                    "queries[]",
+                    JsonUtil.toJson(mapOf("method" to "offset", "values" to listOf(offset)))
+                )
+                .build()
+        }.getOrNull() ?: return null
+        val client = buildOkHttpClient(timeout, httpPort, proxyUsername, proxyPassword, followRedirects = true)
+        val request = Request.Builder()
+            .url(requestUrl)
+            .get()
+            .header("Connection", "close")
+            .header("X-Appwrite-Project", projectId)
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Failed to read Appwrite package list, code=${response.code}")
+                    return null
+                }
+                response.body?.string()
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to read Appwrite package list", e)
+            null
+        }
+    }
+
     /**
      * Creates an Appwrite Function execution and reports whether the Function accepted it.
      *
