@@ -38,4 +38,6 @@ object UpdateLog {
 
     /** 一条线路记录：`更新包 · 国内图床`。 */
     fun route(line: String) = LogUtil.i(ROUTE_TAG, line)
+
+    internal fun persistedLines(): List<String> = UpdateLogFile.read()
 }

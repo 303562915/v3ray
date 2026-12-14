@@ -52,7 +52,13 @@ object LogUtil {
         return priority >= minPriority()
     }
 
+    internal fun formatPersistedLogEntry(level: Char, tag: String, message: String): String =
+        "$level/$tag: $message ·上次"
+
     private fun log(priority: Int, tag: String, message: String, throwable: Throwable? = null) {
+        if (com.v2ray.ang.handler.UpdateLogFile.shouldPersist(tag)) {
+            runCatching { com.v2ray.ang.handler.UpdateLogFile.append(priority, tag, message, throwable) }
+        }
         if (!isEnabled(priority)) return
 
         when {

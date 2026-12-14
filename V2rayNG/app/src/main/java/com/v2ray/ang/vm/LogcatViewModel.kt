@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.UpdateLog
+import com.v2ray.ang.handler.UpdateLogFile
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,11 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
 
                 logsetsAll.clear()
                 logsetsAll.addAll(allText)
+                logsetsAll.addAll(0, UpdateLog.persistedLines().asReversed())
+                val uniqueLines = LinkedHashSet(logsetsAll)
+                logsetsAll.clear()
+                logsetsAll.addAll(uniqueLines)
+                while (logsetsAll.size > 4_000) logsetsAll.removeAt(logsetsAll.lastIndex)
                 applyFilter()
             } catch (e: IOException) {
                 LogUtil.e(AppConfig.TAG, "Failed to get logcat", e)
@@ -103,6 +109,7 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
                 process.waitFor()
 
                 logsetsAll.clear()
+                UpdateLogFile.rewrite { false }
                 _filteredLogs.value = emptyList()
             } catch (e: IOException) {
                 LogUtil.e(AppConfig.TAG, "Failed to clear logcat", e)

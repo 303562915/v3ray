@@ -77,5 +77,6 @@ class UpdateInstallReceiptTest {
         assertEquals("canta-dev-1604.apk", receipt.fileName)
         assertEquals(101604L, receipt.versionCode)
         assertEquals(1_800_000_000_000L, receipt.startedAt)
+        assertEquals("未知通道", receipt.channel)
     }
 }
