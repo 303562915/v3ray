@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -560,41 +562,46 @@ fun MainScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    // 左右滑动切换四个主页面。不用 HorizontalPager：pager 会同时组合相邻页，
+                    // 把玻璃 backdrop 的渲染压力放大（该机型已出现过原生渲染崩溃），而节点页
+                    // 内部本来就有自己的 pager，两层 pager 会抢手势。这里只在页面自己没消费
+                    // 手势时才响应，页面内的左右翻页优先。
+                    .tabSwipeGesture(
+                        enabled = !tabDetailOpen && !rawNodesVisible,
+                        key = currentTab,
+                        onSwipeLeft = {
+                            selectedTab = (selectedTab + 1).coerceAtMost(MainTab.entries.lastIndex)
+                        },
+                        onSwipeRight = {
+                            selectedTab = (selectedTab - 1).coerceAtLeast(0)
+                        },
+                    )
                     .then(if (glassActive) Modifier.layerBackdrop(backdrop) else Modifier)
             ) {
-                // The pager arbitrates horizontal swipes with page-level pagers; the existing
-                // cross-fade remains for bottom-bar taps and its outgoing/incoming content pair.
-                MainTabSwipePager(
-                    pageCount = tabs.size,
-                    selectedIndex = selectedTab,
-                    onPageSelected = { selectedTab = it },
+                AnimatedContent(
+                    targetState = currentTab,
                     modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                    val targetTab = tabs.getOrElse(page) { MainTab.Home }
-                    AnimatedContent(
-                        targetState = targetTab,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            // Moving down the bar order means moving forward, so the incoming page enters
-                            // from the end side and the outgoing one leaves towards the start side.
-                            val forward = targetState.ordinal > initialState.ordinal
-                            when (tabAnimation) {
-                                TabAnimation.SLIDE ->
-                                    (slideInHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
-                                        if (forward) width else -width
-                                    } + fadeIn(tween(durationMillis = TAB_SLIDE_MS))) togetherWith
-                                        (slideOutHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
-                                            if (forward) -width else width
-                                        } + fadeOut(tween(durationMillis = TAB_FADE_MS)))
+                    transitionSpec = {
+                        // Moving down the bar order means moving forward, so the incoming page enters
+                        // from the end side and the outgoing one leaves towards the start side.
+                        val forward = targetState.ordinal > initialState.ordinal
+                        when (tabAnimation) {
+                            TabAnimation.SLIDE ->
+                                (slideInHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
+                                    if (forward) width else -width
+                                } + fadeIn(tween(durationMillis = TAB_SLIDE_MS))) togetherWith
+                                    (slideOutHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
+                                        if (forward) -width else width
+                                    } + fadeOut(tween(durationMillis = TAB_FADE_MS)))
 
-                                TabAnimation.FADE ->
-                                    fadeIn(tween(durationMillis = TAB_FADE_MS)) togetherWith
-                                        fadeOut(tween(durationMillis = TAB_FADE_MS))
-                            }
-                        },
-                        contentKey = { it },
-                        label = "tabContent"
-                    ) { targetTab ->
+                            TabAnimation.FADE ->
+                                fadeIn(tween(durationMillis = TAB_FADE_MS)) togetherWith
+                                    fadeOut(tween(durationMillis = TAB_FADE_MS))
+                        }
+                    },
+                    contentKey = { it },
+                    label = "tabContent"
+                ) { targetTab ->
                     when (targetTab) {
                         MainTab.Home -> {
                             DashboardScreen(
@@ -803,7 +810,6 @@ fun MainScreen(
                         }
                     }
                 }
-                }
             }
 
             MainNavigationBar(
@@ -971,6 +977,43 @@ private val rawNodeMenuActions = listOf(
     MainMoreMenuAction.TestAllRealPing,
     MainMoreMenuAction.ProbeAllNodes
 )
+
+/**
+ * 四个主 tab 的左右滑动切换。
+ *
+ * 只做拖动识别，不引入 [androidx.compose.foundation.pager.HorizontalPager]：pager 会同时组合
+ * 相邻页，把玻璃 backdrop 的渲染压力放大，而节点页内部已有自己的 pager，两层 pager 会互相
+ * 抢手势。这里一旦发现这次拖动已被子节点（页面内的 pager、轮播）消费，就不再计数。
+ */
+private fun Modifier.tabSwipeGesture(
+    enabled: Boolean,
+    key: Any?,
+    onSwipeLeft: () -> Unit,
+    onSwipeRight: () -> Unit,
+): Modifier = this.pointerInput(key, enabled) {
+    if (!enabled) return@pointerInput
+    var total = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { total = 0f },
+        onHorizontalDrag = { change, dragAmount ->
+            if (change.isConsumed) return@detectHorizontalDragGestures
+            total += dragAmount
+        },
+        onDragEnd = {
+            val threshold = size.width * TAB_SWIPE_THRESHOLD
+            if (total <= -threshold) {
+                onSwipeLeft()
+            } else if (total >= threshold) {
+                onSwipeRight()
+            }
+            total = 0f
+        },
+        onDragCancel = { total = 0f },
+    )
+}
+
+/** Fraction of the screen width a drag must cover before it counts as a tab switch. */
+private const val TAB_SWIPE_THRESHOLD = 0.14f
 
 /** Distance the floating bars slide down when they retreat. */
 private val BARS_HIDE_SHIFT = 140.dp
