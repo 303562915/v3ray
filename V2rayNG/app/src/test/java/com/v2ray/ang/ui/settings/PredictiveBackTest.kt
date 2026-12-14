@@ -100,10 +100,10 @@ class PredictiveBackTest {
     }
 
     @Test
-    fun outlineRadiusIsQuantizedToHalfDpSteps() {
+    fun outlineRadiusIsQuantizedToDpSteps() {
         assertEquals(0, backCardOutlineRadiusDp(0f))
-        assertEquals(24, backCardOutlineRadiusDp(0.25f))
-        assertEquals(96, backCardOutlineRadiusDp(1f))
+        assertEquals(12, backCardOutlineRadiusDp(0.25f))
+        assertEquals(48, backCardOutlineRadiusDp(1f))
     }
 
     @Test
