@@ -17,6 +17,8 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +81,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
 
     // Bundled list, read once per screen lifetime instead of on every tick.
     private var knownPackages: Set<String>? = null
+    private var autoUploadJob: Job? = null
 
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
@@ -107,6 +110,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         _blacklist.value = newBlacklist
         MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY_SET, newBlacklist.toMutableSet())
         refreshCollectStats()
+        scheduleAutoUpload()
     }
 
     /**
@@ -129,10 +133,8 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     }
 
     /**
-     * Turns the contribution switch on or off.
-     *
-     * Turning it on contributes immediately: a switch that only records consent would leave the
-     * user with no evidence that anything happened.
+     * Turns automatic contribution on or off. Enabling it uploads the current selection; later
+     * selection changes are sent automatically after a short debounce.
      */
     fun setCollectEnabled(enabled: Boolean) {
         if (_collectEnabled.value != enabled) {
@@ -140,31 +142,25 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_COLLECT, enabled)
         }
         if (enabled) {
-            uploadSelection()
+            scheduleAutoUpload(delayMillis = 0)
         } else {
+            autoUploadJob?.cancel()
+            autoUploadJob = null
             refreshCollectStats()
         }
     }
 
-    /** Sends whatever no list carries yet and reports the outcome to the user. */
-    fun uploadSelection() {
-        launchLoading {
+    private fun scheduleAutoUpload(delayMillis: Long = 600) {
+        autoUploadJob?.cancel()
+        if (!_collectEnabled.value) return
+        autoUploadJob = viewModelScope.launch {
+            if (delayMillis > 0) delay(delayMillis)
+            if (!_collectEnabled.value) return@launch
             val outcome = AppListCollector.collect(app, _blacklist.value)
+            if (!_collectEnabled.value) return@launch
             _collectUploaded.value = AppListCollector.uploadedSet().size
-            when (outcome.result) {
-                AppListCollector.UploadResult.Success ->
-                    toastSuccess(getString(R.string.toast_app_list_collect_success, outcome.count))
-
-                AppListCollector.UploadResult.NoEndpoint ->
-                    toastSuccess(getString(R.string.toast_app_list_collect_local_only, outcome.count))
-
-                AppListCollector.UploadResult.NothingNew ->
-                    toast(R.string.toast_app_list_collect_nothing_new)
-
-                AppListCollector.UploadResult.Failed ->
-                    toastError(R.string.toast_app_list_collect_failed)
-
-                AppListCollector.UploadResult.NoSwitch -> Unit
+            if (outcome.result == AppListCollector.UploadResult.Failed) {
+                toastError(R.string.toast_app_list_collect_failed)
             }
             refreshCollectStats()
         }
@@ -228,6 +224,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 // system, not a device that really has just one installed application.
                 _appListRestricted.value = apps.none { it.packageName != app.packageName }
                 _displayedApps.value = applyFilter(currentQuery)
+                if (_collectEnabled.value) scheduleAutoUpload(delayMillis = 0)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -310,7 +307,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     fun selectProxyAppAuto() {
         launchLoading {
             val url = AppConfig.ANDROID_PACKAGE_NAME_LIST_URL
-            var content = withContext(Dispatchers.IO) {
+            var githubList = withContext(Dispatchers.IO) {
                 HttpUtil.getUrlContent(
                     UrlContentRequest(
                         url = url,
@@ -318,11 +315,11 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                     )
                 )
             }
-            if (content.isNullOrEmpty()) {
+            if (githubList.isNullOrEmpty()) {
                 val proxyUsername = SettingsManager.getSocksUsername()
                 val proxyPassword = SettingsManager.getSocksPassword()
                 val httpPort = SettingsManager.getHttpPort()
-                content = withContext(Dispatchers.IO) {
+                githubList = withContext(Dispatchers.IO) {
                     HttpUtil.getUrlContent(
                         UrlContentRequest(
                             url = url,
@@ -332,8 +329,30 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                             proxyPassword = proxyPassword
                         )
                     )
-                } ?: ""
+                }
             }
+            val appwritePackages = withContext(Dispatchers.IO) {
+                val allPackages = linkedSetOf<String>()
+                val installedNames = appsAll.orEmpty().map { it.packageName }
+                for (installedChunk in installedNames.chunked(100)) {
+                    val direct = HttpUtil.getAppwritePackageRows(
+                        url = AppConfig.APP_LIST_PUBLIC_ROWS_URL,
+                        projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
+                        packageNames = installedChunk
+                    )
+                    val response = direct ?: HttpUtil.getAppwritePackageRows(
+                        url = AppConfig.APP_LIST_PUBLIC_ROWS_URL,
+                        projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
+                        packageNames = installedChunk,
+                        httpPort = SettingsManager.getHttpPort(),
+                        proxyUsername = SettingsManager.getSocksUsername(),
+                        proxyPassword = SettingsManager.getSocksPassword()
+                    ) ?: continue
+                    allPackages.addAll(AppListCollector.parseAppwritePackageRows(response))
+                }
+                allPackages
+            }
+            val content = AppListCollector.mergeProxyLists(githubList, appwritePackages)
             val success = applyProxyAppList(
                 content = content,
                 forceGoogleApps = true

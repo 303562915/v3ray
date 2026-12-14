@@ -349,6 +349,8 @@ object AppConfig {
     const val APP_LIST_COLLECT_UPLOAD_URL =
         "https://sgp.cloud.appwrite.io/v1/functions/app-list-contributor/executions"
     const val APP_LIST_COLLECT_PROJECT_ID = "v3ray-app-list"
+    const val APP_LIST_PUBLIC_ROWS_URL =
+        "https://sgp.cloud.appwrite.io/v1/tablesdb/app-list/tables/packages/rows"
     const val APP_URL = "$GITHUB_URL/$APP_REPO_OWNER/$APP_REPO_NAME"
     const val APP_API_URL = "https://api.github.com/repos/$APP_REPO_OWNER/$APP_REPO_NAME/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"

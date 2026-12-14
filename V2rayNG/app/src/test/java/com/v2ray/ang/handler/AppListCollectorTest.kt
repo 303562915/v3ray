@@ -78,4 +78,23 @@ class AppListCollectorTest {
         assertFalse(payload.contains("versionName"))
         assertFalse(payload.contains("\"app\""))
     }
+
+    @Test
+    fun parsesAndMergesAppwriteRowsWithTheGitHubList() {
+        val appwritePackages = AppListCollector.parseAppwritePackageRows(
+            """{"total":2,"rows":[{"packageName":"com.a"},{"packageName":"com.b"}]}"""
+        )
+
+        assertEquals(setOf("com.a", "com.b"), appwritePackages)
+        assertEquals(
+            "com.a${System.lineSeparator()}com.upstream${System.lineSeparator()}com.b",
+            AppListCollector.mergeProxyLists("com.a\ncom.upstream", appwritePackages)
+        )
+    }
+
+    @Test
+    fun emptyAppwriteResponseDoesNotEraseGitHubFallback() {
+        assertEquals("com.upstream", AppListCollector.mergeProxyLists("com.upstream", emptySet()))
+        assertTrue(AppListCollector.parseAppwritePackageRows("not json").isEmpty())
+    }
 }
