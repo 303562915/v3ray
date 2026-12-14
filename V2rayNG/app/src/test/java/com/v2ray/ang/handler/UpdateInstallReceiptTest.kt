@@ -21,6 +21,20 @@ class UpdateInstallReceiptTest {
     }
 
     @Test
+    fun `dev version name 2 4 4 420 confirms after package replacement`() {
+        assertTrue(
+            UpdateInstallReceipt.confirmsInstall(
+                expectedVersion = "2.4.4.420",
+                actualVersion = "2.4.4.420",
+                startedVersionCode = 100419L,
+                actualVersionCode = 100420L,
+                updatedAt = 1_800_000_001_000L,
+                startedAt = 1_800_000_000_000L,
+            )
+        )
+    }
+
+    @Test
     fun `different version name never confirms even when version code increased`() {
         assertFalse(
             UpdateInstallReceipt.confirmsInstall(
