@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -109,6 +111,13 @@ object UpdateCenter {
 
     private var downloadJob: Job? = null
 
+    /** 正在执行下载，包含同步调用 startDownload 但 Job 尚未创建的短暂窗口。 */
+    @Volatile
+    private var downloading = false
+
+    /** 下载被取消后，旧 IO 仍可能收尾；确保新下载等旧任务释放文件操作。 */
+    private val downloadMutex = Mutex()
+
     /** 正在下（或刚下完）的那个版本，取消下载之后要退回它，而不是退回一张空白。 */
     private var lastRelease: CheckUpdateResult? = null
 
@@ -188,8 +197,8 @@ object UpdateCenter {
      * 先清掉，别把旧通道的版本装到新通道头上。
      */
     fun onChannelChanged() {
+        downloading = false
         downloadJob?.cancel()
-        downloadJob = null
         lastRelease = null
         _pendingConfirm.value = null
         _history.value = emptyList()
@@ -315,16 +324,19 @@ object UpdateCenter {
     }
 
     /** 开始下载 [result]：自动发现的版本和手点的版本走同一条路。 */
+    @Synchronized
     fun startDownload(
         context: Context,
         scope: CoroutineScope,
         result: CheckUpdateResult,
         auto: Boolean = false,
     ) {
-        if (_state.value is State.Installing) return
+        if (downloading || installing || _state.value is State.Installing || _state.value is State.Downloading) return
+        downloading = true
         val version = result.latestVersion.orEmpty()
         // 这个包自动安装失败过好几次：再下一遍只是同一份字节、同一个结果。手点那次不走这道闸。
         if (auto && UpdatePolicy.failureGateClosed(UpdateGate.failureCounts(), version)) {
+            downloading = false
             _state.value = State.Available(version, result)
             return
         }
@@ -332,11 +344,13 @@ object UpdateCenter {
             listOfNotNull(result.downloadUrl?.let { UpdateRoute(UpdateChannel.GITHUB, it) })
         }
         if (routes.isEmpty()) {
+            downloading = false
             _state.value = State.FailedWith(context.getString(R.string.toast_invalid_url))
             return
         }
 
-        downloadJob?.cancel()
+        // Installing/Downloading 已在入口处挡住；不可 cancel 旧任务再开新任务，否则自动轮询与手点检查
+        // 竞态时会同时写同一个 APK 目标路径。
         lastRelease = result
         downloadAuto = auto
         var source: UpdateChannel? = routes.first().channel
@@ -351,31 +365,34 @@ object UpdateCenter {
 
         downloadJob = scope.launch(Dispatchers.IO) {
             val outcome = try {
-                AppUpdateManager.download(
-                    context = context,
-                    routes = routes,
-                    fileName = AppUpdateManager.apkFileName(version),
-                    expectedSha256 = result.expectedSha256,
-                    onSource = { route ->
-                        source = route.channel
-                        _state.value = State.Downloading(
-                            version,
-                            UpdateProgress.PROGRESS_UNKNOWN,
-                            source,
-                            0L
-                        )
-                    },
-                    onProgress = { progress ->
-                        _state.value = State.Downloading(
-                            version,
-                            progress.percent,
-                            source,
-                            progress.bytesPerSecond
-                        )
-                        true
-                    },
-                )
+                downloadMutex.withLock {
+                    AppUpdateManager.download(
+                        context = context,
+                        routes = routes,
+                        fileName = AppUpdateManager.apkFileName(version),
+                        expectedSha256 = result.expectedSha256,
+                        onSource = { route ->
+                            source = route.channel
+                            _state.value = State.Downloading(
+                                version,
+                                UpdateProgress.PROGRESS_UNKNOWN,
+                                source,
+                                0L
+                            )
+                        },
+                        onProgress = { progress ->
+                            _state.value = State.Downloading(
+                                version,
+                                progress.percent,
+                                source,
+                                progress.bytesPerSecond
+                            )
+                            true
+                        },
+                    )
+                }
             } catch (e: CancellationException) {
+                downloading = false
                 throw e
             } catch (e: Exception) {
                 UpdateLog.e("下载更新包失败", e)
@@ -384,6 +401,7 @@ object UpdateCenter {
 
             when (outcome) {
                 is UpdateDownloadResult.Done -> {
+                    downloading = false
                     UpdateLog.i("下载完成：${outcome.bytes} 字节 → ${outcome.file.absolutePath}")
                     UpdateLog.i("下载完成：$version（${outcome.bytes} 字节）")
                     val ready = State.ReadyToInstall(version, outcome.file)
@@ -397,6 +415,7 @@ object UpdateCenter {
                 }
 
                 is UpdateDownloadResult.TooSlow -> {
+                    downloading = false
                     UpdateLog.w("下载太慢，停掉：$version（停在 ${outcome.reachedPercent}%）")
                     _state.value = State.Available(version, result)
                     withContext(Dispatchers.Main) {
@@ -407,6 +426,7 @@ object UpdateCenter {
                 }
 
                 is UpdateDownloadResult.Failed -> {
+                    downloading = false
                     val reason = context.getString(R.string.update_download_failed)
                     UpdateLog.w("下载失败：$version（${outcome.failure}，停在 ${outcome.reachedPercent}%）"
                     )
@@ -543,11 +563,11 @@ object UpdateCenter {
                         }
                     }
                 } else {
-                    markSkippedAndHandOff(context, ready, result.detail)
+                    markSkippedAndHandOff(context, ready, result, requestInstaller = true)
                 }
             }
 
-            else -> markSkippedAndHandOff(context, ready, result.detail)
+            else -> markSkippedAndHandOff(context, ready, result, requestInstaller = false)
         }
     }
 
@@ -560,23 +580,42 @@ object UpdateCenter {
     private suspend fun markSkippedAndHandOff(
         context: Context,
         ready: State.ReadyToInstall,
-        detail: String,
+        result: AppUpdateManager.InstallResult,
+        requestInstaller: Boolean,
     ) {
-        UpdateLog.installW("静默通道未完成，交给系统安装器 version=${ready.version} detail=$detail")
-        UpdateGate.markSkipped(ready.version)
-        UpdateGate.bumpFailure(ready.version)
-        if (AppUpdateManager.requestInstall(context, ready.apkFile)) {
-            UpdateLog.installI("系统安装器已打开 version=${ready.version}")
-            _state.value = State.HandedOff(ready.version)
-            withContext(Dispatchers.Main) {
-                context.toast(context.getString(R.string.update_install_handed_off, ready.version))
+        val installerOpened = when (result.outcome) {
+            AppUpdateManager.InstallOutcome.INSTALLER_OPENED -> true
+            AppUpdateManager.InstallOutcome.PERMISSION_REQUIRED,
+            AppUpdateManager.InstallOutcome.SHIZUKU_PERMISSION_REQUIRED -> false
+            AppUpdateManager.InstallOutcome.FAILED ->
+                requestInstaller && AppUpdateManager.requestInstall(context, ready.apkFile)
+            else -> false
+        }
+        when {
+            installerOpened -> {
+                UpdateGate.markSkipped(ready.version)
+                UpdateLog.installI("系统安装器已打开 version=${ready.version}")
+                _state.value = State.HandedOff(ready.version)
+                withContext(Dispatchers.Main) {
+                    context.toast(context.getString(R.string.update_install_handed_off, ready.version))
+                }
             }
-        } else {
-            // 天底下最容易误解的事：以为还得再下一遍。这句要说清「包已经在手机里」。
-            _state.value = State.FailedWith(
-                context.getString(R.string.update_install_kept_local, ready.version)
-            )
-            withContext(Dispatchers.Main) { context.toastError(R.string.update_install_refused) }
+
+            result.outcome == AppUpdateManager.InstallOutcome.PERMISSION_REQUIRED ||
+                result.outcome == AppUpdateManager.InstallOutcome.SHIZUKU_PERMISSION_REQUIRED -> {
+                UpdateLog.installW("等待安装未知应用权限 version=${ready.version}")
+                _state.value = State.ReadyToInstall(ready.version, ready.apkFile)
+            }
+
+            else -> {
+                UpdateLog.installW("静默安装失败，安装器未接收 APK version=${ready.version} detail=${result.detail}")
+                UpdateGate.markSkipped(ready.version)
+                UpdateGate.bumpFailure(ready.version)
+                _state.value = State.FailedWith(
+                    context.getString(R.string.update_install_kept_local, ready.version)
+                )
+                withContext(Dispatchers.Main) { context.toastError(R.string.update_install_refused) }
+            }
         }
         installing = false
     }
@@ -602,8 +641,8 @@ object UpdateCenter {
     /** 停掉正在跑的下载；状态退回「可以下载」那个版本，而不是一张空白。 */
     fun cancelDownload() {
         if (_state.value !is State.Downloading) return
+        downloading = false
         downloadJob?.cancel()
-        downloadJob = null
         downloadAuto = false
         val release = lastRelease
         _state.value = release?.let {

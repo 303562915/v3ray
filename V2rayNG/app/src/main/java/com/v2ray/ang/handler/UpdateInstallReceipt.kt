@@ -3,6 +3,7 @@ package com.v2ray.ang.handler
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.v2ray.ang.AppConfig
 import org.json.JSONObject
 
 /**
@@ -85,12 +86,7 @@ internal object UpdateInstallReceipt {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
-            val actualVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                info.longVersionCode.toString()
-            } else {
-                @Suppress("DEPRECATION")
-                info.versionCode.toString()
-            }
+            val actualVersion = info.versionName.orEmpty()
             val actualVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 info.longVersionCode
             } else {
@@ -117,6 +113,9 @@ internal object UpdateInstallReceipt {
         // target version (or a package replacement after the start marker) is observable.
         if (installed) {
             MmkvManager.encodeSettings(KEY, "")
+            UpdateGate.clearFailure(expected)
+            UpdateGate.clearSkipped()
+            MmkvManager.encodeSettings(AppConfig.PREF_UPDATE_AVAILABLE, "")
             UpdateLog.installI("上次安装在进程退出前完成 version=$expected source=$source file=$file")
         } else if (!receipt.optBoolean("pendingLogged", false)) {
             receipt.put("pendingLogged", true)
