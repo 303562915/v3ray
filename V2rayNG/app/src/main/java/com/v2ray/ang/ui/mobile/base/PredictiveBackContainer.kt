@@ -52,16 +52,16 @@ internal class BackPreview {
     var trackingGesture = false
     var edge by mutableIntStateOf(BackEventCompat.EDGE_LEFT)
     var visible by mutableStateOf(false)
-    private var cornerKey = 0
-    private var cornerShape: Shape = RoundedCornerShape(0.dp)
+    private var outlineRadiusDp = -1
+    private var outlineShape: Shape = RoundedCornerShape(0.dp)
 
     fun outline(progress: Float): Shape {
-        val halfDp = (backCardCornerDp(progress) * 2f).roundToInt()
-        if (halfDp != cornerKey) {
-            cornerKey = halfDp
-            cornerShape = RoundedCornerShape((halfDp * 0.5f).dp)
+        val radiusDp = backCardOutlineRadiusDp(progress)
+        if (radiusDp != outlineRadiusDp) {
+            outlineRadiusDp = radiusDp
+            outlineShape = RoundedCornerShape(radiusDp.dp)
         }
-        return cornerShape
+        return outlineShape
     }
 
     fun resetMotion() {
@@ -251,6 +251,9 @@ internal fun backCardProgress(drag: Float, exit: Float): Float {
 internal fun backCardScale(progress: Float): Float = 1f - 0.15f * progress
 
 internal fun backCardCornerDp(progress: Float): Float = 48f * progress
+
+internal fun backCardOutlineRadiusDp(progress: Float): Int =
+    (backCardCornerDp(progress) * 2f).roundToInt()
 
 internal fun Modifier.backPreviewBounds(preview: BackPreview) = onSizeChanged {
     preview.widthPx = it.width
