@@ -384,6 +384,33 @@ object CoreConfigManager {
     }
 
     /**
+     * Orders a group's members by the delay the app has already measured for each node.
+     *
+     * A `leastPing` balancer answers from its `fallbackTag` until the first probe round lands, and
+     * that tag is the group's first member. Ordering by the stored delay makes those first seconds
+     * route through the fastest node the app already knows instead of whichever node happened to be
+     * first in storage, so switching to a strategy group is usable immediately.
+     *
+     * Unmeasured nodes (non-positive delay) keep their relative order after the measured ones: a
+     * missing record is not evidence that a node is slow. The sort is stable, so equal delays keep
+     * the configured order.
+     *
+     * @param guidOf Reads the node GUID out of one entry.
+     * @param delayOf Reads the stored delay for a GUID; non-positive means "never measured".
+     */
+    internal fun <T> orderByMeasuredDelay(
+        items: List<T>,
+        guidOf: (T) -> String,
+        delayOf: (String) -> Long,
+    ): List<T> {
+        if (items.size < 2) return items
+        return items.sortedBy { item ->
+            val delay = delayOf(guidOf(item))
+            if (delay > 0L) delay else Long.MAX_VALUE
+        }
+    }
+
+    /**
      * Build and insert a policy-group entry and its balancer metadata.
      */
     private fun handlePolicyGroupResolvedOutbound(
@@ -394,7 +421,16 @@ object CoreConfigManager {
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
     ) {
-        val memberPairs = resolvedOutbound.resolvedEntries.mapNotNull {
+        // The core's first pick is this order's first member, so the already-measured order decides
+        // what the tunnel uses before the observatory has any probe data of its own.
+        val orderedEntries = orderByMeasuredDelay(
+            items = resolvedOutbound.resolvedEntries,
+            guidOf = { it.guid },
+            delayOf = { guid ->
+                MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
+            },
+        )
+        val memberPairs = orderedEntries.mapNotNull {
             convertProfile2Outbound(it)?.let { ob -> ob to it.profile }
         }
         if (memberPairs.isEmpty()) {
