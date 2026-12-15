@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-14T17:55:47Z",
-  "version": "2.4.4.437",
-  "versionCode": 100437,
+  "generatedAt": "2026-12-15T03:20:41Z",
+  "version": "2.4.4.438",
+  "versionCode": 100438,
   "tag": "dev",
-  "notes": "dev build 437 · 9b7d6750\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 438 · c29f6fb5\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.437_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.437_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.438_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.438_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100437,
-    "armeabi-v7a": 4100437
+    "arm64-v8a": 4100438,
+    "armeabi-v7a": 4100438
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.437_arm64-v8a.apk": "32293a6a6d1c7418a1cff94ce4876b08b25d943489ac39b7176c4d5371d96d61",
-    "v3ray_2.4.4.437_armeabi-v7a.apk": "bd19899927d1b4660215f02aa0f726dc19b1e6aa02a6b44fc38f5034f28b0fb1"
+    "v3ray_2.4.4.438_arm64-v8a.apk": "2e1d7be7086c8e3ff165b5558d5d17f62afcb973a259aa3826e46de35c470709",
+    "v3ray_2.4.4.438_armeabi-v7a.apk": "ab6e02063e439a5f1cade08a22c0c24089d38e8f62daa8632118ba52365655b5"
   },
   "history": [
     {
-      "version_name": "2.4.4.437",
-      "build_number": 437,
-      "published_at": "2026-12-14T17:55:47Z",
-      "notes": "- fix: 让 R8 保留 Shizuku 用户服务类（静默安装每次超时的根因） (#109)\n- Merge pull request #110 from 303562915/codex/about-width-type-20261215\n- polish(about): align card geometry and type with the settings page\n- Merge pull request #108 from 303562915/codex/about-unicanta-20261215\n- refactor(about): lay the page out like unicanta\n- fix: offer only root, shizuku and system install channels (#107)"
+      "version_name": "2.4.4.438",
+      "build_number": 438,
+      "published_at": "2026-12-15T03:20:41Z",
+      "notes": "- Merge pull request #111 from 303562915/codex/about-layout-rows-20261215\n- feat(about): pair the switches and fold history into the download card\n- fix: 让 R8 保留 Shizuku 用户服务类（静默安装每次超时的根因） (#109)\n- Merge pull request #110 from 303562915/codex/about-width-type-20261215\n- polish(about): align card geometry and type with the settings page\n- Merge pull request #108 from 303562915/codex/about-unicanta-20261215"
     }
   ]
 }
