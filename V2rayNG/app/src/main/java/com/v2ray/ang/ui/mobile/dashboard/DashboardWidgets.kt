@@ -137,6 +137,11 @@ internal data class DashboardViewState(
     val ipQuality: IpQuality?,
     /** Whether the slower type/purity lookup has settled for this exit. */
     val ipQualityChecked: Boolean = false,
+    /**
+     * True when the exit lookup finished without an address (every endpoint failed). The card then
+     * prints the unknown state and keeps its retry tap, instead of shimmering until the tunnel stops.
+     */
+    val exitLookupFailed: Boolean = false,
     /** One status-card shimmer phase, shared by all placeholders and read only while drawing. */
     val skeletonSweep: State<Float>? = null,
     /** 0-100 cleanliness of the exit; null when the type lookup never answered. */
@@ -667,6 +672,9 @@ private val EXIT_COLUMN_HEIGHT = 64.dp
 /** Width of the placeholder that stands in for an unknown organisation on the strip. */
 private val EXIT_ORG_SKELETON_WIDTH = 52.dp
 
+/** Punctuation, so it needs no per-locale resource; the badge's meaning comes from the IP line. */
+private const val UNKNOWN_BADGE_TEXT = "--"
+
 /** A circular play button that morphs into a softly scalloped pause button while running. */
 @Composable
 private fun StartToggle(
@@ -925,6 +933,9 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     // cleanliness number for the dedicated quality lookup, matching the running-tunnel path.
     val exitPurity = if (view.isRunning) view.ipPurity else view.direct?.purity?.takeIf { exitQualityChecked }
     val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
+    // A finished lookup with no address is "unknown", not "loading": the card says so and keeps its
+    // tap-to-retry, which is the only thing a user can act on when every endpoint failed.
+    val exitUnknown = view.isRunning && view.exitLookupFailed
     // The button answers the tap, not the tunnel. Starting takes a few hundred milliseconds while
     // the core builds its config, and waiting for that made the whole card look stuck — FlClash
     // morphs the shape immediately and lets the state catch up. The guess is dropped the moment the
@@ -977,6 +988,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     CountryBadge(
                         country = exitCountry,
                         checking = view.testing || (!exitQualityChecked && !exitIp.isNullOrBlank()),
+                        unknown = exitUnknown,
                         enabled = callbacks.interactive,
                         onClick = callbacks.onTestCurrent,
                         sweepState = view.skeletonSweep,
@@ -994,14 +1006,29 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             contentAlignment = Alignment.CenterStart
                         ) {
                             if (exitIp.isNullOrBlank()) {
-                                // Nothing known yet is a loading state, not a dash.
-                                SkeletonBox(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.6f)
-                                        .height(28.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    sweepState = view.skeletonSweep,
-                                )
+                                if (exitUnknown) {
+                                    // The lookup already answered: there is no address to wait for.
+                                    Text(
+                                        text = stringResource(R.string.dashboard_ip_unknown),
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.4).sp,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                } else {
+                                    // Nothing known yet is a loading state, not a dash.
+                                    SkeletonBox(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.6f)
+                                            .height(28.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        sweepState = view.skeletonSweep,
+                                    )
+                                }
                             } else {
                                 FitText(
                                     text = exitIp,
@@ -1034,8 +1061,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                                 )
                             }
                             if (exitOrganization.isNullOrBlank()) {
-                                if ((!view.isRunning && view.direct == null) ||
-                                    (!exitIp.isNullOrBlank() && !exitQualityChecked)
+                                if (!exitUnknown && ((!view.isRunning && view.direct == null) ||
+                                        (!exitIp.isNullOrBlank() && !exitQualityChecked))
                                 ) {
                                     SkeletonBox(
                                         modifier = Modifier
@@ -1117,9 +1144,11 @@ private fun CountryBadge(
     enabled: Boolean,
     onClick: () -> Unit,
     sweepState: State<Float>? = null,
+    /** The lookup finished without a region: draw the empty badge instead of a loading one. */
+    unknown: Boolean = false,
 ) {
     val code = remember(country) { countryCodeOf(country) }
-    if (code == null) {
+    if (code == null && !unknown) {
         SkeletonBox(
             modifier = Modifier.size(48.dp),
             shape = RoundedCornerShape(16.dp),
@@ -1149,10 +1178,14 @@ private fun CountryBadge(
         }
     }
     val fill = MaterialTheme.colorScheme.surfaceContainerHigh
-    val accessibilityLabel = stringResource(
-        R.string.dashboard_test_current_exit_accessibility,
-        Locale("", code).getDisplayCountry()
-    )
+    val accessibilityLabel = if (code != null) {
+        stringResource(
+            R.string.dashboard_test_current_exit_accessibility,
+            Locale("", code).getDisplayCountry()
+        )
+    } else {
+        stringResource(R.string.dashboard_ip_unknown)
+    }
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -1170,12 +1203,22 @@ private fun CountryBadge(
         ) {
             drawClover(fill)
         }
-        Text(
-            text = flagEmoji(code),
-            fontSize = 21.sp,
-            maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        if (code != null) {
+            Text(
+                text = flagEmoji(code),
+                fontSize = 21.sp,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        } else {
+            // Unknown region: the badge keeps its clover so the retry target stays where it was.
+            Text(
+                text = UNKNOWN_BADGE_TEXT,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

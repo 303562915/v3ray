@@ -367,9 +367,20 @@ object CoreServiceManager {
                 } catch (error: Exception) {
                     LogUtil.e(AppConfig.TAG, "Failed to read the exit geo information", error)
                     null
-                } ?: return@launch
-
-                if (geo.country == null && geo.ipAddress == null) return@launch
+                }
+                if (geo == null || (geo.country == null && geo.ipAddress == null)) {
+                    // Every endpoint failed. Report the lookup as finished with nothing in it: the
+                    // card has to stop shimmering and offer its retry, instead of waiting for an
+                    // address that is never coming during this session.
+                    reportResult(
+                        ConnectionTestResult(
+                            delayMillis = -1L,
+                            delayComplete = false,
+                            ipQualityChecked = true,
+                        )
+                    )
+                    return@launch
+                }
                 if (!reportResult(
                         ConnectionTestResult(
                             delayMillis = -1L,
