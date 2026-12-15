@@ -289,15 +289,27 @@ fun UpdateHistoryCard(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * 嵌进别的卡片里时不画自己的卡片外壳（外边距、圆角、底色、内边距）：
+     * 「最近更新」在关于页现在长在「最新版本下载」那张卡里面，外壳会把它切成两张卡。
+     */
+    embedded: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 13.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(scheme.surfaceContainerLow)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .then(
+                if (embedded) {
+                    Modifier.padding(horizontal = 14.dp, vertical = 0.dp)
+                } else {
+                    Modifier
+                        .padding(horizontal = 13.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.surfaceContainerLow)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                }
+            ),
     ) {
         Row(
             modifier = Modifier

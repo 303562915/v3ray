@@ -109,36 +109,46 @@ fun ContributionBoard(
     }
     SettingsGroupDivider()
     if (expanded) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = RowPaddingH, vertical = 10.dp)
-        ) {
-            if (credits.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.contribution_board_empty),
-                    style = AppText.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                credits.chunked(CREDITS_PER_ROW).forEachIndexed { index, row ->
-                    if (index > 0) Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        row.forEach { credit ->
-                            CreditCell(credit = credit, modifier = Modifier.weight(1f))
-                        }
-                        // 最后一行没排满：补空位，免得那几个人被拉宽成一排大格子。
-                        repeat(CREDITS_PER_ROW - row.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+        ContributionCreditsGrid(credits)
+        SettingsGroupDivider()
+    }
+}
+
+/**
+ * 只画名单本身（首字头像 + 名字 + 一句说明），不带标题行、不带卡片外壳。
+ *
+ * 「贡献榜」在关于页现在和「赞赏码」并排一行，点开时名单铺在这一行下面，所以棋盘要能单独拿出来用。
+ */
+@Composable
+fun ContributionCreditsGrid(credits: List<ContributionCredit>, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = RowPaddingH, vertical = 10.dp)
+    ) {
+        if (credits.isEmpty()) {
+            Text(
+                text = stringResource(R.string.contribution_board_empty),
+                style = AppText.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            credits.chunked(CREDITS_PER_ROW).forEachIndexed { index, row ->
+                if (index > 0) Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    row.forEach { credit ->
+                        CreditCell(credit = credit, modifier = Modifier.weight(1f))
+                    }
+                    // 最后一行没排满：补空位，免得那几个人被拉宽成一排大格子。
+                    repeat(CREDITS_PER_ROW - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
-        SettingsGroupDivider()
     }
 }
 

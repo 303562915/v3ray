@@ -8,11 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +59,7 @@ import com.v2ray.ang.handler.UpdatePolicy
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppText
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
-import com.v2ray.ang.ui.mobile.compose.ContributionBoard
+import com.v2ray.ang.ui.mobile.compose.ContributionCreditsGrid
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SponsorCodeDialog
@@ -89,7 +88,7 @@ class AboutActivity : BaseComponentActivity() {
 
 // 关于页的卡片几何取自 unicanta 的关于页（`ui/screen/AboutScreen.kt`、`ui/component/AppCards.kt`）：
 // 13dp 左右留白、12dp 圆角、每张卡片上下 4dp 呼吸、卡片之间 6dp；卡内 14/9 与设置页的行高一致。
-// 字号统一在 `AppText` 里，页面不再自己写 TextStyle。页面里也不自己插 Spacer——卡片间距只有一个来源。
+// 字号统一在 `AppText` 里。页面里不自己插 Spacer——卡片间距只有一个来源。
 
 private val CardInset = 13.dp
 private val CardCorner = 12.dp
@@ -98,7 +97,7 @@ private val CardRowGap = 6.dp
 private val CardPaddingH = 14.dp
 private val CardPaddingV = 9.dp
 
-/** 两个并排块的统一最小高度：开关块与取值块边线对得齐。 */
+/** 并排两块的统一最小高度：左右边线对得齐。 */
 private val TileMinHeight = 52.dp
 
 @Composable
@@ -111,6 +110,7 @@ fun AboutScreen(
     var showSponsorCode by remember { mutableStateOf(false) }
     var showChannelPicker by remember { mutableStateOf(false) }
     var boardExpanded by rememberSaveable { mutableStateOf(false) }
+    var downloadsExpanded by rememberSaveable { mutableStateOf(false) }
     // 榜是静态数据（`assets/contributors.json`），进来读一次就够；收起再展开不重读。
     // 读盘放在 IO 线程：这是这一页唯一的磁盘访问，不该落在组合的主线程上。
     val credits by produceState(initialValue = emptyList<ContributionCredit>()) {
@@ -182,7 +182,6 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 28.dp),
-            // 每张卡片之间只有这一个行距，页面里不再自己插 Spacer。
             verticalArrangement = Arrangement.spacedBy(CardRowGap)
         ) {
             AboutHero(versionText = updateViewModel.versionText)
@@ -197,20 +196,27 @@ fun AboutScreen(
                 onInstall = { updateViewModel.installReady() },
             )
 
+            // 「是否跟开发版」和「检查更新」是一件事：贴着更新卡，单独一行。
+            AboutSwitchRow(
+                title = stringResource(R.string.update_check_pre_release),
+                checked = checkPreRelease,
+                onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
+            )
+
             var autoUpdate by remember {
                 mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE, false))
             }
             var confirmInstall by remember {
                 mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_INSTALL, false))
             }
-            // 自动更新 + 开发版：两个开关并排，一行装下；两块最小高度一致，边线才对得齐。
+            // 自动下载更新 + 安装前确认：同一行两块。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = CardInset, vertical = CardRowInset),
                 horizontalArrangement = Arrangement.spacedBy(CardRowGap),
             ) {
-                AboutToggleTile(
+                AboutSwitchTile(
                     title = stringResource(R.string.title_pref_auto_update),
                     checked = autoUpdate,
                     onCheckedChange = { enabled ->
@@ -227,24 +233,7 @@ fun AboutScreen(
                         .weight(1f)
                         .heightIn(min = TileMinHeight),
                 )
-                AboutToggleTile(
-                    title = stringResource(R.string.update_check_pre_release),
-                    checked = checkPreRelease,
-                    onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = TileMinHeight),
-                )
-            }
-
-            // 安装前确认 + 安装方式：左边开关，右边一行「装到哪里」，点开选 root / Shizuku / 系统安装器。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CardInset, vertical = CardRowInset),
-                horizontalArrangement = Arrangement.spacedBy(CardRowGap),
-            ) {
-                AboutToggleTile(
+                AboutSwitchTile(
                     title = stringResource(R.string.title_pref_confirm_install),
                     checked = confirmInstall,
                     onCheckedChange = { enabled ->
@@ -255,69 +244,88 @@ fun AboutScreen(
                         .weight(1f)
                         .heightIn(min = TileMinHeight),
                 )
+            }
+
+            // 装到哪里：一行，右边写当前通道，点开选 root / Shizuku / 系统安装器。
+            AboutActionRow(
+                title = stringResource(R.string.title_silent_install_route),
+                value = channelLabel,
+                onClick = { showChannelPicker = true },
+            )
+
+            // 贡献榜 + 赞赏码：同一行两块；榜点开时名单铺在这行下面。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CardInset, vertical = CardRowInset),
+                horizontalArrangement = Arrangement.spacedBy(CardRowGap),
+            ) {
                 AboutActionTile(
-                    title = stringResource(R.string.title_silent_install_route),
-                    value = channelLabel,
-                    // 「自动」时显示的就是它此刻会先落到哪一条，不是另写一个「自动」。
-                    onClick = { showChannelPicker = true },
+                    title = stringResource(R.string.title_contribution_board),
+                    value = when {
+                        boardExpanded -> stringResource(R.string.contribution_board_collapse)
+                        credits.isNotEmpty() ->
+                            stringResource(R.string.contribution_board_expand, credits.size)
+                        else -> stringResource(R.string.contribution_board_expand_open)
+                    },
+                    onClick = { boardExpanded = !boardExpanded },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = TileMinHeight),
+                )
+                AboutActionTile(
+                    title = stringResource(R.string.title_sponsor_code),
+                    value = null,
+                    onClick = { showSponsorCode = true },
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = TileMinHeight),
                 )
             }
-
-            // 「应用信息」只回答"这个包是谁做的"：贡献榜、赞赏方式。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CardInset, vertical = CardRowInset)
-                    .clip(RoundedCornerShape(CardCorner))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                ContributionBoard(
-                    credits = credits,
-                    expanded = boardExpanded,
-                    onToggle = { boardExpanded = !boardExpanded }
-                )
-                // 榜收起时它自己不画收尾线，这一行下面要补一条；展开时它末尾已经画过。
-                if (!boardExpanded) AboutCardDivider()
-                AboutLinkRow(
-                    iconRes = R.drawable.ic_qr_code_24dp,
-                    title = stringResource(R.string.title_sponsor_code),
-                    onClick = { showSponsorCode = true },
-                    divider = false,
-                )
+            if (boardExpanded) {
+                AboutCard { ContributionCreditsGrid(credits) }
             }
 
-            // 最新版本（原「下载页」）：一条路，整行可点。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CardInset, vertical = CardRowInset)
-                    .clip(RoundedCornerShape(CardCorner))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                AboutLinkRow(
-                    iconRes = R.drawable.ic_cloud_download_24dp,
+            // 「最新版本下载」：一行标题加地址，点开是两条下载路径；「最近更新」折叠在同一张卡里，
+            // 它们是同一件事——「现在有哪些版本、去哪儿拿」。
+            AboutCard {
+                AboutExpandRow(
                     title = stringResource(R.string.title_download_page),
-                    onClick = { viewModel.openDownloadPageUrl(context) },
-                    divider = false,
+                    subtitle = AppConfig.APP_DOWNLOAD_PAGE_URL,
+                    expanded = downloadsExpanded,
+                    onClick = { downloadsExpanded = !downloadsExpanded },
                 )
-            }
-
-            // 「最近更新」放最下面、默认折叠：它答的是「最近几版改了什么」，是翻到底才要找的东西。
-            if (history.isNotEmpty()) {
-                UpdateHistoryCard(
-                    entries = history,
-                    expanded = historyExpanded,
-                    onToggle = {
-                        historyExpanded = !historyExpanded
-                        MmkvManager.encodeSettings(
-                            AppConfig.PREF_UPDATE_HISTORY_EXPANDED,
-                            historyExpanded
-                        )
-                    },
-                )
+                if (downloadsExpanded) {
+                    AboutCardDivider()
+                    AboutLinkRow(
+                        iconRes = R.drawable.ic_cloud_download_24dp,
+                        title = stringResource(R.string.update_source_image_bed),
+                        subtitle = AppConfig.APP_DOWNLOAD_PAGE_URL,
+                        onClick = { Utils.openUri(context, AppConfig.APP_DOWNLOAD_PAGE_URL) },
+                    )
+                    AboutLinkRow(
+                        iconRes = R.drawable.ic_cloud_download_24dp,
+                        title = stringResource(R.string.update_source_github),
+                        subtitle = releaseUrl(),
+                        onClick = { Utils.openUri(context, releaseUrl()) },
+                        divider = false,
+                    )
+                }
+                if (history.isNotEmpty()) {
+                    AboutCardDivider()
+                    UpdateHistoryCard(
+                        entries = history,
+                        expanded = historyExpanded,
+                        onToggle = {
+                            historyExpanded = !historyExpanded
+                            MmkvManager.encodeSettings(
+                                AppConfig.PREF_UPDATE_HISTORY_EXPANDED,
+                                historyExpanded
+                            )
+                        },
+                        embedded = true,
+                    )
+                }
             }
 
             NavigationBarsSpacer()
@@ -410,47 +418,20 @@ private fun AboutHero(versionText: String) {
     }
 }
 
-/** 卡片里的一行：图标、标题、可选的右侧动作文字；整行可点。 */
+/** 一张卡片的外壳：13dp 左右留白、12dp 圆角、surfaceContainerLow 底。 */
 @Composable
-private fun AboutLinkRow(
-    iconRes: Int,
-    title: String,
-    onClick: () -> Unit,
-    action: String? = null,
-    divider: Boolean = true,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
+private fun AboutCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(19.dp),
-            tint = scheme.primary,
-        )
-        Spacer(Modifier.width(11.dp))
-        Text(
-            text = title,
-            style = AppText.subheadline,
-            color = scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (action != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(text = action, style = AppText.caption1, color = scheme.primary, maxLines = 1)
-        }
-    }
-    if (divider) AboutCardDivider()
+            .padding(horizontal = CardInset, vertical = CardRowInset)
+            .clip(RoundedCornerShape(CardCorner))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        content = content,
+    )
 }
 
-/** 同组两张卡片之间的细线，缩进与行内文字对齐。 */
+/** 组内两条内容之间的细线，缩进与行内文字对齐。 */
 @Composable
 private fun AboutCardDivider() {
     HorizontalDivider(
@@ -460,22 +441,56 @@ private fun AboutCardDivider() {
     )
 }
 
-/** 开关块：标题 + 开关，整块可点。两个并排时各占一半宽。 */
+/** 全宽的一行开关：标题在左、开关在右。 */
 @Composable
-private fun AboutToggleTile(
+private fun AboutSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    AboutCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = AppText.subheadline,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.scale(0.75f),
+            )
+        }
+    }
+}
+
+/** 半宽的开关块：标题在上、开关在下，整块可点。 */
+@Composable
+private fun AboutSwitchTile(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(CardCorner))
             .background(scheme.surfaceContainerLow)
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = title,
@@ -483,23 +498,55 @@ private fun AboutToggleTile(
             color = scheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(6.dp))
-        // 默认尺寸的开关在这张半宽卡片里偏大，缩到 0.8 才和 11sp 的行高相称。
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.scale(0.8f),
+            modifier = Modifier.scale(0.7f),
         )
     }
 }
 
-/** 取值的块：标题 + 当前值，点开选择。与 [AboutToggleTile] 同高同宽。 */
+/** 全宽的一行取值：标题在左、当前值在右。 */
+@Composable
+private fun AboutActionRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    AboutCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = AppText.subheadline,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = value,
+                style = AppText.caption1,
+                color = scheme.primary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 半宽的取值块：标题在上、值在下；[value] 为空时只当按钮用。 */
 @Composable
 private fun AboutActionTile(
     title: String,
-    value: String,
+    value: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -519,16 +566,109 @@ private fun AboutActionTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(2.dp))
+        if (value != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = AppText.caption1,
+                color = scheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** 能展开的一行：标题、地址、右边的展开标记；点一下就地展开。 */
+@Composable
+private fun AboutExpandRow(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = AppText.subheadline,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = AppText.caption2,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
         Text(
-            text = value,
+            text = if (expanded) "\u25B4" else "\u25BE",
             style = AppText.caption1,
-            color = scheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            color = scheme.onSurfaceVariant,
         )
     }
 }
+
+/** 卡片里的一行：图标、标题、可选副标题；整行可点。 */
+@Composable
+private fun AboutLinkRow(
+    iconRes: Int,
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    divider: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            tint = scheme.primary,
+        )
+        Spacer(Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = AppText.subheadline,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = AppText.caption2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    if (divider) AboutCardDivider()
+}
+
+/** GitHub 的发布页：通用地址，不跟版本号走。 */
+private fun releaseUrl(): String =
+    "https://github.com/${AppConfig.APP_REPO_OWNER}/${AppConfig.APP_REPO_NAME}/releases"
 
 // ---------------------------------------------------------------- 安装通道检测与映射
 
