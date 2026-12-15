@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-15T08:32:20Z",
-  "version": "2.4.4.440",
-  "versionCode": 100440,
+  "generatedAt": "2026-12-15T09:53:16Z",
+  "version": "2.4.4.441",
+  "versionCode": 100441,
   "tag": "dev",
-  "notes": "dev build 440 · 7abfa11d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 441 · d12f3aaf\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.440_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.440_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.441_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.441_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100440,
-    "armeabi-v7a": 4100440
+    "arm64-v8a": 4100441,
+    "armeabi-v7a": 4100441
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.440_arm64-v8a.apk": "603ed88dfa690cf763b0cc00726028dede6f213072508919b32a719890bc852e",
-    "v3ray_2.4.4.440_armeabi-v7a.apk": "ec464a0fbc6db5de03d82e7c9df8b36d2c9c3eefc2899d9f41680288cc590573"
+    "v3ray_2.4.4.441_arm64-v8a.apk": "539ce07cfce8116f0e5c786320d80e17e6ddf994e88f5d3460d2be2884abf9e3",
+    "v3ray_2.4.4.441_armeabi-v7a.apk": "f26a76150e1c95f6fae6ce02ca785f8416585329d0b1d8f825aa085aa240bfa3"
   },
   "history": [
     {
-      "version_name": "2.4.4.440",
-      "build_number": 440,
-      "published_at": "2026-12-15T08:32:20Z",
-      "notes": "- Merge pull request #113 from 303562915/codex/dashboard-exit-geo-fallback-20261215\n- refactor(dashboard): report an empty exit lookup from one helper\n- fix(dashboard): recover the exit address when the geo lookup fails\n- Merge pull request #112 from 303562915/codex/about-layout-rows-20261215\n- fix(about): put the dev switch back into the update card and slim the tiles\n- Merge pull request #111 from 303562915/codex/about-layout-rows-20261215"
+      "version_name": "2.4.4.441",
+      "build_number": 441,
+      "published_at": "2026-12-15T09:53:16Z",
+      "notes": "- Merge pull request #115 from 303562915/codex/policy-group-fast-pick-20261215\n- feat(policy-group): pick the fastest measured member first\n- Merge pull request #113 from 303562915/codex/dashboard-exit-geo-fallback-20261215\n- refactor(dashboard): report an empty exit lookup from one helper\n- fix(dashboard): recover the exit address when the geo lookup fails\n- Merge pull request #112 from 303562915/codex/about-layout-rows-20261215"
     }
   ]
 }
