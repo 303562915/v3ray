@@ -368,10 +368,10 @@ object CoreServiceManager {
                     LogUtil.e(AppConfig.TAG, "Failed to read the exit geo information", error)
                     null
                 }
-                if (geo == null || (geo.country == null && geo.ipAddress == null)) {
-                    // Every endpoint failed. Report the lookup as finished with nothing in it: the
-                    // card has to stop shimmering and offer its retry, instead of waiting for an
-                    // address that is never coming during this session.
+                // Every endpoint failed. Report the lookup as finished with nothing in it: the card
+                // has to stop shimmering and offer its retry, instead of waiting for an address
+                // that is never coming during this session.
+                suspend fun reportUnknownExit() {
                     reportResult(
                         ConnectionTestResult(
                             delayMillis = -1L,
@@ -379,6 +379,13 @@ object CoreServiceManager {
                             ipQualityChecked = true,
                         )
                     )
+                }
+                if (geo == null) {
+                    reportUnknownExit()
+                    return@launch
+                }
+                if (geo.country == null && geo.ipAddress == null) {
+                    reportUnknownExit()
                     return@launch
                 }
                 if (!reportResult(
