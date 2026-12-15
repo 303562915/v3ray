@@ -357,13 +357,22 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
         val transferJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
+                // accept() and the transfer itself block the calling thread. Running them on the
+                // main dispatcher (viewModelScope's default) froze the whole window before the QR
+                // code could be drawn, so a tap on "share over LAN" looked like it did nothing.
+                // runInterruptible keeps the 120 s timeout and cancellation able to break the block.
                 withTimeout(120_000) {
-                    server.accept().use { socket ->
+                    val conn = kotlinx.coroutines.runInterruptible(Dispatchers.IO) { server.accept() }
+                    conn.use { socket ->
                         synchronized(lanShareLock) {
                             val current = lanShareState?.takeIf { it.server === server }
                             if (current == null) socket.close() else current.client = socket
                         }
-                        if (!socket.isClosed) withTimeout(120_000) { serveBackup(socket, file, token) }
+                        if (!socket.isClosed) withTimeout(120_000) {
+                            kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                                serveBackup(socket, file, token)
+                            }
+                        }
                     }
                 }
             } catch (e: Exception) {
