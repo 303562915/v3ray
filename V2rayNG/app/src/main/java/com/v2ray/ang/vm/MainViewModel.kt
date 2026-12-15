@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -389,6 +390,19 @@ class MainViewModel(
     private var bulkTestJob: Job? = null
     private var autoDelayTestJob: Job? = null
 
+    /**
+     * The exit measured last for the selected outbound. Stopping and starting the tunnel does not
+     * invalidate it: the same node was probed seconds ago, so the card shows these figures again
+     * while the fresh probe runs instead of going back to placeholders.
+     */
+    private var lastExit: ExitSnapshot? = null
+
+    private data class ExitSnapshot(
+        val result: ConnectionTestResult,
+        val guid: String?,
+        val at: Long,
+    )
+
     private val initialPageReady = CompletableDeferred<Unit>()
 
     internal suspend fun awaitInitialProfilePage() = initialPageReady.await()
@@ -435,6 +449,10 @@ class MainViewModel(
                         status = MainStatus.ConnectionTest(result),
                     )
                 }
+                // Read back after the update rather than from inside it: the block may run more than
+                // once when another writer wins the CAS, and this is the one value that has to be
+                // remembered for a later restart.
+                (uiState.value.status as? MainStatus.ConnectionTest)?.result?.let(::rememberExit)
             }
 
             is MainServiceEvent.MeasureConfigSuccess -> {
@@ -1644,11 +1662,13 @@ class MainViewModel(
     }
 
     private fun resetTestStatus() {
+        val restored = if (uiState.value.isRunning) restoreLastExit() else null
         _uiState.update {
             it.copy(
                 isTesting = testRequests.isTesting,
                 status = if (testRequests.isTesting) MainStatus.Testing
-                else if (it.isRunning) MainStatus.Connected else MainStatus.Disconnected,
+                else if (it.isRunning) restored ?: MainStatus.Connected
+                else MainStatus.Disconnected,
                 testingGuid = null,
                 testingMbps = 0.0,
                 testingSamples = emptyList(),
@@ -1843,7 +1863,17 @@ class MainViewModel(
 
     fun testCurrentServerRealPing() {
         if (!uiState.value.isRunning) return
-        _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
+        // A re-probe keeps whatever the card already shows: the delay label turns into a probe mark,
+        // but the address and country stay, because they describe the same running outbound.
+        val restored = restoreLastExit()
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                status = (it.status as? MainStatus.ConnectionTest)
+                    ?: restored
+                    ?: MainStatus.Testing,
+            )
+        }
         testCurrentServerRealPingService("")
     }
 
@@ -1889,12 +1919,14 @@ class MainViewModel(
         if (!running) autoDelayTestJob?.cancel()
         val wasRunning = uiState.value.isRunning
         val becameRunning = running && !wasRunning
+        val restored = if (running) restoreLastExit() else null
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
-                else if (running) MainStatus.Connected else MainStatus.Disconnected
+                else if (running) restored ?: MainStatus.Connected
+                else MainStatus.Disconnected
             )
         }
         if (becameRunning) {
@@ -1905,6 +1937,37 @@ class MainViewModel(
         }
     }
 
+    /** Keeps the exit that was just measured, so a restart of the same outbound can reuse it. */
+    private fun rememberExit(result: ConnectionTestResult) {
+        if (result.ipAddress.isNullOrBlank()) return
+        lastExit = ExitSnapshot(
+            result = result,
+            guid = getSelectServer(),
+            at = SystemClock.elapsedRealtime(),
+        )
+    }
+
+    /**
+     * The exit to show before a fresh measurement lands: the last one, while it still describes the
+     * outbound that is selected right now. Stopping and starting the tunnel therefore keeps the
+     * country, address and delay on screen instead of emptying the card for a probe that measured
+     * the very same node seconds ago. A different node, or an old record, gets no reuse.
+     */
+    private fun restoreLastExit(): MainStatus.ConnectionTest? =
+        usableExit(EXIT_SNAPSHOT_TTL_MS)?.let { MainStatus.ConnectionTest(it.result) }
+
+    /** One snapshot may only be reused while it still describes the selected outbound. */
+    private fun usableExit(maxAgeMs: Long): ExitSnapshot? {
+        val snapshot = lastExit ?: return null
+        val usable = isExitSnapshotReusable(
+            snapshotGuid = snapshot.guid,
+            selectedGuid = getSelectServer(),
+            ageMs = SystemClock.elapsedRealtime() - snapshot.at,
+            maxAgeMs = maxAgeMs,
+        )
+        return snapshot.takeIf { usable }
+    }
+
     private fun currentProfileName(): String =
         getSelectServer()?.let { decodeServerConfig(it)?.remarks }.orEmpty()
 
@@ -1912,6 +1975,10 @@ class MainViewModel(
      * Probes the current node once on its own right after the tunnel comes up, so the home dashboard
      * shows a delay without a tap. One finite job: it never repeats and it is dropped as soon as the
      * service stops or the ViewModel is cleared.
+     *
+     * A tunnel restarted moments after the same node was measured skips the probe: the card already
+     * shows that measurement, and repeating it would only spend another round trip to print the
+     * same number. Anything older than [EXIT_SNAPSHOT_FRESH_MS] is measured again.
      */
     private fun scheduleDelayTestAfterConnect() {
         autoDelayTestJob?.cancel()
@@ -1919,6 +1986,7 @@ class MainViewModel(
             // The tunnel needs a moment before the first probe can reach the probe URL through it.
             delay(CONNECT_DELAY_TEST_DELAY_MS)
             if (!uiState.value.isRunning || uiState.value.isTesting) return@launch
+            if (usableExit(EXIT_SNAPSHOT_FRESH_MS) != null) return@launch
             testCurrentServerRealPing()
         }
     }
@@ -2093,5 +2161,18 @@ class MainViewModel(
          * member instead.
          */
         const val CONNECT_DELAY_TEST_DELAY_MS = 6_500L
+
+        /**
+         * How long a measured exit stays reusable after a stop/start. Long enough that a pause and
+         * resume shows the figures again, short enough that a genuinely different line is re-probed
+         * instead of trusting a stale address.
+         */
+        const val EXIT_SNAPSHOT_TTL_MS = 10 * 60 * 1000L
+
+        /**
+         * A restart within this window reuses the measurement instead of probing again: the tunnel
+         * only restarting does not change what the node measures a few seconds later.
+         */
+        const val EXIT_SNAPSHOT_FRESH_MS = 60 * 1000L
     }
 }
