@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-15T15:39:41Z",
-  "version": "2.4.4.444",
-  "versionCode": 100444,
+  "generatedAt": "2026-12-15T15:51:41Z",
+  "version": "2.4.4.445",
+  "versionCode": 100445,
   "tag": "dev",
-  "notes": "dev build 444 · fe1ed3c6\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 445 · d59e1cd9\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.444_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.444_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.445_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.445_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100444,
-    "armeabi-v7a": 4100444
+    "arm64-v8a": 4100445,
+    "armeabi-v7a": 4100445
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.444_arm64-v8a.apk": "18697813fe57d6c605351a1faebd1e7a3d1af52fba9ffaf569abdcbf5691d7f2",
-    "v3ray_2.4.4.444_armeabi-v7a.apk": "c77c5627dc322e845b7ebac205f1e46729605d5b91776b67b7ab3c3dbe810c40"
+    "v3ray_2.4.4.445_arm64-v8a.apk": "cb8e2b50dc34761d400535e6168d643ee3d7a740f3fb52c555ae123c40b110a7",
+    "v3ray_2.4.4.445_armeabi-v7a.apk": "69328fd687bf0b0eb4d19780a07816fffd7d7d8f7654471364262076584cf015"
   },
   "history": [
     {
-      "version_name": "2.4.4.444",
-      "build_number": 444,
-      "published_at": "2026-12-15T15:39:41Z",
-      "notes": "- fix(backup): run the LAN share accept and transfer off the main thread (#117)\n- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215\n- feat(dashboard): reuse the measured exit after a restart and keep placeholders still\n- feat(settings): 备份入口放进通用设置 (#114)\n- Merge pull request #115 from 303562915/codex/policy-group-fast-pick-20261215\n- feat(policy-group): pick the fastest measured member first"
+      "version_name": "2.4.4.445",
+      "build_number": 445,
+      "published_at": "2026-12-15T15:51:41Z",
+      "notes": "- Merge pull request #118 from 303562915/codex/app-list-autoselect-guard-20261215\n- fix(backup): run the LAN share accept and transfer off the main thread (#117)\n- fix: refuse bulk automatic app-list contributions\n- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215\n- feat(dashboard): reuse the measured exit after a restart and keep placeholders still\n- feat(settings): 备份入口放进通用设置 (#114)"
     }
   ]
 }
