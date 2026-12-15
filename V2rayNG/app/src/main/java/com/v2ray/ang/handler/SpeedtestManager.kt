@@ -35,6 +35,15 @@ object SpeedtestManager {
     /** A short timeout on purpose: this lookup runs on top of the delay test and must not stall it. */
     private const val IP_QUALITY_TIMEOUT_MS = 3_000
 
+    /**
+     * Budget for one exit-geo request and how many times the configured endpoint is asked before
+     * the backups are used. The whole fallback chain stays inside a few seconds so the card's
+     * unknown state arrives while the user is still looking at it.
+     */
+    private const val GEO_LOOKUP_TIMEOUT_MS = 3_500
+    private const val GEO_LOOKUP_ATTEMPTS = 2
+    private const val GEO_LOOKUP_RETRY_MS = 200L
+
     data class RemoteEndpointInfo(
         val country: String?,
         val ipAddress: String?,
@@ -108,12 +117,15 @@ object SpeedtestManager {
      * @param httpPortOverride Reads through this local port instead of the configured one. A node
      *   probe runs its own throwaway inbound, so the answer describes that node's exit rather than
      *   whatever the tunnel currently uses.
+     * @param thorough Passed to [getRemoteIpGeo]: false keeps a probe on the configured endpoint
+     *   only, because a batch measures many nodes and cannot spend the fallback budget on each.
      */
     fun getRemoteIPInfo(
         direct: Boolean = false,
         httpPortOverride: Int? = null,
+        thorough: Boolean = true,
     ): RemoteEndpointInfo? {
-        val geo = getRemoteIpGeo(direct, httpPortOverride) ?: return null
+        val geo = getRemoteIpGeo(direct, httpPortOverride, thorough) ?: return null
         val ip = geo.ipAddress ?: return geo
         val httpPort = httpPortOverride ?: if (direct) 0 else SettingsManager.getHttpPort()
         val refined = getRemoteIpQuality(ip, httpPort)
@@ -125,27 +137,77 @@ object SpeedtestManager {
      *
      * This is what the status card shows first, so a slow or unreachable quality endpoint never
      * delays the address itself.
+     *
+     * Endpoints are tried in order, and the configured one gets a second chance: the answer drives
+     * a card that would otherwise shimmer until the tunnel stops, and one 429/5xx from a free
+     * service is not worth leaving the address unknown for the rest of the session.
+     *
+     * @param thorough False for a caller with its own tight budget (a node probe measures many
+     *   nodes): only the first endpoint is asked, once.
      */
     fun getRemoteIpGeo(
         direct: Boolean = false,
         httpPortOverride: Int? = null,
+        thorough: Boolean = true,
     ): RemoteEndpointInfo? {
-        val url = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
-            .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
-
-        val proxyUsername = SettingsManager.getSocksUsername()
-        val proxyPassword = SettingsManager.getSocksPassword()
         val httpPort = httpPortOverride ?: if (direct) 0 else SettingsManager.getHttpPort()
         if (httpPort == 0 && !direct) return null
-        val content = HttpUtil.getUrlContent(
-            UrlContentRequest(
-                url = url,
-                timeout = 5000,
-                httpPort = httpPort,
-                proxyUsername = proxyUsername,
-                proxyPassword = proxyPassword
+
+        val custom = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        val urls = when {
+            custom != null -> listOf(custom)
+            thorough -> AppConfig.IP_API_URLS
+            else -> AppConfig.IP_API_URLS.take(1)
+        }
+        val attempts = if (thorough) GEO_LOOKUP_ATTEMPTS else 1
+        val proxyUsername = SettingsManager.getSocksUsername()
+        val proxyPassword = SettingsManager.getSocksPassword()
+
+        urls.forEach { url ->
+            repeat(attempts) { attempt ->
+                if (attempt > 0) Thread.sleep(GEO_LOOKUP_RETRY_MS)
+                val content = HttpUtil.getUrlContent(
+                    UrlContentRequest(
+                        url = url,
+                        timeout = GEO_LOOKUP_TIMEOUT_MS,
+                        httpPort = httpPort,
+                        proxyUsername = proxyUsername,
+                        proxyPassword = proxyPassword
+                    )
+                )
+                val info = content?.let { parseGeoResponse(it) }
+                if (info != null) return info
+                LogUtil.w(AppConfig.TAG, "Exit geo lookup failed: $url (attempt ${attempt + 1})")
+            }
+        }
+
+        // Last resort after every endpoint failed through the proxy: the local inbound may not be
+        // listening at all (the local proxy switch is off, or the port failed to bind). In VPN mode
+        // the system network still leaves through the tunnel, so one request without the proxy
+        // answers the card instead of leaving it unknown for the session.
+        if (thorough && httpPort != 0) {
+            val content = HttpUtil.getUrlContent(
+                UrlContentRequest(
+                    url = urls.first(),
+                    timeout = GEO_LOOKUP_TIMEOUT_MS,
+                    httpPort = 0,
+                )
             )
-        ) ?: return null
+            val direct = content?.let { parseGeoResponse(it) }
+            if (direct != null) return direct
+            LogUtil.w(AppConfig.TAG, "Exit geo lookup failed without the local proxy as well")
+        }
+        return null
+    }
+
+    /**
+     * Reads one geo answer. The endpoints disagree on field names only, so every shape is mapped
+     * here instead of at each call site, and a body that names neither an address nor a country is
+     * treated as no answer at all.
+     */
+    internal fun parseGeoResponse(content: String): RemoteEndpointInfo? {
         val ipInfo = JsonUtil.fromJsonSafe(content, IPAPIInfo::class.java) ?: return null
 
         val ip = listOf(
@@ -159,11 +221,15 @@ object SpeedtestManager {
             ipInfo.country_code,
             ipInfo.country,
             ipInfo.countryCode,
-            ipInfo.location?.country_code
+            ipInfo.location?.country_code,
+            ipInfo.location?.country
         ).firstOrNull { !it.isNullOrBlank() }
+
+        if (ip == null && country == null) return null
 
         val organization = ipInfo.organization?.takeIf { it.isNotBlank() }
             ?: ipInfo.isp?.takeIf { it.isNotBlank() }
+            ?: ipInfo.org?.takeIf { it.isNotBlank() }
         val quality = organization?.let(::classifyByOperator)
         return RemoteEndpointInfo(
             country = country,

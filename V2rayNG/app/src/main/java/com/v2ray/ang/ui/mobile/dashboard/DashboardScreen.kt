@@ -157,8 +157,14 @@ internal fun DashboardScreen(
         selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
     }
     val test = (status as? MainStatus.ConnectionTest)?.result
-    val showStatusSkeleton = !isRunning || test?.country.isNullOrBlank() ||
-        test?.ipAddress.isNullOrBlank() || (test != null && !test.ipQualityChecked)
+    // Every endpoint failed, and the lookup said so: the address is unknown, which is a printed
+    // answer rather than a loader. Without this the card shimmers for the rest of the session.
+    val exitLookupFailed = isRunning && test != null && test.delayComplete &&
+        test.ipQualityChecked && test.ipAddress.isNullOrBlank()
+    // Nothing on the card is a placeholder once the lookup has failed, so the shared sweep is not
+    // started at all: an idle page must not drive an animation nobody reads.
+    val showStatusSkeleton = !exitLookupFailed && (!isRunning || test?.country.isNullOrBlank() ||
+        test?.ipAddress.isNullOrBlank() || (test != null && !test.ipQualityChecked))
     val skeletonSweep = if (showStatusSkeleton) {
         rememberInfiniteTransition(label = "dashboardStatusSkeleton").animateFloat(
             initialValue = -1f,
@@ -181,6 +187,7 @@ internal fun DashboardScreen(
         ipAddress = test?.ipAddress,
         ipQuality = test?.ipQuality,
         ipQualityChecked = test?.ipQualityChecked ?: false,
+        exitLookupFailed = exitLookupFailed,
         skeletonSweep = skeletonSweep,
         ipPurity = test?.ipPurity,
         ipOrganization = test?.ipOrganization,

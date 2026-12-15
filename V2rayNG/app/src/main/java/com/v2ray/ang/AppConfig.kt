@@ -412,6 +412,21 @@ object AppConfig {
     const val IP_API_URL = "https://api.ip.sb/geoip"
 
     /**
+     * Exit-lookup endpoints, tried in order.
+     *
+     * One responder is not enough: these are free services, so any of them can answer 429/5xx from
+     * a busy node or be unreachable from the exit being measured. The backups answer with the same
+     * facts in different shapes — `ipinfo.io` sends an ISO code plus an org, `api.ipapi.is` sends the
+     * address, a country name and the ASN. A user-set `PREF_IP_API_URL` replaces this list, so a
+     * private endpoint is never mixed with the public ones.
+     */
+    val IP_API_URLS = listOf(
+        IP_API_URL,
+        "https://ipinfo.io/json",
+        "https://api.ipapi.is/",
+    )
+
+    /**
      * Tells a residential exit from a datacenter one. The address is appended, so this must end with
      * the query parameter name.
      */

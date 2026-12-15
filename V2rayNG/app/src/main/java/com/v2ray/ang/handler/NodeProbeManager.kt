@@ -125,7 +125,7 @@ object NodeProbeManager {
                 (STABILITY_ATTEMPTS - delaySamples.size) * 100 / STABILITY_ATTEMPTS
             }
             ProbeLog.delay(guid, httpDelayMillis, lossPercent, delaySamplesToList(delaySamples))
-            val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port)
+            val endpoint = SpeedtestManager.getRemoteIPInfo(httpPortOverride = port, thorough = false)
             ProbeLog.geo(guid, endpoint != null, endpoint?.country, endpoint?.quality?.name)
             if (endpoint == null) {
                 ProbeLog.fail(guid, "geo")
