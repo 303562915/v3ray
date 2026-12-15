@@ -52,6 +52,12 @@ fun UpdateCard(
     onInstall: () -> Unit = {},
     /** 已知存在更新的构建：在那一行戴上红点，直到它自己说出是哪一版。 */
     fresh: Boolean = false,
+    /**
+     * 「开发版」这个开关就长在更新卡里，和「检查」并排：它决定检查走哪条通道，
+     * 不是一件独立的事，单独一行会把它和"检查"分开（参考 unicanta 的关于页）。
+     */
+    devChecked: Boolean = false,
+    onDevToggle: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val failed = state is UpdateCenter.State.Failed || state is UpdateCenter.State.FailedWith
@@ -133,6 +139,19 @@ fun UpdateCard(
                 Spacer(Modifier.height(8.dp))
                 UpdateProgressBar(fraction = bar)
             }
+        }
+        if (onDevToggle != null) {
+            Text(
+                text = stringResource(R.string.about_dev_channel),
+                style = AppText.caption1,
+                color = if (devChecked) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onDevToggle)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.width(6.dp))
         }
         if (openable) {
             Text(

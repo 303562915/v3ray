@@ -412,7 +412,8 @@
     <string name="toast_tg_app_not_found">App do Telegram não encontrado</string>
     <string name="title_privacy_policy">Política de privacidade</string>
     <string name="title_qr_code">QR code</string>
-    <string name="title_about">Sobre</string>
+        <string name="about_dev_channel">Dev</string>
+<string name="title_about">Sobre</string>
     <string name="title_source_code">Código-fonte</string>
     <string name="title_oss_license">Licenças de código aberto</string>
     <string name="title_translators">Tradutores</string>
