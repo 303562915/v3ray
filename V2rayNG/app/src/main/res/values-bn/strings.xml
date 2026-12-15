@@ -424,7 +424,8 @@
     <string name="toast_tg_app_not_found">টেলিগ্রাম অ্যাপ পাওয়া যায়নি</string>
     <string name="title_privacy_policy">গোপনীয়তা নীতি</string>
     <string name="title_qr_code">QR কোড</string>
-    <string name="title_about">সম্পর্কিত</string>
+        <string name="about_dev_channel">ডেভ</string>
+<string name="title_about">সম্পর্কিত</string>
     <string name="title_source_code">সোর্স কোড</string>
     <string name="title_oss_license">ওপেন সোর্স লাইসেন্স</string>
     <string name="title_translators">অনুবাদকগণ</string>

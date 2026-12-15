@@ -424,7 +424,8 @@
     <string name="toast_tg_app_not_found">未找到 Telegram 应用</string>
     <string name="title_privacy_policy">隐私权政策</string>
     <string name="title_qr_code">二维码</string>
-    <string name="title_about">关于</string>
+        <string name="about_dev_channel">开发版</string>
+<string name="title_about">关于</string>
     <string name="title_source_code">源代码</string>
     <string name="title_oss_license">开源许可证</string>
     <string name="title_translators">翻译贡献者</string>

@@ -194,13 +194,9 @@ fun AboutScreen(
                 onStartDownload = { updateViewModel.startDownload() },
                 onCancelDownload = { updateViewModel.cancelDownload() },
                 onInstall = { updateViewModel.installReady() },
-            )
-
-            // 「是否跟开发版」和「检查更新」是一件事：贴着更新卡，单独一行。
-            AboutSwitchRow(
-                title = stringResource(R.string.update_check_pre_release),
-                checked = checkPreRelease,
-                onCheckedChange = { updateViewModel.toggleCheckPreRelease(it) },
+                // 「开发版」是这条更新通道的一部分，长在卡里、和「检查」并排。
+                devChecked = checkPreRelease,
+                onDevToggle = { updateViewModel.toggleCheckPreRelease(!checkPreRelease) },
             )
 
             var autoUpdate by remember {
@@ -441,41 +437,7 @@ private fun AboutCardDivider() {
     )
 }
 
-/** 全宽的一行开关：标题在左、开关在右。 */
-@Composable
-private fun AboutSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    AboutCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
-                .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = AppText.subheadline,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.scale(0.75f),
-            )
-        }
-    }
-}
-
-/** 半宽的开关块：标题在上、开关在下，整块可点。 */
+/** 半宽的开关块：整块一行，标题在左、开关在右（参考 unicanta 的并排两块）。 */
 @Composable
 private fun AboutSwitchTile(
     title: String,
@@ -484,26 +446,66 @@ private fun AboutSwitchTile(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(CardCorner))
             .background(scheme.surfaceContainerLow)
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = CardPaddingH, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = AppText.caption2,
+            style = AppText.caption1,
             color = scheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.width(4.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.scale(0.7f),
+            modifier = Modifier.scale(0.65f),
         )
+    }
+}
+
+/** 半宽的取值块：整块一行，标题在左、值在右；[value] 为空时只当按钮用。 */
+@Composable
+private fun AboutActionTile(
+    title: String,
+    value: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(CardCorner))
+            .background(scheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = AppText.caption1,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (value != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = value,
+                style = AppText.caption1,
+                color = scheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -537,43 +539,6 @@ private fun AboutActionRow(
                 style = AppText.caption1,
                 color = scheme.primary,
                 maxLines = 1,
-            )
-        }
-    }
-}
-
-/** 半宽的取值块：标题在上、值在下；[value] 为空时只当按钮用。 */
-@Composable
-private fun AboutActionTile(
-    title: String,
-    value: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(CardCorner))
-            .background(scheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
-            .padding(horizontal = CardPaddingH, vertical = CardPaddingV),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = title,
-            style = AppText.caption2,
-            color = scheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (value != null) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = AppText.caption1,
-                color = scheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
