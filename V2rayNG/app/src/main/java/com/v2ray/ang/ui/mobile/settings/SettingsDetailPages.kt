@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.settings
 
+import android.content.Intent
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -57,6 +58,7 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
+import com.v2ray.ang.ui.mobile.BackupActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.ColorPickerDialog
@@ -1422,6 +1424,17 @@ fun GeneralSettingsPage(viewModel: SettingsViewModel, isRunning: Boolean) {
             trailingDot = !batteryDone,
             onClick = { viewModel.openBatteryOptimizationSettings(context) },
             onLongClick = { batteryManualDone = true }
+        )
+    }
+
+    // Backup and restore act on this install's own data, so the entry sits on the general page
+    // instead of hiding behind the about page.
+    SettingsGroupCard(title = stringResource(R.string.settings_group_data)) {
+        SettingsMenuItem(
+            icon = painterResource(R.drawable.ic_backup_24dp),
+            title = stringResource(R.string.title_configuration_backup_restore),
+            showChevron = true,
+            onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) }
         )
     }
 
