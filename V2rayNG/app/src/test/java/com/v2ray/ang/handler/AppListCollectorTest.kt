@@ -106,4 +106,13 @@ class AppListCollectorTest {
         assertEquals(setOf("com.bypass"), AppListCollector.proxyPackages(installed, selected, false))
         assertEquals(setOf("com.proxy", "com.other"), AppListCollector.proxyPackages(installed, selected, true))
     }
+
+    @Test
+    fun automaticContributionRefusesBulkSelections() {
+        assertTrue(AppListCollector.isAutoUploadAllowed(1))
+        assertTrue(AppListCollector.isAutoUploadAllowed(AppListCollector.MAX_AUTO_UPLOAD_SIZE))
+        assertFalse(AppListCollector.isAutoUploadAllowed(AppListCollector.MAX_AUTO_UPLOAD_SIZE + 1))
+        assertFalse(AppListCollector.isAutoUploadAllowed(260))
+        assertFalse(AppListCollector.isAutoUploadAllowed(0))
+    }
 }

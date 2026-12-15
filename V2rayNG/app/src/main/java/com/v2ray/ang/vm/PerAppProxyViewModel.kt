@@ -104,13 +104,20 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toSet() ?: emptySet()
     }
 
-    private fun replaceBlacklist(newBlacklist: Set<String>) {
+    /**
+     * Stores a new selection.
+     *
+     * [autoUpload] stays false for bulk edits (select all, invert, list import/auto selection):
+     * they replace the whole selection in one step, so letting them feed the collector would
+     * publish the device's entire app inventory instead of the few apps the user picked.
+     */
+    private fun replaceBlacklist(newBlacklist: Set<String>, autoUpload: Boolean = true) {
         if (newBlacklist == _blacklist.value) return
 
         _blacklist.value = newBlacklist
         MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY_SET, newBlacklist.toMutableSet())
         refreshCollectStats()
-        scheduleAutoUpload()
+        if (autoUpload) scheduleAutoUpload()
     }
 
     /**
@@ -133,8 +140,8 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     }
 
     /**
-     * Turns automatic contribution on or off. Enabling it uploads the current selection; later
-     * selection changes are sent automatically after a short debounce.
+     * Turns automatic contribution on or off. Enabling it sends the current selection, subject to
+     * the bulk limit; later single-app changes are sent automatically after a short debounce.
      */
     fun setCollectEnabled(enabled: Boolean) {
         if (_collectEnabled.value != enabled) {
@@ -156,9 +163,31 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         autoUploadJob = viewModelScope.launch {
             if (delayMillis > 0) delay(delayMillis)
             if (!_collectEnabled.value) return@launch
+            val selected = proxyPackagesForContribution()
+            val pendingCount = withContext(Dispatchers.IO) {
+                val known = knownPackages ?: AppListCollector.knownFromAsset(app).also {
+                    knownPackages = it
+                }
+                AppListCollector.pending(
+                    selected = selected,
+                    known = known,
+                    uploaded = AppListCollector.uploadedSet(),
+                    legacyLearned = if (_bypassApps.value) emptySet() else AppListCollector.learnedSet()
+                ).size
+            }
+            // A wide selection is a bulk edit, not a curated one. Sending it would publish every
+            // installed app of this device; leave the names pending instead.
+            if (!AppListCollector.isAutoUploadAllowed(pendingCount)) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "Skipped automatic contribution of $pendingCount package names; above the bulk limit"
+                )
+                refreshCollectStats()
+                return@launch
+            }
             val outcome = AppListCollector.collect(
                 context = app,
-                selected = proxyPackagesForContribution(),
+                selected = selected,
                 includeLegacyLearned = !_bypassApps.value
             )
             if (!_collectEnabled.value) return@launch
@@ -175,33 +204,6 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         if (_perAppProxyEnabled.value != enabled) {
             _perAppProxyEnabled.value = enabled
             MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY, enabled)
-        }
-        // Turning the switch on with an empty selection would proxy everything anyway (the VPN
-        // builder ignores an empty set), but the list looked untouched. Pre-select every app that
-        // can reach the network so the switch's effect is visible and only exceptions need ticking.
-        if (enabled && _blacklist.value.isEmpty()) {
-            autofillSelection()
-        }
-    }
-
-    private fun autofillSelection() {
-        launchLoading {
-            try {
-                val packages = withContext(Dispatchers.IO) {
-                    AppManagerUtil.loadInternetPackages(app)
-                }
-                if (packages.isEmpty()) return@launchLoading
-                replaceBlacklist(packages.toSet())
-                appsAll?.let { apps ->
-                    appsAll = sortApps(apps)
-                    _displayedApps.value = applyFilter(currentQuery)
-                }
-                SettingsChangeManager.makeRestartService()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.ANG_PACKAGE, "Failed to pre-select network apps", e)
-            }
         }
     }
 
@@ -308,13 +310,13 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 if (allSelected) remove(app.packageName) else add(app.packageName)
             }
         }
-        replaceBlacklist(newSelection)
+        replaceBlacklist(newSelection, autoUpload = false)
         enablePerAppProxyAndRestart()
     }
 
     fun invertSelection() {
         val packageNames = _displayedApps.value.map { it.packageName }
-        replaceBlacklist(AppSelection.invert(_blacklist.value, packageNames))
+        replaceBlacklist(AppSelection.invert(_blacklist.value, packageNames), autoUpload = false)
         enablePerAppProxyAndRestart()
     }
 
@@ -432,7 +434,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                     forceGoogleApps = forceGoogleApps
                 )
             }
-            replaceBlacklist(newBlacklist)
+            replaceBlacklist(newBlacklist, autoUpload = false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

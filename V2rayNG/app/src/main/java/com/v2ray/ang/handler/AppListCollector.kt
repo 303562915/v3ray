@@ -25,8 +25,22 @@ object AppListCollector {
     const val ASSET_PACKAGE_LIST = "proxy_package_name"
     private const val MAX_UPLOAD_BATCH_SIZE = 100
 
+    /**
+     * Largest contribution one automatic upload may carry.
+     *
+     * The switch is meant to share the few apps a user deliberately routed. A selection above this
+     * size comes from a bulk action (select all, invert, list import, automatic selection), and
+     * sending it would publish the device's whole app inventory under the user's name. Such a
+     * selection is reported as pending instead, so the user can still narrow it down and retry.
+     */
+    const val MAX_AUTO_UPLOAD_SIZE = 100
+
+    /** Whether [pendingCount] names may be sent without another explicit user action. */
+    fun isAutoUploadAllowed(pendingCount: Int): Boolean =
+        pendingCount in 1..MAX_AUTO_UPLOAD_SIZE
+
     /** What one collection attempt did, so the caller can report it without guessing. */
-    enum class UploadResult { NoSwitch, NothingNew, NoEndpoint, Success, Failed }
+    enum class UploadResult { NoSwitch, NothingNew, NoEndpoint, Success, Failed, BulkSkipped }
 
     private val packageNamePattern = Regex("^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+$")
 
@@ -98,6 +112,9 @@ object AppListCollector {
      * The learned set is written only when the contribution reached Appwrite. A failed request
      * writes nothing, so the same names
      * stay pending and the user can retry instead of losing them to a silent local mark.
+     *
+     * Bulk selections are refused here as well, not only at the call site: this object is the
+     * single upload path, so the limit has to hold without every caller remembering it.
      */
     suspend fun collect(
         context: Context,
@@ -112,6 +129,13 @@ object AppListCollector {
             val legacyLearned = if (includeLegacyLearned) learnedSet() else emptySet()
             val packages = pending(selected, known, uploadedSet(), legacyLearned)
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
+            if (!isAutoUploadAllowed(packages.size)) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "Refused bulk contribution of ${packages.size} package names; left pending"
+                )
+                return@withContext Outcome(UploadResult.BulkSkipped, packages.size)
+            }
 
             // Keep the public Appwrite request bounded; a failed later chunk is safe to retry
             // because the function stores each package under a deterministic row ID.
