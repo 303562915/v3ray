@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-15T10:18:05Z",
-  "version": "2.4.4.443",
-  "versionCode": 100443,
+  "generatedAt": "2026-12-15T15:39:41Z",
+  "version": "2.4.4.444",
+  "versionCode": 100444,
   "tag": "dev",
-  "notes": "dev build 443 · c39861a2\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 444 · fe1ed3c6\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.443_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.443_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.444_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.444_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100443,
-    "armeabi-v7a": 4100443
+    "arm64-v8a": 4100444,
+    "armeabi-v7a": 4100444
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.443_arm64-v8a.apk": "68da2376a2b6bb4e4bf12203b449e1bea12c2f2cb97e57d25e94a7f109660f08",
-    "v3ray_2.4.4.443_armeabi-v7a.apk": "39d91033239a0c0b1e502c62536e29f4b929927ec784cd471cafafd2d32bd741"
+    "v3ray_2.4.4.444_arm64-v8a.apk": "18697813fe57d6c605351a1faebd1e7a3d1af52fba9ffaf569abdcbf5691d7f2",
+    "v3ray_2.4.4.444_armeabi-v7a.apk": "c77c5627dc322e845b7ebac205f1e46729605d5b91776b67b7ab3c3dbe810c40"
   },
   "history": [
     {
-      "version_name": "2.4.4.443",
-      "build_number": 443,
-      "published_at": "2026-12-15T10:18:05Z",
-      "notes": "- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215\n- feat(dashboard): reuse the measured exit after a restart and keep placeholders still\n- feat(settings): 备份入口放进通用设置 (#114)\n- Merge pull request #115 from 303562915/codex/policy-group-fast-pick-20261215\n- feat(policy-group): pick the fastest measured member first\n- Merge pull request #113 from 303562915/codex/dashboard-exit-geo-fallback-20261215"
+      "version_name": "2.4.4.444",
+      "build_number": 444,
+      "published_at": "2026-12-15T15:39:41Z",
+      "notes": "- fix(backup): run the LAN share accept and transfer off the main thread (#117)\n- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215\n- feat(dashboard): reuse the measured exit after a restart and keep placeholders still\n- feat(settings): 备份入口放进通用设置 (#114)\n- Merge pull request #115 from 303562915/codex/policy-group-fast-pick-20261215\n- feat(policy-group): pick the fastest measured member first"
     }
   ]
 }
