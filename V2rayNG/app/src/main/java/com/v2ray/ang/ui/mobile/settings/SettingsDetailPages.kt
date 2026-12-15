@@ -1,6 +1,5 @@
 package com.v2ray.ang.ui.mobile.settings
 
-import android.content.Intent
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
