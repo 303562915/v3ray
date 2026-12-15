@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-15T10:01:42Z",
-  "version": "2.4.4.442",
-  "versionCode": 100442,
+  "generatedAt": "2026-12-15T10:18:05Z",
+  "version": "2.4.4.443",
+  "versionCode": 100443,
   "tag": "dev",
-  "notes": "dev build 442 · ea632199\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 443 · c39861a2\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.442_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.442_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.443_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.443_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100442,
-    "armeabi-v7a": 4100442
+    "arm64-v8a": 4100443,
+    "armeabi-v7a": 4100443
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.442_arm64-v8a.apk": "19273e2e832bb416d6d7344655ed34a92ba0e17a16e6b97a4ef3a02be0333178",
-    "v3ray_2.4.4.442_armeabi-v7a.apk": "8162f22b503c7eec517bbd998afd1752a460e2f20f28cadbdadee223911c420c"
+    "v3ray_2.4.4.443_arm64-v8a.apk": "68da2376a2b6bb4e4bf12203b449e1bea12c2f2cb97e57d25e94a7f109660f08",
+    "v3ray_2.4.4.443_armeabi-v7a.apk": "39d91033239a0c0b1e502c62536e29f4b929927ec784cd471cafafd2d32bd741"
   },
   "history": [
     {
-      "version_name": "2.4.4.442",
-      "build_number": 442,
-      "published_at": "2026-12-15T10:01:42Z",
-      "notes": "- feat(settings): 备份入口放进通用设置 (#114)\n- Merge pull request #115 from 303562915/codex/policy-group-fast-pick-20261215\n- feat(policy-group): pick the fastest measured member first\n- Merge pull request #113 from 303562915/codex/dashboard-exit-geo-fallback-20261215\n- refactor(dashboard): report an empty exit lookup from one helper\n- fix(dashboard): recover the exit address when the geo lookup fails"
+      "version_name": "2.4.4.443",
+      "build_number": 443,
+      "published_at": "2026-12-15T10:18:05Z",
+      "notes": "- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215\n- feat(dashboard): reuse the measured exit after a restart and keep placeholders still\n- feat(settings): 备份入口放进通用设置 (#114)\n- Merge pull request #115 from 303562915/codex/policy-group-fast-pick-20261215\n- feat(policy-group): pick the fastest measured member first\n- Merge pull request #113 from 303562915/codex/dashboard-exit-geo-fallback-20261215"
     }
   ]
 }
