@@ -117,10 +117,35 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     private fun replaceBlacklist(newBlacklist: Set<String>, autoUpload: Boolean = true) {
         if (newBlacklist == _blacklist.value) return
 
+        val previous = _blacklist.value
         _blacklist.value = newBlacklist
         MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY_SET, newBlacklist.toMutableSet())
         refreshCollectStats()
         if (autoUpload) scheduleAutoUpload()
+        withdrawStoppedProxyApps(previous, newBlacklist)
+    }
+
+    /**
+     * Retracts the contribution of every app that stopped using the proxy.
+     *
+     * A contributed name means "this app routes through the proxy". Unticking it — one by one or by
+     * replacing the whole selection — has to remove that name again, otherwise the table keeps
+     * advertising apps the user no longer proxies.
+     */
+    private fun withdrawStoppedProxyApps(previous: Set<String>, current: Set<String>) {
+        val installed = appsAll.orEmpty().map { it.packageName }
+        val dropped = AppListCollector.withdrawCandidates(
+            previousProxy = AppListCollector.proxyPackages(installed, previous, _bypassApps.value),
+            currentProxy = AppListCollector.proxyPackages(installed, current, _bypassApps.value),
+            uploaded = AppListCollector.uploadedSet()
+        )
+        if (dropped.isEmpty()) return
+        viewModelScope.launch {
+            if (AppListCollector.withdraw(dropped)) {
+                _collectUploaded.value = AppListCollector.uploadedSet().size
+                refreshCollectStats()
+            }
+        }
     }
 
     /**

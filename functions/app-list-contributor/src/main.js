@@ -40,6 +40,9 @@ export default async ({ req, res, error }) => {
   }
 
   const packages = [...new Set(payload.packages)];
+  // A selection is a statement about the apps that use the proxy right now, so unticking an app
+  // has to retract its package name instead of leaving it in the table forever.
+  const withdraw = payload.action === "withdraw";
   const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT?.replace(/\/$/, "");
   const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID;
   const apiKey = process.env.APP_LIST_WRITE_API_KEY;
@@ -54,6 +57,17 @@ export default async ({ req, res, error }) => {
     const results = await Promise.all(group.map(async (packageName) => {
       const rowId = createHash("sha256").update(packageName).digest("hex").slice(0, 32);
       try {
+        if (withdraw) {
+          const response = await fetch(`${url}/${rowId}`, {
+            method: "DELETE",
+            headers: {
+              "X-Appwrite-Project": projectId,
+              "X-Appwrite-Key": apiKey,
+            },
+          });
+          // 404 means the row is already gone, which is the state this request asks for.
+          return { accepted: response.ok || response.status === 404, status: response.status };
+        }
         const response = await fetch(url, {
           method: "POST",
           headers: {
@@ -74,10 +88,10 @@ export default async ({ req, res, error }) => {
 
     const rejected = results.find((result) => !result.accepted);
     if (rejected) {
-      error("Appwrite rejected a package-list write");
+      error(withdraw ? "Appwrite rejected a package-list withdrawal" : "Appwrite rejected a package-list write");
       return res.json({ error: "storage_unavailable" }, 502);
     }
   }
 
-  return res.json({ accepted: packages.length });
+  return res.json(withdraw ? { withdrawn: packages.length } : { accepted: packages.length });
 };
