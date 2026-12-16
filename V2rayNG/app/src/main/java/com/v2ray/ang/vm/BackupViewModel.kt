@@ -50,16 +50,24 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         data class ShareFile(val filePath: String) : BackupViewModelEvent
         object RestoreSuccess : BackupViewModelEvent
         data class LanShareReady(val qrCode: android.graphics.Bitmap) : BackupViewModelEvent
-
-        /** A cloud upload finished; the code is what another device types in. */
-        data class CloudShareReady(
-            val code: String,
-            val qrCode: android.graphics.Bitmap?,
-        ) : BackupViewModelEvent
     }
+
+    /** The code a finished upload produced, plus its QR form. */
+    data class CloudShareIssue(
+        val code: String,
+        val qrCode: android.graphics.Bitmap?,
+    )
 
     private val _cloudShares = MutableStateFlow<List<BackupCloudShare.Share>>(emptyList())
     val cloudShares: StateFlow<List<BackupCloudShare.Share>> = _cloudShares.asStateFlow()
+
+    // The issued code is UI state, not an event: a rotation or a trip to the camera must not lose a
+    // code that already exists on the server, and a rendezvous channel would suspend or drop it.
+    private val _cloudShareIssue = MutableStateFlow<CloudShareIssue?>(null)
+    val cloudShareIssue: StateFlow<CloudShareIssue?> = _cloudShareIssue.asStateFlow()
+
+    private var cloudUploading = false
+    private var cloudListJob: Job? = null
 
     fun saveWebDavConfig(config: WebDavConfig) {
         MmkvManager.encodeWebDavConfig(config)
@@ -69,7 +77,15 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     override fun onCleared() {
         stopLanBackupShare()
+        val issue = _cloudShareIssue.value
+        _cloudShareIssue.value = null
+        issue?.qrCode?.takeIf { !it.isRecycled }?.recycle()
         super.onCleared()
+    }
+
+    /** The dialog owns the bitmap once it is on screen; dropping the state is the view model's job. */
+    fun dismissCloudShareIssue() {
+        _cloudShareIssue.value = null
     }
 
     fun cleanupProfileStorage() {
@@ -132,6 +148,10 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
      * The zip is temporary: it lives only until the upload finishes, whether that succeeds or not.
      */
     fun uploadBackupToCloud(cacheDir: File, appName: String) {
+        // One upload at a time: the picker closes right after the choice, so a second tap would
+        // otherwise build, send and register a second copy of the same backup.
+        if (cloudUploading || _isLoading.value) return
+        cloudUploading = true
         launchLoading {
             var zipFile: File? = null
             try {
@@ -144,8 +164,14 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 zipFile = zip
                 val share = withContext(Dispatchers.IO) { BackupCloudShare.upload(zip, deviceId()) }
                 val qrCode = withContext(Dispatchers.Default) { QRCodeDecoder.createQRCode(share.code, 600) }
-                _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
-                _viewModelEvent.send(BackupViewModelEvent.CloudShareReady(share.code, qrCode))
+                // The code exists on the server from here on: publish it before touching the list,
+                // so a failing list refresh can never hide a share the user already paid for.
+                _cloudShareIssue.value = CloudShareIssue(share.code, qrCode)
+                try {
+                    _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+                } catch (e: Exception) {
+                    LogUtil.w(AppConfig.TAG, "Uploaded the cloud share but could not refresh the list")
+                }
             } catch (e: BackupCloudShare.TooLargeException) {
                 toastError(R.string.backup_cloud_too_large)
             } catch (e: BackupCloudShare.NotConfiguredException) {
@@ -155,20 +181,23 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 toastError(R.string.toast_failure)
             } finally {
                 zipFile?.delete()
+                cloudUploading = false
             }
         }
     }
 
     /** Reloads the codes this install uploaded; the list screen calls this when it opens. */
     fun refreshCloudShares() {
-        viewModelScope.launch {
+        // A refresh that started earlier must not land after a delete and put the row back.
+        cloudListJob?.cancel()
+        cloudListJob = viewModelScope.launch {
             val list = try {
                 withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
             } catch (e: BackupCloudShare.NotConfiguredException) {
                 emptyList()
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to load the cloud share list", e)
-                emptyList()
+                return@launch
             }
             _cloudShares.value = list
         }
@@ -176,10 +205,16 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     /** Downloads the backup a code points at, verifies it, and restores it in place. */
     fun importFromCloud(code: String, cacheDir: File) {
-        val normalized = code.filter { it.isDigit() }
-        if (normalized.length != 6) {
+        val normalized = BackupCloudShare.normalizeCode(code)
+        if (normalized == null) {
             toastError(R.string.backup_cloud_code_invalid)
             return
+        }
+        // Restoring replaces every MMKV root, so it shares the LAN receiver's exclusion: two
+        // restores interleaved would apply half of each backup.
+        synchronized(receiveLock) {
+            if (receiveInProgress || _isLoading.value || shareJob?.isActive == true) return
+            receiveInProgress = true
         }
         launchLoading {
             var target: File? = null
@@ -204,11 +239,13 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 toastError(R.string.toast_failure)
             } finally {
                 target?.delete()
+                synchronized(receiveLock) { receiveInProgress = false }
             }
         }
     }
 
     fun deleteCloudShare(share: BackupCloudShare.Share) {
+        cloudListJob?.cancel()
         launchLoading {
             try {
                 val deleted = withContext(Dispatchers.IO) { BackupCloudShare.delete(share) }
@@ -223,8 +260,27 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    /** Stable per-install id used only to list this device's own uploads. */
+    /**
+     * Stable per-install id used only to list this device's own uploads.
+     *
+     * Derived from ANDROID_ID instead of stored settings: the settings MMKV instance travels inside
+     * a backup, and a restored backup would otherwise adopt the other phone's id — showing its
+     * codes here and letting this phone delete them.
+     */
     private fun deviceId(): String {
+        val androidId = runCatching {
+            android.provider.Settings.Secure.getString(
+                app.contentResolver,
+                android.provider.Settings.Secure.ANDROID_ID
+            )
+        }.getOrNull()
+        if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest((androidId + app.packageName).toByteArray())
+            return digest.joinToString("") { "%02x".format(it) }.take(32)
+        }
+        // Some ROMs hand out no ANDROID_ID; fall back to a stored id and accept that it can travel
+        // inside a backup (only the owner-device filter is affected).
         MmkvManager.decodeSettingsString(AppConfig.PREF_BACKUP_CLOUD_DEVICE_ID)
             ?.takeIf { it.isNotBlank() }
             ?.let { return it }
