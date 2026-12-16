@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T06:12:21Z",
-  "version": "2.4.4.454",
-  "versionCode": 100454,
+  "generatedAt": "2026-12-16T06:24:05Z",
+  "version": "2.4.4.455",
+  "versionCode": 100455,
   "tag": "dev",
-  "notes": "dev build 454 · f7da793d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 455 · 94e92839\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.454_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.454_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.455_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.455_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100454,
-    "armeabi-v7a": 4100454
+    "arm64-v8a": 4100455,
+    "armeabi-v7a": 4100455
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.454_arm64-v8a.apk": "da8d3a52282b3fbbbaff538343fb4e768ff60c6efa948b52f45f8e0ebd8e7d14",
-    "v3ray_2.4.4.454_armeabi-v7a.apk": "ef4b592d7dde88c57c31339bb62f7a40774d643071c0e18961e620bb1b706ebb"
+    "v3ray_2.4.4.455_arm64-v8a.apk": "b163c10d22f69433921c994fae9a281c2e5c91e54810c20ec561231c5cc798c1",
+    "v3ray_2.4.4.455_armeabi-v7a.apk": "8bd0c7a8c5c8673d98aa9d0c735c47a438f89835c5d6c6fe9c1499d2376645b7"
   },
   "history": [
     {
-      "version_name": "2.4.4.454",
-      "build_number": 454,
-      "published_at": "2026-12-16T06:12:21Z",
-      "notes": "- ci(appwrite): let the dry run work before the API key exists (#127)\n- Merge pull request #125 from 303562915/codex/app-list-pending-cleanup-20261216\n- test(backup): pin the cloud share code and checksum contracts (#126)\n- fix: count only the selection as pending contribution\n- feat(tools): provision Appwrite backup-share resources in one command (#123)\n- fix(backup): keep the cloud share code as state and harden the upload path (#124)"
+      "version_name": "2.4.4.455",
+      "build_number": 455,
+      "published_at": "2026-12-16T06:24:05Z",
+      "notes": "- fix(backup): use the existing app-list database for share rows (#128)\n- ci(appwrite): let the dry run work before the API key exists (#127)\n- Merge pull request #125 from 303562915/codex/app-list-pending-cleanup-20261216\n- test(backup): pin the cloud share code and checksum contracts (#126)\n- fix: count only the selection as pending contribution\n- feat(tools): provision Appwrite backup-share resources in one command (#123)"
     }
   ]
 }
