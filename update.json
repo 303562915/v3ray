@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T05:48:18Z",
-  "version": "2.4.4.452",
-  "versionCode": 100452,
+  "generatedAt": "2026-12-16T05:57:39Z",
+  "version": "2.4.4.453",
+  "versionCode": 100453,
   "tag": "dev",
-  "notes": "dev build 452 · 65e2df0b\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 453 · 602ca4f9\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.452_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.452_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.453_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.453_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100452,
-    "armeabi-v7a": 4100452
+    "arm64-v8a": 4100453,
+    "armeabi-v7a": 4100453
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.452_arm64-v8a.apk": "3a88c39a3097f6cadd56c9f08ee546c3f65bc59298d7eb7cdc410d349b158cc7",
-    "v3ray_2.4.4.452_armeabi-v7a.apk": "a00c8c8223d2d0448f275a8fffc90319456a75d67559eec3d985da1e7b6ece7a"
+    "v3ray_2.4.4.453_arm64-v8a.apk": "548484c7bbf4471c586895e4d24f5ba994b3596b3df52465c7d3c5bbe80de2a2",
+    "v3ray_2.4.4.453_armeabi-v7a.apk": "c0658831c1eb9edd997e3b0236d288fc5cb22d1374a4b8f451f96ae4f7db29bf"
   },
   "history": [
     {
-      "version_name": "2.4.4.452",
-      "build_number": 452,
-      "published_at": "2026-12-16T05:48:18Z",
-      "notes": "- test(backup): pin the cloud share code and checksum contracts (#126)\n- feat(tools): provision Appwrite backup-share resources in one command (#123)\n- fix(backup): keep the cloud share code as state and harden the upload path (#124)\n- feat(backup): fuse share and receive into two pickers and report an unconfigured cloud (#122)\n- feat(backup): accept a scanned cloud share code with the receive row (#121)\n- feat(backup): 云端分享备份（Appwrite 上传 + 6 位码导入 + 分享码管理） (#120)"
+      "version_name": "2.4.4.453",
+      "build_number": 453,
+      "published_at": "2026-12-16T05:57:39Z",
+      "notes": "- Merge pull request #125 from 303562915/codex/app-list-pending-cleanup-20261216\n- test(backup): pin the cloud share code and checksum contracts (#126)\n- fix: count only the selection as pending contribution\n- feat(tools): provision Appwrite backup-share resources in one command (#123)\n- fix(backup): keep the cloud share code as state and harden the upload path (#124)\n- feat(backup): fuse share and receive into two pickers and report an unconfigured cloud (#122)"
     }
   ]
 }
