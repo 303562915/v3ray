@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AppConfig
@@ -64,6 +66,9 @@ import com.v2ray.ang.vm.BackupViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 enum class BackupLocation(@StringRes val labelRes: Int) {
     Local(R.string.backup_location_local),
@@ -87,8 +92,6 @@ class BackupActivity : HelperBaseComponentActivity() {
     private val viewModel: BackupViewModel by viewModels()
     private var lanShareQrCode by mutableStateOf<Bitmap?>(null)
     private var pendingLanShare by mutableStateOf<String?>(null)
-    private var cloudShareCode by mutableStateOf<String?>(null)
-    private var cloudShareQrCode by mutableStateOf<Bitmap?>(null)
     private var pendingCloudScan by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,11 +118,6 @@ class BackupActivity : HelperBaseComponentActivity() {
                             lanShareQrCode = event.qrCode
                         }
 
-                        is BackupViewModel.BackupViewModelEvent.CloudShareReady -> {
-                            cloudShareCode = event.code
-                            cloudShareQrCode = event.qrCode
-                        }
-
                         else -> {}
                     }
                 }
@@ -131,8 +129,6 @@ class BackupActivity : HelperBaseComponentActivity() {
         viewModel.stopLanBackupShare()
         lanShareQrCode?.recycle()
         lanShareQrCode = null
-        cloudShareQrCode?.recycle()
-        cloudShareQrCode = null
         super.onDestroy()
     }
 
@@ -145,6 +141,7 @@ class BackupActivity : HelperBaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        val cloudShareIssue by viewModel.cloudShareIssue.collectAsStateWithLifecycle()
         BackupScreen(
             isLoadingState = viewModel.isLoading,
             webDavConfigState = viewModel.webDavConfig,
@@ -162,12 +159,16 @@ class BackupActivity : HelperBaseComponentActivity() {
             onShareClick = { viewModel.startLanBackupShare(cacheDir, getString(R.string.app_name)) },
             onReceiveLanShare = { launchQRCodeScanner { qr ->
                 val scanned = qr?.trim().orEmpty()
-                // The cloud share dialog prints the same code as a QR, so the existing receiver row
-                // has to accept both: a six-digit code opens the import dialog, a share URI goes on
-                // to the LAN confirm.
+                // One scanner for both transports: the cloud dialog prints the same six digits as a
+                // QR, so a clean LAN share URI keeps its confirm dialog while an all-digit code goes
+                // to the import dialog. Anything else is not a backup code at all.
+                val lanUri = runCatching { android.net.Uri.parse(scanned) }.getOrNull()
+                val isLanShare = lanUri?.scheme == "v3ray-backup" && lanUri.host == "share"
+                val cloudCode = BackupCloudShare.normalizeCode(scanned)
                 when {
-                    scanned.length == 6 && scanned.all { it.isDigit() } -> pendingCloudScan = scanned
-                    scanned.isNotEmpty() -> pendingLanShare = scanned
+                    isLanShare -> pendingLanShare = scanned
+                    cloudCode != null -> pendingCloudScan = cloudCode
+                    scanned.isNotEmpty() -> toast(R.string.backup_code_unrecognized)
                 }
             } },
             lanShareQrCode = lanShareQrCode,
@@ -177,17 +178,12 @@ class BackupActivity : HelperBaseComponentActivity() {
                 lanShareQrCode = null
             },
             cloudSharesState = viewModel.cloudShares,
-            cloudShareCode = cloudShareCode,
-            cloudShareQrCode = cloudShareQrCode,
+            cloudShareIssue = cloudShareIssue,
             onCloudUpload = { viewModel.uploadBackupToCloud(cacheDir, getString(R.string.app_name)) },
             onCloudImport = { code -> viewModel.importFromCloud(code, cacheDir) },
             onCloudListOpen = { viewModel.refreshCloudShares() },
             onCloudDelete = { share -> viewModel.deleteCloudShare(share) },
-            onCloudDismiss = {
-                cloudShareCode = null
-                cloudShareQrCode?.recycle()
-                cloudShareQrCode = null
-            },
+            onCloudDismiss = { viewModel.dismissCloudShareIssue() },
             onCloudCopy = { code -> copyCloudShareCode(code) },
             pendingCloudScan = pendingCloudScan,
             onCloudScanConsumed = { pendingCloudScan = null },
@@ -254,8 +250,7 @@ fun BackupScreen(
     lanShareQrCode: Bitmap?,
     onDismissLanShare: () -> Unit,
     cloudSharesState: StateFlow<List<BackupCloudShare.Share>>,
-    cloudShareCode: String?,
-    cloudShareQrCode: Bitmap?,
+    cloudShareIssue: BackupViewModel.CloudShareIssue?,
     onCloudUpload: () -> Unit,
     onCloudImport: (String) -> Unit,
     onCloudListOpen: () -> Unit,
@@ -411,12 +406,10 @@ fun BackupScreen(
         }
     }
 
-    val issuedCloudCode = cloudShareCode
-    if (issuedCloudCode != null) {
+    if (cloudShareIssue != null) {
         CloudShareCodeDialog(
-            code = issuedCloudCode,
-            qrCode = cloudShareQrCode,
-            onCopy = { onCloudCopy(issuedCloudCode) },
+            issue = cloudShareIssue,
+            onCopy = { onCloudCopy(cloudShareIssue.code) },
             onOpenList = {
                 onCloudDismiss()
                 onCloudListOpen()
@@ -435,7 +428,7 @@ fun BackupScreen(
                     value = cloudCodeInput
                 )
             ),
-            onFieldChange = { _, value -> cloudCodeInput = value.filter { it.isDigit() }.take(6) },
+            onFieldChange = { _, value -> cloudCodeInput = value.filter { it in '0'..'9' }.take(6) },
             confirmText = stringResource(R.string.action_ok),
             dismissText = stringResource(R.string.action_cancel),
             onConfirm = {
@@ -443,7 +436,11 @@ fun BackupScreen(
                 onCloudImport(cloudCodeInput)
                 cloudCodeInput = ""
             },
-            onDismiss = { showCloudImportDialog = false }
+            onDismiss = {
+                showCloudImportDialog = false
+                // A cancelled import must not leave the previous code in the field.
+                cloudCodeInput = ""
+            }
         )
     }
 
@@ -607,12 +604,18 @@ private fun WebDavInputDialog(
  */
 @Composable
 private fun CloudShareCodeDialog(
-    code: String,
-    qrCode: Bitmap?,
+    issue: BackupViewModel.CloudShareIssue,
     onCopy: () -> Unit,
     onOpenList: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val code = issue.code
+    val qrCode = issue.qrCode
+    // The bitmap is owned by the screen that draws it: recycling it here, after the Image has left
+    // the composition, is the only moment that cannot race a draw.
+    DisposableEffect(qrCode) {
+        onDispose { qrCode?.takeIf { !it.isRecycled }?.recycle() }
+    }
     Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
             Column(
@@ -652,6 +655,27 @@ private fun CloudShareCodeDialog(
     }
 }
 
+/**
+ * Appwrite hands back `$createdAt` as an ISO-8601 UTC timestamp; the list shows it in the local
+ * format and time zone, so two phones in different zones read the same share the same way.
+ */
+private fun formatShareDate(createdAt: String): String {
+    if (createdAt.isBlank()) return ""
+    val isoPatterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+    )
+    val utc = TimeZone.getTimeZone("UTC")
+    for (pattern in isoPatterns) {
+        val parser = SimpleDateFormat(pattern, Locale.US).apply { timeZone = utc }
+        val parsed = runCatching { parser.parse(createdAt) }.getOrNull() ?: continue
+        return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(parsed)
+    }
+    return createdAt.take(10)
+}
+
 /** Lists the shares this install uploaded, with a delete action per row. */
 @Composable
 private fun CloudSharesDialog(
@@ -685,7 +709,11 @@ private fun CloudSharesDialog(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(share.code, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        text = "${share.createdAt.take(10)}  ${share.size / 1024} KB",
+                                        text = stringResource(
+                                            R.string.backup_cloud_share_meta,
+                                            formatShareDate(share.createdAt),
+                                            share.size / 1024
+                                        ),
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }

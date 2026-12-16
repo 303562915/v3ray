@@ -1013,7 +1013,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">Chia sẻ đám mây</string>
-    <string name="backup_cloud_upload">Tải bản sao lưu lên để lấy mã</string>
     <string name="backup_cloud_import">Nhập mã để khôi phục</string>
     <string name="backup_cloud_my_codes">Mã chia sẻ của tôi</string>
     <string name="backup_cloud_code_label">Mã 6 chữ số</string>
@@ -1033,4 +1032,6 @@
     <string name="backup_receive_via_scan">Quét mã</string>
     <string name="backup_receive_via_code">Nhập mã</string>
     <string name="backup_cloud_not_ready">Chia sẻ đám mây chưa được thiết lập (thiếu database, table hoặc bucket Appwrite)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">Đây không phải mã sao lưu</string>
 </resources>

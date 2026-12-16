@@ -1017,7 +1017,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">Bulud paylaşması</string>
-    <string name="backup_cloud_upload">Ehtiyat nüsxəni yüklə, kod al</string>
     <string name="backup_cloud_import">Paylaşma kodu ilə idxal et</string>
     <string name="backup_cloud_my_codes">Paylaşma kodlarım</string>
     <string name="backup_cloud_code_label">6 rəqəmli kod</string>
@@ -1037,4 +1036,6 @@
     <string name="backup_receive_via_scan">Kodu skan et</string>
     <string name="backup_receive_via_code">Kod daxil et</string>
     <string name="backup_cloud_not_ready">Bulud paylaşması hələ qurulmayıb (Appwrite verilənlər bazası, cədvəl və ya bucket yoxdur)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">Bu ehtiyat nüsxə kodu deyil</string>
 </resources>

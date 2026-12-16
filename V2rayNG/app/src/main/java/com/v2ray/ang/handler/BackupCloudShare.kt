@@ -31,6 +31,9 @@ object BackupCloudShare {
     /** Appwrite free plan caps a request body, and a backup this large belongs on the LAN anyway. */
     const val MAX_FILE_BYTES = 5L * 1024 * 1024
 
+    /** A share code is exactly this many ASCII digits. */
+    const val CODE_LENGTH = 6
+
     /** A code is six digits, so a handful of collisions is expected; more means the server is off. */
     private const val CODE_ATTEMPTS = 6
 
@@ -80,19 +83,34 @@ object BackupCloudShare {
             val code = randomCode()
             if (find(code) != null) return@repeat
             val fileId = UUID.randomUUID().toString().replace("-", "")
-            if (!uploadFile(fileId, file)) {
-                lastError = IOException("upload rejected")
+            // Whatever fails between here and the row write has to remove the blob again: an
+            // orphaned file has no row pointing at it and no screen that could delete it.
+            try {
+                if (!uploadFile(fileId, file)) throw IOException("upload rejected")
+                val row = createRow(code, fileId, hash, file.length(), deviceId)
+                    ?: throw IOException("row rejected")
+                return Share(row, code, fileId, hash, file.length(), "")
+            } catch (e: Exception) {
+                deleteFileQuietly(fileId)
+                if (e is NotConfiguredException) throw e
+                lastError = e
                 return@repeat
             }
-            val row = createRow(code, fileId, hash, file.length(), deviceId)
-            if (row == null) {
-                deleteFile(fileId)
-                lastError = IOException("row rejected")
-                return@repeat
-            }
-            return Share(row, code, fileId, hash, file.length(), "")
         }
         throw lastError ?: IOException("no share code available")
+    }
+
+    /**
+     * The six ASCII digits a code consists of, or null when [input] is not one.
+     *
+     * Written out by hand instead of `Char.isDigit()`: the latter also accepts full-width and
+     * Arabic-Indic digits, which then query a code that cannot exist.
+     */
+    fun normalizeCode(input: String?): String? {
+        val trimmed = input?.trim().orEmpty()
+        if (trimmed.length != CODE_LENGTH) return null
+        if (!trimmed.all { it in '0'..'9' }) return null
+        return trimmed
     }
 
     /** The share a code points at, or null when the code is unknown. */
@@ -109,7 +127,9 @@ object BackupCloudShare {
             mapOf("method" to "equal", "attribute" to "deviceId", "values" to listOf(deviceId))
         )
         val order = JsonUtil.toJson(mapOf("method" to "orderDesc", "attribute" to "\$createdAt"))
-        return queryRows(query, order)
+        // The default page is 25 rows; ask for more so an older code stays reachable and deletable.
+        val limit = JsonUtil.toJson(mapOf("method" to "limit", "values" to listOf(100)))
+        return queryRows(query, order, limit)
     }
 
     /** Downloads [code] into [target] and verifies it against the checksum stored with the row. */
@@ -124,7 +144,25 @@ object BackupCloudShare {
                     return null
                 }
                 val body = response.body ?: return null
-                target.outputStream().use { output -> body.byteStream().copyTo(output) }
+                // The row is anonymous-writable, so its file can be any size: cap the download the
+                // same way the upload is capped instead of trusting the sender.
+                if (body.contentLength() > MAX_FILE_BYTES) {
+                    LogUtil.w(AppConfig.TAG, "Cloud share is larger than the limit")
+                    return null
+                }
+                var total = 0L
+                target.outputStream().use { output ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_FILE_BYTES) throw IOException("cloud share exceeds the limit")
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
             }
         } catch (e: NotConfiguredException) {
             throw e
@@ -281,10 +319,27 @@ object BackupCloudShare {
             "${AppConfig.BACKUP_CLOUD_BASE_URL}/storage/buckets/${AppConfig.BACKUP_CLOUD_BUCKET_ID}/files/$fileId"
         ).delete().build()
         return try {
-            client.newCall(request).execute().use { it.isSuccessful || it.code == 404 }
+            client.newCall(request).execute().use { response ->
+                if (isNotConfigured(response.code) && response.code != 404) throw NotConfiguredException()
+                if (!response.isSuccessful && response.code != 404) {
+                    LogUtil.w(AppConfig.TAG, "Cloud share file delete failed, code=${response.code}")
+                }
+                response.isSuccessful || response.code == 404
+            }
+        } catch (e: NotConfiguredException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to delete cloud share file", e)
             false
+        }
+    }
+
+    /** Rollback path: a missing bucket is expected here and must not mask the original failure. */
+    private fun deleteFileQuietly(fileId: String) {
+        try {
+            deleteFile(fileId)
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Left a cloud share file behind: ${e.message}")
         }
     }
 

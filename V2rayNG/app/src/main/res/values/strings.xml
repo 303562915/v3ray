@@ -1053,7 +1053,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">Cloud share</string>
-    <string name="backup_cloud_upload">Upload backup, get a code</string>
     <string name="backup_cloud_import">Import with a share code</string>
     <string name="backup_cloud_my_codes">My share codes</string>
     <string name="backup_cloud_code_label">6-digit code</string>
@@ -1073,4 +1072,6 @@
     <string name="backup_receive_via_scan">Scan a code</string>
     <string name="backup_receive_via_code">Enter a share code</string>
     <string name="backup_cloud_not_ready">Cloud sharing is not set up yet (Appwrite database, table or bucket missing)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">That is not a backup code</string>
 </resources>

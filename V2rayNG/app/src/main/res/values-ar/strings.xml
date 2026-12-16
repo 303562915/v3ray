@@ -1023,7 +1023,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">مشاركة سحابية</string>
-    <string name="backup_cloud_upload">تحميل النسخة الاحتياطية وإنشاء رمز</string>
     <string name="backup_cloud_import">استيراد برمز المشاركة</string>
     <string name="backup_cloud_my_codes">رموز المشاركة</string>
     <string name="backup_cloud_code_label">رمز من 6 أرقام</string>
@@ -1043,4 +1042,6 @@
     <string name="backup_receive_via_scan">مسح رمز</string>
     <string name="backup_receive_via_code">إدخال رمز</string>
     <string name="backup_cloud_not_ready">المشاركة السحابية غير مهيأة بعد (قاعدة أو جدول أو حاوية Appwrite مفقودة)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">هذا ليس رمز نسخة احتياطية</string>
 </resources>
