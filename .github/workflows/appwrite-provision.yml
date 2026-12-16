@@ -1,0 +1,48 @@
+name: Provision Appwrite backup-share
+
+# One-shot, manual: creates the Appwrite resources the anonymous backup-share flow needs.
+# It is idempotent (HTTP 409 = already exists = skip), so rerunning it only re-verifies.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only print the requests that would be sent'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appwrite-provision
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Create database, table, columns, indexes and bucket
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Require APPWRITE_API_KEY secret
+        shell: pwsh
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:APPWRITE_API_KEY)) {
+            Write-Host '::error::Repository secret APPWRITE_API_KEY is missing. Add it with `gh secret set APPWRITE_API_KEY --repo <owner>/<repo>` (an Appwrite API key of the v3ray-app-list project with database/table/column/index and bucket write scopes), then rerun this workflow.'
+            exit 1
+          }
+          Write-Host "APPWRITE_API_KEY is present ($($env:APPWRITE_API_KEY.Length) characters)."
+
+      - name: Provision Appwrite resources
+        shell: pwsh
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          $scriptArguments = @()
+          if ($env:DRY_RUN -eq 'true') { $scriptArguments += '-DryRun' }
+          ./tools/appwrite-backup-share.ps1 @scriptArguments
