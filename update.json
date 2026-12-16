@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T08:29:39Z",
-  "version": "2.4.4.460",
-  "versionCode": 100460,
+  "generatedAt": "2026-12-16T08:56:57Z",
+  "version": "2.4.4.461",
+  "versionCode": 100461,
   "tag": "dev",
-  "notes": "dev build 460 · 7d58810f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 461 · d6c32a00\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.460_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.460_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.461_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.461_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100460,
-    "armeabi-v7a": 4100460
+    "arm64-v8a": 4100461,
+    "armeabi-v7a": 4100461
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.460_arm64-v8a.apk": "22a4c809387975616a2abb5396e28beb3f1687fe3b4501020e26dd36a87532f3",
-    "v3ray_2.4.4.460_armeabi-v7a.apk": "cd5d5c19d53dd0ff6927b188655a8072f16f0997b9aa7831e6ecbf121a99007e"
+    "v3ray_2.4.4.461_arm64-v8a.apk": "6292b468cd8c3e6a4d764843c59e37a8ad2e2095a038e74e716f490a2167e6a9",
+    "v3ray_2.4.4.461_armeabi-v7a.apk": "e74de9d10f21f5bf387c6d6cadea3aa293378e387a8d81b8eedb3f2589e7b0a8"
   },
   "history": [
     {
-      "version_name": "2.4.4.460",
-      "build_number": 460,
-      "published_at": "2026-12-16T08:29:39Z",
-      "notes": "- Merge pull request #133 from 303562915/codex/app-list-withdraw-consent-20261216\n- fix: respect the contribution switch when withdrawing\n- Merge pull request #132 from 303562915/codex/app-list-reassert-20261216\n- test: fix the reassert fixture\n- feat: re-assert proxy apps the table lost on screen open\n- Merge pull request #131 from 303562915/codex/app-list-withdraw-20261216"
+      "version_name": "2.4.4.461",
+      "build_number": 461,
+      "published_at": "2026-12-16T08:56:57Z",
+      "notes": "- fix(backup): parse share rows with nullable columns (#134)\n- Merge pull request #133 from 303562915/codex/app-list-withdraw-consent-20261216\n- fix: respect the contribution switch when withdrawing\n- Merge pull request #132 from 303562915/codex/app-list-reassert-20261216\n- test: fix the reassert fixture\n- feat: re-assert proxy apps the table lost on screen open"
     }
   ]
 }
