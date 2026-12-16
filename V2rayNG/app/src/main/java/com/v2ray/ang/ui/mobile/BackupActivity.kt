@@ -70,6 +70,18 @@ enum class BackupLocation(@StringRes val labelRes: Int) {
     WebDav(R.string.backup_location_webdav)
 }
 
+/** How a backup leaves this device: a local QR code, or a code stored on the cloud. */
+enum class ShareMethod(@StringRes val labelRes: Int) {
+    Lan(R.string.backup_share_via_lan),
+    Cloud(R.string.backup_share_via_cloud)
+}
+
+/** How a backup arrives: scan either code, or type the cloud one. */
+enum class ReceiveMethod(@StringRes val labelRes: Int) {
+    Scan(R.string.backup_receive_via_scan),
+    Code(R.string.backup_receive_via_code)
+}
+
 class BackupActivity : HelperBaseComponentActivity() {
 
     private val viewModel: BackupViewModel by viewModels()
@@ -267,6 +279,8 @@ fun BackupScreen(
     var showWebDavDialog by remember { mutableStateOf(false) }
     var showCloudImportDialog by remember { mutableStateOf(false) }
     var showCloudListDialog by remember { mutableStateOf(false) }
+    var showShareMethodDialog by remember { mutableStateOf(false) }
+    var showReceiveMethodDialog by remember { mutableStateOf(false) }
     var cloudCodeInput by remember { mutableStateOf("") }
     var pendingCloudDelete by remember { mutableStateOf<BackupCloudShare.Share?>(null) }
 
@@ -306,16 +320,36 @@ fun BackupScreen(
                 onClick = { showBackupDialog = true },
                 divider = true,
             )
+            // Sharing is one entry, not one per transport: the picker decides between the LAN QR
+            // (both phones on the same network) and the cloud code (any network, a row on Appwrite).
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_share_24dp),
-                title = stringResource(R.string.title_configuration_share),
-                onClick = onShareClick,
+                title = stringResource(R.string.backup_share),
+                onClick = { showShareMethodDialog = true },
                 divider = true,
             )
+            // Receiving is one entry too: a scan accepts both the LAN QR and the cloud code, and the
+            // typed code path is there for a phone whose camera is unavailable.
             SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_share_24dp),
-                title = stringResource(R.string.backup_lan_receive),
-                onClick = onReceiveLanShare,
+                icon = painterResource(R.drawable.ic_restore_24dp),
+                title = stringResource(R.string.backup_receive),
+                onClick = { showReceiveMethodDialog = true },
+                divider = true,
+            )
+            // Managing the uploaded codes needs its own row: a restart would otherwise force a new
+            // upload just to reach the list and delete an old entry.
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_qr_code_24dp),
+                title = stringResource(R.string.backup_cloud_my_codes),
+                subtitle = if (cloudShares.isEmpty()) {
+                    stringResource(R.string.backup_cloud_empty)
+                } else {
+                    cloudShares.size.toString()
+                },
+                onClick = {
+                    onCloudListOpen()
+                    showCloudListDialog = true
+                },
                 divider = true,
             )
             SettingsMenuItem(
@@ -336,35 +370,6 @@ fun BackupScreen(
                 title = stringResource(R.string.title_webdav_config_setting),
                 subtitle = webDavSummary,
                 onClick = { showWebDavDialog = true }
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            // Cloud sharing keeps the same three steps as the LAN pair, without both devices being
-            // awake at once: upload and read out a code, type it in elsewhere, or manage the codes
-            // this install uploaded.
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_share_24dp),
-                title = stringResource(R.string.backup_cloud_upload),
-                onClick = onCloudUpload,
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_cloud_download_24dp),
-                title = stringResource(R.string.backup_cloud_import),
-                onClick = { showCloudImportDialog = true },
-                divider = true,
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_qr_code_24dp),
-                title = stringResource(R.string.backup_cloud_my_codes),
-                subtitle = if (cloudShares.isEmpty()) {
-                    stringResource(R.string.backup_cloud_empty)
-                } else {
-                    cloudShares.size.toString()
-                },
-                onClick = {
-                    onCloudListOpen()
-                    showCloudListDialog = true
-                }
             )
             NavigationBarsSpacer()
         }
@@ -412,6 +417,11 @@ fun BackupScreen(
             code = issuedCloudCode,
             qrCode = cloudShareQrCode,
             onCopy = { onCloudCopy(issuedCloudCode) },
+            onOpenList = {
+                onCloudDismiss()
+                onCloudListOpen()
+                showCloudListDialog = true
+            },
             onDismiss = onCloudDismiss
         )
     }
@@ -453,6 +463,38 @@ fun BackupScreen(
                 onCloudDelete(share)
             },
             onDismiss = { pendingCloudDelete = null }
+        )
+    }
+
+    if (showShareMethodDialog) {
+        SelectListDialog(
+            title = stringResource(R.string.backup_share),
+            options = ShareMethod.entries,
+            optionText = { stringResource(it.labelRes) },
+            onSelected = { method ->
+                showShareMethodDialog = false
+                when (method) {
+                    ShareMethod.Lan -> onShareClick()
+                    ShareMethod.Cloud -> onCloudUpload()
+                }
+            },
+            onDismiss = { showShareMethodDialog = false }
+        )
+    }
+
+    if (showReceiveMethodDialog) {
+        SelectListDialog(
+            title = stringResource(R.string.backup_receive),
+            options = ReceiveMethod.entries,
+            optionText = { stringResource(it.labelRes) },
+            onSelected = { method ->
+                showReceiveMethodDialog = false
+                when (method) {
+                    ReceiveMethod.Scan -> onReceiveLanShare()
+                    ReceiveMethod.Code -> showCloudImportDialog = true
+                }
+            },
+            onDismiss = { showReceiveMethodDialog = false }
         )
     }
 
@@ -568,6 +610,7 @@ private fun CloudShareCodeDialog(
     code: String,
     qrCode: Bitmap?,
     onCopy: () -> Unit,
+    onOpenList: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -596,6 +639,9 @@ private fun CloudShareCodeDialog(
                 Row {
                     TextButton(onClick = onCopy) {
                         Text(stringResource(R.string.backup_cloud_copy))
+                    }
+                    TextButton(onClick = onOpenList) {
+                        Text(stringResource(R.string.backup_cloud_my_codes))
                     }
                     TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.action_close))

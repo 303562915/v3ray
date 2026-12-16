@@ -1034,4 +1034,13 @@
     <string name="backup_cloud_copy">نسخ الرمز</string>
     <string name="backup_cloud_copied">تم نسخ الرمز</string>
     <string name="backup_cloud_too_large">النسخة أكبر من 5 ميغابايت، استخدم المشاركة عبر الشبكة المحلية</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">مشاركة النسخة</string>
+    <string name="backup_receive">استلام النسخة</string>
+    <string name="backup_share_via_lan">رمز QR على الشبكة المحلية</string>
+    <string name="backup_share_via_cloud">رمز عام</string>
+    <string name="backup_receive_via_scan">مسح رمز</string>
+    <string name="backup_receive_via_code">إدخال رمز</string>
+    <string name="backup_cloud_not_ready">المشاركة السحابية غير مهيأة بعد (قاعدة أو جدول أو حاوية Appwrite مفقودة)</string>
 </resources>

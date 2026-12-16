@@ -1030,4 +1030,13 @@
     <string name="backup_cloud_copy">Скопировать код</string>
     <string name="backup_cloud_copied">Код скопирован</string>
     <string name="backup_cloud_too_large">Копия больше 5 МБ, используйте обмен по локальной сети</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">Поделиться копией</string>
+    <string name="backup_receive">Получить копию</string>
+    <string name="backup_share_via_lan">QR-код в локальной сети</string>
+    <string name="backup_share_via_cloud">Публичный код</string>
+    <string name="backup_receive_via_scan">Сканировать код</string>
+    <string name="backup_receive_via_code">Ввести код</string>
+    <string name="backup_cloud_not_ready">Облачный обмен ещё не настроен (нет базы, таблицы или бакета Appwrite)</string>
 </resources>

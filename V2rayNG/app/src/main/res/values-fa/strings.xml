@@ -1026,4 +1026,13 @@
     <string name="backup_cloud_copy">کپی کد</string>
     <string name="backup_cloud_copied">کد کپی شد</string>
     <string name="backup_cloud_too_large">پشتیبان بیش از ۵ مگابایت است، از اشتراک شبکه محلی استفاده کنید</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">اشتراک پشتیبان</string>
+    <string name="backup_receive">دریافت پشتیبان</string>
+    <string name="backup_share_via_lan">کد QR شبکه محلی</string>
+    <string name="backup_share_via_cloud">کد عمومی</string>
+    <string name="backup_receive_via_scan">اسکن کد</string>
+    <string name="backup_receive_via_code">ورود کد</string>
+    <string name="backup_cloud_not_ready">اشتراک ابری هنوز تنظیم نشده (پایگاه‌داده، جدول یا باکت Appwrite نیست)</string>
 </resources>
