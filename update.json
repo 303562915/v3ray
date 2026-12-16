@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T05:57:39Z",
-  "version": "2.4.4.453",
-  "versionCode": 100453,
+  "generatedAt": "2026-12-16T06:12:21Z",
+  "version": "2.4.4.454",
+  "versionCode": 100454,
   "tag": "dev",
-  "notes": "dev build 453 · 602ca4f9\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 454 · f7da793d\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.453_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.453_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.454_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.454_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100453,
-    "armeabi-v7a": 4100453
+    "arm64-v8a": 4100454,
+    "armeabi-v7a": 4100454
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.453_arm64-v8a.apk": "548484c7bbf4471c586895e4d24f5ba994b3596b3df52465c7d3c5bbe80de2a2",
-    "v3ray_2.4.4.453_armeabi-v7a.apk": "c0658831c1eb9edd997e3b0236d288fc5cb22d1374a4b8f451f96ae4f7db29bf"
+    "v3ray_2.4.4.454_arm64-v8a.apk": "da8d3a52282b3fbbbaff538343fb4e768ff60c6efa948b52f45f8e0ebd8e7d14",
+    "v3ray_2.4.4.454_armeabi-v7a.apk": "ef4b592d7dde88c57c31339bb62f7a40774d643071c0e18961e620bb1b706ebb"
   },
   "history": [
     {
-      "version_name": "2.4.4.453",
-      "build_number": 453,
-      "published_at": "2026-12-16T05:57:39Z",
-      "notes": "- Merge pull request #125 from 303562915/codex/app-list-pending-cleanup-20261216\n- test(backup): pin the cloud share code and checksum contracts (#126)\n- fix: count only the selection as pending contribution\n- feat(tools): provision Appwrite backup-share resources in one command (#123)\n- fix(backup): keep the cloud share code as state and harden the upload path (#124)\n- feat(backup): fuse share and receive into two pickers and report an unconfigured cloud (#122)"
+      "version_name": "2.4.4.454",
+      "build_number": 454,
+      "published_at": "2026-12-16T06:12:21Z",
+      "notes": "- ci(appwrite): let the dry run work before the API key exists (#127)\n- Merge pull request #125 from 303562915/codex/app-list-pending-cleanup-20261216\n- test(backup): pin the cloud share code and checksum contracts (#126)\n- fix: count only the selection as pending contribution\n- feat(tools): provision Appwrite backup-share resources in one command (#123)\n- fix(backup): keep the cloud share code as state and harden the upload path (#124)"
     }
   ]
 }
