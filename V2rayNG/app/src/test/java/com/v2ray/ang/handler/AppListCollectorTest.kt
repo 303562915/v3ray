@@ -160,7 +160,7 @@ class AppListCollectorTest {
 
     @Test
     fun reassertCoversOnlyNamesStillProxiedAndMissingFromTheTable() {
-        val prior = setOf("com.kept", "com.withdrawn.and.back", "com.unticked", "com.never.sent")
+        val prior = setOf("com.kept", "com.withdrawn.and.back", "com.unticked")
         val current = setOf("com.kept", "com.withdrawn.and.back", "com.never.sent")
         val server = setOf("com.kept")
 
