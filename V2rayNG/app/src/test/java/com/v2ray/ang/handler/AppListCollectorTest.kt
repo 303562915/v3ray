@@ -130,4 +130,31 @@ class AppListCollectorTest {
             AppListCollector.survivingUploads(setOf("com.rolled.back"), emptySet()).isEmpty()
         )
     }
+
+    @Test
+    fun untickingAnAppWithdrawsOnlyWhatThisDeviceSent() {
+        val previous = setOf("com.ticked", "com.unticked", "com.never.sent")
+        val current = setOf("com.ticked")
+        val uploaded = setOf("com.ticked", "com.unticked")
+
+        assertEquals(
+            setOf("com.unticked"),
+            AppListCollector.withdrawCandidates(previous, current, uploaded)
+        )
+        assertTrue(
+            AppListCollector.withdrawCandidates(setOf("com.a"), setOf("com.a"), uploaded).isEmpty()
+        )
+        assertTrue(
+            AppListCollector.withdrawCandidates(previous, setOf("com.ticked", "com.unticked"), uploaded)
+                .isEmpty()
+        )
+    }
+
+    @Test
+    fun withdrawPayloadCarriesTheActionNextToTheNames() {
+        val payload = AppListCollector.buildWithdrawPayload(listOf("com.a", "com.b"))
+
+        assertTrue(payload.contains("\"packages\":[\"com.a\",\"com.b\"]"))
+        assertTrue(payload.contains("\"action\":\"withdraw\""))
+    }
 }

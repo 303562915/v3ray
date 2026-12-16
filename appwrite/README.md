@@ -9,9 +9,16 @@ This project stores opt-in contributions to the v3rayNG per-app proxy package li
 - Table: `packages`, with the unique `packageName` column
 - Table-level permission: `read("any")`. Only validated package names are public so automatic app selection can combine these contributions with the upstream GitHub list; writes still go through the validating Function.
 - Function: `app-list-contributor` (`node-22`)
-- Function invocation is public so the Android client can submit without an account. The Function accepts only 1–100 syntactically valid Android package names per request, deduplicates each batch, and stores each package under a deterministic row ID.
-- The Function execution key is restricted to `rows.write` and stored as the secret `APP_LIST_WRITE_API_KEY`. Do not commit the secret or place it in the Android app.
+- Function invocation is public so the Android client can submit without an account. The Function accepts only 1–100 syntactically valid Android package names per request, deduplicates each batch, and stores each package under a deterministic row ID. A payload with `"action": "withdraw"` retracts the listed names instead of storing them.
+- The Function execution key is restricted to `rows.write` (create, update and delete rows) and stored as the secret `APP_LIST_WRITE_API_KEY`. Do not commit the secret or place it in the Android app.
 - Function logging is disabled. Appwrite still creates execution records; observed records include the request IP in `x-appwrite-client-ip`. Appwrite documents 24-hour execution-log retention on its Free plan. The package table stores package names only.
+
+## Retracting a contribution
+
+A row means "this app routes through the proxy". Unticking an app therefore has to remove its row again, or the table keeps advertising apps a user no longer proxies. The client sends `{"action": "withdraw", "packages": [...]}` for names that stopped using the proxy *and* that this device sent earlier; the Function answers `404` as success so a retried request converges.
+
+There is no per-device identity, so a withdrawal removes the row for everybody. The table is therefore a shared "these apps are proxied" list rather than a vote; if that changes, the row needs a counter and a withdrawal has to decrement it instead of deleting.
+
 
 ## Deploying the Function
 

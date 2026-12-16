@@ -205,4 +205,68 @@ object AppListCollector {
             MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET, uploaded)
         }
     }
+
+    /**
+     * Names that stopped using the proxy and are therefore no longer true of this device.
+     *
+     * A contribution says "this app uses the proxy", so unticking the app has to retract the
+     * name. Only names this device sent are candidates: it must not remove a row another device
+     * contributed.
+     */
+    fun withdrawCandidates(
+        previousProxy: Set<String>,
+        currentProxy: Set<String>,
+        uploaded: Set<String>
+    ): Set<String> =
+        (previousProxy - currentProxy).intersect(uploaded)
+
+    /**
+     * Retracts [packages] from the public table and drops them from this device's history.
+     *
+     * The Function reports a missing row as success, so a retry after a partially applied request
+     * converges instead of failing forever.
+     */
+    suspend fun withdraw(packages: Collection<String>): Boolean =
+        withContext(Dispatchers.IO) {
+            val targets = packages.filter { it.isNotBlank() }.distinct()
+            if (targets.isEmpty()) return@withContext true
+            for (chunk in targets.chunked(MAX_UPLOAD_BATCH_SIZE)) {
+                val body = JsonUtil.toJson(
+                    mapOf(
+                        "body" to buildWithdrawPayload(chunk),
+                        "async" to false,
+                        "method" to "POST"
+                    )
+                )
+                val send = { port: Int ->
+                    HttpUtil.postAppwriteFunctionExecution(
+                        url = AppConfig.APP_LIST_COLLECT_UPLOAD_URL,
+                        body = body,
+                        projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
+                        httpPort = port,
+                        proxyUsername = if (port == 0) null else SettingsManager.getSocksUsername(),
+                        proxyPassword = if (port == 0) null else SettingsManager.getSocksPassword()
+                    )
+                }
+                val accepted = send(0) || send(SettingsManager.getHttpPort())
+                if (!accepted) {
+                    LogUtil.w(AppConfig.TAG, "Collector rejected withdrawing ${chunk.size} package names")
+                    return@withContext false
+                }
+            }
+            forgetUploaded(targets)
+            true
+        }
+
+    /** Withdraw payload: the same package list plus the action that retracts it. */
+    fun buildWithdrawPayload(packages: List<String>): String =
+        JsonUtil.toJson(mapOf("packages" to packages, "action" to "withdraw"))
+
+    private fun forgetUploaded(withdrawn: Collection<String>) {
+        val uploaded = uploadedSet()
+        val kept = uploaded - withdrawn.toSet()
+        if (kept != uploaded) {
+            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET, kept.toMutableSet())
+        }
+    }
 }
