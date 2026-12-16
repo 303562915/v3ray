@@ -157,4 +157,24 @@ class AppListCollectorTest {
         assertTrue(payload.contains("\"packages\":[\"com.a\",\"com.b\"]"))
         assertTrue(payload.contains("\"action\":\"withdraw\""))
     }
+
+    @Test
+    fun reassertCoversOnlyNamesStillProxiedAndMissingFromTheTable() {
+        val prior = setOf("com.kept", "com.withdrawn.and.back", "com.unticked")
+        val current = setOf("com.kept", "com.withdrawn.and.back", "com.never.sent")
+        val server = setOf("com.kept")
+
+        assertEquals(
+            setOf("com.withdrawn.and.back"),
+            AppListCollector.reassertCandidates(prior, current, server)
+        )
+        // Nothing this device never sent is re-asserted, even when it is selected now.
+        assertTrue(
+            AppListCollector.reassertCandidates(emptySet(), current, emptySet()).isEmpty()
+        )
+        // A name the table already carries needs no re-assertion.
+        assertTrue(
+            AppListCollector.reassertCandidates(prior, current, prior + "com.x").isEmpty()
+        )
+    }
 }
