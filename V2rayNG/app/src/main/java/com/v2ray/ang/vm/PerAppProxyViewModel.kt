@@ -130,9 +130,11 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
      *
      * A contributed name means "this app routes through the proxy". Unticking it — one by one or by
      * replacing the whole selection — has to remove that name again, otherwise the table keeps
-     * advertising apps the user no longer proxies.
+     * advertising apps the user no longer proxies. The consent switch gates this too: with
+     * contribution off, the device sends nothing at all.
      */
     private fun withdrawStoppedProxyApps(previous: Set<String>, current: Set<String>) {
+        if (!_collectEnabled.value) return
         val installed = appsAll.orEmpty().map { it.packageName }
         val dropped = AppListCollector.withdrawCandidates(
             previousProxy = AppListCollector.proxyPackages(installed, previous, _bypassApps.value),
