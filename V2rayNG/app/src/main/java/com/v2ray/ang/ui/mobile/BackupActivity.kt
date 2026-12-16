@@ -762,17 +762,18 @@ private fun CloudSharesSheet(
                                     ),
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                Text(
-                                    text = if (BackupCloudShare.isExpired(share)) {
+                                val expiryText = when {
+                                    BackupCloudShare.isExpired(share) ->
                                         stringResource(R.string.backup_cloud_code_expired)
-                                    } else {
-                                        stringResource(
-                                            R.string.backup_cloud_expires_at,
-                                            formatShareDate(share.expiresAt)
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                    share.expiresAt > 0 -> stringResource(
+                                        R.string.backup_cloud_expires_at,
+                                        formatShareDate(share.expiresAt)
+                                    )
+                                    else -> null
+                                }
+                                if (expiryText != null) {
+                                    Text(text = expiryText, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                             IconButton(onClick = { onDelete(share) }) {
                                 Icon(
