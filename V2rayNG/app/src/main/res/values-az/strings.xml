@@ -1028,4 +1028,13 @@
     <string name="backup_cloud_copy">Kodu kopyala</string>
     <string name="backup_cloud_copied">Kod kopyalandı</string>
     <string name="backup_cloud_too_large">Nüsxə 5 MB-dan böyükdür, LAN paylaşmasından istifadə edin</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">Nüsxəni paylaş</string>
+    <string name="backup_receive">Nüsxəni al</string>
+    <string name="backup_share_via_lan">LAN QR kodu</string>
+    <string name="backup_share_via_cloud">Açıq kod</string>
+    <string name="backup_receive_via_scan">Kodu skan et</string>
+    <string name="backup_receive_via_code">Kod daxil et</string>
+    <string name="backup_cloud_not_ready">Bulud paylaşması hələ qurulmayıb (Appwrite verilənlər bazası, cədvəl və ya bucket yoxdur)</string>
 </resources>

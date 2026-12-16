@@ -1064,4 +1064,13 @@
     <string name="backup_cloud_copy">Copy code</string>
     <string name="backup_cloud_copied">Code copied</string>
     <string name="backup_cloud_too_large">Backup is larger than 5 MB, use the LAN share instead</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">Share backup</string>
+    <string name="backup_receive">Receive backup</string>
+    <string name="backup_share_via_lan">LAN QR code</string>
+    <string name="backup_share_via_cloud">Public share code</string>
+    <string name="backup_receive_via_scan">Scan a code</string>
+    <string name="backup_receive_via_code">Enter a share code</string>
+    <string name="backup_cloud_not_ready">Cloud sharing is not set up yet (Appwrite database, table or bucket missing)</string>
 </resources>

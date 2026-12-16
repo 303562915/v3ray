@@ -1061,4 +1061,13 @@
     <string name="backup_cloud_copy">複製分享碼</string>
     <string name="backup_cloud_copied">已複製分享碼</string>
     <string name="backup_cloud_too_large">備份超過 5 MB，請改用區域網路分享</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">分享備份</string>
+    <string name="backup_receive">接收備份</string>
+    <string name="backup_share_via_lan">區域網路二維碼</string>
+    <string name="backup_share_via_cloud">公網分享碼</string>
+    <string name="backup_receive_via_scan">掃碼接收</string>
+    <string name="backup_receive_via_code">輸入分享碼</string>
+    <string name="backup_cloud_not_ready">雲端分享還沒設定好（Appwrite 缺資料庫、表或儲存桶）</string>
 </resources>

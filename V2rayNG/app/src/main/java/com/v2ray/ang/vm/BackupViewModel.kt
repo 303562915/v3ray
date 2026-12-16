@@ -148,6 +148,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 _viewModelEvent.send(BackupViewModelEvent.CloudShareReady(share.code, qrCode))
             } catch (e: BackupCloudShare.TooLargeException) {
                 toastError(R.string.backup_cloud_too_large)
+            } catch (e: BackupCloudShare.NotConfiguredException) {
+                toastError(R.string.backup_cloud_not_ready)
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to upload the backup to the cloud", e)
                 toastError(R.string.toast_failure)
@@ -160,7 +162,14 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
     /** Reloads the codes this install uploaded; the list screen calls this when it opens. */
     fun refreshCloudShares() {
         viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+            val list = try {
+                withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+            } catch (e: BackupCloudShare.NotConfiguredException) {
+                emptyList()
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to load the cloud share list", e)
+                emptyList()
+            }
             _cloudShares.value = list
         }
     }
@@ -188,6 +197,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 } else {
                     toastError(R.string.toast_failure)
                 }
+            } catch (e: BackupCloudShare.NotConfiguredException) {
+                toastError(R.string.backup_cloud_not_ready)
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to import the cloud backup", e)
                 toastError(R.string.toast_failure)
@@ -199,9 +210,16 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     fun deleteCloudShare(share: BackupCloudShare.Share) {
         launchLoading {
-            val deleted = withContext(Dispatchers.IO) { BackupCloudShare.delete(share) }
-            _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
-            if (deleted) toastSuccess(R.string.toast_success) else toastError(R.string.toast_failure)
+            try {
+                val deleted = withContext(Dispatchers.IO) { BackupCloudShare.delete(share) }
+                _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+                if (deleted) toastSuccess(R.string.toast_success) else toastError(R.string.toast_failure)
+            } catch (e: BackupCloudShare.NotConfiguredException) {
+                toastError(R.string.backup_cloud_not_ready)
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to delete the cloud share", e)
+                toastError(R.string.toast_failure)
+            }
         }
     }
 

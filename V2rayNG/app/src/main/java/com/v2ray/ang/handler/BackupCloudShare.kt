@@ -48,6 +48,16 @@ object BackupCloudShare {
 
     class TooLargeException : IOException("backup exceeds the cloud share limit")
 
+    /**
+     * The Appwrite side is missing a database, table, bucket or permission.
+     *
+     * It has its own type because the user has something to do about it (finish the console setup),
+     * while a generic failure only tells them to retry.
+     */
+    class NotConfiguredException : IOException("cloud share backend is not configured")
+
+    private fun isNotConfigured(code: Int): Boolean = code == 401 || code == 403 || code == 404
+
     private val client by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -109,12 +119,15 @@ object BackupCloudShare {
         try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
+                    if (isNotConfigured(response.code)) throw NotConfiguredException()
                     LogUtil.w(AppConfig.TAG, "Cloud share download failed, code=${response.code}")
                     return null
                 }
                 val body = response.body ?: return null
                 target.outputStream().use { output -> body.byteStream().copyTo(output) }
             }
+        } catch (e: NotConfiguredException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to download cloud share", e)
             target.delete()
@@ -130,11 +143,17 @@ object BackupCloudShare {
 
     /** Removes the directory entry first: an orphaned file is retryable, a dangling row is not. */
     fun delete(share: Share): Boolean {
-        val rowDeleted = runCatching {
-            client.newCall(baseRequest(rowUrl(share.rowId)).delete().build()).execute().use {
-                it.isSuccessful || it.code == 404
+        val rowDeleted = try {
+            client.newCall(baseRequest(rowUrl(share.rowId)).delete().build()).execute().use { response ->
+                if (isNotConfigured(response.code) && response.code != 404) throw NotConfiguredException()
+                response.isSuccessful || response.code == 404
             }
-        }.getOrDefault(false)
+        } catch (e: NotConfiguredException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to delete the cloud share row", e)
+            false
+        }
         val fileDeleted = deleteFile(share.fileId)
         return rowDeleted && fileDeleted
     }
@@ -166,10 +185,13 @@ object BackupCloudShare {
         return try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
+                    if (isNotConfigured(response.code)) throw NotConfiguredException()
                     LogUtil.w(AppConfig.TAG, "Cloud share upload failed, code=${response.code}")
                 }
                 response.isSuccessful
             }
+        } catch (e: NotConfiguredException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to upload cloud share file", e)
             false
@@ -201,11 +223,14 @@ object BackupCloudShare {
             client.newCall(request).execute().use { response ->
                 val text = response.body?.string()
                 if (!response.isSuccessful) {
+                    if (isNotConfigured(response.code)) throw NotConfiguredException()
                     LogUtil.w(AppConfig.TAG, "Cloud share row rejected, code=${response.code}")
                     return null
                 }
                 JsonUtil.parseString(text)?.getAsJsonPrimitive("\$id")?.asString
             }
+        } catch (e: NotConfiguredException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to create cloud share row", e)
             null
@@ -220,6 +245,7 @@ object BackupCloudShare {
             client.newCall(request).execute().use { response ->
                 val text = response.body?.string()
                 if (!response.isSuccessful) {
+                    if (isNotConfigured(response.code)) throw NotConfiguredException()
                     LogUtil.w(AppConfig.TAG, "Cloud share query failed, code=${response.code}")
                     return emptyList()
                 }
@@ -228,6 +254,8 @@ object BackupCloudShare {
                     element.takeIf { it.isJsonObject }?.asJsonObject?.let(::parseShare)
                 }
             }
+        } catch (e: NotConfiguredException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to query cloud shares", e)
             emptyList()

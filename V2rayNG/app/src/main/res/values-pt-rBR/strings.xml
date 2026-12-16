@@ -1009,4 +1009,13 @@
     <string name="backup_cloud_copy">Copiar código</string>
     <string name="backup_cloud_copied">Código copiado</string>
     <string name="backup_cloud_too_large">Backup maior que 5 MB, use o compartilhamento na rede local</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">Compartilhar backup</string>
+    <string name="backup_receive">Receber backup</string>
+    <string name="backup_share_via_lan">QR code na rede local</string>
+    <string name="backup_share_via_cloud">Código público</string>
+    <string name="backup_receive_via_scan">Escanear um código</string>
+    <string name="backup_receive_via_code">Digitar um código</string>
+    <string name="backup_cloud_not_ready">O compartilhamento na nuvem ainda não está configurado (falta banco, tabela ou bucket no Appwrite)</string>
 </resources>

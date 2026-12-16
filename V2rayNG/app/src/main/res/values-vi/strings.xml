@@ -1024,4 +1024,13 @@
     <string name="backup_cloud_copy">Sao chép mã</string>
     <string name="backup_cloud_copied">Đã sao chép mã</string>
     <string name="backup_cloud_too_large">Bản sao lưu lớn hơn 5 MB, hãy dùng chia sẻ qua LAN</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">Chia sẻ bản sao lưu</string>
+    <string name="backup_receive">Nhận bản sao lưu</string>
+    <string name="backup_share_via_lan">Mã QR mạng LAN</string>
+    <string name="backup_share_via_cloud">Mã công khai</string>
+    <string name="backup_receive_via_scan">Quét mã</string>
+    <string name="backup_receive_via_code">Nhập mã</string>
+    <string name="backup_cloud_not_ready">Chia sẻ đám mây chưa được thiết lập (thiếu database, table hoặc bucket Appwrite)</string>
 </resources>

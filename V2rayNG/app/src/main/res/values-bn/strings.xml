@@ -1026,4 +1026,13 @@
     <string name="backup_cloud_copy">কোড কপি করুন</string>
     <string name="backup_cloud_copied">কোড কপি হয়েছে</string>
     <string name="backup_cloud_too_large">ব্যাকআপ ৫ MB এর বেশি, LAN শেয়ার ব্যবহার করুন</string>
+
+    <!-- Backup share and receive method picker -->
+    <string name="backup_share">ব্যাকআপ শেয়ার</string>
+    <string name="backup_receive">ব্যাকআপ গ্রহণ</string>
+    <string name="backup_share_via_lan">LAN QR কোড</string>
+    <string name="backup_share_via_cloud">পাবলিক কোড</string>
+    <string name="backup_receive_via_scan">কোড স্ক্যান করুন</string>
+    <string name="backup_receive_via_code">কোড লিখুন</string>
+    <string name="backup_cloud_not_ready">ক্লাউড শেয়ার এখনো সেটআপ হয়নি (Appwrite ডাটাবেস, টেবিল বা বাকেট নেই)</string>
 </resources>
