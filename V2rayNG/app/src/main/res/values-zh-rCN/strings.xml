@@ -1047,4 +1047,18 @@
     <string name="logcat_category_power">开关</string>
     <string name="logcat_category_switch">切换节点</string>
     <string name="logcat_category_strategy">策略</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">云端分享</string>
+    <string name="backup_cloud_upload">上传备份生成分享码</string>
+    <string name="backup_cloud_import">输入分享码导入</string>
+    <string name="backup_cloud_my_codes">我的分享码</string>
+    <string name="backup_cloud_code_label">6 位分享码</string>
+    <string name="backup_cloud_code_hint">在另一台设备输入这 6 位码即可导入备份。</string>
+    <string name="backup_cloud_code_invalid">分享码不存在或已过期</string>
+    <string name="backup_cloud_delete_confirm">删除这条分享码和云端备份？</string>
+    <string name="backup_cloud_empty">还没有分享码</string>
+    <string name="backup_cloud_copy">复制分享码</string>
+    <string name="backup_cloud_copied">已复制分享码</string>
+    <string name="backup_cloud_too_large">备份超过 5 MB，请改用局域网分享</string>
 </resources>

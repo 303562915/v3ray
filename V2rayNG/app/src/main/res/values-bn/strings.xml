@@ -1012,4 +1012,18 @@
     <string name="logcat_category_power">চালু/বন্ধ</string>
     <string name="logcat_category_switch">নোড পরিবর্তন</string>
     <string name="logcat_category_strategy">কৌশল</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">ক্লাউড শেয়ার</string>
+    <string name="backup_cloud_upload">ব্যাকআপ আপলোড করে কোড নিন</string>
+    <string name="backup_cloud_import">শেয়ার কোড দিয়ে আমদানি</string>
+    <string name="backup_cloud_my_codes">আমার শেয়ার কোড</string>
+    <string name="backup_cloud_code_label">৬ সংখ্যার কোড</string>
+    <string name="backup_cloud_code_hint">ব্যাকআপ আমদানি করতে অন্য ডিভাইসে এই কোডটি লিখুন।</string>
+    <string name="backup_cloud_code_invalid">কোড পাওয়া যায়নি বা মেয়াদ শেষ</string>
+    <string name="backup_cloud_delete_confirm">এই কোড ও ক্লাউড ব্যাকআপ মুছবেন?</string>
+    <string name="backup_cloud_empty">এখনো কোনো কোড নেই</string>
+    <string name="backup_cloud_copy">কোড কপি করুন</string>
+    <string name="backup_cloud_copied">কোড কপি হয়েছে</string>
+    <string name="backup_cloud_too_large">ব্যাকআপ ৫ MB এর বেশি, LAN শেয়ার ব্যবহার করুন</string>
 </resources>

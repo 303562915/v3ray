@@ -1,0 +1,275 @@
+package com.v2ray.ang.handler
+
+import com.google.gson.JsonObject
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.LogUtil
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+
+/**
+ * Cloud backup sharing over Appwrite: the row is the directory entry (share code, file id,
+ * checksum, owner) and the storage file is the backup zip itself.
+ *
+ * Everything here is anonymous. The project's `shares` table and backup bucket have to grant
+ * create/read/delete to any, which is what makes a six-digit code enough for another device to
+ * fetch the backup; the owner device id only decides which shares the list screen shows.
+ */
+object BackupCloudShare {
+
+    /** Appwrite free plan caps a request body, and a backup this large belongs on the LAN anyway. */
+    const val MAX_FILE_BYTES = 5L * 1024 * 1024
+
+    /** A code is six digits, so a handful of collisions is expected; more means the server is off. */
+    private const val CODE_ATTEMPTS = 6
+
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    private val ZIP_MEDIA_TYPE = "application/zip".toMediaType()
+
+    data class Share(
+        val rowId: String,
+        val code: String,
+        val fileId: String,
+        val sha256: String,
+        val size: Long,
+        val createdAt: String,
+    )
+
+    class TooLargeException : IOException("backup exceeds the cloud share limit")
+
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /**
+     * Uploads [file] and returns the share the new row describes.
+     *
+     * A failed row write rolls the file back, so a stray blob never outlives its directory entry.
+     */
+    fun upload(file: File, deviceId: String): Share {
+        if (file.length() <= 0) throw IOException("empty backup")
+        if (file.length() > MAX_FILE_BYTES) throw TooLargeException()
+        val hash = sha256(file)
+        var lastError: Exception? = null
+        repeat(CODE_ATTEMPTS) {
+            val code = randomCode()
+            if (find(code) != null) return@repeat
+            val fileId = UUID.randomUUID().toString().replace("-", "")
+            if (!uploadFile(fileId, file)) {
+                lastError = IOException("upload rejected")
+                return@repeat
+            }
+            val row = createRow(code, fileId, hash, file.length(), deviceId)
+            if (row == null) {
+                deleteFile(fileId)
+                lastError = IOException("row rejected")
+                return@repeat
+            }
+            return Share(row, code, fileId, hash, file.length(), "")
+        }
+        throw lastError ?: IOException("no share code available")
+    }
+
+    /** The share a code points at, or null when the code is unknown. */
+    fun find(code: String): Share? {
+        val query = JsonUtil.toJson(
+            mapOf("method" to "equal", "attribute" to "code", "values" to listOf(code))
+        )
+        return queryRows(query).firstOrNull()
+    }
+
+    /** Shares uploaded by this install, newest first. */
+    fun list(deviceId: String): List<Share> {
+        val query = JsonUtil.toJson(
+            mapOf("method" to "equal", "attribute" to "deviceId", "values" to listOf(deviceId))
+        )
+        val order = JsonUtil.toJson(mapOf("method" to "orderDesc", "attribute" to "\$createdAt"))
+        return queryRows(query, order)
+    }
+
+    /** Downloads [code] into [target] and verifies it against the checksum stored with the row. */
+    fun download(code: String, target: File): Share? {
+        val share = find(code) ?: return null
+        val request = baseRequest(downloadUrl(share.fileId)).get().build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Cloud share download failed, code=${response.code}")
+                    return null
+                }
+                val body = response.body ?: return null
+                target.outputStream().use { output -> body.byteStream().copyTo(output) }
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to download cloud share", e)
+            target.delete()
+            return null
+        }
+        if (!sha256(target).equals(share.sha256, ignoreCase = true)) {
+            LogUtil.w(AppConfig.TAG, "Cloud share checksum mismatch")
+            target.delete()
+            return null
+        }
+        return share
+    }
+
+    /** Removes the directory entry first: an orphaned file is retryable, a dangling row is not. */
+    fun delete(share: Share): Boolean {
+        val rowDeleted = runCatching {
+            client.newCall(baseRequest(rowUrl(share.rowId)).delete().build()).execute().use {
+                it.isSuccessful || it.code == 404
+            }
+        }.getOrDefault(false)
+        val fileDeleted = deleteFile(share.fileId)
+        return rowDeleted && fileDeleted
+    }
+
+    fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { stream ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun randomCode(): String = (100_000 + Random.nextInt(900_000)).toString()
+
+    private fun uploadFile(fileId: String, file: File): Boolean {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("fileId", fileId)
+            .addFormDataPart("file", file.name, file.asRequestBody(ZIP_MEDIA_TYPE))
+            .build()
+        val request = baseRequest(
+            "${AppConfig.BACKUP_CLOUD_BASE_URL}/storage/buckets/${AppConfig.BACKUP_CLOUD_BUCKET_ID}/files"
+        ).post(body).build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Cloud share upload failed, code=${response.code}")
+                }
+                response.isSuccessful
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to upload cloud share file", e)
+            false
+        }
+    }
+
+    private fun createRow(
+        code: String,
+        fileId: String,
+        hash: String,
+        size: Long,
+        deviceId: String
+    ): String? {
+        val data = JsonObject().apply {
+            addProperty("code", code)
+            addProperty("fileId", fileId)
+            addProperty("sha256", hash)
+            addProperty("size", size)
+            addProperty("deviceId", deviceId)
+        }
+        val payload = JsonObject().apply {
+            addProperty("rowId", "unique()")
+            add("data", data)
+        }
+        val request = baseRequest(rowsUrl())
+            .post(JsonUtil.toJson(payload).toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string()
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Cloud share row rejected, code=${response.code}")
+                    return null
+                }
+                JsonUtil.parseString(text)?.getAsJsonPrimitive("\$id")?.asString
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to create cloud share row", e)
+            null
+        }
+    }
+
+    private fun queryRows(vararg queries: String): List<Share> {
+        val builder = rowsUrl().toHttpUrl().newBuilder()
+        queries.forEach { builder.addQueryParameter("queries[]", it) }
+        val request = baseRequest(builder.build().toString()).get().build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string()
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Cloud share query failed, code=${response.code}")
+                    return emptyList()
+                }
+                val rows = JsonUtil.parseString(text)?.getAsJsonArray("rows") ?: return emptyList()
+                rows.mapNotNull { element ->
+                    element.takeIf { it.isJsonObject }?.asJsonObject?.let(::parseShare)
+                }
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to query cloud shares", e)
+            emptyList()
+        }
+    }
+
+    private fun parseShare(json: JsonObject): Share? {
+        val rowId = json.getAsJsonPrimitive("\$id")?.asString ?: return null
+        val code = json.getAsJsonPrimitive("code")?.asString ?: return null
+        val fileId = json.getAsJsonPrimitive("fileId")?.asString ?: return null
+        return Share(
+            rowId = rowId,
+            code = code,
+            fileId = fileId,
+            sha256 = json.getAsJsonPrimitive("sha256")?.asString.orEmpty(),
+            size = json.getAsJsonPrimitive("size")?.asLong ?: 0L,
+            createdAt = json.getAsJsonPrimitive("\$createdAt")?.asString.orEmpty(),
+        )
+    }
+
+    private fun deleteFile(fileId: String): Boolean {
+        val request = baseRequest(
+            "${AppConfig.BACKUP_CLOUD_BASE_URL}/storage/buckets/${AppConfig.BACKUP_CLOUD_BUCKET_ID}/files/$fileId"
+        ).delete().build()
+        return try {
+            client.newCall(request).execute().use { it.isSuccessful || it.code == 404 }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to delete cloud share file", e)
+            false
+        }
+    }
+
+    private fun rowsUrl(): String =
+        "${AppConfig.BACKUP_CLOUD_BASE_URL}/tablesdb/${AppConfig.BACKUP_CLOUD_DATABASE_ID}" +
+            "/tables/${AppConfig.BACKUP_CLOUD_TABLE_ID}/rows"
+
+    private fun rowUrl(rowId: String): String = "${rowsUrl()}/$rowId"
+
+    private fun downloadUrl(fileId: String): String =
+        "${AppConfig.BACKUP_CLOUD_BASE_URL}/storage/buckets/${AppConfig.BACKUP_CLOUD_BUCKET_ID}" +
+            "/files/$fileId/download"
+
+    private fun baseRequest(url: String): Request.Builder =
+        Request.Builder().url(url).header("X-Appwrite-Project", AppConfig.BACKUP_CLOUD_PROJECT_ID)
+}

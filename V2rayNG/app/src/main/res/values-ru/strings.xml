@@ -1016,4 +1016,18 @@
     <string name="logcat_category_power">Вкл/выкл</string>
     <string name="logcat_category_switch">Смена узла</string>
     <string name="logcat_category_strategy">Стратегия</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">Облачный обмен</string>
+    <string name="backup_cloud_upload">Загрузить копию и получить код</string>
+    <string name="backup_cloud_import">Импорт по коду</string>
+    <string name="backup_cloud_my_codes">Мои коды</string>
+    <string name="backup_cloud_code_label">6-значный код</string>
+    <string name="backup_cloud_code_hint">Введите этот код на другом устройстве, чтобы импортировать копию.</string>
+    <string name="backup_cloud_code_invalid">Код не найден или истёк</string>
+    <string name="backup_cloud_delete_confirm">Удалить этот код и облачную копию?</string>
+    <string name="backup_cloud_empty">Кодов пока нет</string>
+    <string name="backup_cloud_copy">Скопировать код</string>
+    <string name="backup_cloud_copied">Код скопирован</string>
+    <string name="backup_cloud_too_large">Копия больше 5 МБ, используйте обмен по локальной сети</string>
 </resources>
