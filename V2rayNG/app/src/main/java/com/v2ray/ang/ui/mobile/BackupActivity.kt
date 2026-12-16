@@ -77,6 +77,7 @@ class BackupActivity : HelperBaseComponentActivity() {
     private var pendingLanShare by mutableStateOf<String?>(null)
     private var cloudShareCode by mutableStateOf<String?>(null)
     private var cloudShareQrCode by mutableStateOf<Bitmap?>(null)
+    private var pendingCloudScan by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,7 +149,14 @@ class BackupActivity : HelperBaseComponentActivity() {
             },
             onShareClick = { viewModel.startLanBackupShare(cacheDir, getString(R.string.app_name)) },
             onReceiveLanShare = { launchQRCodeScanner { qr ->
-                if (!qr.isNullOrBlank()) pendingLanShare = qr
+                val scanned = qr?.trim().orEmpty()
+                // The cloud share dialog prints the same code as a QR, so the existing receiver row
+                // has to accept both: a six-digit code opens the import dialog, a share URI goes on
+                // to the LAN confirm.
+                when {
+                    scanned.length == 6 && scanned.all { it.isDigit() } -> pendingCloudScan = scanned
+                    scanned.isNotEmpty() -> pendingLanShare = scanned
+                }
             } },
             lanShareQrCode = lanShareQrCode,
             onDismissLanShare = {
@@ -169,6 +177,8 @@ class BackupActivity : HelperBaseComponentActivity() {
                 cloudShareQrCode = null
             },
             onCloudCopy = { code -> copyCloudShareCode(code) },
+            pendingCloudScan = pendingCloudScan,
+            onCloudScanConsumed = { pendingCloudScan = null },
             onRestoreOptionSelected = { location ->
                 when (location) {
                     BackupLocation.Local -> restoreViaLocal()
@@ -240,6 +250,8 @@ fun BackupScreen(
     onCloudDelete: (BackupCloudShare.Share) -> Unit,
     onCloudDismiss: () -> Unit,
     onCloudCopy: (String) -> Unit,
+    pendingCloudScan: String?,
+    onCloudScanConsumed: () -> Unit,
     onRestoreOptionSelected: (BackupLocation) -> Unit,
     onCleanupProfiles: () -> Unit,
     onWebDavSave: (WebDavConfig) -> Unit,
@@ -262,6 +274,14 @@ fun BackupScreen(
     LaunchedEffect(pendingShare) {
         pendingShare?.let(onLanRestoreConfirm)
         pendingShare = null
+    }
+    // A scanned cloud code lands here: fill the import field so the same OK button still confirms
+    // the restore, instead of a scan silently overwriting the configuration.
+    LaunchedEffect(pendingCloudScan) {
+        val scanned = pendingCloudScan ?: return@LaunchedEffect
+        cloudCodeInput = scanned
+        showCloudImportDialog = true
+        onCloudScanConsumed()
     }
 
     Scaffold(
