@@ -48,9 +48,11 @@ object AppListCollector {
     data class Outcome(val result: UploadResult, val count: Int = 0)
 
     /**
-     * The current selection plus legacy ImageBed contribution history, minus names already known
-     * or successfully sent to Appwrite. Legacy ImageBed history is a backfill source, not proof
-     * that those names reached the new Appwrite table.
+     * The current selection minus names already known or successfully sent to Appwrite.
+     *
+     * Only the selection counts. The retired ImageBed collector used to feed its own history back
+     * in as a backfill source, which made the row report a pending count for apps the user never
+     * ticked; that history is no longer read.
      *
      * Compared by whole package name, not by substring: the legacy `contains` matching is how the
      * proxy list is applied, but the same looseness here would let a prefix of an installed
@@ -59,10 +61,9 @@ object AppListCollector {
     fun pending(
         selected: Collection<String>,
         known: Set<String>,
-        uploaded: Set<String>,
-        legacyLearned: Set<String> = emptySet()
+        uploaded: Set<String>
     ): List<String> =
-        (selected.asSequence() + legacyLearned.asSequence())
+        selected.asSequence()
             .filter { it.isNotBlank() }
             .filterNot { it in known || it in uploaded }
             .distinct()
@@ -109,25 +110,23 @@ object AppListCollector {
     /**
      * Sends the not-yet-known part of [selected] and records what happened.
      *
-     * The learned set is written only when the contribution reached Appwrite. A failed request
-     * writes nothing, so the same names
-     * stay pending and the user can retry instead of losing them to a silent local mark.
+     * The contribution history is written only when the upload reached Appwrite. A failed request
+     * writes nothing, so the same names stay pending and the user can retry instead of losing them
+     * to a silent local mark.
      *
      * Bulk selections are refused here as well, not only at the call site: this object is the
      * single upload path, so the limit has to hold without every caller remembering it.
      */
     suspend fun collect(
         context: Context,
-        selected: Set<String>,
-        includeLegacyLearned: Boolean = true
+        selected: Set<String>
     ): Outcome =
         withContext(Dispatchers.IO) {
             if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_APP_LIST_COLLECT, false)) {
                 return@withContext Outcome(UploadResult.NoSwitch)
             }
             val known = knownFromAsset(context)
-            val legacyLearned = if (includeLegacyLearned) learnedSet() else emptySet()
-            val packages = pending(selected, known, uploadedSet(), legacyLearned)
+            val packages = pending(selected, known, uploadedSet())
             if (packages.isEmpty()) return@withContext Outcome(UploadResult.NothingNew)
             if (!isAutoUploadAllowed(packages.size)) {
                 LogUtil.w(
@@ -165,11 +164,7 @@ object AppListCollector {
                 }
             }
 
-            rememberLearned(selected)
-            MmkvManager.encodeSettings(
-                AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET,
-                (uploadedSet() + packages).toMutableSet()
-            )
+            rememberUploaded(packages)
             Outcome(UploadResult.Success, packages.size)
         }
 
@@ -190,9 +185,6 @@ object AppListCollector {
     /**
      * Rewrites the local contribution history so it only claims names the table still carries.
      *
-     * The legacy learned set is deliberately untouched: it also holds names that were never sent,
-     * and trimming it would drop a backfill the user still wants.
-     *
      * @return true when the stored set had to change.
      */
     fun reconcileUploaded(serverPackages: Set<String>): Boolean {
@@ -206,15 +198,11 @@ object AppListCollector {
         return true
     }
 
-    /** Package names the legacy ImageBed collector remembers as locally contributed. */
-    fun learnedSet(): Set<String> =
-        MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_LEARNED_SET)?.toSet().orEmpty()
-
-    /** Retains prior collector behavior so opted-in selections remain available for backfill. */
-    private fun rememberLearned(selected: Set<String>) {
-        val learned = learnedSet().toMutableSet()
-        if (learned.addAll(selected.filter { it.isNotBlank() })) {
-            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_LEARNED_SET, learned)
+    /** Records the names this upload actually sent, which is what the row counts as `sent`. */
+    private fun rememberUploaded(sent: Collection<String>) {
+        val uploaded = uploadedSet().toMutableSet()
+        if (uploaded.addAll(sent)) {
+            MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET, uploaded)
         }
     }
 }

@@ -135,9 +135,8 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 AppListCollector.knownFromAsset(app)
             }.also { knownPackages = it }
             val uploaded = AppListCollector.uploadedSet()
-            val learned = if (_bypassApps.value) emptySet() else AppListCollector.learnedSet()
             _collectPending.value =
-                AppListCollector.pending(proxyPackagesForContribution(), known, uploaded, learned).size
+                AppListCollector.pending(proxyPackagesForContribution(), known, uploaded).size
             _collectUploaded.value = uploaded.size
         }
     }
@@ -174,8 +173,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 AppListCollector.pending(
                     selected = selected,
                     known = known,
-                    uploaded = AppListCollector.uploadedSet(),
-                    legacyLearned = if (_bypassApps.value) emptySet() else AppListCollector.learnedSet()
+                    uploaded = AppListCollector.uploadedSet()
                 ).size
             }
             // A wide selection is a bulk edit, not a curated one. Sending it would publish every
@@ -190,8 +188,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             }
             val outcome = AppListCollector.collect(
                 context = app,
-                selected = selected,
-                includeLegacyLearned = !_bypassApps.value
+                selected = selected
             )
             if (!_collectEnabled.value) return@launch
             _collectUploaded.value = AppListCollector.uploadedSet().size
