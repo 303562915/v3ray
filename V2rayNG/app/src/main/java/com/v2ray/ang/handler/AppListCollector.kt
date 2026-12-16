@@ -177,6 +177,35 @@ object AppListCollector {
     fun uploadedSet(): Set<String> =
         MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET)?.toSet().orEmpty()
 
+    /**
+     * The part of [uploaded] the public table still carries.
+     *
+     * `uploaded` is this device's proof that a name reached Appwrite, so a name the server copy no
+     * longer has was removed there — a rollback of a bad batch, or a write that only looked
+     * successful. Keeping it locally would show a "sent" count the table cannot back up.
+     */
+    fun survivingUploads(uploaded: Set<String>, serverPackages: Set<String>): Set<String> =
+        uploaded.intersect(serverPackages)
+
+    /**
+     * Rewrites the local contribution history so it only claims names the table still carries.
+     *
+     * The legacy learned set is deliberately untouched: it also holds names that were never sent,
+     * and trimming it would drop a backfill the user still wants.
+     *
+     * @return true when the stored set had to change.
+     */
+    fun reconcileUploaded(serverPackages: Set<String>): Boolean {
+        val uploaded = uploadedSet()
+        val kept = survivingUploads(uploaded, serverPackages)
+        if (kept == uploaded) return false
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET,
+            kept.toMutableSet()
+        )
+        return true
+    }
+
     /** Package names the legacy ImageBed collector remembers as locally contributed. */
     fun learnedSet(): Set<String> =
         MmkvManager.decodeSettingsStringSet(AppConfig.PREF_APP_LIST_LEARNED_SET)?.toSet().orEmpty()

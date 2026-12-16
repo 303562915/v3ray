@@ -83,6 +83,9 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     private var knownPackages: Set<String>? = null
     private var autoUploadJob: Job? = null
 
+    // One reconciliation per screen lifetime: it only repairs history written by an older build.
+    private var historyReconciled = false
+
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
     private var currentQuery = ""
@@ -199,6 +202,57 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         }
     }
 
+    /**
+     * Repairs the local contribution record against the public table.
+     *
+     * Builds before 2.4.4.445 could upload a whole app inventory and then report every name as
+     * sent. When such a batch is rolled back on the server, the local history keeps claiming those
+     * names and the row shows a "sent" count the table cannot back up, so the table is read once
+     * per screen and the history is trimmed to what it still carries.
+     */
+    private fun reconcileContributionHistory() {
+        if (historyReconciled) return
+        historyReconciled = true
+        viewModelScope.launch {
+            val serverPackages = loadServerPackages() ?: return@launch
+            if (AppListCollector.reconcileUploaded(serverPackages)) refreshCollectStats()
+        }
+    }
+
+    /**
+     * Reads the public package rows page by page.
+     *
+     * Returns null when the table cannot be read. An offline device must not look like an empty
+     * table, otherwise reconciliation would erase a history that is still valid.
+     */
+    private suspend fun loadServerPackages(): Set<String>? = withContext(Dispatchers.IO) {
+        val packages = linkedSetOf<String>()
+        var offset = 0
+        repeat(SERVER_PAGE_LIMIT) {
+            val direct = HttpUtil.getAppwritePackageRows(
+                url = AppConfig.APP_LIST_PUBLIC_ROWS_URL,
+                projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
+                limit = SERVER_PAGE_SIZE,
+                offset = offset
+            )
+            val response = direct ?: HttpUtil.getAppwritePackageRows(
+                url = AppConfig.APP_LIST_PUBLIC_ROWS_URL,
+                projectId = AppConfig.APP_LIST_COLLECT_PROJECT_ID,
+                limit = SERVER_PAGE_SIZE,
+                offset = offset,
+                httpPort = SettingsManager.getHttpPort(),
+                proxyUsername = SettingsManager.getSocksUsername(),
+                proxyPassword = SettingsManager.getSocksPassword()
+            ) ?: return@withContext null
+            packages += AppListCollector.parseAppwritePackageRows(response)
+            val total = com.v2ray.ang.util.JsonUtil.parseString(response)?.get("total")?.asInt
+                ?: return@withContext null
+            offset += SERVER_PAGE_SIZE
+            if (offset >= total) return@withContext packages
+        }
+        packages
+    }
+
     // Per‑app proxy switch
     fun setPerAppProxyEnabled(enabled: Boolean) {
         if (_perAppProxyEnabled.value != enabled) {
@@ -240,7 +294,9 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 // system, not a device that really has just one installed application.
                 _appListRestricted.value = apps.none { it.packageName != app.packageName }
                 _displayedApps.value = applyFilter(currentQuery)
-                if (_collectEnabled.value) scheduleAutoUpload(delayMillis = 0)
+                // Opening this screen only repairs what older builds recorded; nothing is sent
+                // until the user switches contribution on or picks another app.
+                reconcileContributionHistory()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -447,5 +503,12 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     private fun enablePerAppProxyAndRestart() {
         setPerAppProxyEnabled(true)
         SettingsChangeManager.makeRestartService()
+    }
+
+    private companion object {
+        const val SERVER_PAGE_SIZE = 500
+
+        /** Bounds the history reconciliation: 20 pages is far more than the table holds today. */
+        const val SERVER_PAGE_LIMIT = 20
     }
 }
