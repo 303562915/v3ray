@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T07:07:36Z",
-  "version": "2.4.4.458",
-  "versionCode": 100458,
+  "generatedAt": "2026-12-16T08:06:35Z",
+  "version": "2.4.4.459",
+  "versionCode": 100459,
   "tag": "dev",
-  "notes": "dev build 458 · be4353b9\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 459 · 354a58eb\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.458_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.458_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.459_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.459_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100458,
-    "armeabi-v7a": 4100458
+    "arm64-v8a": 4100459,
+    "armeabi-v7a": 4100459
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.458_arm64-v8a.apk": "14750e8da8cd96ae8b250eb06bb804061f20089c89c9a264ef0b2ba44acad1f2",
-    "v3ray_2.4.4.458_armeabi-v7a.apk": "e4b0ac44ce333ad0a0032baebde913355acc77fd136c5545e817a26f3b5935ad"
+    "v3ray_2.4.4.459_arm64-v8a.apk": "2ec26ae7cdcb9ec8ed3ff5d3692044b16b8d578ee1bc123aa3a714005dd0116b",
+    "v3ray_2.4.4.459_armeabi-v7a.apk": "f69209fb78c5db08165d8a07e9c482ddf241f39785c7878b570daddc39b54305"
   },
   "history": [
     {
-      "version_name": "2.4.4.458",
-      "build_number": 458,
-      "published_at": "2026-12-16T07:07:36Z",
-      "notes": "- Merge pull request #131 from 303562915/codex/app-list-withdraw-20261216\n- feat: retract an app's contribution when it stops using the proxy\n- feat(backup): give cloud share codes a validity and manage them in a sheet (#130)\n- fix(ci): pass the dry-run switch instead of splatting it positionally (#129)\n- fix(backup): use the existing app-list database for share rows (#128)\n- ci(appwrite): let the dry run work before the API key exists (#127)"
+      "version_name": "2.4.4.459",
+      "build_number": 459,
+      "published_at": "2026-12-16T08:06:35Z",
+      "notes": "- Merge pull request #132 from 303562915/codex/app-list-reassert-20261216\n- test: fix the reassert fixture\n- feat: re-assert proxy apps the table lost on screen open\n- Merge pull request #131 from 303562915/codex/app-list-withdraw-20261216\n- feat: retract an app's contribution when it stops using the proxy\n- feat(backup): give cloud share codes a validity and manage them in a sheet (#130)"
     }
   ]
 }
