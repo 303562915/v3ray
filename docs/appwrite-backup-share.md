@@ -33,7 +33,7 @@ pwsh tools/appwrite-backup-share.ps1 -DryRun
 
 API key 需要在 Appwrite Console → 项目 `v3ray-app-list` → Overview → Integrations → API keys 里创建，Scope 至少要覆盖建库/表/列/索引与建桶（`databases.read`、`databases.write`、`buckets.read`、`buckets.write`）。缺 scope 时服务端会直接回 `missing scopes (["..."])`，照报错补即可。
 
-GitHub Actions 入口：Actions → **Provision Appwrite backup-share** → Run workflow（可选 `dry_run: true` 只看请求）。仓库 secret `APPWRITE_API_KEY` 未配置时该 workflow 会 `::error::` 并失败，不会静默成功。
+GitHub Actions 入口：Actions → **Provision Appwrite backup-share** → Run workflow（可选 `dry_run: true` 只看请求）。`dry_run` 不需要 secret，可以先空跑验证入口本身；真正建资源时仓库 secret `APPWRITE_API_KEY` 未配置会 `::error::` 并失败，不会静默成功。
 
 ## 3. 脚本做什么
 

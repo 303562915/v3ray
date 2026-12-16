@@ -26,7 +26,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # A dry run only prints the requests, so it must be usable before the key exists: that is how
+      # the entry itself is checked without credentials.
       - name: Require APPWRITE_API_KEY secret
+        if: ${{ inputs.dry_run != true }}
         shell: pwsh
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
