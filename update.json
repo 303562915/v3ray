@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-15T15:51:41Z",
-  "version": "2.4.4.445",
-  "versionCode": 100445,
+  "generatedAt": "2026-12-16T02:58:47Z",
+  "version": "2.4.4.446",
+  "versionCode": 100446,
   "tag": "dev",
-  "notes": "dev build 445 · d59e1cd9\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 446 · f04a4863\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.445_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.445_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.446_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.446_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100445,
-    "armeabi-v7a": 4100445
+    "arm64-v8a": 4100446,
+    "armeabi-v7a": 4100446
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.445_arm64-v8a.apk": "cb8e2b50dc34761d400535e6168d643ee3d7a740f3fb52c555ae123c40b110a7",
-    "v3ray_2.4.4.445_armeabi-v7a.apk": "69328fd687bf0b0eb4d19780a07816fffd7d7d8f7654471364262076584cf015"
+    "v3ray_2.4.4.446_arm64-v8a.apk": "169498af9ab16ae07e8e522f3484caceffcb2414bee9f66c9cf912c9ed1e27bd",
+    "v3ray_2.4.4.446_armeabi-v7a.apk": "a6d0c866b9da3c56d9e156c0e0673d941deb653ea68abcba3d908d680a60c272"
   },
   "history": [
     {
-      "version_name": "2.4.4.445",
-      "build_number": 445,
-      "published_at": "2026-12-15T15:51:41Z",
-      "notes": "- Merge pull request #118 from 303562915/codex/app-list-autoselect-guard-20261215\n- fix(backup): run the LAN share accept and transfer off the main thread (#117)\n- fix: refuse bulk automatic app-list contributions\n- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215\n- feat(dashboard): reuse the measured exit after a restart and keep placeholders still\n- feat(settings): 备份入口放进通用设置 (#114)"
+      "version_name": "2.4.4.446",
+      "build_number": 446,
+      "published_at": "2026-12-16T02:58:47Z",
+      "notes": "- Merge pull request #119 from 303562915/codex/app-list-sent-reconcile-20261216\n- fix: reconcile the sent count with the Appwrite table\n- Merge pull request #118 from 303562915/codex/app-list-autoselect-guard-20261215\n- fix(backup): run the LAN share accept and transfer off the main thread (#117)\n- fix: refuse bulk automatic app-list contributions\n- Merge pull request #116 from 303562915/codex/exit-snapshot-static-skeleton-20261215"
     }
   ]
 }
