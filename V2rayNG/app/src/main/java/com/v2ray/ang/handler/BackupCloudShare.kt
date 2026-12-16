@@ -320,20 +320,33 @@ object BackupCloudShare {
         }
     }
 
-    private fun parseShare(json: JsonObject): Share? {
-        val rowId = json.getAsJsonPrimitive("\$id")?.asString ?: return null
-        val code = json.getAsJsonPrimitive("code")?.asString ?: return null
-        val fileId = json.getAsJsonPrimitive("fileId")?.asString ?: return null
+    /**
+     * Reads a row into a share, tolerating nulls.
+     *
+     * A row written before a column existed comes back with that column set to null; Gson's
+     * `getAsJsonPrimitive` throws a ClassCastException on a JSON null, which would make the whole
+     * list look empty instead of skipping one field.
+     */
+    internal fun parseShare(json: JsonObject): Share? {
+        val rowId = json.stringOrNull("\$id") ?: return null
+        val code = json.stringOrNull("code") ?: return null
+        val fileId = json.stringOrNull("fileId") ?: return null
         return Share(
             rowId = rowId,
             code = code,
             fileId = fileId,
-            sha256 = json.getAsJsonPrimitive("sha256")?.asString.orEmpty(),
-            size = json.getAsJsonPrimitive("size")?.asLong ?: 0L,
-            createdAt = json.getAsJsonPrimitive("\$createdAt")?.asString.orEmpty(),
-            expiresAt = json.getAsJsonPrimitive("expiresAt")?.asLong ?: 0L,
+            sha256 = json.stringOrNull("sha256").orEmpty(),
+            size = json.longOrNull("size") ?: 0L,
+            createdAt = json.stringOrNull("\$createdAt").orEmpty(),
+            expiresAt = json.longOrNull("expiresAt") ?: 0L,
         )
     }
+
+    private fun JsonObject.stringOrNull(key: String): String? =
+        get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+    private fun JsonObject.longOrNull(key: String): Long? =
+        get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong
 
     private fun deleteFile(fileId: String): Boolean {
         val request = baseRequest(

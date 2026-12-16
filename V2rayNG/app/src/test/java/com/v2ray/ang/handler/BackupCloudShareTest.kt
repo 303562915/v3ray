@@ -116,4 +116,26 @@ class BackupCloudShareTest {
         assertEquals(true, BackupCloudShare.TTL_DAYS.contains(30))
         assertEquals(1, BackupCloudShare.TTL_DAYS.first())
     }
+
+    @Test
+    fun `a row with a null expiry still parses and never expires`() {
+        // Appwrite answers null for columns added after the row was written (or left blank).
+        val json = com.google.gson.JsonParser.parseString(
+            """{"${'$'}id":"r1","code":"123456","fileId":"f1","sha256":null,"size":null,"expiresAt":null,"${'$'}createdAt":"2026-12-16T08:00:00.000+00:00"}"""
+        ).asJsonObject
+        val share = BackupCloudShare.parseShare(json)
+        assertEquals("123456", share?.code)
+        assertEquals(0L, share?.expiresAt)
+        assertEquals(false, share?.let { BackupCloudShare.isExpired(it, now = Long.MAX_VALUE) })
+    }
+
+    @Test
+    fun `a complete row keeps its expiry`() {
+        val json = com.google.gson.JsonParser.parseString(
+            """{"${'$'}id":"r2","code":"654321","fileId":"f2","sha256":"ab","size":42,"expiresAt":1800000000000,"${'$'}createdAt":"2026-12-16T08:00:00.000+00:00"}"""
+        ).asJsonObject
+        val share = BackupCloudShare.parseShare(json)
+        assertEquals(1800000000000L, share?.expiresAt)
+        assertEquals(42L, share?.size)
+    }
 }
