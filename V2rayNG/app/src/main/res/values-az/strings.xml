@@ -1038,4 +1038,10 @@
     <string name="backup_cloud_not_ready">Bulud paylaşması hələ qurulmayıb (Appwrite verilənlər bazası, cədvəl və ya bucket yoxdur)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">Bu ehtiyat nüsxə kodu deyil</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">Etibarlılıq</string>
+    <string name="backup_cloud_ttl_days">%1$d gün</string>
+    <string name="backup_cloud_expires_at">%1$s tarixinə qədər etibarlıdır</string>
+    <string name="backup_cloud_code_expired">Bu kodun vaxtı bitib</string>
 </resources>

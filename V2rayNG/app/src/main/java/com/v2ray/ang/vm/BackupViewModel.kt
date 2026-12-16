@@ -52,10 +52,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         data class LanShareReady(val qrCode: android.graphics.Bitmap) : BackupViewModelEvent
     }
 
-    /** The code a finished upload produced, plus its QR form. */
+    /** The code a finished upload produced, plus its QR form and how long it stays valid. */
     data class CloudShareIssue(
         val code: String,
         val qrCode: android.graphics.Bitmap?,
+        /** Epoch millis the code stops working at; the dialog shows it so the user knows. */
+        val expiresAt: Long,
     )
 
     private val _cloudShares = MutableStateFlow<List<BackupCloudShare.Share>>(emptyList())
@@ -147,7 +149,7 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
      *
      * The zip is temporary: it lives only until the upload finishes, whether that succeeds or not.
      */
-    fun uploadBackupToCloud(cacheDir: File, appName: String) {
+    fun uploadBackupToCloud(cacheDir: File, appName: String, ttlDays: Int = BackupCloudShare.TTL_DAYS.first()) {
         // One upload at a time: the picker closes right after the choice, so a second tap would
         // otherwise build, send and register a second copy of the same backup.
         if (cloudUploading || _isLoading.value) return
@@ -162,11 +164,11 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 }
                 val zip = File(ret.second)
                 zipFile = zip
-                val share = withContext(Dispatchers.IO) { BackupCloudShare.upload(zip, deviceId()) }
+                val share = withContext(Dispatchers.IO) { BackupCloudShare.upload(zip, deviceId(), ttlDays) }
                 val qrCode = withContext(Dispatchers.Default) { QRCodeDecoder.createQRCode(share.code, 600) }
                 // The code exists on the server from here on: publish it before touching the list,
                 // so a failing list refresh can never hide a share the user already paid for.
-                _cloudShareIssue.value = CloudShareIssue(share.code, qrCode)
+                _cloudShareIssue.value = CloudShareIssue(share.code, qrCode, share.expiresAt)
                 try {
                     _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
                 } catch (e: Exception) {
@@ -199,7 +201,17 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 LogUtil.e(AppConfig.TAG, "Failed to load the cloud share list", e)
                 return@launch
             }
-            _cloudShares.value = list
+            val now = System.currentTimeMillis()
+            val live = list.filterNot { BackupCloudShare.isExpired(it, now) }
+            _cloudShares.value = live
+            // The table is anonymous-writable, so nobody else prunes this device's dead rows: do it
+            // here, best effort, and keep the list itself free of expired codes.
+            val expired = list.filter { BackupCloudShare.isExpired(it, now) }
+            if (expired.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    expired.forEach { share -> runCatching { BackupCloudShare.delete(share) } }
+                }
+            }
         }
     }
 
@@ -232,6 +244,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 } else {
                     toastError(R.string.toast_failure)
                 }
+            } catch (e: BackupCloudShare.ExpiredException) {
+                toastError(R.string.backup_cloud_code_expired)
             } catch (e: BackupCloudShare.NotConfiguredException) {
                 toastError(R.string.backup_cloud_not_ready)
             } catch (e: Exception) {

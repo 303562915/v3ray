@@ -1036,4 +1036,10 @@
     <string name="backup_cloud_not_ready">اشتراک ابری هنوز تنظیم نشده (پایگاه‌داده، جدول یا باکت Appwrite نیست)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">این کد پشتیبان نیست</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">مدت اعتبار</string>
+    <string name="backup_cloud_ttl_days">%1$d روز</string>
+    <string name="backup_cloud_expires_at">معتبر تا %1$s</string>
+    <string name="backup_cloud_code_expired">این کد منقضی شده است</string>
 </resources>

@@ -37,6 +37,11 @@ object BackupCloudShare {
     /** A code is six digits, so a handful of collisions is expected; more means the server is off. */
     private const val CODE_ATTEMPTS = 6
 
+    /** The validity offered to the user, in days; the first one is the default. */
+    val TTL_DAYS = listOf(1, 3, 7, 30)
+
+    private const val DAY_MILLIS = 24L * 60 * 60 * 1000
+
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val ZIP_MEDIA_TYPE = "application/zip".toMediaType()
 
@@ -47,9 +52,14 @@ object BackupCloudShare {
         val sha256: String,
         val size: Long,
         val createdAt: String,
+        /** Epoch millis after which the code stops working; 0 keeps an old row valid forever. */
+        val expiresAt: Long = 0L,
     )
 
     class TooLargeException : IOException("backup exceeds the cloud share limit")
+
+    /** The code resolved to a row that is past its date; the row is left for its owner to prune. */
+    class ExpiredException : IOException("cloud share expired")
 
     /**
      * The Appwrite side is missing a database, table, bucket or permission.
@@ -72,11 +82,14 @@ object BackupCloudShare {
     /**
      * Uploads [file] and returns the share the new row describes.
      *
+     * The row carries its own expiry so a receiver can reject a stale code without asking the
+     * owner's device, and so the owner's list can prune it later.
      * A failed row write rolls the file back, so a stray blob never outlives its directory entry.
      */
-    fun upload(file: File, deviceId: String): Share {
+    fun upload(file: File, deviceId: String, ttlDays: Int, now: Long = System.currentTimeMillis()): Share {
         if (file.length() <= 0) throw IOException("empty backup")
         if (file.length() > MAX_FILE_BYTES) throw TooLargeException()
+        val expiresAt = now + ttlDays.coerceAtLeast(1) * DAY_MILLIS
         val hash = sha256(file)
         var lastError: Exception? = null
         repeat(CODE_ATTEMPTS) {
@@ -87,9 +100,9 @@ object BackupCloudShare {
             // orphaned file has no row pointing at it and no screen that could delete it.
             try {
                 if (!uploadFile(fileId, file)) throw IOException("upload rejected")
-                val row = createRow(code, fileId, hash, file.length(), deviceId)
+                val row = createRow(code, fileId, hash, file.length(), deviceId, expiresAt)
                     ?: throw IOException("row rejected")
-                return Share(row, code, fileId, hash, file.length(), "")
+                return Share(row, code, fileId, hash, file.length(), "", expiresAt)
             } catch (e: Exception) {
                 deleteFileQuietly(fileId)
                 if (e is NotConfiguredException) throw e
@@ -99,6 +112,10 @@ object BackupCloudShare {
         }
         throw lastError ?: IOException("no share code available")
     }
+
+    /** Whether [share] is past its date; a row without an expiry never is. */
+    fun isExpired(share: Share, now: Long = System.currentTimeMillis()): Boolean =
+        share.expiresAt > 0 && share.expiresAt <= now
 
     /**
      * The six ASCII digits a code consists of, or null when [input] is not one.
@@ -135,6 +152,7 @@ object BackupCloudShare {
     /** Downloads [code] into [target] and verifies it against the checksum stored with the row. */
     fun download(code: String, target: File): Share? {
         val share = find(code) ?: return null
+        if (isExpired(share)) throw ExpiredException()
         val request = baseRequest(downloadUrl(share.fileId)).get().build()
         try {
             client.newCall(request).execute().use { response ->
@@ -241,7 +259,8 @@ object BackupCloudShare {
         fileId: String,
         hash: String,
         size: Long,
-        deviceId: String
+        deviceId: String,
+        expiresAt: Long
     ): String? {
         val data = JsonObject().apply {
             addProperty("code", code)
@@ -249,6 +268,7 @@ object BackupCloudShare {
             addProperty("sha256", hash)
             addProperty("size", size)
             addProperty("deviceId", deviceId)
+            addProperty("expiresAt", expiresAt)
         }
         val payload = JsonObject().apply {
             addProperty("rowId", "unique()")
@@ -311,6 +331,7 @@ object BackupCloudShare {
             sha256 = json.getAsJsonPrimitive("sha256")?.asString.orEmpty(),
             size = json.getAsJsonPrimitive("size")?.asLong ?: 0L,
             createdAt = json.getAsJsonPrimitive("\$createdAt")?.asString.orEmpty(),
+            expiresAt = json.getAsJsonPrimitive("expiresAt")?.asLong ?: 0L,
         )
     }
 

@@ -1036,4 +1036,10 @@
     <string name="backup_cloud_not_ready">ক্লাউড শেয়ার এখনো সেটআপ হয়নি (Appwrite ডাটাবেস, টেবিল বা বাকেট নেই)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">এটি ব্যাকআপ কোড নয়</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">বৈধতা</string>
+    <string name="backup_cloud_ttl_days">%1$d দিন</string>
+    <string name="backup_cloud_expires_at">%1$s পর্যন্ত বৈধ</string>
+    <string name="backup_cloud_code_expired">এই কোডের মেয়াদ শেষ</string>
 </resources>

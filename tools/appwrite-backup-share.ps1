@@ -114,6 +114,14 @@ $steps.Add((New-AppwriteStep 'POST' "/tablesdb/$DatabaseId/tables/$TableId/colum
     max      = 2147483647
     array    = $false
 }))
+# expiresAt is epoch millis, so it needs more than the 32-bit range: a 2026 date is ~1.7e12.
+$steps.Add((New-AppwriteStep 'POST' "/tablesdb/$DatabaseId/tables/$TableId/columns/integer" @{
+    key      = 'expiresAt'
+    required = $false
+    min      = 0
+    max      = 9007199254740991
+    array    = $false
+}))
 
 # 3) key indexes: one for the share code lookup, one for "my shares on this device"
 foreach ($indexColumn in @('code', 'deviceId')) {
@@ -237,7 +245,7 @@ for ($index = $firstColumnStep; $index -le $lastColumnStep; $index++) {
     }
 }
 
-$columnKeys = @($stringColumns | ForEach-Object { $_.key }) + 'size'
+$columnKeys = @($stringColumns | ForEach-Object { $_.key }) + @('size', 'expiresAt')
 $deadline = (Get-Date).AddMinutes(5)
 foreach ($key in $columnKeys) {
     $columnPath = "/tablesdb/$DatabaseId/tables/$TableId/columns/$key"
@@ -322,5 +330,5 @@ if ($rowsStatus -ne 200) {
 }
 
 Write-Host ''
-Write-Host "Done: table '$TableId' (5 columns, 2 indexes) and bucket '$BucketId' exist and are readable anonymously."
+Write-Host "Done: table '$TableId' (6 columns, 2 indexes) and bucket '$BucketId' exist and are readable anonymously."
 

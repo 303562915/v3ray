@@ -1034,4 +1034,10 @@
     <string name="backup_cloud_not_ready">Chia sẻ đám mây chưa được thiết lập (thiếu database, table hoặc bucket Appwrite)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">Đây không phải mã sao lưu</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">Hiệu lực</string>
+    <string name="backup_cloud_ttl_days">%1$d ngày</string>
+    <string name="backup_cloud_expires_at">Có hiệu lực đến %1$s</string>
+    <string name="backup_cloud_code_expired">Mã này đã hết hạn</string>
 </resources>

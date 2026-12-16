@@ -1040,4 +1040,10 @@
     <string name="backup_cloud_not_ready">Облачный обмен ещё не настроен (нет базы, таблицы или бакета Appwrite)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">Это не код резервной копии</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">Срок действия</string>
+    <string name="backup_cloud_ttl_days">%1$d дн.</string>
+    <string name="backup_cloud_expires_at">Действует до %1$s</string>
+    <string name="backup_cloud_code_expired">Срок действия кода истёк</string>
 </resources>
