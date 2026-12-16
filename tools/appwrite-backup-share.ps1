@@ -196,6 +196,11 @@ if ($DryRun) {
 if ([string]::IsNullOrWhiteSpace($ApiKey)) {
     throw 'An Appwrite API key is required; pass -ApiKey or set $env:APPWRITE_API_KEY.'
 }
+# A flag that arrived through array splatting binds positionally into -ApiKey; say so instead of
+# letting the server answer with a bare 401.
+if ($ApiKey.StartsWith('-')) {
+    throw "The Appwrite API key looks like a flag ('$ApiKey'). Call this script with an explicit -DryRun switch instead of splatting an array."
+}
 
 Write-Host "Provisioning $Endpoint (project $ProjectId, database $DatabaseId)."
 
