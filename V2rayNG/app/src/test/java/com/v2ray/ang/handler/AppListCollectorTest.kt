@@ -115,4 +115,19 @@ class AppListCollectorTest {
         assertFalse(AppListCollector.isAutoUploadAllowed(260))
         assertFalse(AppListCollector.isAutoUploadAllowed(0))
     }
+
+    @Test
+    fun reconciliationKeepsOnlyUploadsTheTableStillCarries() {
+        assertEquals(
+            setOf("com.still.there"),
+            AppListCollector.survivingUploads(
+                uploaded = setOf("com.still.there", "com.rolled.back"),
+                serverPackages = setOf("com.still.there", "com.someone.else")
+            )
+        )
+        assertTrue(AppListCollector.survivingUploads(emptySet(), setOf("com.a")).isEmpty())
+        assertTrue(
+            AppListCollector.survivingUploads(setOf("com.rolled.back"), emptySet()).isEmpty()
+        )
+    }
 }
