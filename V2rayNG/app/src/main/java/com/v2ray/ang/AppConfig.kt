@@ -361,13 +361,14 @@ object AppConfig {
      * list. A share is one row in [BACKUP_CLOUD_TABLE_ID] naming a file in [BACKUP_CLOUD_BUCKET_ID];
      * the six-digit code in the row is the only thing the receiving device needs.
      *
-     * Create both with anonymous create/read/delete permissions, otherwise the app can only report
-     * that the cloud is not set up yet.
+     * The free plan allows a single database, so this shares the existing [BACKUP_CLOUD_DATABASE_ID]
+     * instead of owning one. Both the table and the bucket need anonymous create/read/delete,
+     * otherwise the app can only report that the cloud is not set up yet.
      */
     const val BACKUP_CLOUD_BASE_URL = "https://sgp.cloud.appwrite.io/v1"
     const val BACKUP_CLOUD_PROJECT_ID = "v3ray-app-list"
-    const val BACKUP_CLOUD_DATABASE_ID = "backup-share"
-    const val BACKUP_CLOUD_TABLE_ID = "shares"
+    const val BACKUP_CLOUD_DATABASE_ID = "app-list"
+    const val BACKUP_CLOUD_TABLE_ID = "backup-shares"
     const val BACKUP_CLOUD_BUCKET_ID = "backup-share"
 
     /** Random per-install id, so the share list can show only this device's uploads. */
