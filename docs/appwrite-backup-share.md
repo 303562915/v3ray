@@ -12,8 +12,8 @@ App 的「分享备份」不走用户登录，直接匿名 REST 连 Appwrite。�
 |---|---|
 | `BACKUP_CLOUD_BASE_URL` | `https://sgp.cloud.appwrite.io/v1` |
 | `BACKUP_CLOUD_PROJECT_ID` | `v3ray-app-list` |
-| `BACKUP_CLOUD_DATABASE_ID` | `backup-share` |
-| `BACKUP_CLOUD_TABLE_ID` | `shares` |
+| `BACKUP_CLOUD_DATABASE_ID` | `app-list`（免费方案只允许 1 个数据库，复用现有库） |
+| `BACKUP_CLOUD_TABLE_ID` | `backup-shares` |
 | `BACKUP_CLOUD_BUCKET_ID` | `backup-share` |
 
 ## 2. 一条命令
@@ -43,7 +43,7 @@ GitHub Actions 入口：Actions → **Provision Appwrite backup-share** → Run 
 2. `POST /tablesdb/backup-share/tables` — 建表 `shares`，表级权限 `read("any")` / `create("any")` / `delete("any")`，`rowSecurity=false`
 3. 5 个列：`code`(string 6)、`fileId`(string 64)、`sha256`(string 64)、`deviceId`(string 64)、`size`(integer)
 4. 2 个 key 索引：`code`、`deviceId`
-5. `POST /storage/buckets` — 建桶 `backup-share`，`fileSecurity=false`，权限同上三条
+5. `POST /storage/buckets` — 建桶 `backup-share`，`fileSecurity=false`，权限同上三条（先 `GET` 探测：免费方案的桶限额会在重复创建时回 `403 additional_resource_not_allowed` 而不是 `409`）
 
 细则：
 
@@ -54,8 +54,8 @@ GitHub Actions 入口：Actions → **Provision Appwrite backup-share** → Run 
 
 ## 4. 不想用脚本：Console 等价三步
 
-1. **数据库**：Console → 项目 → Databases → Create database，Database ID 填 `backup-share`。
-2. **表 + 列 + 索引**：进入该库 → Create table，Table ID 填 `shares`；Table settings 里把权限勾成 Any 的 Create / Read / Delete（`rowSecurity` 关闭）。然后按第 5 节的表加 5 个列、2 个 key 索引。
+1. **数据库**：复用已有的 `app-list`（免费方案不允许第二个数据库；除非升级方案，否则不要新建）。
+2. **表 + 列 + 索引**：进入 `app-list` → Create table，Table ID 填 `backup-shares`；Table settings 里把权限勾成 Any 的 Create / Read / Delete（`rowSecurity` 关闭）。然后按第 5 节的表加 5 个列、2 个 key 索引。
 3. **桶**：Console → Storage → Create bucket，Bucket ID 填 `backup-share`，File security 关闭，权限同样给 Any 的 Create / Read / Delete。
 
 顺序不能变：表在库里、索引在表的列已 available 之后、桶独立但与表同名不冲突（分别属于两个服务）。

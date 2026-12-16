@@ -6,27 +6,31 @@ Creates the Appwrite resources the anonymous backup-share flow of the app needs.
 The app talks to Appwrite directly over REST with the project key only (no user session), so the
 server side must exist before "share backup" works:
 
-  database `backup-share`
-    table `shares` with columns code/fileId/sha256/size/deviceId
+  database `app-list` (already exists, shared with the package list)
+    table `backup-shares` with columns code/fileId/sha256/size/deviceId
     key indexes on `code` and `deviceId`
      table permissions read/create/delete for Any
   bucket  `backup-share` with fileSecurity off
      bucket permissions read/create/delete for Any
 
-The script walks database -> table -> columns -> indexes -> bucket, prints `METHOD path -> status`
-for every request and treats HTTP 409 (already exists) as a successful skip, so it can be rerun any
-number of times. Any other non-2xx prints the status and the response body, then stops with a
-non-zero exit code.
+The free plan allows exactly one database, so this script never creates one: it adds the share table
+to the existing `app-list` database. If the plan limit is ever lifted and a dedicated database is
+wanted, create it in the console and pass `-DatabaseId`.
+
+The script walks table -> columns -> indexes -> bucket, prints `METHOD path -> status` for every
+request and treats HTTP 409 (already exists) as a successful skip, so it can be rerun any number of
+times. Any other non-2xx prints the status and the response body, then stops with a non-zero exit
+code.
 
 Columns are created asynchronously; the script waits until each column reports `available` before
 creating the indexes, because Appwrite rejects indexes on columns that are still processing.
 
-Afterwards it probes the two endpoints the client itself calls, so a green run means the wiring is
+Afterwards it probes the endpoint the client itself calls, so a green run means the wiring is
 actually live:
-  GET /tablesdb/backup-share/tables/shares/rows  (anonymous)  -> expect 200
-  GET /storage/buckets/backup-share             (anonymous)  -> expect 401 (bucket metadata needs
-                                                                 an API key scope, this is normal)
-  GET /storage/buckets/backup-share             (with key)   -> expect 200, prints permissions
+  GET /tablesdb/app-list/tables/backup-shares/rows  (anonymous)  -> expect 200
+  GET /storage/buckets/backup-share                 (anonymous)  -> expect 401 (bucket metadata
+                                                                     needs an API key scope, normal)
+  GET /storage/buckets/backup-share                 (with key)   -> expect 200, prints permissions
 
 .PARAMETER ApiKey
 Appwrite API key of the project. Defaults to $env:APPWRITE_API_KEY. Not needed with -DryRun.
@@ -53,10 +57,10 @@ param(
     [string]$ApiKey = $env:APPWRITE_API_KEY,
     [string]$Endpoint = 'https://sgp.cloud.appwrite.io/v1',
     [string]$ProjectId = 'v3ray-app-list',
-    # Must match AppConfig.BACKUP_CLOUD_DATABASE_ID.
-    [string]$DatabaseId = 'backup-share',
+    # Must match AppConfig.BACKUP_CLOUD_DATABASE_ID; the free plan only has this one database.
+    [string]$DatabaseId = 'app-list',
     # Must match AppConfig.BACKUP_CLOUD_TABLE_ID.
-    [string]$TableId = 'shares',
+    [string]$TableId = 'backup-shares',
     # Must match AppConfig.BACKUP_CLOUD_BUCKET_ID.
     [string]$BucketId = 'backup-share',
     # 0 keeps the Appwrite default (server side). Set it when backups can exceed that default.
@@ -78,22 +82,16 @@ function New-AppwriteStep {
 
 $steps = [System.Collections.Generic.List[object]]::new()
 
-# 1) database
-$steps.Add((New-AppwriteStep 'POST' '/tablesdb' @{
-    databaseId = $DatabaseId
-    name       = 'v3ray backup share'
-}))
-
-# 2) table; rowSecurity stays off so the table-level permissions are the only gate
+# 1) table inside the existing database; rowSecurity stays off so table permissions are the only gate
 $steps.Add((New-AppwriteStep 'POST' "/tablesdb/$DatabaseId/tables" @{
     tableId      = $TableId
-    name         = 'shares'
+    name         = 'Backup shares'
     permissions  = $sharePermissions
     rowSecurity  = $false
     enabled      = $true
 }))
 
-# 3) columns: code (6-char share code), fileId, sha256, size, deviceId
+# 2) columns: code (6-char share code), fileId, sha256, size, deviceId
 $stringColumns = @(
     @{ key = 'code'; size = 6 }
     @{ key = 'fileId'; size = 64 }
@@ -117,7 +115,7 @@ $steps.Add((New-AppwriteStep 'POST' "/tablesdb/$DatabaseId/tables/$TableId/colum
     array    = $false
 }))
 
-# 4) key indexes: one for the share code lookup, one for "my shares on this device"
+# 3) key indexes: one for the share code lookup, one for "my shares on this device"
 foreach ($indexColumn in @('code', 'deviceId')) {
     $steps.Add((New-AppwriteStep 'POST' "/tablesdb/$DatabaseId/tables/$TableId/indexes" @{
         key     = $indexColumn
@@ -127,7 +125,7 @@ foreach ($indexColumn in @('code', 'deviceId')) {
     }))
 }
 
-# 5) bucket; fileSecurity off keeps every file under the bucket-level permissions
+# 4) bucket; fileSecurity off keeps every file under the bucket-level permissions
 $bucketBody = @{
     bucketId     = $BucketId
     name         = 'v3ray backup share'
@@ -137,6 +135,15 @@ $bucketBody = @{
 }
 if ($MaximumFileSize -gt 0) { $bucketBody['maximumFileSize'] = $MaximumFileSize }
 $steps.Add((New-AppwriteStep 'POST' '/storage/buckets' $bucketBody))
+
+# Fixed offsets, so the loops below cannot drift when a step is added or removed.
+$tableStep = 0
+$firstColumnStep = 1
+$lastColumnStep = $firstColumnStep + $stringColumns.Count + 1 - 1
+$firstIndexStep = $lastColumnStep + 1
+$lastIndexStep = $firstIndexStep + 1
+$bucketStep = $lastIndexStep + 1
+
 $steps = $steps.ToArray()
 
 function Invoke-AppwriteRequest {
@@ -175,7 +182,7 @@ function Stop-Provisioning {
 
 # --- dry run: print everything, touch nothing ------------------------------------------------
 if ($DryRun) {
-    Write-Host "Dry run against $Endpoint (project $ProjectId), nothing will be sent."
+    Write-Host "Dry run against $Endpoint (project $ProjectId, database $DatabaseId), nothing will be sent."
     foreach ($step in $steps) {
         Write-Host ("{0} {1}" -f $step.Method, $step.Path)
         if ($null -ne $step.Body) {
@@ -190,22 +197,33 @@ if ([string]::IsNullOrWhiteSpace($ApiKey)) {
     throw 'An Appwrite API key is required; pass -ApiKey or set $env:APPWRITE_API_KEY.'
 }
 
-Write-Host "Provisioning $Endpoint (project $ProjectId)."
+Write-Host "Provisioning $Endpoint (project $ProjectId, database $DatabaseId)."
 
-# --- 1/2: database and table ----------------------------------------------------------------
-foreach ($step in $steps[0..1]) {
-    $response = Invoke-AppwriteRequest -Method $step.Method -Path $step.Path -Body $step.Body
-    if ($step.Path -eq '/tablesdb' -and $response.Status -eq 409) {
-        Write-Host '  skip: database already exists.'
-    } elseif ($response.Status -eq 409) {
-        Write-Host '  skip: table already exists.'
-    } elseif ($response.Status -lt 200 -or $response.Status -ge 300) {
-        Stop-Provisioning $response $step.Path
+# --- 0: the database must already exist ------------------------------------------------------
+# The free plan allows one database and this project already spends it on the package list, so a
+# missing database is a plan/setup problem the user has to resolve in the console, not something to
+# paper over by trying to create a second one.
+$database = Invoke-AppwriteRequest -Method 'GET' -Path "/tablesdb/$DatabaseId"
+if ($database.Status -ne 200) {
+    if ($database.Status -eq 404) {
+        Write-Host ''
+        Write-Host "Database '$DatabaseId' does not exist. On the free plan a project has exactly one database," -ForegroundColor Yellow
+        Write-Host 'so create it (or point -DatabaseId at the existing one) and rerun this script.'
     }
+    Stop-Provisioning $database "/tablesdb/$DatabaseId"
 }
 
-# --- 3: columns (Appwrite builds each one in the background) ---------------------------------
-foreach ($step in $steps[2..6]) {
+# --- 1: table --------------------------------------------------------------------------------
+$response = Invoke-AppwriteRequest -Method $steps[$tableStep].Method -Path $steps[$tableStep].Path -Body $steps[$tableStep].Body
+if ($response.Status -eq 409) {
+    Write-Host '  skip: table already exists.'
+} elseif ($response.Status -lt 200 -or $response.Status -ge 300) {
+    Stop-Provisioning $response $steps[$tableStep].Path
+}
+
+# --- 2: columns (Appwrite builds each one in the background) ---------------------------------
+for ($index = $firstColumnStep; $index -le $lastColumnStep; $index++) {
+    $step = $steps[$index]
     $response = Invoke-AppwriteRequest -Method $step.Method -Path $step.Path -Body $step.Body
     if ($response.Status -eq 409) {
         Write-Host '  skip: column already exists.'
@@ -233,8 +251,9 @@ foreach ($key in $columnKeys) {
     }
 }
 
-# --- 4: indexes ------------------------------------------------------------------------------
-foreach ($step in $steps[7..8]) {
+# --- 3: indexes ------------------------------------------------------------------------------
+for ($index = $firstIndexStep; $index -le $lastIndexStep; $index++) {
+    $step = $steps[$index]
     $response = Invoke-AppwriteRequest -Method $step.Method -Path $step.Path -Body $step.Body
     if ($response.Status -eq 409) {
         Write-Host '  skip: index already exists.'
@@ -243,15 +262,23 @@ foreach ($step in $steps[7..8]) {
     }
 }
 
-# --- 5: bucket -------------------------------------------------------------------------------
-$response = Invoke-AppwriteRequest -Method $steps[9].Method -Path $steps[9].Path -Body $steps[9].Body
-if ($response.Status -eq 409) {
+# --- 4: bucket -------------------------------------------------------------------------------
+# Appwrite checks the plan limit before the duplicate check, so re-creating an existing bucket
+# answers 403 "maximum number of buckets" instead of 409. Ask first, create only when absent.
+$bucketPath = "/storage/buckets/$BucketId"
+$existingBucket = Invoke-AppwriteRequest -Method 'GET' -Path $bucketPath
+if ($existingBucket.Status -eq 200) {
     Write-Host '  skip: bucket already exists.'
-} elseif ($response.Status -lt 200 -or $response.Status -ge 300) {
-    Stop-Provisioning $response $steps[9].Path
+} else {
+    $response = Invoke-AppwriteRequest -Method $steps[$bucketStep].Method -Path $steps[$bucketStep].Path -Body $steps[$bucketStep].Body
+    if ($response.Status -eq 409) {
+        Write-Host '  skip: bucket already exists.'
+    } elseif ($response.Status -lt 200 -or $response.Status -ge 300) {
+        Stop-Provisioning $response $steps[$bucketStep].Path
+    }
 }
 
-# --- self check: the two calls the client makes without a session ----------------------------
+# --- self check: the call the client makes without a session ---------------------------------
 Write-Host ''
 Write-Host 'Self check (anonymous, no API key):'
 
@@ -278,7 +305,7 @@ $bucketWithKey = Invoke-WebRequest -Uri "$Endpoint$bucketPath" -Headers @{ 'X-Ap
 Write-Host ("GET {0} (with key) -> {1}" -f $bucketPath, [int]$bucketWithKey.StatusCode)
 if ([int]$bucketWithKey.StatusCode -eq 200) {
     $bucket = $bucketWithKey.Content | ConvertFrom-Json
-    Write-Host ("  fileSecurity: {0}; permissions: {1}" -f $bucket.fileSecurity, (@($bucket.permissions) -join ', '))
+    Write-Host ("  fileSecurity: {0}; permissions: {1}" -f $bucket.fileSecurity, (@($bucket.'$permissions') -join ', '))
 }
 
 if ($rowsStatus -ne 200) {
@@ -290,4 +317,5 @@ if ($rowsStatus -ne 200) {
 }
 
 Write-Host ''
-Write-Host 'Done: database, table (5 columns, 2 indexes) and bucket exist and are readable anonymously.'
+Write-Host "Done: table '$TableId' (5 columns, 2 indexes) and bucket '$BucketId' exist and are readable anonymously."
+
