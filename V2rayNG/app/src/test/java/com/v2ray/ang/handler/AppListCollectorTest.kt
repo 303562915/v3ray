@@ -56,17 +56,17 @@ class AppListCollectorTest {
     }
 
     @Test
-    fun pendingIncludesNamesFromLegacyImageBedHistoryUntilAppwriteReceivesThem() {
-        val legacyLearned = setOf("com.previously.sent.to.imagebed")
+    fun pendingCountsOnlyTheSelection() {
+        // The retired ImageBed history used to be folded into `pending`, which made the row report
+        // apps the user never ticked. Only the current selection may count.
+        val selected = setOf("com.ticked")
 
         assertEquals(
-            listOf("com.previously.sent.to.imagebed"),
-            AppListCollector.pending(
-                selected = emptySet(),
-                known = emptySet(),
-                uploaded = emptySet(),
-                legacyLearned = legacyLearned
-            )
+            listOf("com.ticked"),
+            AppListCollector.pending(selected, known = emptySet(), uploaded = emptySet())
+        )
+        assertTrue(
+            AppListCollector.pending(emptySet(), known = emptySet(), uploaded = emptySet()).isEmpty()
         )
     }
 
