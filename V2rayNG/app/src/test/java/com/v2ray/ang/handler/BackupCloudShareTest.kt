@@ -86,4 +86,34 @@ class BackupCloudShareTest {
             second.delete()
         }
     }
+
+    private fun share(expiresAt: Long) = BackupCloudShare.Share(
+        rowId = "row",
+        code = "123456",
+        fileId = "file",
+        sha256 = "",
+        size = 0L,
+        createdAt = "",
+        expiresAt = expiresAt,
+    )
+
+    @Test
+    fun `a share without an expiry never expires`() {
+        assertEquals(false, BackupCloudShare.isExpired(share(0L), now = Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `a share expires at its expiry instant`() {
+        val now = 1_800_000_000_000L
+        assertEquals(false, BackupCloudShare.isExpired(share(now + 1), now = now))
+        assertEquals(true, BackupCloudShare.isExpired(share(now), now = now))
+        assertEquals(true, BackupCloudShare.isExpired(share(now - 1), now = now))
+    }
+
+    @Test
+    fun `the offered validity covers a day and a month`() {
+        assertEquals(true, BackupCloudShare.TTL_DAYS.contains(1))
+        assertEquals(true, BackupCloudShare.TTL_DAYS.contains(30))
+        assertEquals(1, BackupCloudShare.TTL_DAYS.first())
+    }
 }

@@ -1071,4 +1071,10 @@
     <string name="backup_cloud_not_ready">雲端分享還沒設定好（Appwrite 缺資料庫、表或儲存桶）</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">這不是備份碼</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">有效期限</string>
+    <string name="backup_cloud_ttl_days">%1$d 天</string>
+    <string name="backup_cloud_expires_at">有效期限至 %1$s</string>
+    <string name="backup_cloud_code_expired">分享碼已過期</string>
 </resources>

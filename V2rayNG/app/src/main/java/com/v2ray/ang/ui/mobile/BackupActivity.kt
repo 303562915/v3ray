@@ -19,10 +19,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,6 +70,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -179,7 +183,7 @@ class BackupActivity : HelperBaseComponentActivity() {
             },
             cloudSharesState = viewModel.cloudShares,
             cloudShareIssue = cloudShareIssue,
-            onCloudUpload = { viewModel.uploadBackupToCloud(cacheDir, getString(R.string.app_name)) },
+            onCloudUpload = { days -> viewModel.uploadBackupToCloud(cacheDir, getString(R.string.app_name), days) },
             onCloudImport = { code -> viewModel.importFromCloud(code, cacheDir) },
             onCloudListOpen = { viewModel.refreshCloudShares() },
             onCloudDelete = { share -> viewModel.deleteCloudShare(share) },
@@ -251,7 +255,7 @@ fun BackupScreen(
     onDismissLanShare: () -> Unit,
     cloudSharesState: StateFlow<List<BackupCloudShare.Share>>,
     cloudShareIssue: BackupViewModel.CloudShareIssue?,
-    onCloudUpload: () -> Unit,
+    onCloudUpload: (Int) -> Unit,
     onCloudImport: (String) -> Unit,
     onCloudListOpen: () -> Unit,
     onCloudDelete: (BackupCloudShare.Share) -> Unit,
@@ -276,6 +280,7 @@ fun BackupScreen(
     var showCloudListDialog by remember { mutableStateOf(false) }
     var showShareMethodDialog by remember { mutableStateOf(false) }
     var showReceiveMethodDialog by remember { mutableStateOf(false) }
+    var showCloudTtlDialog by remember { mutableStateOf(false) }
     var cloudCodeInput by remember { mutableStateOf("") }
     var pendingCloudDelete by remember { mutableStateOf<BackupCloudShare.Share?>(null) }
 
@@ -445,7 +450,7 @@ fun BackupScreen(
     }
 
     if (showCloudListDialog) {
-        CloudSharesDialog(
+        CloudSharesSheet(
             shares = cloudShares,
             onDelete = { share -> pendingCloudDelete = share },
             onDismiss = { showCloudListDialog = false }
@@ -472,7 +477,7 @@ fun BackupScreen(
                 showShareMethodDialog = false
                 when (method) {
                     ShareMethod.Lan -> onShareClick()
-                    ShareMethod.Cloud -> onCloudUpload()
+                    ShareMethod.Cloud -> showCloudTtlDialog = true
                 }
             },
             onDismiss = { showShareMethodDialog = false }
@@ -492,6 +497,20 @@ fun BackupScreen(
                 }
             },
             onDismiss = { showReceiveMethodDialog = false }
+        )
+    }
+
+    if (showCloudTtlDialog) {
+        // The code stops working on its own after this many days; nothing else has to be remembered.
+        SelectListDialog(
+            title = stringResource(R.string.backup_cloud_ttl_title),
+            options = BackupCloudShare.TTL_DAYS,
+            optionText = { days -> stringResource(R.string.backup_cloud_ttl_days, days) },
+            onSelected = { days ->
+                showCloudTtlDialog = false
+                onCloudUpload(days)
+            },
+            onDismiss = { showCloudTtlDialog = false }
         )
     }
 
@@ -611,6 +630,7 @@ private fun CloudShareCodeDialog(
 ) {
     val code = issue.code
     val qrCode = issue.qrCode
+    val expiresAt = issue.expiresAt
     // The bitmap is owned by the screen that draws it: recycling it here, after the Image has left
     // the composition, is the only moment that cannot race a draw.
     DisposableEffect(qrCode) {
@@ -633,6 +653,11 @@ private fun CloudShareCodeDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.backup_cloud_expires_at, formatShareDate(expiresAt)),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     stringResource(R.string.backup_cloud_code_hint),
@@ -676,63 +701,87 @@ private fun formatShareDate(createdAt: String): String {
     return createdAt.take(10)
 }
 
-/** Lists the shares this install uploaded, with a delete action per row. */
+/** Same rendering for an epoch millis instant, used by the expiry line. */
+private fun formatShareDate(epochMillis: Long): String {
+    if (epochMillis <= 0) return ""
+    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(epochMillis))
+}
+
+/** Lists the shares this install uploaded as a sheet, with a delete action per row. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CloudSharesDialog(
+private fun CloudSharesSheet(
     shares: List<BackupCloudShare.Share>,
     onDelete: (BackupCloudShare.Share) -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(stringResource(R.string.backup_cloud_my_codes), style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(12.dp))
-                if (shares.isEmpty()) {
-                    Text(
-                        stringResource(R.string.backup_cloud_empty),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        shares.forEach { share ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(share.code, style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        text = stringResource(
-                                            R.string.backup_cloud_share_meta,
-                                            formatShareDate(share.createdAt),
-                                            share.size / 1024
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                IconButton(onClick = { onDelete(share) }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_delete_24dp),
-                                        contentDescription = stringResource(R.string.action_delete)
-                                    )
-                                }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.backup_cloud_my_codes),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_close))
+                }
+            }
+            if (shares.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.backup_cloud_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    shares.forEach { share ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(share.code, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = stringResource(
+                                        R.string.backup_cloud_share_meta,
+                                        formatShareDate(share.createdAt),
+                                        share.size / 1024
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    text = if (BackupCloudShare.isExpired(share)) {
+                                        stringResource(R.string.backup_cloud_code_expired)
+                                    } else {
+                                        stringResource(
+                                            R.string.backup_cloud_expires_at,
+                                            formatShareDate(share.expiresAt)
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            IconButton(onClick = { onDelete(share) }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_delete_24dp),
+                                    contentDescription = stringResource(R.string.action_delete)
+                                )
                             }
                         }
                     }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(stringResource(R.string.action_close))
                 }
             }
         }

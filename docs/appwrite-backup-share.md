@@ -41,7 +41,7 @@ GitHub Actions 入口：Actions → **Provision Appwrite backup-share** → Run 
 
 1. `POST /tablesdb` — 建数据库 `backup-share`
 2. `POST /tablesdb/backup-share/tables` — 建表 `shares`，表级权限 `read("any")` / `create("any")` / `delete("any")`，`rowSecurity=false`
-3. 5 个列：`code`(string 6)、`fileId`(string 64)、`sha256`(string 64)、`deviceId`(string 64)、`size`(integer)
+3. 6 个列：`code`(string 6)、`fileId`(string 64)、`sha256`(string 64)、`deviceId`(string 64)、`size`(integer)、`expiresAt`(integer，epoch 毫秒)
 4. 2 个 key 索引：`code`、`deviceId`
 5. `POST /storage/buckets` — 建桶 `backup-share`，`fileSecurity=false`，权限同上三条（先 `GET` 探测：免费方案的桶限额会在重复创建时回 `403 additional_resource_not_allowed` 而不是 `409`）
 
@@ -70,6 +70,7 @@ GitHub Actions 入口：Actions → **Provision Appwrite backup-share** → Run 
 | `fileId` | string | 64 | 否 | 桶内文件 ID |
 | `sha256` | string | 64 | 否 | 备份文件校验和 |
 | `size` | integer | 0 … 2147483647 | 否 | 文件字节数 |
+| `expiresAt` | integer | 0 … 9007199254740991 | 否 | 过期时刻（epoch 毫秒）；0 表示不过期，客户端按它拒收过期分享码并清理自己的旧行 |
 | `deviceId` | string | 64 | 否 | 上传设备标识，用来列「我的分享」 |
 
 列一律 `required=false`：行由匿名客户端写入，缺列不该让写入直接 422。

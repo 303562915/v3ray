@@ -1044,4 +1044,10 @@
     <string name="backup_cloud_not_ready">المشاركة السحابية غير مهيأة بعد (قاعدة أو جدول أو حاوية Appwrite مفقودة)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">هذا ليس رمز نسخة احتياطية</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">مدة الصلاحية</string>
+    <string name="backup_cloud_ttl_days">%1$d يوم</string>
+    <string name="backup_cloud_expires_at">صالح حتى %1$s</string>
+    <string name="backup_cloud_code_expired">انتهت صلاحية هذا الرمز</string>
 </resources>

@@ -1019,4 +1019,10 @@
     <string name="backup_cloud_not_ready">O compartilhamento na nuvem ainda não está configurado (falta banco, tabela ou bucket no Appwrite)</string>
     <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
     <string name="backup_code_unrecognized">Isso não é um código de backup</string>
+
+    <!-- Cloud share validity -->
+    <string name="backup_cloud_ttl_title">Validade</string>
+    <string name="backup_cloud_ttl_days">%1$d dias</string>
+    <string name="backup_cloud_expires_at">Válido até %1$s</string>
+    <string name="backup_cloud_code_expired">Este código expirou</string>
 </resources>
