@@ -269,4 +269,19 @@ object AppListCollector {
             MmkvManager.encodeSettings(AppConfig.PREF_APP_LIST_APPWRITE_UPLOADED_SET, kept.toMutableSet())
         }
     }
+
+    /**
+     * Names this device sent earlier, still routes through the proxy, and the table no longer
+     * carries.
+     *
+     * Withdrawal removes a row for every device, so a device that still proxies the same app has to
+     * re-assert it the next time its contribution screen is opened; otherwise one user's untick
+     * erases the entry for everyone until someone changes their selection again.
+     */
+    fun reassertCandidates(
+        priorUploads: Set<String>,
+        currentProxy: Set<String>,
+        serverPackages: Set<String>
+    ): Set<String> =
+        (currentProxy intersect priorUploads) - serverPackages
 }

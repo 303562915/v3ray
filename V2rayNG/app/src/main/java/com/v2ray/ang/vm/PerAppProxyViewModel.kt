@@ -237,7 +237,39 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         historyReconciled = true
         viewModelScope.launch {
             val serverPackages = loadServerPackages() ?: return@launch
+            val prior = AppListCollector.uploadedSet()
             if (AppListCollector.reconcileUploaded(serverPackages)) refreshCollectStats()
+            reassertCurrentProxyApps(prior, serverPackages)
+        }
+    }
+
+    /**
+     * Re-sends the names this device still routes through the proxy but the table lost.
+     *
+     * A withdrawal removes a row for every device. A device that still proxies the same app has to
+     * put the name back, which happens here when the contribution screen is opened and only while
+     * contribution is enabled. These names were sent by this device before and are still selected,
+     * so this is a re-assertion, not a new contribution; `collect` keeps the same bulk limit.
+     */
+    private suspend fun reassertCurrentProxyApps(prior: Set<String>, serverPackages: Set<String>) {
+        if (!_collectEnabled.value) return
+        val missing = AppListCollector.reassertCandidates(
+            priorUploads = prior,
+            currentProxy = proxyPackagesForContribution(),
+            serverPackages = serverPackages
+        )
+        if (missing.isEmpty()) return
+        val outcome = AppListCollector.collect(context = app, selected = missing)
+        if (!_collectEnabled.value) return
+        when (outcome.result) {
+            AppListCollector.UploadResult.Success -> {
+                _collectUploaded.value = AppListCollector.uploadedSet().size
+                refreshCollectStats()
+            }
+            AppListCollector.UploadResult.Failed -> {
+                toastError(R.string.toast_app_list_collect_failed)
+            }
+            else -> Unit
         }
     }
 
