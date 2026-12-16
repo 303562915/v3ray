@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T03:40:14Z",
-  "version": "2.4.4.449",
-  "versionCode": 100449,
+  "generatedAt": "2026-12-16T05:22:33Z",
+  "version": "2.4.4.450",
+  "versionCode": 100450,
   "tag": "dev",
-  "notes": "dev build 449 · c6cc0ff9\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 450 · f5887c68\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.449_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.449_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.450_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.450_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100449,
-    "armeabi-v7a": 4100449
+    "arm64-v8a": 4100450,
+    "armeabi-v7a": 4100450
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.449_arm64-v8a.apk": "61ac5911621693c2202569da3ab04d716647edfcb82daa370b9540e3bd2c5f40",
-    "v3ray_2.4.4.449_armeabi-v7a.apk": "45f16689379ce1ccd112cc4691d5f3a942e952892e6efbdcbcb08de255defe2c"
+    "v3ray_2.4.4.450_arm64-v8a.apk": "83b282656800cd188f7a74160368a82e8d19b5930c2ed637ae432b7798613018",
+    "v3ray_2.4.4.450_armeabi-v7a.apk": "d8c0d194093a4abc7cc592ed80277fdb4c0a555584c52cc04511517b56a4cda7"
   },
   "history": [
     {
-      "version_name": "2.4.4.449",
-      "build_number": 449,
-      "published_at": "2026-12-16T03:40:14Z",
-      "notes": "- feat(backup): fuse share and receive into two pickers and report an unconfigured cloud (#122)\n- feat(backup): accept a scanned cloud share code with the receive row (#121)\n- feat(backup): 云端分享备份（Appwrite 上传 + 6 位码导入 + 分享码管理） (#120)\n- Merge pull request #119 from 303562915/codex/app-list-sent-reconcile-20261216\n- fix: reconcile the sent count with the Appwrite table\n- Merge pull request #118 from 303562915/codex/app-list-autoselect-guard-20261215"
+      "version_name": "2.4.4.450",
+      "build_number": 450,
+      "published_at": "2026-12-16T05:22:33Z",
+      "notes": "- fix(backup): keep the cloud share code as state and harden the upload path (#124)\n- feat(backup): fuse share and receive into two pickers and report an unconfigured cloud (#122)\n- feat(backup): accept a scanned cloud share code with the receive row (#121)\n- feat(backup): 云端分享备份（Appwrite 上传 + 6 位码导入 + 分享码管理） (#120)\n- Merge pull request #119 from 303562915/codex/app-list-sent-reconcile-20261216\n- fix: reconcile the sent count with the Appwrite table"
     }
   ]
 }
