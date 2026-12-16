@@ -46,6 +46,11 @@ jobs:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          $scriptArguments = @()
-          if ($env:DRY_RUN -eq 'true') { $scriptArguments += '-DryRun' }
-          ./tools/appwrite-backup-share.ps1 @scriptArguments
+          # Array splatting passes its elements positionally, so `@('-DryRun')` would land in
+          # -ApiKey instead of binding the switch. Call each form explicitly and echo the input.
+          Write-Host "dry_run=[$env:DRY_RUN]"
+          if ($env:DRY_RUN -eq 'true') {
+            ./tools/appwrite-backup-share.ps1 -DryRun
+          } else {
+            ./tools/appwrite-backup-share.ps1
+          }
