@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T03:10:17Z",
-  "version": "2.4.4.447",
-  "versionCode": 100447,
+  "generatedAt": "2026-12-16T03:22:46Z",
+  "version": "2.4.4.448",
+  "versionCode": 100448,
   "tag": "dev",
-  "notes": "dev build 447 · e3849a42\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 448 · 34418d2d\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.447_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.447_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.448_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.448_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100447,
-    "armeabi-v7a": 4100447
+    "arm64-v8a": 4100448,
+    "armeabi-v7a": 4100448
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.447_arm64-v8a.apk": "968d15a07de90b86a2cf783879f253a1f1583b9452ba1c0a1b55090a7e1a0a79",
-    "v3ray_2.4.4.447_armeabi-v7a.apk": "967ba935b6cc2a123b5aab8deca933188a1794f854cdaf2710243bd95dec9565"
+    "v3ray_2.4.4.448_arm64-v8a.apk": "b47b28538de96d74d8607b8181e797da13d776675651452577e2d4ec73fe3c0f",
+    "v3ray_2.4.4.448_armeabi-v7a.apk": "5e987853c2257c1d036d99044c3806f78b969337adc1bc9215be5d3c84e05f07"
   },
   "history": [
     {
-      "version_name": "2.4.4.447",
-      "build_number": 447,
-      "published_at": "2026-12-16T03:10:17Z",
-      "notes": "- feat(backup): 云端分享备份（Appwrite 上传 + 6 位码导入 + 分享码管理） (#120)\n- Merge pull request #119 from 303562915/codex/app-list-sent-reconcile-20261216\n- fix: reconcile the sent count with the Appwrite table\n- Merge pull request #118 from 303562915/codex/app-list-autoselect-guard-20261215\n- fix(backup): run the LAN share accept and transfer off the main thread (#117)\n- fix: refuse bulk automatic app-list contributions"
+      "version_name": "2.4.4.448",
+      "build_number": 448,
+      "published_at": "2026-12-16T03:22:46Z",
+      "notes": "- feat(backup): accept a scanned cloud share code with the receive row (#121)\n- feat(backup): 云端分享备份（Appwrite 上传 + 6 位码导入 + 分享码管理） (#120)\n- Merge pull request #119 from 303562915/codex/app-list-sent-reconcile-20261216\n- fix: reconcile the sent count with the Appwrite table\n- Merge pull request #118 from 303562915/codex/app-list-autoselect-guard-20261215\n- fix(backup): run the LAN share accept and transfer off the main thread (#117)"
     }
   ]
 }
