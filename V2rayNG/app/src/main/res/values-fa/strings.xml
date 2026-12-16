@@ -1012,4 +1012,18 @@
     <string name="logcat_category_power">روشن/خاموش</string>
     <string name="logcat_category_switch">تغییر گره</string>
     <string name="logcat_category_strategy">استراتژی</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">اشتراک ابری</string>
+    <string name="backup_cloud_upload">بارگذاری پشتیبان و دریافت کد</string>
+    <string name="backup_cloud_import">ورود با کد اشتراک</string>
+    <string name="backup_cloud_my_codes">کدهای اشتراک من</string>
+    <string name="backup_cloud_code_label">کد ۶ رقمی</string>
+    <string name="backup_cloud_code_hint">این کد را در دستگاه دیگر وارد کنید تا پشتیبان بازیابی شود.</string>
+    <string name="backup_cloud_code_invalid">کد یافت نشد یا منقضی شده</string>
+    <string name="backup_cloud_delete_confirm">این کد و پشتیبان ابری حذف شود؟</string>
+    <string name="backup_cloud_empty">هنوز کدی نیست</string>
+    <string name="backup_cloud_copy">کپی کد</string>
+    <string name="backup_cloud_copied">کد کپی شد</string>
+    <string name="backup_cloud_too_large">پشتیبان بیش از ۵ مگابایت است، از اشتراک شبکه محلی استفاده کنید</string>
 </resources>

@@ -1020,4 +1020,18 @@
     <string name="logcat_category_power">تشغيل/إيقاف</string>
     <string name="logcat_category_switch">تبديل العقدة</string>
     <string name="logcat_category_strategy">الاستراتيجية</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">مشاركة سحابية</string>
+    <string name="backup_cloud_upload">تحميل النسخة الاحتياطية وإنشاء رمز</string>
+    <string name="backup_cloud_import">استيراد برمز المشاركة</string>
+    <string name="backup_cloud_my_codes">رموز المشاركة</string>
+    <string name="backup_cloud_code_label">رمز من 6 أرقام</string>
+    <string name="backup_cloud_code_hint">أدخل هذا الرمز على الجهاز الآخر لاستيراد النسخة الاحتياطية.</string>
+    <string name="backup_cloud_code_invalid">الرمز غير موجود أو منتهي</string>
+    <string name="backup_cloud_delete_confirm">حذف هذا الرمز والنسخة السحابية؟</string>
+    <string name="backup_cloud_empty">لا توجد رموز بعد</string>
+    <string name="backup_cloud_copy">نسخ الرمز</string>
+    <string name="backup_cloud_copied">تم نسخ الرمز</string>
+    <string name="backup_cloud_too_large">النسخة أكبر من 5 ميغابايت، استخدم المشاركة عبر الشبكة المحلية</string>
 </resources>

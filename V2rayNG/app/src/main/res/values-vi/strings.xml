@@ -1010,4 +1010,18 @@
     <string name="logcat_category_power">Bật/Tắt</string>
     <string name="logcat_category_switch">Chuyển nút</string>
     <string name="logcat_category_strategy">Chiến lược</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">Chia sẻ đám mây</string>
+    <string name="backup_cloud_upload">Tải bản sao lưu lên để lấy mã</string>
+    <string name="backup_cloud_import">Nhập mã để khôi phục</string>
+    <string name="backup_cloud_my_codes">Mã chia sẻ của tôi</string>
+    <string name="backup_cloud_code_label">Mã 6 chữ số</string>
+    <string name="backup_cloud_code_hint">Nhập mã này trên thiết bị khác để khôi phục bản sao lưu.</string>
+    <string name="backup_cloud_code_invalid">Không tìm thấy mã hoặc đã hết hạn</string>
+    <string name="backup_cloud_delete_confirm">Xóa mã này và bản sao lưu trên đám mây?</string>
+    <string name="backup_cloud_empty">Chưa có mã chia sẻ</string>
+    <string name="backup_cloud_copy">Sao chép mã</string>
+    <string name="backup_cloud_copied">Đã sao chép mã</string>
+    <string name="backup_cloud_too_large">Bản sao lưu lớn hơn 5 MB, hãy dùng chia sẻ qua LAN</string>
 </resources>

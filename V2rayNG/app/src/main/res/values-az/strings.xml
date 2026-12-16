@@ -1014,4 +1014,18 @@
     <string name="logcat_category_power">Aç/Söndür</string>
     <string name="logcat_category_switch">Düyün dəyiş</string>
     <string name="logcat_category_strategy">Strategiya</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">Bulud paylaşması</string>
+    <string name="backup_cloud_upload">Ehtiyat nüsxəni yüklə, kod al</string>
+    <string name="backup_cloud_import">Paylaşma kodu ilə idxal et</string>
+    <string name="backup_cloud_my_codes">Paylaşma kodlarım</string>
+    <string name="backup_cloud_code_label">6 rəqəmli kod</string>
+    <string name="backup_cloud_code_hint">Ehtiyat nüsxəni idxal etmək üçün bu kodu digər cihazda daxil edin.</string>
+    <string name="backup_cloud_code_invalid">Kod tapılmadı və ya vaxtı bitib</string>
+    <string name="backup_cloud_delete_confirm">Bu kod və bulud nüsxəsi silinsin?</string>
+    <string name="backup_cloud_empty">Hələ kod yoxdur</string>
+    <string name="backup_cloud_copy">Kodu kopyala</string>
+    <string name="backup_cloud_copied">Kod kopyalandı</string>
+    <string name="backup_cloud_too_large">Nüsxə 5 MB-dan böyükdür, LAN paylaşmasından istifadə edin</string>
 </resources>

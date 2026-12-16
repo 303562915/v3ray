@@ -1,20 +1,26 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,6 +48,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.extension.toast
+import com.v2ray.ang.handler.BackupCloudShare
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -67,10 +75,14 @@ class BackupActivity : HelperBaseComponentActivity() {
     private val viewModel: BackupViewModel by viewModels()
     private var lanShareQrCode by mutableStateOf<Bitmap?>(null)
     private var pendingLanShare by mutableStateOf<String?>(null)
+    private var cloudShareCode by mutableStateOf<String?>(null)
+    private var cloudShareQrCode by mutableStateOf<Bitmap?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         observeViewModel()
+        // The code list is cheap to fetch and the row shows how many this install uploaded.
+        viewModel.refreshCloudShares()
     }
 
     private fun observeViewModel() {
@@ -90,6 +102,11 @@ class BackupActivity : HelperBaseComponentActivity() {
                             lanShareQrCode = event.qrCode
                         }
 
+                        is BackupViewModel.BackupViewModelEvent.CloudShareReady -> {
+                            cloudShareCode = event.code
+                            cloudShareQrCode = event.qrCode
+                        }
+
                         else -> {}
                     }
                 }
@@ -101,7 +118,16 @@ class BackupActivity : HelperBaseComponentActivity() {
         viewModel.stopLanBackupShare()
         lanShareQrCode?.recycle()
         lanShareQrCode = null
+        cloudShareQrCode?.recycle()
+        cloudShareQrCode = null
         super.onDestroy()
+    }
+
+    /** Copies the share code, so it can be pasted on another device instead of read out loud. */
+    private fun copyCloudShareCode(code: String) {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.backup_cloud_group), code))
+        toast(R.string.backup_cloud_copied)
     }
 
     @Composable
@@ -130,6 +156,19 @@ class BackupActivity : HelperBaseComponentActivity() {
                 lanShareQrCode?.recycle()
                 lanShareQrCode = null
             },
+            cloudSharesState = viewModel.cloudShares,
+            cloudShareCode = cloudShareCode,
+            cloudShareQrCode = cloudShareQrCode,
+            onCloudUpload = { viewModel.uploadBackupToCloud(cacheDir, getString(R.string.app_name)) },
+            onCloudImport = { code -> viewModel.importFromCloud(code, cacheDir) },
+            onCloudListOpen = { viewModel.refreshCloudShares() },
+            onCloudDelete = { share -> viewModel.deleteCloudShare(share) },
+            onCloudDismiss = {
+                cloudShareCode = null
+                cloudShareQrCode?.recycle()
+                cloudShareQrCode = null
+            },
+            onCloudCopy = { code -> copyCloudShareCode(code) },
             onRestoreOptionSelected = { location ->
                 when (location) {
                     BackupLocation.Local -> restoreViaLocal()
@@ -192,6 +231,15 @@ fun BackupScreen(
     onReceiveLanShare: () -> Unit,
     lanShareQrCode: Bitmap?,
     onDismissLanShare: () -> Unit,
+    cloudSharesState: StateFlow<List<BackupCloudShare.Share>>,
+    cloudShareCode: String?,
+    cloudShareQrCode: Bitmap?,
+    onCloudUpload: () -> Unit,
+    onCloudImport: (String) -> Unit,
+    onCloudListOpen: () -> Unit,
+    onCloudDelete: (BackupCloudShare.Share) -> Unit,
+    onCloudDismiss: () -> Unit,
+    onCloudCopy: (String) -> Unit,
     onRestoreOptionSelected: (BackupLocation) -> Unit,
     onCleanupProfiles: () -> Unit,
     onWebDavSave: (WebDavConfig) -> Unit,
@@ -199,11 +247,16 @@ fun BackupScreen(
 ) {
     val isLoading by isLoadingState.collectAsState()
     val currentWebDavConfig by webDavConfigState.collectAsState()
+    val cloudShares by cloudSharesState.collectAsState()
     var showBackupDialog by remember { mutableStateOf(false) }
     var pendingShare by remember { mutableStateOf<String?>(null) }
     var showRestoreDialog by remember { mutableStateOf(false) }
     var showCleanupDialog by remember { mutableStateOf(false) }
     var showWebDavDialog by remember { mutableStateOf(false) }
+    var showCloudImportDialog by remember { mutableStateOf(false) }
+    var showCloudListDialog by remember { mutableStateOf(false) }
+    var cloudCodeInput by remember { mutableStateOf("") }
+    var pendingCloudDelete by remember { mutableStateOf<BackupCloudShare.Share?>(null) }
 
     val webDavSummary = currentWebDavConfig?.baseUrl
     LaunchedEffect(pendingShare) {
@@ -264,6 +317,35 @@ fun BackupScreen(
                 subtitle = webDavSummary,
                 onClick = { showWebDavDialog = true }
             )
+            Spacer(modifier = Modifier.height(16.dp))
+            // Cloud sharing keeps the same three steps as the LAN pair, without both devices being
+            // awake at once: upload and read out a code, type it in elsewhere, or manage the codes
+            // this install uploaded.
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_share_24dp),
+                title = stringResource(R.string.backup_cloud_upload),
+                onClick = onCloudUpload,
+                divider = true,
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_cloud_download_24dp),
+                title = stringResource(R.string.backup_cloud_import),
+                onClick = { showCloudImportDialog = true },
+                divider = true,
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_qr_code_24dp),
+                title = stringResource(R.string.backup_cloud_my_codes),
+                subtitle = if (cloudShares.isEmpty()) {
+                    stringResource(R.string.backup_cloud_empty)
+                } else {
+                    cloudShares.size.toString()
+                },
+                onClick = {
+                    onCloudListOpen()
+                    showCloudListDialog = true
+                }
+            )
             NavigationBarsSpacer()
         }
     }
@@ -302,6 +384,56 @@ fun BackupScreen(
                 }
             }
         }
+    }
+
+    val issuedCloudCode = cloudShareCode
+    if (issuedCloudCode != null) {
+        CloudShareCodeDialog(
+            code = issuedCloudCode,
+            qrCode = cloudShareQrCode,
+            onCopy = { onCloudCopy(issuedCloudCode) },
+            onDismiss = onCloudDismiss
+        )
+    }
+
+    if (showCloudImportDialog) {
+        InputDialog(
+            title = stringResource(R.string.backup_cloud_import),
+            fields = listOf(
+                InputField(
+                    label = stringResource(R.string.backup_cloud_code_label),
+                    value = cloudCodeInput
+                )
+            ),
+            onFieldChange = { _, value -> cloudCodeInput = value.filter { it.isDigit() }.take(6) },
+            confirmText = stringResource(R.string.action_ok),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                showCloudImportDialog = false
+                onCloudImport(cloudCodeInput)
+                cloudCodeInput = ""
+            },
+            onDismiss = { showCloudImportDialog = false }
+        )
+    }
+
+    if (showCloudListDialog) {
+        CloudSharesDialog(
+            shares = cloudShares,
+            onDelete = { share -> pendingCloudDelete = share },
+            onDismiss = { showCloudListDialog = false }
+        )
+    }
+
+    pendingCloudDelete?.let { share ->
+        DeleteConfirmDialog(
+            message = stringResource(R.string.backup_cloud_delete_confirm),
+            onConfirm = {
+                pendingCloudDelete = null
+                onCloudDelete(share)
+            },
+            onDismiss = { pendingCloudDelete = null }
+        )
     }
 
     if (showBackupDialog) {
@@ -403,4 +535,112 @@ private fun WebDavInputDialog(
         },
         onDismiss = onDismiss
     )
+}
+
+/**
+ * Shows the six-digit code plus its QR form.
+ *
+ * Both carry the same value: typing the code is the fallback for a device that cannot scan, and the
+ * QR is only there to save typing on the other phone.
+ */
+@Composable
+private fun CloudShareCodeDialog(
+    code: String,
+    qrCode: Bitmap?,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(stringResource(R.string.backup_cloud_code_label), style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(code, style = MaterialTheme.typography.displaySmall)
+                if (qrCode != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Image(
+                        bitmap = qrCode.asImageBitmap(),
+                        contentDescription = code,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.backup_cloud_code_hint),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row {
+                    TextButton(onClick = onCopy) {
+                        Text(stringResource(R.string.backup_cloud_copy))
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Lists the shares this install uploaded, with a delete action per row. */
+@Composable
+private fun CloudSharesDialog(
+    shares: List<BackupCloudShare.Share>,
+    onDelete: (BackupCloudShare.Share) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(stringResource(R.string.backup_cloud_my_codes), style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(12.dp))
+                if (shares.isEmpty()) {
+                    Text(
+                        stringResource(R.string.backup_cloud_empty),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        shares.forEach { share ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(share.code, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = "${share.createdAt.take(10)}  ${share.size / 1024} KB",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                IconButton(onClick = { onDelete(share) }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_delete_24dp),
+                                        contentDescription = stringResource(R.string.action_delete)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(stringResource(R.string.action_close))
+                }
+            }
+        }
+    }
 }

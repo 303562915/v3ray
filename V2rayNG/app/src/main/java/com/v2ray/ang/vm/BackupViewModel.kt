@@ -6,11 +6,13 @@ import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.handler.BackupCloudShare
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.WebDavManager
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,7 +50,16 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         data class ShareFile(val filePath: String) : BackupViewModelEvent
         object RestoreSuccess : BackupViewModelEvent
         data class LanShareReady(val qrCode: android.graphics.Bitmap) : BackupViewModelEvent
+
+        /** A cloud upload finished; the code is what another device types in. */
+        data class CloudShareReady(
+            val code: String,
+            val qrCode: android.graphics.Bitmap?,
+        ) : BackupViewModelEvent
     }
+
+    private val _cloudShares = MutableStateFlow<List<BackupCloudShare.Share>>(emptyList())
+    val cloudShares: StateFlow<List<BackupCloudShare.Share>> = _cloudShares.asStateFlow()
 
     fun saveWebDavConfig(config: WebDavConfig) {
         MmkvManager.encodeWebDavConfig(config)
@@ -113,6 +124,95 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 toastError(R.string.toast_failure)
             }
         }
+    }
+
+    /**
+     * Uploads the configuration backup and shows the code another device can type in.
+     *
+     * The zip is temporary: it lives only until the upload finishes, whether that succeeds or not.
+     */
+    fun uploadBackupToCloud(cacheDir: File, appName: String) {
+        launchLoading {
+            var zipFile: File? = null
+            try {
+                val ret = withContext(Dispatchers.IO) { backupConfigurationToCache(cacheDir, appName) }
+                if (!ret.first) {
+                    toastError(R.string.toast_failure)
+                    return@launchLoading
+                }
+                val zip = File(ret.second)
+                zipFile = zip
+                val share = withContext(Dispatchers.IO) { BackupCloudShare.upload(zip, deviceId()) }
+                val qrCode = withContext(Dispatchers.Default) { QRCodeDecoder.createQRCode(share.code, 600) }
+                _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+                _viewModelEvent.send(BackupViewModelEvent.CloudShareReady(share.code, qrCode))
+            } catch (e: BackupCloudShare.TooLargeException) {
+                toastError(R.string.backup_cloud_too_large)
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to upload the backup to the cloud", e)
+                toastError(R.string.toast_failure)
+            } finally {
+                zipFile?.delete()
+            }
+        }
+    }
+
+    /** Reloads the codes this install uploaded; the list screen calls this when it opens. */
+    fun refreshCloudShares() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+            _cloudShares.value = list
+        }
+    }
+
+    /** Downloads the backup a code points at, verifies it, and restores it in place. */
+    fun importFromCloud(code: String, cacheDir: File) {
+        val normalized = code.filter { it.isDigit() }
+        if (normalized.length != 6) {
+            toastError(R.string.backup_cloud_code_invalid)
+            return
+        }
+        launchLoading {
+            var target: File? = null
+            try {
+                val download = File(cacheDir, "cloud_${System.currentTimeMillis()}.zip")
+                target = download
+                val share = withContext(Dispatchers.IO) { BackupCloudShare.download(normalized, download) }
+                if (share == null) {
+                    toastError(R.string.backup_cloud_code_invalid)
+                    return@launchLoading
+                }
+                if (performRestore(cacheDir, download)) {
+                    toastSuccess(R.string.toast_success)
+                    _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
+                } else {
+                    toastError(R.string.toast_failure)
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to import the cloud backup", e)
+                toastError(R.string.toast_failure)
+            } finally {
+                target?.delete()
+            }
+        }
+    }
+
+    fun deleteCloudShare(share: BackupCloudShare.Share) {
+        launchLoading {
+            val deleted = withContext(Dispatchers.IO) { BackupCloudShare.delete(share) }
+            _cloudShares.value = withContext(Dispatchers.IO) { BackupCloudShare.list(deviceId()) }
+            if (deleted) toastSuccess(R.string.toast_success) else toastError(R.string.toast_failure)
+        }
+    }
+
+    /** Stable per-install id used only to list this device's own uploads. */
+    private fun deviceId(): String {
+        MmkvManager.decodeSettingsString(AppConfig.PREF_BACKUP_CLOUD_DEVICE_ID)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+        val created = UUID.randomUUID().toString()
+        MmkvManager.encodeSettings(AppConfig.PREF_BACKUP_CLOUD_DEVICE_ID, created)
+        return created
     }
 
     fun startLanBackupShare(cacheDir: File, appName: String) {

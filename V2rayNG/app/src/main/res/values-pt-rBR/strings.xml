@@ -995,4 +995,18 @@
     <string name="logcat_category_power">Ligar/desligar</string>
     <string name="logcat_category_switch">Trocar nó</string>
     <string name="logcat_category_strategy">Estratégia</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">Compartilhar na nuvem</string>
+    <string name="backup_cloud_upload">Enviar backup e gerar código</string>
+    <string name="backup_cloud_import">Importar com código</string>
+    <string name="backup_cloud_my_codes">Meus códigos</string>
+    <string name="backup_cloud_code_label">Código de 6 dígitos</string>
+    <string name="backup_cloud_code_hint">Digite este código no outro aparelho para importar o backup.</string>
+    <string name="backup_cloud_code_invalid">Código não encontrado ou expirado</string>
+    <string name="backup_cloud_delete_confirm">Excluir este código e o backup na nuvem?</string>
+    <string name="backup_cloud_empty">Nenhum código ainda</string>
+    <string name="backup_cloud_copy">Copiar código</string>
+    <string name="backup_cloud_copied">Código copiado</string>
+    <string name="backup_cloud_too_large">Backup maior que 5 MB, use o compartilhamento na rede local</string>
 </resources>

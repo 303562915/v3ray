@@ -356,6 +356,24 @@ object AppConfig {
     const val APP_LIST_COLLECT_PROJECT_ID = "v3ray-app-list"
     const val APP_LIST_PUBLIC_ROWS_URL =
         "https://sgp.cloud.appwrite.io/v1/tablesdb/app-list/tables/packages/rows"
+
+    /**
+     * Cloud backup sharing, kept on the same Appwrite instance and project as the public package
+     * list. A share is one row in [BACKUP_CLOUD_TABLE_ID] naming a file in [BACKUP_CLOUD_BUCKET_ID];
+     * the six-digit code in the row is the only thing the receiving device needs.
+     *
+     * Create both with anonymous create/read/delete permissions, otherwise the app can only report
+     * that the cloud is not set up yet.
+     */
+    const val BACKUP_CLOUD_BASE_URL = "https://sgp.cloud.appwrite.io/v1"
+    const val BACKUP_CLOUD_PROJECT_ID = "v3ray-app-list"
+    const val BACKUP_CLOUD_DATABASE_ID = "backup-share"
+    const val BACKUP_CLOUD_TABLE_ID = "shares"
+    const val BACKUP_CLOUD_BUCKET_ID = "backup-share"
+
+    /** Random per-install id, so the share list can show only this device's uploads. */
+    const val PREF_BACKUP_CLOUD_DEVICE_ID = "pref_backup_cloud_device_id"
+
     const val APP_URL = "$GITHUB_URL/$APP_REPO_OWNER/$APP_REPO_NAME"
     const val APP_API_URL = "https://api.github.com/repos/$APP_REPO_OWNER/$APP_REPO_NAME/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"

@@ -1050,4 +1050,18 @@
     <string name="logcat_category_power">Power</string>
     <string name="logcat_category_switch">Switch node</string>
     <string name="logcat_category_strategy">Strategy</string>
+
+    <!-- Cloud backup sharing -->
+    <string name="backup_cloud_group">Cloud share</string>
+    <string name="backup_cloud_upload">Upload backup, get a code</string>
+    <string name="backup_cloud_import">Import with a share code</string>
+    <string name="backup_cloud_my_codes">My share codes</string>
+    <string name="backup_cloud_code_label">6-digit code</string>
+    <string name="backup_cloud_code_hint">Type this code on the other device to import the backup.</string>
+    <string name="backup_cloud_code_invalid">Code not found or expired</string>
+    <string name="backup_cloud_delete_confirm">Delete this code and its cloud backup?</string>
+    <string name="backup_cloud_empty">No share codes yet</string>
+    <string name="backup_cloud_copy">Copy code</string>
+    <string name="backup_cloud_copied">Code copied</string>
+    <string name="backup_cloud_too_large">Backup is larger than 5 MB, use the LAN share instead</string>
 </resources>
