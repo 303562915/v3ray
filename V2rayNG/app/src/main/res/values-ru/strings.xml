@@ -1019,7 +1019,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">Облачный обмен</string>
-    <string name="backup_cloud_upload">Загрузить копию и получить код</string>
     <string name="backup_cloud_import">Импорт по коду</string>
     <string name="backup_cloud_my_codes">Мои коды</string>
     <string name="backup_cloud_code_label">6-значный код</string>
@@ -1039,4 +1038,6 @@
     <string name="backup_receive_via_scan">Сканировать код</string>
     <string name="backup_receive_via_code">Ввести код</string>
     <string name="backup_cloud_not_ready">Облачный обмен ещё не настроен (нет базы, таблицы или бакета Appwrite)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">Это не код резервной копии</string>
 </resources>

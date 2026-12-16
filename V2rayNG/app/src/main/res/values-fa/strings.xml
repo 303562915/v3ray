@@ -1015,7 +1015,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">اشتراک ابری</string>
-    <string name="backup_cloud_upload">بارگذاری پشتیبان و دریافت کد</string>
     <string name="backup_cloud_import">ورود با کد اشتراک</string>
     <string name="backup_cloud_my_codes">کدهای اشتراک من</string>
     <string name="backup_cloud_code_label">کد ۶ رقمی</string>
@@ -1035,4 +1034,6 @@
     <string name="backup_receive_via_scan">اسکن کد</string>
     <string name="backup_receive_via_code">ورود کد</string>
     <string name="backup_cloud_not_ready">اشتراک ابری هنوز تنظیم نشده (پایگاه‌داده، جدول یا باکت Appwrite نیست)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">این کد پشتیبان نیست</string>
 </resources>

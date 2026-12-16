@@ -998,7 +998,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">Compartilhar na nuvem</string>
-    <string name="backup_cloud_upload">Enviar backup e gerar código</string>
     <string name="backup_cloud_import">Importar com código</string>
     <string name="backup_cloud_my_codes">Meus códigos</string>
     <string name="backup_cloud_code_label">Código de 6 dígitos</string>
@@ -1018,4 +1017,6 @@
     <string name="backup_receive_via_scan">Escanear um código</string>
     <string name="backup_receive_via_code">Digitar um código</string>
     <string name="backup_cloud_not_ready">O compartilhamento na nuvem ainda não está configurado (falta banco, tabela ou bucket no Appwrite)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">Isso não é um código de backup</string>
 </resources>

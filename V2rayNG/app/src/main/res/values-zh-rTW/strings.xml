@@ -1050,7 +1050,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">雲端分享</string>
-    <string name="backup_cloud_upload">上傳備份產生分享碼</string>
     <string name="backup_cloud_import">輸入分享碼匯入</string>
     <string name="backup_cloud_my_codes">我的分享碼</string>
     <string name="backup_cloud_code_label">6 位分享碼</string>
@@ -1070,4 +1069,6 @@
     <string name="backup_receive_via_scan">掃碼接收</string>
     <string name="backup_receive_via_code">輸入分享碼</string>
     <string name="backup_cloud_not_ready">雲端分享還沒設定好（Appwrite 缺資料庫、表或儲存桶）</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">這不是備份碼</string>
 </resources>

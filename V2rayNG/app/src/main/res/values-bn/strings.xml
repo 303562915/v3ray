@@ -1015,7 +1015,6 @@
 
     <!-- Cloud backup sharing -->
     <string name="backup_cloud_group">ক্লাউড শেয়ার</string>
-    <string name="backup_cloud_upload">ব্যাকআপ আপলোড করে কোড নিন</string>
     <string name="backup_cloud_import">শেয়ার কোড দিয়ে আমদানি</string>
     <string name="backup_cloud_my_codes">আমার শেয়ার কোড</string>
     <string name="backup_cloud_code_label">৬ সংখ্যার কোড</string>
@@ -1035,4 +1034,6 @@
     <string name="backup_receive_via_scan">কোড স্ক্যান করুন</string>
     <string name="backup_receive_via_code">কোড লিখুন</string>
     <string name="backup_cloud_not_ready">ক্লাউড শেয়ার এখনো সেটআপ হয়নি (Appwrite ডাটাবেস, টেবিল বা বাকেট নেই)</string>
+    <string name="backup_cloud_share_meta">%1$s · %2$d KB</string>
+    <string name="backup_code_unrecognized">এটি ব্যাকআপ কোড নয়</string>
 </resources>
