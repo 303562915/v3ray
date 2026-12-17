@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-16T08:56:57Z",
-  "version": "2.4.4.461",
-  "versionCode": 100461,
+  "generatedAt": "2026-12-17T02:38:47Z",
+  "version": "2.4.4.462",
+  "versionCode": 100462,
   "tag": "dev",
-  "notes": "dev build 461 · d6c32a00\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 462 · 0c4939c2\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.461_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.461_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.462_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.462_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100461,
-    "armeabi-v7a": 4100461
+    "arm64-v8a": 4100462,
+    "armeabi-v7a": 4100462
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.461_arm64-v8a.apk": "6292b468cd8c3e6a4d764843c59e37a8ad2e2095a038e74e716f490a2167e6a9",
-    "v3ray_2.4.4.461_armeabi-v7a.apk": "e74de9d10f21f5bf387c6d6cadea3aa293378e387a8d81b8eedb3f2589e7b0a8"
+    "v3ray_2.4.4.462_arm64-v8a.apk": "3f871bc284eefddf642d4064e3b640e290788fdaa5ababa79c36671aa7efce34",
+    "v3ray_2.4.4.462_armeabi-v7a.apk": "4748632f60dcd27c5a0e53f1a76600dcab44adbdc63f42c69483afa47faf9b10"
   },
   "history": [
     {
-      "version_name": "2.4.4.461",
-      "build_number": 461,
-      "published_at": "2026-12-16T08:56:57Z",
-      "notes": "- fix(backup): parse share rows with nullable columns (#134)\n- Merge pull request #133 from 303562915/codex/app-list-withdraw-consent-20261216\n- fix: respect the contribution switch when withdrawing\n- Merge pull request #132 from 303562915/codex/app-list-reassert-20261216\n- test: fix the reassert fixture\n- feat: re-assert proxy apps the table lost on screen open"
+      "version_name": "2.4.4.462",
+      "build_number": 462,
+      "published_at": "2026-12-17T02:38:47Z",
+      "notes": "- Merge pull request #135 from 303562915/codex/speedtest-accuracy-20261217\n- fix(probe): measure aggregate rate in a shared post-warmup window\n- fix(probe): keep per-stream timing and bound every download call\n- fix(probe): stop under-reporting download speed\n- fix(backup): parse share rows with nullable columns (#134)\n- Merge pull request #133 from 303562915/codex/app-list-withdraw-consent-20261216"
     }
   ]
 }
