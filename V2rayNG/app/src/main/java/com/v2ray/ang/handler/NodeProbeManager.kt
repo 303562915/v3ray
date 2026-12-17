@@ -39,7 +39,7 @@ object NodeProbeManager {
 
     /** Budget of the deep stage: a bigger file, a longer window, still bounded. */
     private const val PROBE_DEEP_BUDGET_MS = 12_000L
-    private const val PROBE_DEEP_MAX_BYTES = 60L * 1024 * 1024
+    private const val PROBE_DEEP_MAX_BYTES = 120L * 1024 * 1024
 
     /** Stability samples per probe: enough for a median and a loss rate, cheap enough per node. */
     private const val STABILITY_ATTEMPTS = 5
@@ -141,10 +141,11 @@ object NodeProbeManager {
             ProbeLog.speed(guid, "quick", quick)
             ProbeLog.step(guid, "speed-quick", System.currentTimeMillis() - quickStartedAt)
             var mbps = quick.mbps
-            // A fast line needs a longer sample to show its real rate: 5 s of a 100 Mbit line is
-            // mostly ramp-up. Slow nodes stop at the quick stage, so a large group does not spend a
-            // minute per node.
-            if (mbps >= AppConfig.PROBE_DEEP_THRESHOLD_MBPS) {
+            // A fast line needs a longer sample to show its real rate: a short sample of a fast line
+            // is mostly ramp-up. Slow nodes stop at the quick stage, so a large group does not spend
+            // a minute per node. A quick run that used its whole byte budget may still be climbing,
+            // so it also goes to the deep stage even when the rate landed under the threshold.
+            if (mbps >= AppConfig.PROBE_DEEP_THRESHOLD_MBPS || quick.capped) {
                 val deepStartedAt = System.currentTimeMillis()
                 val deep = SpeedtestManager.measureDownloadMbps(
                     httpPort = port,
