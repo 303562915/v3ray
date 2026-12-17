@@ -461,17 +461,21 @@ object AppConfig {
     /**
      * Download targets, tried in order until one answers.
      *
-     * The quick pair is the first stage of a probe: a 10 MB file is enough to tell a slow node from
-     * a fast one. A node that clears [PROBE_DEEP_THRESHOLD_MBPS] is then measured again with the
-     * deep pair, because a 5 s sample of a fast line is dominated by the ramp-up.
+     * Every target must serve a real large body: `cachefly.cachefly.net/10mb.test` answers 200
+     * with a 24-byte placeholder, which made half the quick streams finish instantly. A node that
+     * clears [PROBE_DEEP_THRESHOLD_MBPS] — or uses the quick stage's whole byte budget — is
+     * measured again with the deep budget, because a short sample of a fast line is dominated by
+     * the ramp-up.
      */
     val SPEED_TEST_URLS_QUICK = listOf(
-        "https://cachefly.cachefly.net/10mb.test",
-        "https://speed.cloudflare.com/__down?bytes=10000000",
+        "https://speed.cloudflare.com/__down?bytes=50000000",
+        "https://cachefly.cachefly.net/50mb.test",
+        "https://proof.ovh.net/files/100Mb.dat",
     )
     val SPEED_TEST_URLS_DEEP = listOf(
-        "https://cachefly.cachefly.net/50mb.test",
         "https://speed.cloudflare.com/__down?bytes=50000000",
+        "https://cachefly.cachefly.net/50mb.test",
+        "https://proof.ovh.net/files/100Mb.dat",
     )
 
     /** A node faster than this in the quick stage gets the deep stage as well (Mbit/s). */
