@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-17T02:38:47Z",
-  "version": "2.4.4.462",
-  "versionCode": 100462,
+  "generatedAt": "2026-12-17T03:30:29Z",
+  "version": "2.4.4.463",
+  "versionCode": 100463,
   "tag": "dev",
-  "notes": "dev build 462 · 0c4939c2\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 463 · 32283f16\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.462_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.462_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.463_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.463_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100462,
-    "armeabi-v7a": 4100462
+    "arm64-v8a": 4100463,
+    "armeabi-v7a": 4100463
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.462_arm64-v8a.apk": "3f871bc284eefddf642d4064e3b640e290788fdaa5ababa79c36671aa7efce34",
-    "v3ray_2.4.4.462_armeabi-v7a.apk": "4748632f60dcd27c5a0e53f1a76600dcab44adbdc63f42c69483afa47faf9b10"
+    "v3ray_2.4.4.463_arm64-v8a.apk": "553386d62499bb24bde44f13c2bb1ec39246ff55f33a9b93436e55bb13ca9707",
+    "v3ray_2.4.4.463_armeabi-v7a.apk": "3230c9d3d3fb65c188089d9ad8cc4805027407884ccdac6f80815aa384e4e4fd"
   },
   "history": [
     {
-      "version_name": "2.4.4.462",
-      "build_number": 462,
-      "published_at": "2026-12-17T02:38:47Z",
-      "notes": "- Merge pull request #135 from 303562915/codex/speedtest-accuracy-20261217\n- fix(probe): measure aggregate rate in a shared post-warmup window\n- fix(probe): keep per-stream timing and bound every download call\n- fix(probe): stop under-reporting download speed\n- fix(backup): parse share rows with nullable columns (#134)\n- Merge pull request #133 from 303562915/codex/app-list-withdraw-consent-20261216"
+      "version_name": "2.4.4.463",
+      "build_number": 463,
+      "published_at": "2026-12-17T03:30:29Z",
+      "notes": "- Merge pull request #136 from 303562915/codex/probe-settings-20261217\n- feat(probe): allow selecting speed and delay test targets\n- Merge pull request #135 from 303562915/codex/speedtest-accuracy-20261217\n- fix(probe): measure aggregate rate in a shared post-warmup window\n- fix(probe): keep per-stream timing and bound every download call\n- fix(probe): stop under-reporting download speed"
     }
   ]
 }
