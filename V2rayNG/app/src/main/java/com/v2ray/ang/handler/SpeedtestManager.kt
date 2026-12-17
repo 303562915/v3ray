@@ -380,10 +380,13 @@ object SpeedtestManager {
         val deadline = start + budgetMs * 1_000_000
         val total = AtomicLong(0)
         val firstByteAt = AtomicLong(0)
-        val lastByteAt = AtomicLong(0)
         val lastSampleAt = AtomicLong(0)
         val servedUrl = AtomicReference<String?>(null)
+        // Each stream gets an equal share so one fast connection cannot eat the whole budget
+        // while the other streams are still connecting; the shared total remains the hard bound.
+        val perConnection = (maxBytes / connections).coerceAtLeast(1L)
         val pool = Executors.newFixedThreadPool(connections)
+        val results = ArrayList<StreamResult>(connections)
         try {
             val tasks = (0 until connections).map { index ->
                 Callable {
@@ -391,43 +394,65 @@ object SpeedtestManager {
                         httpPort = httpPort,
                         urls = urls,
                         firstUrlIndex = index % urls.size,
-                        maxBytes = maxBytes,
+                        maxBytes = perConnection,
                         deadlineNanos = deadline,
                         total = total,
                         firstByteAt = firstByteAt,
-                        lastByteAt = lastByteAt,
                         lastSampleAt = lastSampleAt,
                         servedUrl = servedUrl,
                         onSample = onSample,
                     )
                 }
             }
-            pool.invokeAll(tasks)
+            pool.invokeAll(tasks).forEach { future ->
+                runCatching { future.get() }.getOrNull()?.let { results.add(it) }
+            }
         } catch (e: Exception) {
             LogUtil.w(AppConfig.TAG, "Multi-stream speed run failed: ${e.message}")
         } finally {
             pool.shutdownNow()
         }
-        val bytes = total.get()
-        val activeNanos = lastByteAt.get() - firstByteAt.get()
-        val capped = bytes >= maxBytes
-        if (bytes < PROBE_SPEED_MIN_BYTES || activeNanos <= 0L) {
+        val bytes = results.sumOf { it.bytes }
+        val first = results.filter { it.bytes > 0L && it.firstByteAt > 0L }.minOfOrNull { it.firstByteAt } ?: 0L
+        val last = results.filter { it.bytes > 0L && it.lastByteAt > 0L }.maxOfOrNull { it.lastByteAt } ?: 0L
+        val elapsedMs = ((last - first) / 1_000_000).coerceAtLeast(0L)
+        val capped = results.any { it.bytes >= perConnection }
+        if (bytes < PROBE_SPEED_MIN_BYTES || first <= 0L || last <= first) {
             return DownloadStats(
                 mbps = 0.0,
                 bytes = bytes,
-                elapsedMs = (activeNanos / 1_000_000).coerceAtLeast(0L),
-                url = servedUrl.get(),
+                elapsedMs = elapsedMs,
+                url = results.firstOrNull { it.url != null }?.url,
                 capped = capped,
             )
         }
+        // Sum each stream's own active-window rate: every stream's handshake (and any failed
+        // rotation before its first byte) stays out of the denominator, while the aggregate still
+        // reflects all streams running together.
+        var mbps = 0.0
+        results.forEach { stream ->
+            val active = stream.lastByteAt - stream.firstByteAt
+            if (stream.bytes >= PROBE_SPEED_MIN_STREAM_BYTES && active > 0L) {
+                mbps += rateMbps(stream.bytes, active)
+            }
+        }
+        if (mbps <= 0.0) mbps = rateMbps(bytes, last - first)
         return DownloadStats(
-            mbps = rateMbps(bytes, activeNanos),
+            mbps = mbps,
             bytes = bytes,
-            elapsedMs = (activeNanos / 1_000_000).coerceAtLeast(1L),
-            url = servedUrl.get(),
+            elapsedMs = elapsedMs,
+            url = results.maxByOrNull { it.bytes }?.url,
             capped = capped,
         )
     }
+
+    /** What one stream read, and its own first-to-last-byte window (handshake excluded). */
+    private data class StreamResult(
+        val bytes: Long,
+        val firstByteAt: Long,
+        val lastByteAt: Long,
+        val url: String?,
+    )
 
     /**
      * Bytes read over the time between the first and the last received chunk, in Mbit/s. Connection
@@ -441,8 +466,8 @@ object SpeedtestManager {
 
     /**
      * One stream of a multi-stream run. It rotates through the targets when a request fails, is
-     * refused or ends before the shared budget does, so a blocked host cannot leave the stream
-     * idle (or turn the whole probe into a zero) while another target still answers.
+     * refused or ends before the per-stream budget does, so a blocked host cannot leave the
+     * stream idle (or turn the whole probe into a zero) while another target still answers.
      */
     private fun downloadInto(
         httpPort: Int,
@@ -452,50 +477,66 @@ object SpeedtestManager {
         deadlineNanos: Long,
         total: AtomicLong,
         firstByteAt: AtomicLong,
-        lastByteAt: AtomicLong,
         lastSampleAt: AtomicLong,
         servedUrl: AtomicReference<String?>,
         onSample: ((Double) -> Unit)?,
-    ) {
-        val client = OkHttpClient.Builder()
-            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(AppConfig.LOOPBACK, httpPort)))
-            .connectTimeout(PROBE_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            .readTimeout(PROBE_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            .followRedirects(true)
-            .build()
-        try {
-            var attempt = 0
-            while (attempt < urls.size && System.nanoTime() < deadlineNanos && total.get() < maxBytes) {
-                val url = urls[(firstUrlIndex + attempt) % urls.size]
-                attempt++
-                try {
-                    val request = Request.Builder()
-                        .url(url)
-                        .get()
-                        .header("Connection", "close")
-                        .build()
-                    client.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) return@use
-                        response.body.byteStream().use { stream ->
-                            val buffer = ByteArray(PROBE_SPEED_BUFFER_BYTES)
-                            while (System.nanoTime() < deadlineNanos && total.get() < maxBytes) {
-                                val count = stream.read(buffer)
-                                if (count <= 0) break
-                                val now = System.nanoTime()
-                                val seen = total.addAndGet(count.toLong())
-                                firstByteAt.compareAndSet(0L, now)
-                                lastByteAt.set(now)
-                                servedUrl.compareAndSet(null, url)
-                                if (onSample != null) reportSample(firstByteAt, seen, lastSampleAt, onSample)
-                            }
+    ): StreamResult {
+        var streamBytes = 0L
+        var streamFirst = 0L
+        var streamLast = 0L
+        var streamUrl: String? = null
+        var attempt = 0
+        while (attempt < urls.size && System.nanoTime() < deadlineNanos && total.get() < maxBytes && streamBytes < maxBytes) {
+            val url = urls[(firstUrlIndex + attempt) % urls.size]
+            attempt++
+            val remainingMs = ((deadlineNanos - System.nanoTime()) / 1_000_000).coerceAtLeast(1L)
+            val client = OkHttpClient.Builder()
+                .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(AppConfig.LOOPBACK, httpPort)))
+                .connectTimeout(minOf(PROBE_CONNECT_TIMEOUT_MS, remainingMs), TimeUnit.MILLISECONDS)
+                .readTimeout(minOf(PROBE_READ_TIMEOUT_MS, remainingMs), TimeUnit.MILLISECONDS)
+                .callTimeout(remainingMs, TimeUnit.MILLISECONDS)
+                .followRedirects(true)
+                .build()
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Connection", "close")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use
+                    response.body.byteStream().use { stream ->
+                        val buffer = ByteArray(PROBE_SPEED_BUFFER_BYTES)
+                        while (System.nanoTime() < deadlineNanos && total.get() < maxBytes && streamBytes < maxBytes) {
+                            val count = stream.read(buffer)
+                            if (count <= 0) break
+                            val now = System.nanoTime()
+                            streamBytes += count
+                            if (streamFirst == 0L) streamFirst = now
+                            streamLast = now
+                            if (streamUrl == null) streamUrl = url
+                            val seen = total.addAndGet(count.toLong())
+                            firstByteAt.raiseToMin(now)
+                            servedUrl.compareAndSet(null, url)
+                            if (onSample != null) reportSample(firstByteAt, seen, lastSampleAt, onSample)
                         }
                     }
-                } catch (e: Exception) {
-                    LogUtil.w(AppConfig.TAG, "Speed stream failed: ${e.message}")
                 }
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "Speed stream failed: ${e.message}")
+            } finally {
+                runCatching { client.connectionPool.evictAll() }
             }
-        } finally {
-            runCatching { client.connectionPool.evictAll() }
+        }
+        return StreamResult(streamBytes, streamFirst, streamLast, streamUrl)
+    }
+
+    /** Keeps the earliest non-zero timestamp without letting a late writer move it forward. */
+    private fun AtomicLong.raiseToMin(value: Long) {
+        while (true) {
+            val current = get()
+            if (current != 0L && current <= value) return
+            if (compareAndSet(current, value)) return
         }
     }
 
@@ -521,6 +562,7 @@ object SpeedtestManager {
     private const val PROBE_SPEED_MAX_BYTES = 24L * 1024 * 1024
     private const val PROBE_SPEED_BUFFER_BYTES = 16 * 1024
     private const val PROBE_SPEED_MIN_BYTES = 64L * 1024
+    private const val PROBE_SPEED_MIN_STREAM_BYTES = 64L * 1024
     private const val PROBE_CONNECT_TIMEOUT_MS = 2_500L
     private const val PROBE_READ_TIMEOUT_MS = 3_000L
 
