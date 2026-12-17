@@ -228,6 +228,25 @@
         <item>192.168.100.x</item>
     </string-array>
 
+    <string-array name="probe_speed_test_urls" translatable="false">
+        <item>https://cachefly.cachefly.net/50mb.test</item>
+        <item>https://cachefly.cachefly.net/100mb.test</item>
+        <item>https://cachefly.cachefly.net/1mb.test</item>
+        <item>https://cachefly.cachefly.net/10mb.test</item>
+        <item>https://speed.cloudflare.com/__down?bytes=10000000</item>
+        <item>https://speed.cloudflare.com/__down?bytes=50000000</item>
+        <item>https://speed.cloudflare.com/__down?bytes=99999999</item>
+    </string-array>
+
+    <string-array name="probe_delay_test_urls" translatable="false">
+        <item>https://www.google.com/generate_204</item>
+        <item>https://www.youtube.com/generate_204</item>
+        <item>https://www.googlevideo.com/generate_204</item>
+        <item>https://www.gstatic.com/generate_204</item>
+        <item>https://www.apple.com/library/test/success.html</item>
+        <item>http://www.msftconnecttest.com/connecttest.txt</item>
+    </string-array>
+
     <string-array name="outbound_domain_resolve_method_value" translatable="false">
         <item>0</item>
         <item>1</item>

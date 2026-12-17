@@ -56,6 +56,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.BackupActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -632,6 +633,7 @@ private fun AdvancedCoreSettingsPage(
 ) {
     var isBooted by rememberMmkvBool(AppConfig.PREF_IS_BOOTED, false)
     var delayTestUrl by rememberMmkvString(AppConfig.PREF_DELAY_TEST_URL, "")
+    var speedTestUrl by rememberMmkvString(AppConfig.PREF_SPEED_TEST_URL, AppConfig.PROBE_SPEED_URL)
     var realPingConcurrency by rememberMmkvString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16")
     var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
 
@@ -651,10 +653,21 @@ private fun AdvancedCoreSettingsPage(
                 divider = true,
             )
         }
-        SettingsEditItem(
+        SettingsListItem(
             title = stringResource(R.string.title_pref_delay_test_url),
-            value = delayTestUrl,
-            onValueChanged = { delayTestUrl = it },
+            entries = AppConfig.DELAY_TEST_URLS,
+            values = AppConfig.DELAY_TEST_URLS,
+            selectedValue = delayTestUrl.ifBlank { AppConfig.DELAY_TEST_URL },
+            onSelected = { delayTestUrl = it },
+            divider = true,
+        )
+        SettingsListItem(
+            title = stringResource(R.string.title_pref_speed_test_url),
+            entries = AppConfig.SPEED_TEST_URLS,
+            values = AppConfig.SPEED_TEST_URLS,
+            selectedValue = speedTestUrl.takeIf { it in AppConfig.SPEED_TEST_URLS }
+                ?: SettingsManager.getSpeedTestUrl(),
+            onSelected = { speedTestUrl = it },
             divider = true,
         )
         SettingsEditItem(

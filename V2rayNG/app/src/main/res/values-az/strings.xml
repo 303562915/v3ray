@@ -380,6 +380,7 @@
 
     <string name="title_pref_delay_test_url">Real gecikmə sınağı URL-i</string>
     <string name="summary_pref_delay_test_url" translatable="false">URL</string>
+    <string name="title_pref_speed_test_url" translatable="false">Speed test file URL</string>
     <string name="title_pref_real_ping_concurrency">Eyni vaxtda aparılan real gecikmə sınaqları</string>
 
     <string name="title_pref_ip_api_url">Cari bağlantı məlumatı sınağı URL-i</string>
