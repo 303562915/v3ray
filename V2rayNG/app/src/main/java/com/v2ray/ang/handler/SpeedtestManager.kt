@@ -342,6 +342,8 @@ object SpeedtestManager {
         timeoutMs: Int = 6_000,
     ): Long {
         if (httpPort == 0) return -1L
+        val resolvedUrl = url.takeIf { it != AppConfig.DELAY_TEST_URL }
+            ?: SettingsManager.getDelayTestUrl()
         val client = OkHttpClient.Builder()
             .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(AppConfig.LOOPBACK, httpPort)))
             .connectTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
@@ -351,7 +353,7 @@ object SpeedtestManager {
         val start = System.nanoTime()
         return try {
             val request = Request.Builder()
-                .url(url)
+                .url(resolvedUrl)
                 .get()
                 .header("Connection", "close")
                 .build()
@@ -376,6 +378,11 @@ object SpeedtestManager {
         if (httpPort == 0 || urls.isEmpty() || connections <= 0) {
             return DownloadStats(0.0, 0L, 0L, null)
         }
+        val selectedUrl = SettingsManager.getSpeedTestUrl()
+        val targets = buildList {
+            add(selectedUrl)
+            addAll(urls.filterNot { it == selectedUrl })
+        }
         val start = System.nanoTime()
         val deadline = start + budgetMs * 1_000_000
         val total = AtomicLong(0)
@@ -394,8 +401,8 @@ object SpeedtestManager {
                 Callable {
                     downloadInto(
                         httpPort = httpPort,
-                        urls = urls,
-                        firstUrlIndex = index % urls.size,
+                        urls = targets,
+                        firstUrlIndex = 0,
                         streamMaxBytes = perConnection,
                         sharedMaxBytes = maxBytes,
                         deadlineNanos = deadline,

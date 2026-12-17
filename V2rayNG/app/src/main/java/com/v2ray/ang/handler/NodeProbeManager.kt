@@ -8,6 +8,7 @@ import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.entities.NodeProbe
 import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -112,7 +113,17 @@ object NodeProbeManager {
             val delaySamples = ArrayList<Long>(STABILITY_ATTEMPTS)
             val delayStartedAt = System.currentTimeMillis()
             repeat(STABILITY_ATTEMPTS) { attempt ->
-                val sample = SpeedtestManager.measureHttpDelay(port)
+                val selectedDelayUrl = SettingsManager.getDelayTestUrl()
+                var sample = SpeedtestManager.measureHttpDelay(
+                    httpPort = port,
+                    url = selectedDelayUrl,
+                )
+                if (sample < 0L && selectedDelayUrl == AppConfig.DELAY_TEST_URL) {
+                    sample = SpeedtestManager.measureHttpDelay(
+                        httpPort = port,
+                        url = AppConfig.DELAY_TEST_URL_BACKUP,
+                    )
+                }
                 if (sample > 0L) delaySamples.add(sample)
                 ProbeLog.sample(guid, attempt + 1, STABILITY_ATTEMPTS, sample)
             }

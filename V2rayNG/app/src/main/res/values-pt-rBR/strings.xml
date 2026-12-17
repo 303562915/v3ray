@@ -367,6 +367,7 @@
 
     <string name="title_pref_delay_test_url">URL do teste de latência real</string>
     <string name="summary_pref_delay_test_url" translatable="false">URL</string>
+    <string name="title_pref_speed_test_url" translatable="false">Speed test file URL</string>
     <string name="title_pref_real_ping_concurrency">Testes de latência real simultâneos</string>
 
     <string name="title_pref_ip_api_url">URL do teste de informações da conexão atual</string>

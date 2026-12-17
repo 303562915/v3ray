@@ -681,8 +681,16 @@ object SettingsManager {
             AppConfig.DELAY_TEST_URL2
         } else {
             MmkvManager.decodeSettingsString(AppConfig.PREF_DELAY_TEST_URL)
+                ?.takeIf { it.isNotBlank() }
                 ?: AppConfig.DELAY_TEST_URL
         }
+    }
+
+    /** Current probe file selection, falling back when the stored target is empty or invalid. */
+    fun getSpeedTestUrl(): String {
+        return MmkvManager.decodeSettingsString(AppConfig.PREF_SPEED_TEST_URL)
+            ?.takeIf { it in AppConfig.SPEED_TEST_URLS }
+            ?: AppConfig.PROBE_SPEED_URL
     }
 
     /**
@@ -784,6 +792,7 @@ object SettingsManager {
         ensureDefaultValue(AppConfig.PREF_REMOTE_DNS, AppConfig.DNS_PROXY)
         ensureDefaultValue(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT)
         ensureDefaultValue(AppConfig.PREF_DELAY_TEST_URL, AppConfig.DELAY_TEST_URL)
+        ensureDefaultValue(AppConfig.PREF_SPEED_TEST_URL, AppConfig.PROBE_SPEED_URL)
         ensureDefaultValue(AppConfig.PREF_IP_API_URL, AppConfig.IP_API_URL)
         ensureDefaultValue(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT)
         ensureDefaultValue(AppConfig.PREF_MUX_CONCURRENCY, "8")

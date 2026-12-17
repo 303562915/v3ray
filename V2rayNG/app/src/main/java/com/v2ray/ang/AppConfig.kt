@@ -202,6 +202,7 @@ object AppConfig {
     const val PREF_DNS_PARALLEL_QUERY = "pref_dns_parallel_query"
     const val PREF_DNS_SERVE_STALE = "pref_dns_serve_stale"
     const val PREF_DELAY_TEST_URL = "pref_delay_test_url"
+    const val PREF_SPEED_TEST_URL = "pref_speed_test_url"
     const val PREF_IP_API_URL = "pref_ip_api_url"
     const val PREF_LOGLEVEL = "pref_core_loglevel"
     const val PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD = "pref_outbound_domain_resolve_method"
@@ -450,33 +451,38 @@ object AppConfig {
      */
     const val IP_QUALITY_API_URL = "https://api.ipapi.is/?q="
 
-    /**
-     * Payload a standalone node probe downloads to measure the line's downstream.
-     *
-     * A fixed-size object rather than a speed-test protocol: the probe only needs bytes, and one
-     * request keeps the measurement to a single connection instead of a multi-stream average.
-     */
-    const val PROBE_SPEED_URL = "https://speed.cloudflare.com/__down?bytes=20000000"
+    /** Default download target; the actual user choice is persisted under [PREF_SPEED_TEST_URL]. */
+    const val PROBE_SPEED_URL = "https://speed.cloudflare.com/__down?bytes=50000000"
+
+    /** Speed-test file choices based on v2rayN fe6061c (2026-12-17); each stream retries them in order. */
+    val SPEED_TEST_URLS = listOf(
+        "https://cachefly.cachefly.net/50mb.test",
+        "https://cachefly.cachefly.net/100mb.test",
+        "https://cachefly.cachefly.net/1mb.test",
+        "https://cachefly.cachefly.net/10mb.test",
+        "https://speed.cloudflare.com/__down?bytes=10000000",
+        "https://speed.cloudflare.com/__down?bytes=50000000",
+        "https://speed.cloudflare.com/__down?bytes=99999999",
+    )
+
+    /** Real-connection delay URL choices from v2rayN. */
+    val DELAY_TEST_URLS = listOf(
+        "https://www.google.com/generate_204",
+        "https://www.youtube.com/generate_204",
+        "https://www.googlevideo.com/generate_204",
+        "https://www.gstatic.com/generate_204",
+        "https://www.apple.com/library/test/success.html",
+        "http://www.msftconnecttest.com/connecttest.txt",
+    )
 
     /**
      * Download targets, tried in order until one answers.
      *
-     * Every target must serve a real large body: `cachefly.cachefly.net/10mb.test` answers 200
-     * with a 24-byte placeholder, which made half the quick streams finish instantly. A node that
-     * clears [PROBE_DEEP_THRESHOLD_MBPS] — or uses the quick stage's whole byte budget — is
-     * measured again with the deep budget, because a short sample of a fast line is dominated by
-     * the ramp-up.
+     * A node that clears [PROBE_DEEP_THRESHOLD_MBPS] or fills its quick-stage budget is measured
+     * again with the deep budget, because a short sample of a fast line is dominated by ramp-up.
      */
-    val SPEED_TEST_URLS_QUICK = listOf(
-        "https://speed.cloudflare.com/__down?bytes=50000000",
-        "https://cachefly.cachefly.net/50mb.test",
-        "https://proof.ovh.net/files/100Mb.dat",
-    )
-    val SPEED_TEST_URLS_DEEP = listOf(
-        "https://speed.cloudflare.com/__down?bytes=50000000",
-        "https://cachefly.cachefly.net/50mb.test",
-        "https://proof.ovh.net/files/100Mb.dat",
-    )
+    val SPEED_TEST_URLS_QUICK = SPEED_TEST_URLS
+    val SPEED_TEST_URLS_DEEP = SPEED_TEST_URLS
 
     /** A node faster than this in the quick stage gets the deep stage as well (Mbit/s). */
     const val PROBE_DEEP_THRESHOLD_MBPS = 20.0
