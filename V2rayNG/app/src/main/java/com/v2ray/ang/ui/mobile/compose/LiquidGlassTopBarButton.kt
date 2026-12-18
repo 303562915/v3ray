@@ -19,6 +19,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
+import com.v2ray.ang.ui.mobile.main.component.isGlassActionBackdropSupported
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 
 /**
@@ -41,7 +42,7 @@ internal fun LiquidGlassTopBarButton(
 ) {
     val isDarkTheme = LocalDarkTheme.current
     val activeBackdrop = backdrop?.takeIf {
-        liquidGlass.isGlass && isGlassBackdropSupported()
+        liquidGlass.isGlass && isGlassBackdropSupported() && isGlassActionBackdropSupported()
     }
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
         alpha = if (isDarkTheme) {

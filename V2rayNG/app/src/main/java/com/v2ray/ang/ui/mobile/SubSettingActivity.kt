@@ -75,6 +75,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.main.component.isGlassActionBackdropSupported
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 import com.v2ray.ang.vm.SubscriptionsViewModel
 import com.v2ray.ang.vm.UsageOutcome
@@ -196,7 +197,7 @@ fun SubSettingScreen(
     val lazyListState = rememberLazyListState()
     val glassBackdrop = rememberLayerBackdrop()
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
-    val glassActive = !embedded && liquidGlass.isGlass && isGlassBackdropSupported()
+    val glassActive = !embedded && liquidGlass.isGlass && isGlassBackdropSupported() && isGlassActionBackdropSupported()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         viewModel.move(from.index, to.index)
     }

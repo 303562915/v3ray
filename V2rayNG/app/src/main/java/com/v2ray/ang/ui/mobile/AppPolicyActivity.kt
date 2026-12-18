@@ -61,6 +61,7 @@ import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.main.component.isGlassActionBackdropSupported
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.AppPolicyViewModel
@@ -149,7 +150,7 @@ fun AppPolicyScreen(
     val lazyListState = rememberLazyListState()
     val glassBackdrop = rememberLayerBackdrop()
     val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
-    val glassActive = liquidGlass.isGlass && isGlassBackdropSupported()
+    val glassActive = liquidGlass.isGlass && isGlassBackdropSupported() && isGlassActionBackdropSupported()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // The list starts with non-policy content, so map stable keys back to policy indices.
         val fromIndex = policies.indexOfFirst { it.id == from.key }
