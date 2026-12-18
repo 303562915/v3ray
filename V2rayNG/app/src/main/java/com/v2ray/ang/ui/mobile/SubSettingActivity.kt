@@ -61,16 +61,21 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 import com.v2ray.ang.vm.SubscriptionsViewModel
 import com.v2ray.ang.vm.UsageOutcome
 import sh.calvin.reorderable.ReorderableItem
@@ -189,11 +194,17 @@ fun SubSettingScreen(
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
 
     val lazyListState = rememberLazyListState()
+    val glassBackdrop = rememberLayerBackdrop()
+    val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
+    val glassActive = !embedded && liquidGlass.isGlass && isGlassBackdropSupported()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         viewModel.move(from.index, to.index)
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
@@ -202,12 +213,16 @@ fun SubSettingScreen(
                 isLoading = isLoading,
                 visible = !embedded,
                 actions = {
-                    IconButton(onClick = {
-                        pendingUpdateSubId = null
-                        showUpdateDialog = true
-                    }) {
-                        Icon(painterResource(R.drawable.ic_restore_24dp), contentDescription = stringResource(R.string.acc_update_subscriptions))
-                    }
+                    LiquidGlassTopBarButton(
+                        onClick = {
+                            pendingUpdateSubId = null
+                            showUpdateDialog = true
+                        },
+                        painter = painterResource(R.drawable.ic_restore_24dp),
+                        contentDescription = stringResource(R.string.acc_update_subscriptions),
+                        backdrop = glassBackdrop.takeIf { glassActive },
+                        liquidGlass = liquidGlass,
+                    )
                 }
             )
         },

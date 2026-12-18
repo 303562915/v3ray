@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
@@ -71,6 +70,7 @@ import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.settings.rememberSettingsNavState
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DockStyle
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
@@ -468,6 +468,9 @@ fun MainScreen(
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (glassActive) Modifier.layerBackdrop(backdrop) else Modifier),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (rawNodesVisible) {
@@ -482,6 +485,8 @@ fun MainScreen(
                     onSearchToggle = { rawSearchOpen = it },
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     menuActions = rawNodeMenuActions,
+                    backdrop = backdrop.takeIf { glassActive },
+                    liquidGlass = liquidGlass,
                     onMoreMenuAction = { action ->
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
@@ -508,6 +513,8 @@ fun MainScreen(
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     menuActions = policyMenuActions,
+                    backdrop = backdrop.takeIf { glassActive },
+                    liquidGlass = liquidGlass,
                     onMoreMenuAction = { action ->
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
@@ -527,23 +534,29 @@ fun MainScreen(
                         if (currentTab == MainTab.Subscriptions) {
                             // Import leads this tab's actions; subscription creation stays on the FAB,
                             // while node browsing remains a secondary navigation action.
-                            ImportMenuButton(onAction = onAction)
-                            IconButton(onClick = {
-                                onAction(MainAction.Search(""))
-                                showSearch = false
-                                rawNodesOpen = true
-                            }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_explore_24dp),
-                                    contentDescription = stringResource(R.string.menu_nodes)
-                                )
-                            }
-                            IconButton(onClick = { subscriptionsViewModel.updateSubscriptions() }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_restore_24dp),
-                                    contentDescription = stringResource(R.string.acc_update_subscriptions)
-                                )
-                            }
+                            ImportMenuButton(
+                                onAction = onAction,
+                                backdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
+                            )
+                            LiquidGlassTopBarButton(
+                                onClick = {
+                                    onAction(MainAction.Search(""))
+                                    showSearch = false
+                                    rawNodesOpen = true
+                                },
+                                painter = painterResource(R.drawable.ic_explore_24dp),
+                                contentDescription = stringResource(R.string.menu_nodes),
+                                backdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
+                            )
+                            LiquidGlassTopBarButton(
+                                onClick = { subscriptionsViewModel.updateSubscriptions() },
+                                painter = painterResource(R.drawable.ic_restore_24dp),
+                                contentDescription = stringResource(R.string.acc_update_subscriptions),
+                                backdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
+                            )
                         }
                     }
                 )
@@ -576,7 +589,6 @@ fun MainScreen(
                             selectedTab = (selectedTab - 1).coerceAtLeast(0)
                         },
                     )
-                    .then(if (glassActive) Modifier.layerBackdrop(backdrop) else Modifier)
             ) {
                 AnimatedContent(
                     targetState = currentTab,
@@ -621,7 +633,9 @@ fun MainScreen(
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
-                                contentPaddingBottom = navBarHeight
+                                contentPaddingBottom = navBarHeight,
+                                glassBackdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
                             )
                         }
 

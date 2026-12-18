@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -63,7 +62,10 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.LogcatActivity
+import com.kyant.backdrop.Backdrop
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -108,6 +110,8 @@ internal fun DashboardScreen(
     traffic: TrafficSample,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    glassBackdrop: Backdrop? = null,
+    liquidGlass: LiquidGlass = LiquidGlass.NONE,
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -317,27 +321,18 @@ internal fun DashboardScreen(
                 },
                 actions = {
                     // FlClash puts editing behind a round pencil button and swaps it for a check.
-                    val actionShape = CircleShape
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(40.dp)
-                            .clip(actionShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        IconButton(onClick = { editing = !editing }) {
-                            Icon(
-                                painter = painterResource(
-                                    if (editing) R.drawable.ic_action_done else R.drawable.ic_edit_24dp
-                                ),
-                                contentDescription = stringResource(
-                                    if (editing) R.string.acc_save else R.string.action_edit
-                                ),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
+                    LiquidGlassTopBarButton(
+                        onClick = { editing = !editing },
+                        painter = painterResource(
+                            if (editing) R.drawable.ic_action_done else R.drawable.ic_edit_24dp
+                        ),
+                        contentDescription = stringResource(
+                            if (editing) R.string.acc_save else R.string.action_edit
+                        ),
+                        backdrop = glassBackdrop,
+                        liquidGlass = liquidGlass,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,

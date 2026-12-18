@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,11 +22,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -130,6 +131,8 @@ fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuI
 fun ImportMenuButton(
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null,
+    liquidGlass: LiquidGlass = LiquidGlass.NONE,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -137,9 +140,13 @@ fun ImportMenuButton(
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val maxMenuHeight = LocalConfiguration.current.screenHeightDp.dp - statusBarHeight - navBarHeight - 20.dp
     Box(modifier = modifier.wrapContentSize(Alignment.TopEnd)) {
-        IconButton(onClick = { expanded = true }) {
-            Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add))
-        }
+        LiquidGlassTopBarButton(
+            onClick = { expanded = true },
+            painter = painterResource(R.drawable.ic_add_24dp),
+            contentDescription = stringResource(R.string.acc_add),
+            backdrop = backdrop,
+            liquidGlass = liquidGlass,
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
