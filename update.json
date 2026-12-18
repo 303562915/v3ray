@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-17T03:30:29Z",
-  "version": "2.4.4.463",
-  "versionCode": 100463,
+  "generatedAt": "2026-12-18T16:09:27Z",
+  "version": "2.4.4.464",
+  "versionCode": 100464,
   "tag": "dev",
-  "notes": "dev build 463 · 32283f16\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 464 · 988671be\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.463_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.463_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.464_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.464_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100463,
-    "armeabi-v7a": 4100463
+    "arm64-v8a": 4100464,
+    "armeabi-v7a": 4100464
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.463_arm64-v8a.apk": "553386d62499bb24bde44f13c2bb1ec39246ff55f33a9b93436e55bb13ca9707",
-    "v3ray_2.4.4.463_armeabi-v7a.apk": "3230c9d3d3fb65c188089d9ad8cc4805027407884ccdac6f80815aa384e4e4fd"
+    "v3ray_2.4.4.464_arm64-v8a.apk": "40566eb660d1a927cd94f39c208a79ee0405bdcf06a548f13b2a6a217c808548",
+    "v3ray_2.4.4.464_armeabi-v7a.apk": "fe4790af1c5f5567326522f7c277be3ae28251dd68289754a306a58d71f0ca08"
   },
   "history": [
     {
-      "version_name": "2.4.4.463",
-      "build_number": 463,
-      "published_at": "2026-12-17T03:30:29Z",
-      "notes": "- Merge pull request #136 from 303562915/codex/probe-settings-20261217\n- feat(probe): allow selecting speed and delay test targets\n- Merge pull request #135 from 303562915/codex/speedtest-accuracy-20261217\n- fix(probe): measure aggregate rate in a shared post-warmup window\n- fix(probe): keep per-stream timing and bound every download call\n- fix(probe): stop under-reporting download speed"
+      "version_name": "2.4.4.464",
+      "build_number": 464,
+      "published_at": "2026-12-18T16:09:27Z",
+      "notes": "- Merge pull request #137 from 303562915/codex/liquid-glass-toolbar-20261218\n- feat: use liquid glass for top bar actions\n- Merge pull request #136 from 303562915/codex/probe-settings-20261217\n- feat(probe): allow selecting speed and delay test targets\n- Merge pull request #135 from 303562915/codex/speedtest-accuracy-20261217\n- fix(probe): measure aggregate rate in a shared post-warmup window"
     }
   ]
 }
