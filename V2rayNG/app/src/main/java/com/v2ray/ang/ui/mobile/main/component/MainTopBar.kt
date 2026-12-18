@@ -23,9 +23,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 
 @Composable
@@ -42,7 +45,9 @@ fun MainTopBar(
     onLocateClick: (() -> Unit)? = null,
     title: String = stringResource(R.string.tab_proxies),
     onBackClick: (() -> Unit)? = null,
-    menuActions: List<MainMoreMenuAction> = MainMoreMenuAction.entries.filter { it !in nodeMenuHiddenActions }
+    menuActions: List<MainMoreMenuAction> = MainMoreMenuAction.entries.filter { it !in nodeMenuHiddenActions },
+    backdrop: Backdrop? = null,
+    liquidGlass: LiquidGlass = LiquidGlass.NONE,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val moreMenuScrollState = rememberScrollState()
@@ -71,21 +76,30 @@ fun MainTopBar(
         actions = {
             if (!showSearch) {
                 if (onLocateClick != null) {
-                    IconButton(onClick = onLocateClick) {
-                        Icon(
-                            painterResource(R.drawable.ic_my_location_24dp),
-                            contentDescription = stringResource(R.string.title_locate_selected_config)
-                        )
-                    }
+                    LiquidGlassTopBarButton(
+                        onClick = onLocateClick,
+                        painter = painterResource(R.drawable.ic_my_location_24dp),
+                        contentDescription = stringResource(R.string.title_locate_selected_config),
+                        backdrop = backdrop,
+                        liquidGlass = liquidGlass,
+                    )
                 }
-                IconButton(onClick = { onSearchToggle(true) }) {
-                    Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
-                }
+                LiquidGlassTopBarButton(
+                    onClick = { onSearchToggle(true) },
+                    painter = painterResource(R.drawable.ic_search_24dp),
+                    contentDescription = stringResource(R.string.acc_search),
+                    backdrop = backdrop,
+                    liquidGlass = liquidGlass,
+                )
             }
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = stringResource(R.string.acc_more))
-                }
+                LiquidGlassTopBarButton(
+                    onClick = { showMenu = true },
+                    painter = painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.acc_more),
+                    backdrop = backdrop,
+                    liquidGlass = liquidGlass,
+                )
                 DropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },

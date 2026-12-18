@@ -48,15 +48,20 @@ import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteMapCard
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.dashboard.GroupServersSheet
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.resolvedOutboundTag
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.AppPolicyViewModel
 import com.v2ray.ang.vm.MainViewModel
@@ -142,6 +147,9 @@ fun AppPolicyScreen(
     onApplyRuntimeMode: () -> Unit
 ) {
     val lazyListState = rememberLazyListState()
+    val glassBackdrop = rememberLayerBackdrop()
+    val liquidGlass by ThemeManager.liquidGlass.collectAsStateWithLifecycle()
+    val glassActive = liquidGlass.isGlass && isGlassBackdropSupported()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // The list starts with non-policy content, so map stable keys back to policy indices.
         val fromIndex = policies.indexOfFirst { it.id == from.key }
@@ -163,18 +171,22 @@ fun AppPolicyScreen(
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.app_policy_title),
                 onBackClick = onBackClick,
                 actions = {
-                    IconButton(onClick = onAddClick) {
-                        Icon(
-                            painterResource(R.drawable.ic_add_24dp),
-                            contentDescription = stringResource(R.string.app_policy_add)
-                        )
-                    }
+                    LiquidGlassTopBarButton(
+                        onClick = onAddClick,
+                        painter = painterResource(R.drawable.ic_add_24dp),
+                        contentDescription = stringResource(R.string.app_policy_add),
+                        backdrop = glassBackdrop.takeIf { glassActive },
+                        liquidGlass = liquidGlass,
+                    )
                 }
             )
         }
