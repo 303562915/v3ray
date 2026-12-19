@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,8 +86,7 @@ fun MainNavigationBar(
     val floating = dockStyle == DockStyle.FLOATING
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomMargin = if (floating) maxOf(DOCK_EDGE_MARGIN, bottomInset) else 0.dp
-    val glass = liquidGlass.isGlass && glassEnabled && backdrop != null && floating
-    val contentColor = if (darkTheme) Color.White else Color.Black
+    val scheme = MaterialTheme.colorScheme
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -96,10 +95,13 @@ fun MainNavigationBar(
         LiquidBottomTabs(
             selectedTabIndex = { selectedIndex },
             onTabSelected = { index -> tabs.getOrNull(index)?.let(onTabSelected) },
-            backdrop = backdrop.takeIf { glass },
+            backdrop = null,
             tabsCount = tabs.size,
             darkTheme = darkTheme,
             interactive = interactive,
+            containerColor = scheme.surfaceContainer,
+            selectionColor = scheme.primary.copy(alpha = 0.3f),
+            accentColor = scheme.primary,
             modifier = Modifier.padding(
                 start = if (floating) DOCK_EDGE_MARGIN else 0.dp,
                 end = if (floating) DOCK_EDGE_MARGIN else 0.dp,
@@ -108,6 +110,7 @@ fun MainNavigationBar(
             )
         ) {
             tabs.forEachIndexed { index, tab ->
+                val tint = if (index == selectedIndex) scheme.primary else scheme.onSurfaceVariant
                 LiquidBottomTab(
                     onClick = {
                         if (index == selectedIndex) onTabReselected(tab) else onTabSelected(tab)
@@ -116,12 +119,12 @@ fun MainNavigationBar(
                 ) {
                     FlGlyphIcon(
                         glyph = tab.glyph,
-                        tint = contentColor,
+                        tint = tint,
                         modifier = Modifier.size(DOCK_ICON_SIZE)
                     )
                     Text(
                         text = labels[index],
-                        color = contentColor,
+                        color = tint,
                         fontSize = 10.sp,
                         lineHeight = 12.sp,
                         maxLines = 1,

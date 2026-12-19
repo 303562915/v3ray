@@ -5,6 +5,8 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,10 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
@@ -115,21 +118,12 @@ fun LiquidBottomTabs(
     modifier: Modifier = Modifier,
     darkTheme: Boolean = false,
     interactive: Boolean = true,
+    containerColor: Color = if (darkTheme) Color(0xFF121212) else Color(0xFFFAFAFA),
+    selectionColor: Color = Color(0xFF0088FF).copy(alpha = 0.3f),
+    accentColor: Color = if (darkTheme) Color(0xFF0091FF) else Color(0xFF0088FF),
     content: @Composable RowScope.() -> Unit
 ) {
     val isLightTheme = !darkTheme
-    val accentColor =
-        if (isLightTheme) Color(0xFF0088FF)
-        else Color(0xFF0091FF)
-    val containerColor =
-        if (isLightTheme) Color(0xFFFAFAFA).copy(alpha = 0.4f)
-        else Color(0xFF121212).copy(alpha = 0.4f)
-    val plainContainerColor =
-        if (isLightTheme) Color(0xFFFAFAFA)
-        else Color(0xFF121212)
-    val selectionColor =
-        if (isLightTheme) Color.Black.copy(alpha = 0.1f)
-        else Color.White.copy(alpha = 0.1f)
 
     val tabsBackdrop = rememberLayerBackdrop()
     val selectedIndexState = rememberUpdatedState(selectedTabIndex())
@@ -209,20 +203,6 @@ fun LiquidBottomTabs(
                 }
         }
 
-        val interactiveHighlight = remember(animationScope) {
-            InteractiveHighlight(
-                animationScope = animationScope,
-                position = { size, offset ->
-                    val width = tabWidthState.value
-                    Offset(
-                        if (isLtr) (dampedDragAnimation.value + 0.5f) * width + panelOffset
-                        else size.width - (dampedDragAnimation.value + 0.5f) * width + panelOffset,
-                        size.height / 2f
-                    )
-                }
-            )
-        }
-
         Row(
             Modifier
                 .graphicsLayer {
@@ -248,15 +228,7 @@ fun LiquidBottomTabs(
                             onDrawSurface = { drawRect(containerColor) }
                         )
                     } else {
-                        Modifier.background(plainContainerColor, Capsule())
-                    }
-                )
-                .then(interactiveHighlight.modifier)
-                .then(
-                    if (interactive) {
-                        interactiveHighlight.gestureModifier.then(dampedDragAnimation.modifier)
-                    } else {
-                        Modifier
+                        Modifier.background(containerColor, Capsule())
                     }
                 )
                 .height(62f.dp)
@@ -298,7 +270,6 @@ fun LiquidBottomTabs(
                             },
                             onDrawSurface = { drawRect(containerColor) }
                         )
-                        .then(interactiveHighlight.modifier)
                         .height(54f.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 4f.dp)
@@ -368,6 +339,56 @@ fun LiquidBottomTabs(
                 )
                 .height(54f.dp)
                 .fillMaxWidth(1f / tabsCount)
+        )
+
+        // One touch target over the whole bar: the finger drives the selection pill directly, so a
+        // drag that starts anywhere on the bar follows the finger one to one.
+        Box(
+            Modifier
+                .matchParentSize()
+                .pointerInput(interactive, tabsCount, isLtr) {
+                    if (!interactive) return@pointerInput
+                    val pad = 4.dp.toPx()
+                    val innerWidth = (size.width - pad * 2f).coerceAtLeast(1f)
+                    val slot = innerWidth / tabsCount
+                    fun valueAt(x: Float): Float {
+                        val local = if (isLtr) x - pad else size.width - pad - x
+                        return (local / slot - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        dampedDragAnimation.press()
+                        dampedDragAnimation.snapValue(
+                            valueAt(down.position.x).roundToInt()
+                                .coerceIn(0, tabsCount - 1).toFloat()
+                        )
+                        var lastX = down.position.x
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                val target = valueAt(change.position.x).roundToInt()
+                                    .coerceIn(0, tabsCount - 1)
+                                currentIndex = target
+                                dampedDragAnimation.animateToValue(target.toFloat())
+                                onTabSelectedState.value(target)
+                                break
+                            }
+                            val dx = change.position.x - lastX
+                            lastX = change.position.x
+                            change.consume()
+                            dampedDragAnimation.snapValue(valueAt(change.position.x))
+                            animationScope.launch {
+                                offsetAnimation.snapTo(
+                                    (offsetAnimation.value + dx)
+                                        .coerceIn(-16.dp.toPx(), 16.dp.toPx())
+                                )
+                            }
+                        }
+                    }
+                }
         )
     }
 }
