@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-19T10:59:25Z",
-  "version": "2.4.4.471",
-  "versionCode": 100471,
+  "generatedAt": "2026-12-19T11:19:40Z",
+  "version": "2.4.4.472",
+  "versionCode": 100472,
   "tag": "dev",
-  "notes": "dev build 471 · 02e5721f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 472 · 5dd1e83f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.471_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.471_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.472_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.472_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100471,
-    "armeabi-v7a": 4100471
+    "arm64-v8a": 4100472,
+    "armeabi-v7a": 4100472
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.471_arm64-v8a.apk": "da01df3b7a24df922a9b356e499449ae336a9205044f646e29afdc88a7322192",
-    "v3ray_2.4.4.471_armeabi-v7a.apk": "fd0389053ed3badf331505eb3b60b268ad25f975f063368ed852e4d4b5ef9d7a"
+    "v3ray_2.4.4.472_arm64-v8a.apk": "fa3414805a51085befda717f9351e4ec0bd2ab57741ea1a76ac530426ea4154b",
+    "v3ray_2.4.4.472_armeabi-v7a.apk": "101a644b5ef6bd553691a786db16bbd25db5c7d5aba9eee00284cbd0ef6a6f13"
   },
   "history": [
     {
-      "version_name": "2.4.4.471",
-      "build_number": 471,
-      "published_at": "2026-12-19T10:59:25Z",
-      "notes": "- Merge pull request #144 from 303562915/codex/dock-liquidglass-20261219\n- refactor(ui): port LiquidBottomTabs dock from AndroidLiquidGlass\n- refactor(ui): rebuild bottom dock on AndroidLiquidGlass\n- Merge pull request #143 from 303562915/codex/dock-flclash-20261219\n- fix(ui): remove dock rim and use FlClash glyphs\n- Merge pull request #142 from 303562915/codex/home-statusbar-20261219"
+      "version_name": "2.4.4.472",
+      "build_number": 472,
+      "published_at": "2026-12-19T11:19:40Z",
+      "notes": "- Merge pull request #145 from 303562915/codex/dock-follow-20261219\n- fix(ui): make liquid dock follow the finger and drop its rim\n- Merge pull request #144 from 303562915/codex/dock-liquidglass-20261219\n- refactor(ui): port LiquidBottomTabs dock from AndroidLiquidGlass\n- refactor(ui): rebuild bottom dock on AndroidLiquidGlass\n- Merge pull request #143 from 303562915/codex/dock-flclash-20261219"
     }
   ]
 }
