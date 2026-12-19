@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-19T12:03:09Z",
-  "version": "2.4.4.474",
-  "versionCode": 100474,
+  "generatedAt": "2026-12-19T12:23:05Z",
+  "version": "2.4.4.475",
+  "versionCode": 100475,
   "tag": "dev",
-  "notes": "dev build 474 · 4cbe3a07\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 475 · 8dc474a8\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.474_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.474_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.475_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.475_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100474,
-    "armeabi-v7a": 4100474
+    "arm64-v8a": 4100475,
+    "armeabi-v7a": 4100475
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.474_arm64-v8a.apk": "8b0756ba52d50815ac5fc5a18c451ad0fd423d30102f75e334008f8e646282dd",
-    "v3ray_2.4.4.474_armeabi-v7a.apk": "e3296c8cdbbc039ed9f8a9a8ea58abf46a33be0dd9f91b782347fd6dd00dc756"
+    "v3ray_2.4.4.475_arm64-v8a.apk": "b8e336d719f35495185d98db43a0b2edfe9ac32097d40e238c82df4b4af291cf",
+    "v3ray_2.4.4.475_armeabi-v7a.apk": "d70677a4133af3ed84917119043bc624c9d8513b2d4f81bd84840ece6bda8b0f"
   },
   "history": [
     {
-      "version_name": "2.4.4.474",
-      "build_number": 474,
-      "published_at": "2026-12-19T12:03:09Z",
-      "notes": "- Merge pull request #147 from 303562915/codex/dock-press-glass-20261219\n- fix(ui): restore pressed liquid glass lens on opaque dock\n- Merge pull request #146 from 303562915/codex/dock-opaque-follow-20261219\n- fix(ui): make dock opaque, theme-tinted and finger-following\n- Merge pull request #145 from 303562915/codex/dock-follow-20261219\n- fix(ui): make liquid dock follow the finger and drop its rim"
+      "version_name": "2.4.4.475",
+      "build_number": 475,
+      "published_at": "2026-12-19T12:23:05Z",
+      "notes": "- Merge pull request #148 from 303562915/codex/dock-lens-sharp-20261219\n- fix(ui): make pressed dock lens crisp like FlClash\n- Merge pull request #147 from 303562915/codex/dock-press-glass-20261219\n- fix(ui): restore pressed liquid glass lens on opaque dock\n- Merge pull request #146 from 303562915/codex/dock-opaque-follow-20261219\n- fix(ui): make dock opaque, theme-tinted and finger-following"
     }
   ]
 }
