@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-19T07:10:23Z",
-  "version": "2.4.4.467",
-  "versionCode": 100467,
+  "generatedAt": "2026-12-19T07:45:39Z",
+  "version": "2.4.4.468",
+  "versionCode": 100468,
   "tag": "dev",
-  "notes": "dev build 467 · fbb48e18\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 468 · 12a10d5f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.467_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.467_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.468_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.468_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100467,
-    "armeabi-v7a": 4100467
+    "arm64-v8a": 4100468,
+    "armeabi-v7a": 4100468
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.467_arm64-v8a.apk": "0fe108aa4b48d25b830111cfae863974a8b54dc4029e4603e4e56c9a466f1c4c",
-    "v3ray_2.4.4.467_armeabi-v7a.apk": "474f32cef10bb9e1432687d280c437f60f4029052e749ec2f7cc6114a8405e54"
+    "v3ray_2.4.4.468_arm64-v8a.apk": "77e6cb1b4073b7e7ad0fcb88542d1d722ba4ce68a6eef7a66cc7eb6414044e00",
+    "v3ray_2.4.4.468_armeabi-v7a.apk": "eca6f3af66c03548fc5c698d4b3bac31a6be200333ecc6d74e1049143cc84e03"
   },
   "history": [
     {
-      "version_name": "2.4.4.467",
-      "build_number": 467,
-      "published_at": "2026-12-19T07:10:23Z",
-      "notes": "- Merge pull request #140 from 303562915/codex/liquid-glass-backdrop-fix-20261219\n- fix: sample top bar glass from non-recursive backdrop layer\n- Merge pull request #139 from 303562915/codex/crash-log-safe-start-20261219\n- fix: keep top bar usable and persist crash logs\n- Merge pull request #138 from 303562915/codex/liquid-glass-crash-guard-20261219\n- fix: avoid top bar glass crash on Xiaomi Android 17"
+      "version_name": "2.4.4.468",
+      "build_number": 468,
+      "published_at": "2026-12-19T07:45:39Z",
+      "notes": "- Merge pull request #141 from 303562915/codex/liquid-glass-button-values-20261219\n- fix: match liquid button effect values\n- Merge pull request #140 from 303562915/codex/liquid-glass-backdrop-fix-20261219\n- fix: sample top bar glass from non-recursive backdrop layer\n- Merge pull request #139 from 303562915/codex/crash-log-safe-start-20261219\n- fix: keep top bar usable and persist crash logs"
     }
   ]
 }
