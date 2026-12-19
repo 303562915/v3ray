@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-19T07:45:39Z",
-  "version": "2.4.4.468",
-  "versionCode": 100468,
+  "generatedAt": "2026-12-19T09:14:53Z",
+  "version": "2.4.4.469",
+  "versionCode": 100469,
   "tag": "dev",
-  "notes": "dev build 468 · 12a10d5f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 469 · 1b34e14f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.468_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.468_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.469_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.469_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100468,
-    "armeabi-v7a": 4100468
+    "arm64-v8a": 4100469,
+    "armeabi-v7a": 4100469
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.468_arm64-v8a.apk": "77e6cb1b4073b7e7ad0fcb88542d1d722ba4ce68a6eef7a66cc7eb6414044e00",
-    "v3ray_2.4.4.468_armeabi-v7a.apk": "eca6f3af66c03548fc5c698d4b3bac31a6be200333ecc6d74e1049143cc84e03"
+    "v3ray_2.4.4.469_arm64-v8a.apk": "af8a1de70d335f9f7e252caf8381074081531e95faa1909f709dc64d860126bd",
+    "v3ray_2.4.4.469_armeabi-v7a.apk": "366e03e4d670cf43ec1b0162b13513d0e77784a7d3efb550ddf4a8cc9d0d3342"
   },
   "history": [
     {
-      "version_name": "2.4.4.468",
-      "build_number": 468,
-      "published_at": "2026-12-19T07:45:39Z",
-      "notes": "- Merge pull request #141 from 303562915/codex/liquid-glass-button-values-20261219\n- fix: match liquid button effect values\n- Merge pull request #140 from 303562915/codex/liquid-glass-backdrop-fix-20261219\n- fix: sample top bar glass from non-recursive backdrop layer\n- Merge pull request #139 from 303562915/codex/crash-log-safe-start-20261219\n- fix: keep top bar usable and persist crash logs"
+      "version_name": "2.4.4.469",
+      "build_number": 469,
+      "published_at": "2026-12-19T09:14:53Z",
+      "notes": "- Merge pull request #142 from 303562915/codex/home-statusbar-20261219\n- fix(ui): make home header transparent with FlClash scrim\n- Merge pull request #141 from 303562915/codex/liquid-glass-button-values-20261219\n- fix: match liquid button effect values\n- Merge pull request #140 from 303562915/codex/liquid-glass-backdrop-fix-20261219\n- fix: sample top bar glass from non-recursive backdrop layer"
     }
   ]
 }
