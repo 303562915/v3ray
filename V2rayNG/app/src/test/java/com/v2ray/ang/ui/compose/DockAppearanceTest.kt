@@ -25,6 +25,8 @@ class DockAppearanceTest {
         assertEquals(LiquidGlass.STANDARD, LiquidGlass.ofStored("standard"))
         assertEquals(LiquidGlass.ULTRA, LiquidGlass.ofStored("ultra"))
         assertEquals(LiquidGlass.NONE, LiquidGlass.ofStored("none"))
+        // The removed fourth tier folds into ultra, not into the default.
+        assertEquals(LiquidGlass.ULTRA, LiquidGlass.ofStored("max"))
     }
 
     @Test
@@ -56,7 +58,7 @@ class DockAppearanceTest {
     fun ultraKeepsTheHazeMixAndDispersion() {
         assertEquals(LiquidGlass.STANDARD.blur, LiquidGlass.ULTRA.blur)
         assertEquals(LiquidGlass.STANDARD.lens, LiquidGlass.ULTRA.lens)
-        assertEquals(1f, LiquidGlass.STANDARD.hazeShare, 0f)
+        assertEquals(0f, LiquidGlass.STANDARD.hazeShare, 0f)
         assertEquals(0.72f, LiquidGlass.ULTRA.hazeShare, 0f)
         assertFalse(LiquidGlass.STANDARD.chromaticAberration)
         assertTrue(LiquidGlass.ULTRA.chromaticAberration)

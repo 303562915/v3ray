@@ -62,7 +62,11 @@ internal fun LiquidGlassTopBarButton(
                                 // 16 dp blur / 36 dp lens that made the small button murky.
                                 vibrancy()
                                 blur(2f.dp.toPx())
-                                lens(12f.dp.toPx(), 24f.dp.toPx())
+                                lens(
+                                    12f.dp.toPx(),
+                                    24f.dp.toPx(),
+                                    chromaticAberration = liquidGlass.chromaticAberration
+                                )
                             },
                         )
                     } else {

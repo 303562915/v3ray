@@ -136,7 +136,7 @@ object AppConfig {
 
     /**
      * How much glass the floating bar draws: [LiquidGlass.NONE] / [LiquidGlass.STANDARD] /
-     * [LiquidGlass.ULTRA] / [LiquidGlass.MAX].
+     * [LiquidGlass.ULTRA].
      */
     const val PREF_LIQUID_GLASS = "pref_liquid_glass"
 
