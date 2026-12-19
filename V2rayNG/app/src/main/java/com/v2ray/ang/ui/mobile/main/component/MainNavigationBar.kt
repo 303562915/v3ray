@@ -1,10 +1,8 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import android.os.Build
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -25,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +43,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -59,7 +55,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -95,6 +90,8 @@ import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.DockStyle
+import com.v2ray.ang.ui.mobile.compose.FlGlyph
+import com.v2ray.ang.ui.mobile.compose.FlGlyphIcon
 import com.v2ray.ang.ui.mobile.compose.FlSurfaceLevel
 import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
@@ -117,15 +114,13 @@ import kotlin.math.sign
  * Bottom navigation destinations, modelled on FlClash's and Bettbox's mobile bars.
  *
  * The declaration order is the bar order, and it follows Bettbox's own bar: dashboard, proxies,
- * profiles, tools. The two data tabs therefore take Bettbox's names and glyphs too — an explore
- * compass for proxies, a shared folder for profiles. The first tab is a dashboard screen rather
- * than a home screen (connection state, routing map, per-app policies), so it takes a layout glyph.
+ * profiles, tools. The glyphs are FlClash's own dock glyphs; the labels stay this app's.
  */
-enum class MainTab(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
-    Home(R.drawable.ic_dashboard_24dp, R.string.menu_home),
-    Nodes(R.drawable.ic_explore_24dp, R.string.tab_proxies),
-    Subscriptions(R.drawable.ic_folder_shared_24dp, R.string.tab_profiles),
-    Settings(R.drawable.ic_settings_24dp, R.string.title_settings),
+enum class MainTab(val glyph: FlGlyph, @StringRes val labelRes: Int) {
+    Home(FlGlyph.Dashboard, R.string.menu_home),
+    Nodes(FlGlyph.Proxies, R.string.tab_proxies),
+    Subscriptions(FlGlyph.Profiles, R.string.tab_profiles),
+    Settings(FlGlyph.Tools, R.string.title_settings),
 }
 
 // Geometry of the dock, taken from the reference implementation it copies (FlClash's
@@ -1046,8 +1041,9 @@ private fun GlassDockLayout(
                             },
                             // The reference's pane has no inner shade: its depth is the rim and
                             // the drop shadow, so no InnerShadow here.
-                            // No white ring around the capsule: the tint and the two shadows carry
-                            // the edge on their own.
+                            // FlClash draws no bright rim around the capsule: the tint and the two
+                            // shadows carry the edge on their own.
+                            highlight = null,
                             onDrawSurface = { drawRect(containerColor) }
                         )
                 )
@@ -1327,26 +1323,6 @@ private fun PlainDockLayout(
                 }
                 .clip(barShape)
                 .background(containerColor)
-                .then(
-                    if (floating) {
-                        Modifier
-                            .drawBehind {
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)
-                                    ),
-                                    size = Size(size.width, size.height * 0.5f)
-                                )
-                            }
-                            .border(
-                                width = 1.dp,
-                                color = Color.White.copy(alpha = 0.12f),
-                                shape = barShape
-                            )
-                    } else {
-                        Modifier
-                    }
-                )
                 .padding(bottom = insetInBar)
                 .padding(NAV_PADDING),
             verticalAlignment = Alignment.CenterVertically
@@ -1409,9 +1385,9 @@ private fun DockTab(
 ) {
     val scaleProvider = LocalLiquidTabScale.current
     val scheme = MaterialTheme.colorScheme
-    // Only the current destination takes the accent; the others keep the bar's neutral ink. The
-    // invisible, tinted copy the lens refracts still passes `tint` = primary explicitly.
-    val glyphColor = tint ?: if (selected) scheme.primary else scheme.onSurfaceVariant
+    // FlClash keeps every dock glyph in the bar's neutral ink; the platter marks the selection.
+    // The invisible, tinted copy the lens refracts still passes `tint` = primary explicitly.
+    val glyphColor = tint ?: scheme.onSurfaceVariant
     Column(
         modifier = modifier
             .clip(NAV_STADIUM)
@@ -1454,9 +1430,8 @@ private fun DockTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NAV_LABEL_GAP, Alignment.CenterVertically)
     ) {
-        Icon(
-            painter = painterResource(tab.iconRes),
-            contentDescription = null,
+        FlGlyphIcon(
+            glyph = tab.glyph,
             tint = glyphColor,
             modifier = Modifier.size(NAV_ICON_SIZE)
         )
