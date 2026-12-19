@@ -476,29 +476,6 @@ internal fun isGlassBackdropSupported(
 ): Boolean = sdkInt >= Build.VERSION_CODES.S
 
 /**
- * Top-bar actions sit above a small, independently recorded surface. HyperOS on Android 17 can
- * crash in MiBackgroundBlurBlend when that path uses RenderEffect, so keep those buttons on the
- * solid fallback there; the existing bottom-bar backdrop path is unchanged.
- */
-internal fun isGlassActionBackdropSupported(
-    sdkInt: Int = Build.VERSION.SDK_INT,
-    manufacturer: String = Build.MANUFACTURER.orEmpty(),
-    brand: String = Build.BRAND.orEmpty(),
-): Boolean {
-    if (sdkInt < Build.VERSION_CODES.CINNAMON_BUN) return true
-
-    val isXiaomiFamilyDevice =
-        manufacturer.equals("Xiaomi", ignoreCase = true) ||
-            manufacturer.equals("Redmi", ignoreCase = true) ||
-            manufacturer.equals("POCO", ignoreCase = true) ||
-            brand.equals("Xiaomi", ignoreCase = true) ||
-            brand.equals("Redmi", ignoreCase = true) ||
-            brand.equals("POCO", ignoreCase = true)
-
-    return !isXiaomiFamilyDevice
-}
-
-/**
  * Scales the destinations while the bar is held, the way the reference bar swells its tabs.
  * A lambda rather than a float so the read happens inside each destination's graphics layer.
  */

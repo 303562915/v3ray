@@ -22,13 +22,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
-import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -131,8 +129,6 @@ fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuI
 fun ImportMenuButton(
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
-    liquidGlass: LiquidGlass = LiquidGlass.NONE,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -144,8 +140,6 @@ fun ImportMenuButton(
             onClick = { expanded = true },
             painter = painterResource(R.drawable.ic_add_24dp),
             contentDescription = stringResource(R.string.acc_add),
-            backdrop = backdrop,
-            liquidGlass = liquidGlass,
         )
         DropdownMenu(
             expanded = expanded,

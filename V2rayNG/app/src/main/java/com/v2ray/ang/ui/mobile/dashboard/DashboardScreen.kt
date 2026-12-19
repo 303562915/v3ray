@@ -62,9 +62,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.LogcatActivity
-import com.kyant.backdrop.Backdrop
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
-import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
@@ -110,8 +108,6 @@ internal fun DashboardScreen(
     traffic: TrafficSample,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
-    glassBackdrop: Backdrop? = null,
-    liquidGlass: LiquidGlass = LiquidGlass.NONE,
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -329,8 +325,6 @@ internal fun DashboardScreen(
                         contentDescription = stringResource(
                             if (editing) R.string.acc_save else R.string.action_edit
                         ),
-                        backdrop = glassBackdrop,
-                        liquidGlass = liquidGlass,
                         modifier = Modifier.padding(end = 12.dp),
                     )
                 },

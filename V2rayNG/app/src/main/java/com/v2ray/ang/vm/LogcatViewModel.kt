@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.handler.CrashLogStore
 import com.v2ray.ang.handler.UpdateLog
 import com.v2ray.ang.handler.UpdateLogFile
 import com.v2ray.ang.util.LogUtil
@@ -60,6 +61,8 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
             try {
                 val lst = LinkedHashSet<String>()
                 lst.add("logcat")
+                lst.add("-b")
+                lst.add("all")
                 lst.add("-d")
                 lst.add("-v")
                 lst.add("time")
@@ -74,7 +77,8 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
                     // Probe 必须在这里列出：`logcat -s` 只输出列出的 tag，测速日志由 `:tasks`
                     // 进程打（同一 UID，可读），漏掉它日志页的「测速」分类就永远是空的。
                     "GoLog,${AppConfig.ANG_PACKAGE},Update,Route,Switch,Probe," +
-                        "AndroidRuntime,System.err,PackageInstaller,InstallPackageHelper"
+                        "AndroidRuntime,System.err,PackageInstaller,InstallPackageHelper," +
+                        "DEBUG,DEBUGGERD,DEBUGGERD64,libc,tombstoned"
                 )
                 val process = Runtime.getRuntime().exec(lst.toTypedArray())
                 val allText = process.inputStream.bufferedReader().use { it.readLines() }.reversed()
@@ -82,6 +86,7 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
                 logsetsAll.clear()
                 logsetsAll.addAll(allText)
                 logsetsAll.addAll(0, UpdateLog.persistedLines().asReversed())
+                logsetsAll.addAll(0, CrashLogStore.read().asReversed().map { "CRASH(0): $it" })
                 val uniqueLines = LinkedHashSet(logsetsAll)
                 logsetsAll.clear()
                 logsetsAll.addAll(uniqueLines)
@@ -110,6 +115,7 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
 
                 logsetsAll.clear()
                 UpdateLogFile.rewrite { false }
+                CrashLogStore.clear()
                 _filteredLogs.value = emptyList()
             } catch (e: IOException) {
                 LogUtil.e(AppConfig.TAG, "Failed to clear logcat", e)
@@ -179,7 +185,8 @@ enum class LogCategory(@StringRes val labelRes: Int) {
     UpdateInstall(R.string.logcat_category_update_install),
     Probe(R.string.logcat_category_probe),
     Core(R.string.logcat_category_core),
-    Error(R.string.logcat_category_error);
+    Error(R.string.logcat_category_error),
+    Crash(R.string.logcat_category_crash);
 
     fun matches(line: String): Boolean = when (this) {
         All -> true
@@ -192,6 +199,7 @@ enum class LogCategory(@StringRes val labelRes: Int) {
         UpdateInstall -> INSTALL_KEYS.any { line.contains(it, ignoreCase = true) }
         Core -> CORE_KEYS.any { line.contains(it, ignoreCase = true) }
         Error -> ERROR_LEVEL_PATTERN.containsMatchIn(line)
+        Crash -> line.startsWith("CRASH(") || CRASH_KEYS.any { line.contains(it, ignoreCase = true) }
     }
 
     private companion object {
@@ -199,6 +207,14 @@ enum class LogCategory(@StringRes val labelRes: Int) {
         val UPDATE_KEYS = listOf("Update", "Route", "PackageInstaller", "InstallPackageHelper")
         val INSTALL_KEYS = listOf(UpdateLog.INSTALL_PREFIX, "PackageInstaller", "InstallPackageHelper")
         val CORE_KEYS = listOf("GoLog", "kernel")
+        val CRASH_KEYS = listOf(
+            "FATAL EXCEPTION",
+            "Fatal signal",
+            "F/DEBUG",
+            "F/libc",
+            "DEBUG :",
+            "MiBackgroundBlurBlend",
+        )
 
         /** logcat's `time` format prints ` E/tag` for error and ` F/tag` for fatal. */
         val ERROR_LEVEL_PATTERN = Regex("\\s[EF]/")
