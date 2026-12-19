@@ -1,7 +1,6 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -12,26 +11,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 
 /**
- * A top-bar action with a glass-like surface that does not use RenderEffect/backdrop capture.
+ * A top-bar action rendered with the Kyant backdrop effect.
  *
- * The backdrop path can crash in vendor RenderThread code on some devices. Keeping the top-bar
- * action on a Compose-drawn gradient means the app can still start and every action stays usable;
- * the bottom navigation bar keeps its existing backdrop implementation.
+ * The caller must pass a backdrop recorded from a layer that does NOT contain this button. The
+ * official catalog attaches its backdrop to the background image and draws buttons as siblings,
+ * which is what keeps the RenderEffect path from sampling itself and crashing in vendor
+ * RenderThread code. Without a backdrop (glass off, or API < 31) this falls back to the plain
+ * Material surface.
  */
 @Composable
 internal fun LiquidGlassTopBarButton(
     onClick: () -> Unit,
     painter: Painter,
     contentDescription: String?,
+    backdrop: Backdrop?,
+    liquidGlass: LiquidGlass,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val isDarkTheme = LocalDarkTheme.current
+    val activeBackdrop = backdrop?.takeIf {
+        liquidGlass.isGlass && isGlassBackdropSupported()
+    }
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+        alpha = if (isDarkTheme) {
+            liquidGlass.tintAlphaDark * liquidGlass.paneAlpha
+        } else {
+            liquidGlass.tintAlphaLight * liquidGlass.paneAlpha
+        }
+    )
+
     IconButton(
         onClick = onClick,
         enabled = enabled,
@@ -40,40 +60,40 @@ internal fun LiquidGlassTopBarButton(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            scheme.surfaceBright.copy(alpha = 0.96f),
-                            scheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                .then(
+                    if (activeBackdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = activeBackdrop,
+                            shape = { CircleShape },
+                            effects = {
+                                colorControls(
+                                    saturation = if (isDarkTheme) 1.925f else 2.1f
+                                )
+                                blur(
+                                    liquidGlass.blur.toPx() *
+                                        (1f + 0.15f * (1f - liquidGlass.paneAlpha))
+                                )
+                                lens(
+                                    liquidGlass.lens.toPx(),
+                                    liquidGlass.lens.toPx(),
+                                    chromaticAberration = liquidGlass.chromaticAberration,
+                                )
+                            },
+                            highlight = { Highlight.Default },
+                            onDrawSurface = { drawRect(surfaceColor) },
                         )
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    color = scheme.onSurface.copy(alpha = 0.14f),
-                    shape = CircleShape,
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    }
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .size(22.dp)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                scheme.surfaceBright.copy(alpha = 0.55f),
-                                scheme.surfaceBright.copy(alpha = 0f),
-                            )
-                        ),
-                        CircleShape,
-                    )
-            )
             Icon(
                 painter = painter,
                 contentDescription = contentDescription,
-                tint = scheme.onSurface,
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

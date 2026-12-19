@@ -482,6 +482,8 @@ fun MainScreen(
                     onSearchToggle = { rawSearchOpen = it },
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     menuActions = rawNodeMenuActions,
+                    backdrop = backdrop.takeIf { glassActive },
+                    liquidGlass = liquidGlass,
                     onMoreMenuAction = { action ->
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
@@ -508,6 +510,8 @@ fun MainScreen(
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     menuActions = policyMenuActions,
+                    backdrop = backdrop.takeIf { glassActive },
+                    liquidGlass = liquidGlass,
                     onMoreMenuAction = { action ->
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
@@ -527,7 +531,11 @@ fun MainScreen(
                         if (currentTab == MainTab.Subscriptions) {
                             // Import leads this tab's actions; subscription creation stays on the FAB,
                             // while node browsing remains a secondary navigation action.
-                            ImportMenuButton(onAction = onAction)
+                            ImportMenuButton(
+                                onAction = onAction,
+                                backdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
+                            )
                             LiquidGlassTopBarButton(
                                 onClick = {
                                     onAction(MainAction.Search(""))
@@ -536,11 +544,15 @@ fun MainScreen(
                                 },
                                 painter = painterResource(R.drawable.ic_explore_24dp),
                                 contentDescription = stringResource(R.string.menu_nodes),
+                                backdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
                             )
                             LiquidGlassTopBarButton(
                                 onClick = { subscriptionsViewModel.updateSubscriptions() },
                                 painter = painterResource(R.drawable.ic_restore_24dp),
                                 contentDescription = stringResource(R.string.acc_update_subscriptions),
+                                backdrop = backdrop.takeIf { glassActive },
+                                liquidGlass = liquidGlass,
                             )
                         }
                     }
@@ -619,7 +631,8 @@ fun MainScreen(
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
-                                contentPaddingBottom = navBarHeight
+                                contentPaddingBottom = navBarHeight,
+                                liquidGlass = liquidGlass,
                             )
                         }
 
