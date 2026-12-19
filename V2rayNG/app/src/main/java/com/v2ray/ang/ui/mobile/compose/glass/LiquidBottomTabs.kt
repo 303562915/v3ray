@@ -22,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,7 +100,7 @@ fun RowScope.LiquidBottomTab(
                 scaleX = scale
                 scaleY = scale
             },
-        verticalArrangement = Arrangement.spacedBy(2f.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(1f.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content
     )
@@ -161,7 +160,6 @@ fun LiquidBottomTabs(
         val isLtrState = rememberUpdatedState(isLtr)
         val animationScope = rememberCoroutineScope()
         var currentIndex by remember { mutableIntStateOf(selectedIndexState.value) }
-        var lastDragPosition by remember { mutableStateOf(Offset.Zero) }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -170,9 +168,7 @@ fun LiquidBottomTabs(
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 78f / 56f,
-                onDragStarted = { position ->
-                    lastDragPosition = position
-                },
+                onDragStarted = {},
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     currentIndex = targetIndex
@@ -184,9 +180,7 @@ fun LiquidBottomTabs(
                         )
                     }
                 },
-                onDrag = { position ->
-                    val dragAmount = position - lastDragPosition
-                    lastDragPosition = position
+                onDrag = { _, dragAmount ->
                     val width = tabWidthState.value
                     if (width > 0f) {
                         snapValue(
@@ -250,6 +244,7 @@ fun LiquidBottomTabs(
                                 scaleX = scale
                                 scaleY = scale
                             },
+                            highlight = null,
                             onDrawSurface = { drawRect(containerColor) }
                         )
                     } else {
@@ -257,7 +252,14 @@ fun LiquidBottomTabs(
                     }
                 )
                 .then(interactiveHighlight.modifier)
-                .height(64f.dp)
+                .then(
+                    if (interactive) {
+                        interactiveHighlight.gestureModifier.then(dampedDragAnimation.modifier)
+                    } else {
+                        Modifier
+                    }
+                )
+                .height(62f.dp)
                 .fillMaxWidth()
                 .padding(4f.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -297,7 +299,7 @@ fun LiquidBottomTabs(
                             onDrawSurface = { drawRect(containerColor) }
                         )
                         .then(interactiveHighlight.modifier)
-                        .height(56f.dp)
+                        .height(54f.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 4f.dp)
                         .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
@@ -315,13 +317,6 @@ fun LiquidBottomTabs(
                         if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset
                         else size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset
                 }
-                .then(
-                    if (interactive) {
-                        interactiveHighlight.gestureModifier.then(dampedDragAnimation.modifier)
-                    } else {
-                        Modifier
-                    }
-                )
                 .then(
                     if (backdrop != null) {
                         Modifier.drawBackdrop(
@@ -371,7 +366,7 @@ fun LiquidBottomTabs(
                         Modifier.background(selectionColor, Capsule())
                     }
                 )
-                .height(56f.dp)
+                .height(54f.dp)
                 .fillMaxWidth(1f / tabsCount)
         )
     }
