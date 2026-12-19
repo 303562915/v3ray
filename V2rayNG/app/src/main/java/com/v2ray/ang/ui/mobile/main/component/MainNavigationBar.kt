@@ -122,7 +122,8 @@ fun MainNavigationBar(
                     Text(
                         text = labels[index],
                         color = contentColor,
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -45,8 +46,8 @@ class DampedDragAnimation(
     val pressedScale: Float,
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
-    /** The finger's position in this node's coordinates on every move, the touch-down included. */
-    val onDrag: DampedDragAnimation.(position: Offset) -> Unit,
+    /** The finger's travel since the previous move, in this node's coordinates. */
+    val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
 
     private val valueAnimationSpec = spring(0.9f, 1600f, visibilityThreshold)
@@ -88,8 +89,8 @@ class DampedDragAnimation(
                 onDragStopped()
                 release()
             }
-        ) { change, _ ->
-            onDrag(change.position)
+        ) { change, dragAmount ->
+            onDrag(size, dragAmount)
         }
     }
 
