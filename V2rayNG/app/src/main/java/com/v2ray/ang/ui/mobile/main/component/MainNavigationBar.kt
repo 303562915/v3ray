@@ -95,7 +95,7 @@ fun MainNavigationBar(
         LiquidBottomTabs(
             selectedTabIndex = { selectedIndex },
             onTabSelected = { index -> tabs.getOrNull(index)?.let(onTabSelected) },
-            backdrop = null,
+            backdrop = backdrop.takeIf { glassEnabled && liquidGlass.isGlass },
             tabsCount = tabs.size,
             darkTheme = darkTheme,
             interactive = interactive,
