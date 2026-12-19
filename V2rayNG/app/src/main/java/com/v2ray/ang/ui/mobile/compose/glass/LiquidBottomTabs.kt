@@ -123,8 +123,6 @@ fun LiquidBottomTabs(
     accentColor: Color = if (darkTheme) Color(0xFF0091FF) else Color(0xFF0088FF),
     content: @Composable RowScope.() -> Unit
 ) {
-    val isLightTheme = !darkTheme
-
     val tabsBackdrop = rememberLayerBackdrop()
     val selectedIndexState = rememberUpdatedState(selectedTabIndex())
     val selectedIndexProvider = rememberUpdatedState(selectedTabIndex)
@@ -208,29 +206,7 @@ fun LiquidBottomTabs(
                 .graphicsLayer {
                     translationX = panelOffset
                 }
-                .then(
-                    if (backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { Capsule() },
-                            effects = {
-                                vibrancy()
-                                blur(8f.dp.toPx())
-                                lens(24f.dp.toPx(), 24f.dp.toPx())
-                            },
-                            layerBlock = {
-                                val progress = dampedDragAnimation.pressProgress
-                                val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                            highlight = null,
-                            onDrawSurface = { drawRect(containerColor) }
-                        )
-                    } else {
-                        Modifier.background(containerColor, Capsule())
-                    }
-                )
+                .background(containerColor, Capsule())
                 .height(62f.dp)
                 .fillMaxWidth()
                 .padding(4f.dp),
@@ -325,11 +301,7 @@ fun LiquidBottomTabs(
                             },
                             onDrawSurface = {
                                 val progress = dampedDragAnimation.pressProgress
-                                drawRect(
-                                    if (isLightTheme) Color.Black.copy(alpha = 0.1f)
-                                    else Color.White.copy(alpha = 0.1f),
-                                    alpha = 1f - progress
-                                )
+                                drawRect(selectionColor, alpha = 1f - progress)
                                 drawRect(Color.Black.copy(alpha = 0.03f * progress))
                             }
                         )
