@@ -37,6 +37,19 @@ class LogcatEntryTest {
     }
 
     @Test
+    fun crashCategoryIncludesPersistedAndNativeCrashLines() {
+        val persisted = "CRASH(0): java.lang.RuntimeException: boom"
+        val debuggerd = "12-19 10:00:00.000 F/DEBUG (123): *** *** ***"
+        val libc = "12-19 10:00:00.001 F/libc (123): Fatal signal 11 (SIGSEGV)"
+        val normal = "12-19 10:00:00.002 I/GoLog (123): normal traffic"
+
+        assertTrue(LogCategory.Crash.matches(persisted))
+        assertTrue(LogCategory.Crash.matches(debuggerd))
+        assertTrue(LogCategory.Crash.matches(libc))
+        assertFalse(LogCategory.Crash.matches(normal))
+    }
+
+    @Test
     fun emptyLogProducesNoEntries() {
         assertTrue(createLogcatEntries(emptyList()).isEmpty())
     }

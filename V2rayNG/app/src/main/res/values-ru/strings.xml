@@ -1014,6 +1014,7 @@
     <string name="logcat_category_core">Core</string>
     <string name="logcat_category_probe">Скорость</string>
     <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_crash">Сбой</string>
     <string name="logcat_category_power">Вкл/выкл</string>
     <string name="logcat_category_switch">Смена узла</string>
     <string name="logcat_category_strategy">Стратегия</string>

@@ -1008,6 +1008,7 @@
     <string name="logcat_category_core">Core</string>
     <string name="logcat_category_probe">Đo tốc độ</string>
     <string name="logcat_category_error">Error</string>
+    <string name="logcat_category_crash">Sự cố</string>
     <string name="logcat_category_power">Bật/Tắt</string>
     <string name="logcat_category_switch">Chuyển nút</string>
     <string name="logcat_category_strategy">Chiến lược</string>

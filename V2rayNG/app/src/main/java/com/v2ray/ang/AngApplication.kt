@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.work.Configuration
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.handler.AppLocaleManager
+import com.v2ray.ang.handler.CrashLogStore
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.UpdateInstallReceipt
@@ -44,6 +45,8 @@ class AngApplication : Application(), Configuration.Provider {
      */
     override fun onCreate() {
         super.onCreate()
+
+        CrashLogStore.install(this)
 
         MmkvManager.initialize(this)
         UpdateLogFile.initialize(this)
