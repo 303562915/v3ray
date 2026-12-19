@@ -16,9 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.effects.vibrancy
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 
 /**
@@ -40,17 +39,9 @@ internal fun LiquidGlassTopBarButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val isDarkTheme = LocalDarkTheme.current
     val activeBackdrop = backdrop?.takeIf {
         liquidGlass.isGlass && isGlassBackdropSupported()
     }
-    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-        alpha = if (isDarkTheme) {
-            liquidGlass.tintAlphaDark * liquidGlass.paneAlpha
-        } else {
-            liquidGlass.tintAlphaLight * liquidGlass.paneAlpha
-        }
-    )
 
     IconButton(
         onClick = onClick,
@@ -66,21 +57,13 @@ internal fun LiquidGlassTopBarButton(
                             backdrop = activeBackdrop,
                             shape = { CircleShape },
                             effects = {
-                                colorControls(
-                                    saturation = if (isDarkTheme) 1.925f else 2.1f
-                                )
-                                blur(
-                                    liquidGlass.blur.toPx() *
-                                        (1f + 0.15f * (1f - liquidGlass.paneAlpha))
-                                )
-                                lens(
-                                    liquidGlass.lens.toPx(),
-                                    liquidGlass.lens.toPx(),
-                                    chromaticAberration = liquidGlass.chromaticAberration,
-                                )
+                                // Same values as the catalog's LiquidButton: a light 2 dp
+                                // frost and a 12 x 24 dp lens, without the bottom bar's heavy
+                                // 16 dp blur / 36 dp lens that made the small button murky.
+                                vibrancy()
+                                blur(2f.dp.toPx())
+                                lens(12f.dp.toPx(), 24f.dp.toPx())
                             },
-                            highlight = { Highlight.Default },
-                            onDrawSurface = { drawRect(surfaceColor) },
                         )
                     } else {
                         Modifier
