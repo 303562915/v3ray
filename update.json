@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-19T12:33:17Z",
-  "version": "2.4.4.476",
-  "versionCode": 100476,
+  "generatedAt": "2026-12-19T12:44:49Z",
+  "version": "2.4.4.477",
+  "versionCode": 100477,
   "tag": "dev",
-  "notes": "dev build 476 · 086665b0\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 477 · 7f20a87c\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.476_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.476_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.477_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.477_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100476,
-    "armeabi-v7a": 4100476
+    "arm64-v8a": 4100477,
+    "armeabi-v7a": 4100477
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.476_arm64-v8a.apk": "8c5f8f593157a597ad9bd7be1f5bb057cffb3ff5f3316d45581098512d141022",
-    "v3ray_2.4.4.476_armeabi-v7a.apk": "6298e194957aa92d5c84ddafce95f724fdf278c56770d77788c55d123f60bb98"
+    "v3ray_2.4.4.477_arm64-v8a.apk": "460c79e4030eb482c793f24e5ff3cadfdeef598530316e517b558aba3e125fd0",
+    "v3ray_2.4.4.477_armeabi-v7a.apk": "9f3d8d40faa47f5dcd0ee60066aaa1c63d02399f26992711a27f4d769a2ae6b6"
   },
   "history": [
     {
-      "version_name": "2.4.4.476",
-      "build_number": 476,
-      "published_at": "2026-12-19T12:33:17Z",
-      "notes": "- Merge pull request #149 from 303562915/codex/glass-modes-20261219\n- fix(ui): align liquid glass to FlClash's three tiers\n- Merge pull request #148 from 303562915/codex/dock-lens-sharp-20261219\n- fix(ui): make pressed dock lens crisp like FlClash\n- Merge pull request #147 from 303562915/codex/dock-press-glass-20261219\n- fix(ui): restore pressed liquid glass lens on opaque dock"
+      "version_name": "2.4.4.477",
+      "build_number": 477,
+      "published_at": "2026-12-19T12:44:49Z",
+      "notes": "- Merge pull request #150 from 303562915/codex/dock-lens-height-20261219\n- fix(ui): grow pressed dock lens 8dp above and below\n- Merge pull request #149 from 303562915/codex/glass-modes-20261219\n- fix(ui): align liquid glass to FlClash's three tiers\n- Merge pull request #148 from 303562915/codex/dock-lens-sharp-20261219\n- fix(ui): make pressed dock lens crisp like FlClash"
     }
   ]
 }
