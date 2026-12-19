@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-18T16:26:52Z",
-  "version": "2.4.4.465",
-  "versionCode": 100465,
+  "generatedAt": "2026-12-19T02:24:44Z",
+  "version": "2.4.4.466",
+  "versionCode": 100466,
   "tag": "dev",
-  "notes": "dev build 465 · 93667fdd\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 466 · 8e959839\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.465_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.465_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.466_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.466_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100465,
-    "armeabi-v7a": 4100465
+    "arm64-v8a": 4100466,
+    "armeabi-v7a": 4100466
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.465_arm64-v8a.apk": "f453a5bbdc74d1097a9ff7b63d237c3a9c93c85f11cc3398fb3dd2e8ab4c25b3",
-    "v3ray_2.4.4.465_armeabi-v7a.apk": "0b8f1fbce0a8ad6887323f248f7b2ff7d9048b5faa0ff3846334b7a3de58152c"
+    "v3ray_2.4.4.466_arm64-v8a.apk": "fc9ea856304a856fc91b2cb16dba582fd5774bf5ae014cac3891fb287059e540",
+    "v3ray_2.4.4.466_armeabi-v7a.apk": "44e1ee76925257af67da2147bbfd9f6b0772356f336f1016e11829aefc79ecb0"
   },
   "history": [
     {
-      "version_name": "2.4.4.465",
-      "build_number": 465,
-      "published_at": "2026-12-18T16:26:52Z",
-      "notes": "- Merge pull request #138 from 303562915/codex/liquid-glass-crash-guard-20261219\n- fix: avoid top bar glass crash on Xiaomi Android 17\n- Merge pull request #137 from 303562915/codex/liquid-glass-toolbar-20261218\n- feat: use liquid glass for top bar actions\n- Merge pull request #136 from 303562915/codex/probe-settings-20261217\n- feat(probe): allow selecting speed and delay test targets"
+      "version_name": "2.4.4.466",
+      "build_number": 466,
+      "published_at": "2026-12-19T02:24:44Z",
+      "notes": "- Merge pull request #139 from 303562915/codex/crash-log-safe-start-20261219\n- fix: keep top bar usable and persist crash logs\n- Merge pull request #138 from 303562915/codex/liquid-glass-crash-guard-20261219\n- fix: avoid top bar glass crash on Xiaomi Android 17\n- Merge pull request #137 from 303562915/codex/liquid-glass-toolbar-20261218\n- feat: use liquid glass for top bar actions"
     }
   ]
 }
