@@ -979,7 +979,7 @@ fun AppearanceSettingsPage() {
             onSelect = { ThemeManager.setDockStyle(it) }
         )
         SettingsGroupDivider()
-        // The glass levels with a miniature each: three words cannot show what "ultra" looks like.
+        // The glass levels with a miniature each: FlClash's three modes, nothing invented on top.
         PreviewChoiceGroup(
             title = stringResource(R.string.title_pref_liquid_glass),
             value = liquidGlass,
@@ -998,11 +998,6 @@ fun AppearanceSettingsPage() {
                     value = LiquidGlass.ULTRA,
                     label = stringResource(R.string.liquid_glass_ultra),
                     thumb = { MiniScreenThumb(dark = dark, liquidGlass = true, glassStrength = 1.4f) }
-                ),
-                PreviewChoice(
-                    value = LiquidGlass.MAX,
-                    label = stringResource(R.string.liquid_glass_max),
-                    thumb = { MiniScreenThumb(dark = dark, liquidGlass = true, glassStrength = 1.7f) }
                 )
             ),
             onSelect = { ThemeManager.setLiquidGlass(it) }
