@@ -61,13 +61,17 @@ import com.v2ray.ang.dto.TrafficSample
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
+import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
+import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 import com.v2ray.ang.vm.AppPolicyViewModel
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
@@ -108,6 +112,7 @@ internal fun DashboardScreen(
     traffic: TrafficSample,
     modifier: Modifier = Modifier,
     contentPaddingBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    liquidGlass: LiquidGlass = LiquidGlass.NONE,
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -294,6 +299,10 @@ internal fun DashboardScreen(
     }
 
     val listState = rememberLazyListState()
+    // Capture only the page content. The top bar is in Scaffold's topBar slot, so its glass
+    // button never samples a layer containing itself.
+    val glassBackdrop = rememberLayerBackdrop()
+    val glassActive = liquidGlass.isGlass && isGlassBackdropSupported()
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         val list = cards.toMutableList()
         val moved = list.removeAt(from.index)
@@ -325,6 +334,8 @@ internal fun DashboardScreen(
                         contentDescription = stringResource(
                             if (editing) R.string.acc_save else R.string.action_edit
                         ),
+                        backdrop = glassBackdrop.takeIf { glassActive },
+                        liquidGlass = liquidGlass,
                         modifier = Modifier.padding(end = 12.dp),
                     )
                 },
@@ -339,6 +350,7 @@ internal fun DashboardScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier)
         ) {
             val side = maxOf(
                 DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
