@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import android.content.Intent
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,11 +17,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,10 +48,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -299,8 +305,8 @@ internal fun DashboardScreen(
     }
 
     val listState = rememberLazyListState()
-    // Capture only the page content. The top bar is in Scaffold's topBar slot, so its glass
-    // button never samples a layer containing itself.
+    // Capture only the page content. The top bar floats above this layer, so its glass button
+    // never samples a layer containing itself.
     val glassBackdrop = rememberLayerBackdrop()
     val glassActive = liquidGlass.isGlass && isGlassBackdropSupported()
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
@@ -309,11 +315,77 @@ internal fun DashboardScreen(
         list.add(to.index.coerceIn(0, list.size), moved)
         cards = list
     }
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val pageBackground = MaterialTheme.colorScheme.surface
+    val headerScrim = remember(pageBackground, statusBarTop) {
+        dashboardHeaderScrim(pageBackground, statusBarTop)
+    }
 
     Scaffold(
+        containerColor = pageBackground,
         contentWindowInsets = WindowInsets(0),
-        topBar = {
+    ) { _ ->
+        Box(modifier = modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+            ) {
+                val side = maxOf(
+                    DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
+                    (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2f
+                ).dp
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = side,
+                        end = side,
+                        top = statusBarTop + DASHBOARD_TOOLBAR_HEIGHT + 4.dp,
+                        bottom = 16.dp + contentPaddingBottom
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(DashboardMetrics.CARD_GAP.dp)
+                ) {
+                    items(cards, key = { it.key }) { card ->
+                        ReorderableItem(state = reorderState, key = card.key) { isDragging ->
+                            EditableCard(
+                                card = card,
+                                dragging = isDragging,
+                                editing = editing,
+                                view = view,
+                                callbacks = callbacks,
+                                onRemove = { cards = cards.filterNot { it == card } },
+                                dragHandle = reorderableDragHandle(),
+                                sway = editSway,
+                                swayIndex = cards.indexOf(card),
+                            )
+                        }
+                    }
+                    if (editing) {
+                        item(key = "add-section") {
+                            AddSection(
+                                available = DashboardCard.entries.filterNot { it in cards },
+                                onAdd = { cards = cards + it },
+                                onReset = { DashboardCard.DEFAULT_ORDER }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // FlClash's floating header: the bar has no surface of its own; a page-coloured scrim
+            // covers the status bar and eases out over the toolbar and its overhang.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarTop + DASHBOARD_TOOLBAR_HEIGHT + DASHBOARD_HEADER_OVERHANG)
+                    .background(headerScrim)
+            )
             TopAppBar(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
                 title = {
                     Text(
                         text = stringResource(R.string.menu_home),
@@ -340,58 +412,11 @@ internal fun DashboardScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
-        }
-    ) { innerPadding ->
-        BoxWithConstraints(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier)
-        ) {
-            val side = maxOf(
-                DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
-                (maxWidth.value - DashboardMetrics.MAX_COLUMN_WIDTH) / 2f
-            ).dp
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = side,
-                    end = side,
-                    top = 4.dp,
-                    bottom = 16.dp + contentPaddingBottom
-                ),
-                verticalArrangement = Arrangement.spacedBy(DashboardMetrics.CARD_GAP.dp)
-            ) {
-                items(cards, key = { it.key }) { card ->
-                    ReorderableItem(state = reorderState, key = card.key) { isDragging ->
-                        EditableCard(
-                            card = card,
-                            dragging = isDragging,
-                            editing = editing,
-                            view = view,
-                            callbacks = callbacks,
-                            onRemove = { cards = cards.filterNot { it == card } },
-                            dragHandle = reorderableDragHandle(),
-                            sway = editSway,
-                            swayIndex = cards.indexOf(card),
-                        )
-                    }
-                }
-                if (editing) {
-                    item(key = "add-section") {
-                        AddSection(
-                            available = DashboardCard.entries.filterNot { it in cards },
-                            onAdd = { cards = cards + it },
-                            onReset = { cards = DashboardCard.DEFAULT_ORDER }
-                        )
-                    }
-                }
-            }
         }
     }
 
@@ -587,6 +612,29 @@ private fun AddSection(
 /** Quiet period before a rearranged card list is written to the settings store. */
 private const val LAYOUT_SAVE_DEBOUNCE_MS = 400L
 private val EDIT_SWAYS_PER_LOOP = floatArrayOf(6f, 7f, 5f)
+
+private const val DASHBOARD_HEADER_SCRIM_ALPHA = 0.9f
+private const val DASHBOARD_HEADER_SCRIM_STEPS = 8
+private val DASHBOARD_TOOLBAR_HEIGHT = 64.dp
+private val DASHBOARD_HEADER_OVERHANG = 16.dp
+private val DASHBOARD_HEADER_EASING = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/**
+ * FlClash's FloatingHeader scrim: the page colour at 90% over the status bar, then eased out
+ * across the toolbar and its overhang.
+ */
+private fun dashboardHeaderScrim(background: Color, statusBarHeight: Dp): Brush {
+    val height = statusBarHeight + DASHBOARD_TOOLBAR_HEIGHT + DASHBOARD_HEADER_OVERHANG
+    val fadeStart = if (height > 0.dp) statusBarHeight / height else 0f
+    val stops = ArrayList<Pair<Float, Color>>(DASHBOARD_HEADER_SCRIM_STEPS + 2)
+    stops += 0f to background.copy(alpha = DASHBOARD_HEADER_SCRIM_ALPHA)
+    for (i in 0..DASHBOARD_HEADER_SCRIM_STEPS) {
+        val t = i.toFloat() / DASHBOARD_HEADER_SCRIM_STEPS
+        val alpha = DASHBOARD_HEADER_SCRIM_ALPHA * (1f - DASHBOARD_HEADER_EASING.transform(t))
+        stops += (fadeStart + (1f - fadeStart) * t) to background.copy(alpha = alpha)
+    }
+    return Brush.verticalGradient(*stops.toTypedArray())
+}
 
 /**
  * The stored routing policies as map nodes. The list is small and the decode is bounded by it, so
