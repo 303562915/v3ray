@@ -4,6 +4,8 @@ package com.v2ray.ang.dto
 data class DashboardGroupEntry(
     val id: String,
     val name: String,
+    /** ISO code of the managed region this group belongs to, so the UI can draw its flag. */
+    val countryCode: String? = null,
     val nodeCount: Int,
     /** Members' GUIDs, so a caller can tell whether the current exit belongs to this group. */
     val memberGuids: List<String> = emptyList(),

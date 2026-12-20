@@ -115,6 +115,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
+import com.v2ray.ang.ui.mobile.compose.FlagIcon
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
@@ -1204,11 +1205,9 @@ private fun CountryBadge(
             drawClover(fill)
         }
         if (code != null) {
-            Text(
-                text = flagEmoji(code),
-                fontSize = 21.sp,
-                maxLines = 1,
-                color = MaterialTheme.colorScheme.onSurface
+            FlagIcon(
+                code = code,
+                modifier = Modifier.size(24.dp)
             )
         } else {
             // Unknown region: the badge keeps its clover so the retry target stays where it was.
@@ -1255,18 +1254,6 @@ private val countryNameToCode: Map<String, String> by lazy {
         map[Locale("en", iso).displayCountry.lowercase(Locale.ROOT)] = iso
     }
     map
-}
-
-/** "JP" becomes the regional-indicator pair the system emoji font draws as a flag. */
-private fun flagEmoji(code: String): String {
-    if (code.length != 2) return code
-    val builder = StringBuilder()
-    code.uppercase(Locale.ROOT).forEach { letter ->
-        if (letter in 'A'..'Z') {
-            builder.appendCodePoint(0x1F1E6 + (letter - 'A'))
-        }
-    }
-    return builder.toString()
 }
 
 /**
@@ -2295,7 +2282,7 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
     // These are the same probe and aggregate proxy counters as the status/traffic cards.
     val testedIp = view.ipAddress?.takeIf { view.isRunning && it.isNotBlank() }
     val testedCountry = view.country.takeIf { view.isRunning }
-    val flag = remember(testedCountry) { countryCodeOf(testedCountry)?.let(::flagEmoji) }
+    val flagCode = remember(testedCountry) { countryCodeOf(testedCountry) }
     val rate = if (view.isRunning) view.tick.upBps + view.tick.downBps else 0L
     val activity by animateFloatAsState(
         targetValue = if (rate <= 0L) 0f else {
@@ -2402,8 +2389,15 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                     verticalArrangement = Arrangement.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (flagCode != null) {
+                            FlagIcon(
+                                code = flagCode,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
                         Text(
-                            text = if (flag != null) "$flag $activePolicy" else activePolicy,
+                            text = activePolicy,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

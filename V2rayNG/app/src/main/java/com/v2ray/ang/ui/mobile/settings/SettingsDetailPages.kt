@@ -64,6 +64,7 @@ import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.compose.ColorPickerDialog
 import com.v2ray.ang.ui.mobile.compose.ColorStyle
 import com.v2ray.ang.ui.mobile.compose.DockStyle
+import com.v2ray.ang.ui.mobile.compose.FlGlyph
 import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.MiniScreenThumb
@@ -886,6 +887,7 @@ fun AppearanceSettingsPage() {
         // page shows them: the difference between standard and pure black is invisible in words.
         PreviewChoiceGroup(
             title = stringResource(R.string.title_pref_pure_black),
+            glyph = FlGlyph.PureBlack,
             value = pureBlackMode,
             choices = listOf(
                 PreviewChoice(
@@ -957,12 +959,13 @@ fun AppearanceSettingsPage() {
 
     Spacer(modifier = Modifier.height(12.dp))
     // The bar's own card, the way the reference theme page groups it: how it sits on the page,
-    // then how much glass it draws.
-    SettingsGroupCard(title = stringResource(R.string.title_pref_dock_style)) {
+    // then how much glass it draws. Each choice group carries its own glyph header like FlClash.
+    SettingsGroupCard {
         // Both dock styles with a screen miniature: "floating" and "docked" only mean something
         // once you see the bar leave the edge or lean on it.
         PreviewChoiceGroup(
-            title = "",
+            title = stringResource(R.string.title_pref_dock_style),
+            glyph = FlGlyph.Layers,
             value = dockStyle,
             choices = listOf(
                 PreviewChoice(
@@ -982,6 +985,7 @@ fun AppearanceSettingsPage() {
         // The glass levels with a miniature each: FlClash's three modes, nothing invented on top.
         PreviewChoiceGroup(
             title = stringResource(R.string.title_pref_liquid_glass),
+            glyph = FlGlyph.LiquidGlass,
             value = liquidGlass,
             choices = listOf(
                 PreviewChoice(

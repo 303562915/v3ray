@@ -85,6 +85,7 @@ import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.main.TestMode
+import com.v2ray.ang.ui.mobile.compose.FlagIcon
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.main.component.PURITY_FAIR
@@ -488,6 +489,13 @@ private fun GroupTab(
             .padding(horizontal = TAB_SIDE_PADDING),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (entry.countryCode != null) {
+            FlagIcon(
+                code = entry.countryCode,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+        }
         Text(
             text = entry.name,
             style = MaterialTheme.typography.labelLarge,
