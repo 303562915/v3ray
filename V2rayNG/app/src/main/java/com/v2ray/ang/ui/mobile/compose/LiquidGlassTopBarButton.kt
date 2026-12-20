@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
@@ -50,8 +52,10 @@ private val LocalTopBarPressSource = staticCompositionLocalOf<MutableInteraction
 
 /**
  * FlClash's `LiquidGlassStyle.regular` pane in Kyant's backdrop: 2.5 dp frost, a 12 x 24 dp lens,
- * vibrancy and the light tint (`#8AFDFDFD`, dark: lifted surface at 62%). `highlight = null`
- * keeps Kyant's default bright rim off the button (same fix as the dock).
+ * vibrancy and the light tint (`#8AFDFDFD`, dark: lifted surface at 62%). `highlight = null` keeps
+ * Kyant's bright rim off, `shadow = null` drops Kyant's default black drop shadow (FlClash's glass
+ * button casts none). FlClash's only dark edge is the 0.67 dp black hairline, redrawn here with
+ * FlClash's alpha: (hairline + hairlineSide) / 2 * 0.3, 0.15 light and 0.1125 dark.
  */
 @Composable
 private fun Modifier.topBarGlass(
@@ -68,6 +72,7 @@ private fun Modifier.topBarGlass(
         return this.clip(shape).background(scheme.surfaceContainerHigh)
     }
     val tint = if (darkTheme) scheme.surfaceContainerHigh.copy(alpha = 0.62f) else TOP_BAR_LIGHT_TINT
+    val hairlineAlpha = if (darkTheme) 0.1125f else 0.15f
     return this.drawBackdrop(
         backdrop = activeBackdrop,
         shape = { shape },
@@ -77,7 +82,15 @@ private fun Modifier.topBarGlass(
             lens(12f.dp.toPx(), 24f.dp.toPx())
         },
         highlight = null,
-        onDrawSurface = { drawRect(tint) }
+        shadow = null,
+        onDrawSurface = { drawRect(tint) },
+        onDrawFront = {
+            drawOutline(
+                outline = shape.createOutline(size, layoutDirection, this),
+                color = Color.Black.copy(alpha = hairlineAlpha),
+                style = Stroke(width = 0.67f.dp.toPx())
+            )
+        }
     )
 }
 
