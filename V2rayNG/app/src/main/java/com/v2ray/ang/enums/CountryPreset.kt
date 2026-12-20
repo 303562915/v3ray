@@ -21,34 +21,42 @@ enum class CountryPreset(
     private val keywords: List<String>,
 ) {
     Japan(
+        "JP",
         R.string.country_preset_japan,
         listOf("日本", "japan", "jp", "东京", "東京", "tokyo", "osaka", "大阪"),
     ),
     UnitedStates(
+        "US",
         R.string.country_preset_united_states,
         listOf("美国", "美國", "usa", "united states", "america", "us", "洛杉矶", "圣何塞", "西雅图", "seattle"),
     ),
     Singapore(
+        "SG",
         R.string.country_preset_singapore,
         listOf("新加坡", "singapore", "sg"),
     ),
     HongKong(
+        "HK",
         R.string.country_preset_hong_kong,
         listOf("香港", "hong kong", "hk"),
     ),
     Taiwan(
+        "TW",
         R.string.country_preset_taiwan,
         listOf("台湾", "台灣", "taiwan", "tw"),
     ),
     Korea(
+        "KR",
         R.string.country_preset_korea,
         listOf("韩国", "韓國", "korea", "kr", "首尔", "首爾", "seoul"),
     ),
     Germany(
+        "DE",
         R.string.country_preset_germany,
         listOf("德国", "德國", "germany", "de", "法兰克福", "frankfurt"),
     ),
     UnitedKingdom(
+        "GB",
         R.string.country_preset_united_kingdom,
         listOf("英国", "英國", "uk", "united kingdom", "britain", "london", "伦敦", "倫敦"),
     ),
