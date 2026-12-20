@@ -21,11 +21,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -52,10 +55,10 @@ private val LocalTopBarPressSource = staticCompositionLocalOf<MutableInteraction
 
 /**
  * FlClash's `LiquidGlassStyle.regular` pane in Kyant's backdrop: 2.5 dp frost, a 12 x 24 dp lens,
- * vibrancy and the light tint (`#8AFDFDFD`, dark: lifted surface at 62%). `highlight = null` keeps
- * Kyant's bright rim off, `shadow = null` drops Kyant's default black drop shadow (FlClash's glass
- * button casts none). FlClash's only dark edge is the 0.67 dp black hairline, redrawn here with
- * FlClash's alpha: (hairline + hairlineSide) / 2 * 0.3, 0.15 light and 0.1125 dark.
+ * vibrancy, the light tint (`#8AFDFDFD`, dark: surfaceContainer lifted seven tone steps at 62%).
+ * `highlight = null` and `shadow = null` drop Kyant's bright rim and default black drop shadow;
+ * FlClash's own rim is redrawn in `onDrawFront` as the top/bottom white shine, the 0.67 dp dark
+ * hairline (darkest at the sides) and no drop shadow.
  */
 @Composable
 private fun Modifier.topBarGlass(
@@ -71,8 +74,13 @@ private fun Modifier.topBarGlass(
     if (activeBackdrop == null) {
         return this.clip(shape).background(scheme.surfaceContainerHigh)
     }
-    val tint = if (darkTheme) scheme.surfaceContainerHigh.copy(alpha = 0.62f) else TOP_BAR_LIGHT_TINT
-    val hairlineAlpha = if (darkTheme) 0.1125f else 0.15f
+    val tint = if (darkTheme) {
+        lerp(scheme.surfaceContainer, Color.White, 0.08f).copy(alpha = 0.62f)
+    } else {
+        TOP_BAR_LIGHT_TINT
+    }
+    val sideDarken = 0.75f * 0.298f
+    val flatDarken = if (darkTheme) 0f else 0.25f * 0.298f
     return this.drawBackdrop(
         backdrop = activeBackdrop,
         shape = { shape },
@@ -85,9 +93,32 @@ private fun Modifier.topBarGlass(
         shadow = null,
         onDrawSurface = { drawRect(tint) },
         onDrawFront = {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            // FlClash's rim shine: rim 0.28, 1.2 dp, lighting the top and bottom of the rim only
+            // (facing = normal.y^2), screened on in white.
             drawOutline(
-                outline = shape.createOutline(size, layoutDirection, this),
-                color = Color.Black.copy(alpha = hairlineAlpha),
+                outline = outline,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.28f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.28f)
+                    )
+                ),
+                style = Stroke(width = 1.2f.dp.toPx()),
+                blendMode = BlendMode.Plus
+            )
+            // FlClash's dark hairline: 0.67 dp, kLineCap 0.298 darkening, hairlineSide 0.75 at the
+            // sides and hairline 0.25 (0 in dark) along the top and bottom.
+            drawOutline(
+                outline = outline,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = sideDarken),
+                        Color.Black.copy(alpha = flatDarken),
+                        Color.Black.copy(alpha = sideDarken)
+                    )
+                ),
                 style = Stroke(width = 0.67f.dp.toPx())
             )
         }
