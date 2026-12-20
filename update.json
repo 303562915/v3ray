@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-19T12:44:49Z",
-  "version": "2.4.4.477",
-  "versionCode": 100477,
+  "generatedAt": "2026-12-20T02:02:20Z",
+  "version": "2.4.4.478",
+  "versionCode": 100478,
   "tag": "dev",
-  "notes": "dev build 477 · 7f20a87c\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 478 · 650fe660\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.477_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.477_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.478_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.478_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100477,
-    "armeabi-v7a": 4100477
+    "arm64-v8a": 4100478,
+    "armeabi-v7a": 4100478
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.477_arm64-v8a.apk": "460c79e4030eb482c793f24e5ff3cadfdeef598530316e517b558aba3e125fd0",
-    "v3ray_2.4.4.477_armeabi-v7a.apk": "9f3d8d40faa47f5dcd0ee60066aaa1c63d02399f26992711a27f4d769a2ae6b6"
+    "v3ray_2.4.4.478_arm64-v8a.apk": "241d2477d07f55173dba59d1ae469c55cf443775b0a383562a5c62cf6f9c47cc",
+    "v3ray_2.4.4.478_armeabi-v7a.apk": "8e681c235edac722ba619ed5b8ca5e291cee48b1e94f9c9b605a4d34ceadcc29"
   },
   "history": [
     {
-      "version_name": "2.4.4.477",
-      "build_number": 477,
-      "published_at": "2026-12-19T12:44:49Z",
-      "notes": "- Merge pull request #150 from 303562915/codex/dock-lens-height-20261219\n- fix(ui): grow pressed dock lens 8dp above and below\n- Merge pull request #149 from 303562915/codex/glass-modes-20261219\n- fix(ui): align liquid glass to FlClash's three tiers\n- Merge pull request #148 from 303562915/codex/dock-lens-sharp-20261219\n- fix(ui): make pressed dock lens crisp like FlClash"
+      "version_name": "2.4.4.478",
+      "build_number": 478,
+      "published_at": "2026-12-20T02:02:20Z",
+      "notes": "- Merge pull request #151 from 303562915/codex/flags-glass-icons-20261220\n- fix: restore ISO codes on country presets\n- feat(ui): use SVG country flags and FlClash setting glyphs\n- Merge pull request #150 from 303562915/codex/dock-lens-height-20261219\n- fix(ui): grow pressed dock lens 8dp above and below\n- Merge pull request #149 from 303562915/codex/glass-modes-20261219"
     }
   ]
 }
