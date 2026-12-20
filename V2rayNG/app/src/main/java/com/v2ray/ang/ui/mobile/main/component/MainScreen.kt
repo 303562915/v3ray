@@ -70,7 +70,8 @@ import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.settings.rememberSettingsNavState
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DockStyle
-import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarGroup
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarGroupButton
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
@@ -536,24 +537,25 @@ fun MainScreen(
                                 backdrop = backdrop.takeIf { glassActive },
                                 liquidGlass = liquidGlass,
                             )
-                            LiquidGlassTopBarButton(
-                                onClick = {
-                                    onAction(MainAction.Search(""))
-                                    showSearch = false
-                                    rawNodesOpen = true
-                                },
-                                painter = painterResource(R.drawable.ic_explore_24dp),
-                                contentDescription = stringResource(R.string.menu_nodes),
+                            LiquidGlassTopBarGroup(
                                 backdrop = backdrop.takeIf { glassActive },
-                                liquidGlass = liquidGlass,
-                            )
-                            LiquidGlassTopBarButton(
-                                onClick = { subscriptionsViewModel.updateSubscriptions() },
-                                painter = painterResource(R.drawable.ic_restore_24dp),
-                                contentDescription = stringResource(R.string.acc_update_subscriptions),
-                                backdrop = backdrop.takeIf { glassActive },
-                                liquidGlass = liquidGlass,
-                            )
+                                liquidGlass = liquidGlass
+                            ) {
+                                LiquidGlassTopBarGroupButton(
+                                    onClick = {
+                                        onAction(MainAction.Search(""))
+                                        showSearch = false
+                                        rawNodesOpen = true
+                                    },
+                                    painter = painterResource(R.drawable.ic_explore_24dp),
+                                    contentDescription = stringResource(R.string.menu_nodes)
+                                )
+                                LiquidGlassTopBarGroupButton(
+                                    onClick = { subscriptionsViewModel.updateSubscriptions() },
+                                    painter = painterResource(R.drawable.ic_restore_24dp),
+                                    contentDescription = stringResource(R.string.acc_update_subscriptions)
+                                )
+                            }
                         }
                     }
                 )

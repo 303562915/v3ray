@@ -90,7 +90,7 @@ private fun CountryPresetChip(
     ) {
         FlagIcon(
             code = item.preset.isoCode,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(

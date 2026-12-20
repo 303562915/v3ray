@@ -1,33 +1,94 @@
 package com.v2ray.ang.ui.mobile.compose
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 
+/** FlClash's bar icon button (TonalButtonSize.bar): a 44 dp pane with a 24 dp glyph. */
+private val TOP_BAR_BUTTON_SIZE = 44.dp
+private val TOP_BAR_GLYPH_SIZE = 24.dp
+
+/** FlClash's ElasticPress spring: stiffness 311, damping ratio 0.593, swelling 25% while held. */
+private const val TOP_BAR_PRESS_DAMPING = 0.593f
+private const val TOP_BAR_PRESS_STIFFNESS = 311f
+private const val TOP_BAR_PRESS_GROWTH = 1.25f
+
+/** `LiquidGlassStyle.regular` light tint, 0x8AFDFDFD. */
+private val TOP_BAR_LIGHT_TINT = Color(0x8AFDFDFD)
+
+private val LocalTopBarPressSource = staticCompositionLocalOf<MutableInteractionSource?> { null }
+
 /**
- * A top-bar action rendered with the Kyant backdrop effect.
+ * FlClash's `LiquidGlassStyle.regular` pane in Kyant's backdrop: 2.5 dp frost, a 12 x 24 dp lens,
+ * vibrancy, the 28% rim and the light tint (`#8AFDFDFD`, dark: lifted surface at 62%).
+ */
+@Composable
+private fun Modifier.topBarGlass(
+    backdrop: Backdrop?,
+    liquidGlass: LiquidGlass,
+    shape: Shape = CircleShape,
+): Modifier {
+    val darkTheme = LocalDarkTheme.current
+    val scheme = MaterialTheme.colorScheme
+    val activeBackdrop = backdrop?.takeIf {
+        liquidGlass.isGlass && isGlassBackdropSupported()
+    }
+    if (activeBackdrop == null) {
+        return this.clip(shape).background(scheme.surfaceContainerHigh)
+    }
+    val tint = if (darkTheme) scheme.surfaceContainerHigh.copy(alpha = 0.62f) else TOP_BAR_LIGHT_TINT
+    return this.drawBackdrop(
+        backdrop = activeBackdrop,
+        shape = { shape },
+        effects = {
+            vibrancy()
+            blur(2.5f.dp.toPx())
+            lens(12f.dp.toPx(), 24f.dp.toPx())
+        },
+        highlight = {
+            Highlight.Default.copy(width = 1.2f.dp, alpha = 0.28f)
+        },
+        onDrawSurface = { drawRect(tint) }
+    )
+}
+
+/**
+ * A top-bar action rendered with FlClash's liquid glass button: a 44 dp pane carrying a 24 dp
+ * glyph, regular glass style (frost, lens, vibrancy, 28% rim, tint), swelling on press.
  *
- * The caller must pass a backdrop recorded from a layer that does NOT contain this button. The
- * official catalog attaches its backdrop to the background image and draws buttons as siblings,
- * which is what keeps the RenderEffect path from sampling itself and crashing in vendor
- * RenderThread code. Without a backdrop (glass off, or API < 31) this falls back to the plain
- * Material surface.
+ * The caller must pass a backdrop recorded from a layer that does NOT contain this button. Without
+ * a backdrop (glass off, or API < 31) this falls back to a filled surface pill.
  */
 @Composable
 internal fun LiquidGlassTopBarButton(
@@ -39,49 +100,103 @@ internal fun LiquidGlassTopBarButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val activeBackdrop = backdrop?.takeIf {
-        liquidGlass.isGlass && isGlassBackdropSupported()
-    }
-
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.size(48.dp),
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) TOP_BAR_PRESS_GROWTH else 1f,
+        animationSpec = spring(
+            dampingRatio = TOP_BAR_PRESS_DAMPING,
+            stiffness = TOP_BAR_PRESS_STIFFNESS
+        ),
+        label = "topBarButtonPress"
+    )
+    Box(
+        modifier = modifier
+            .size(TOP_BAR_BUTTON_SIZE)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .topBarGlass(backdrop = backdrop, liquidGlass = liquidGlass)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .then(
-                    if (activeBackdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = activeBackdrop,
-                            shape = { CircleShape },
-                            effects = {
-                                // Same values as the catalog's LiquidButton: a light 2 dp
-                                // frost and a 12 x 24 dp lens, without the bottom bar's heavy
-                                // 16 dp blur / 36 dp lens that made the small button murky.
-                                vibrancy()
-                                blur(2f.dp.toPx())
-                                lens(
-                                    12f.dp.toPx(),
-                                    24f.dp.toPx(),
-                                    chromaticAberration = liquidGlass.chromaticAberration
-                                )
-                            },
-                        )
-                    } else {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    }
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painter,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        Icon(
+            painter = painter,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(TOP_BAR_GLYPH_SIZE)
+        )
+    }
+}
+
+/**
+ * FlClash's `TonalButtonGroup`: several 44 dp bar actions sharing one glass pane. The whole pill
+ * swells on press, while each glyph keeps its own 44 dp touch target.
+ */
+@Composable
+internal fun LiquidGlassTopBarGroup(
+    backdrop: Backdrop?,
+    liquidGlass: LiquidGlass,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) TOP_BAR_PRESS_GROWTH else 1f,
+        animationSpec = spring(
+            dampingRatio = TOP_BAR_PRESS_DAMPING,
+            stiffness = TOP_BAR_PRESS_STIFFNESS
+        ),
+        label = "topBarGroupPress"
+    )
+    CompositionLocalProvider(LocalTopBarPressSource provides interactionSource) {
+        Row(
+            modifier = modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .topBarGlass(backdrop = backdrop, liquidGlass = liquidGlass),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
+    }
+}
+
+/** One 44 dp action inside [LiquidGlassTopBarGroup]; the group supplies the glass and the swell. */
+@Composable
+internal fun LiquidGlassTopBarGroupButton(
+    onClick: () -> Unit,
+    painter: Painter,
+    contentDescription: String?,
+    enabled: Boolean = true,
+) {
+    val interactionSource = LocalTopBarPressSource.current ?: remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(TOP_BAR_BUTTON_SIZE)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painter,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(TOP_BAR_GLYPH_SIZE)
+        )
     }
 }
