@@ -1,11 +1,14 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +32,8 @@ import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarGroup
+import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarGroupButton
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 
 @Composable
@@ -74,49 +79,53 @@ fun MainTopBar(
             }
         },
         actions = {
-            if (!showSearch) {
-                if (onLocateClick != null) {
-                    LiquidGlassTopBarButton(
-                        onClick = onLocateClick,
-                        painter = painterResource(R.drawable.ic_my_location_24dp),
-                        contentDescription = stringResource(R.string.title_locate_selected_config),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!showSearch) {
+                    LiquidGlassTopBarGroup(
                         backdrop = backdrop,
-                        liquidGlass = liquidGlass,
-                    )
-                }
-                LiquidGlassTopBarButton(
-                    onClick = { onSearchToggle(true) },
-                    painter = painterResource(R.drawable.ic_search_24dp),
-                    contentDescription = stringResource(R.string.acc_search),
-                    backdrop = backdrop,
-                    liquidGlass = liquidGlass,
-                )
-            }
-            Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                LiquidGlassTopBarButton(
-                    onClick = { showMenu = true },
-                    painter = painterResource(R.drawable.ic_more_vert_24dp),
-                    contentDescription = stringResource(R.string.acc_more),
-                    backdrop = backdrop,
-                    liquidGlass = liquidGlass,
-                )
-                DropdownMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false },
-                    scrollState = moreMenuScrollState,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier
-                        .heightIn(max = maxMenuHeight)
-                        .verticalScrollbar(moreMenuScrollState)
-                ) {
-                    AppDropdownMenuItems(
-                        items = menuActions,
-                        labelRes = { it.labelRes },
-                        onSelected = { action ->
-                            showMenu = false
-                            onMoreMenuAction(action)
+                        liquidGlass = liquidGlass
+                    ) {
+                        if (onLocateClick != null) {
+                            LiquidGlassTopBarGroupButton(
+                                onClick = onLocateClick,
+                                painter = painterResource(R.drawable.ic_my_location_24dp),
+                                contentDescription = stringResource(R.string.title_locate_selected_config)
+                            )
                         }
+                        LiquidGlassTopBarGroupButton(
+                            onClick = { onSearchToggle(true) },
+                            painter = painterResource(R.drawable.ic_search_24dp),
+                            contentDescription = stringResource(R.string.acc_search)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
+                    LiquidGlassTopBarButton(
+                        onClick = { showMenu = true },
+                        painter = painterResource(R.drawable.ic_more_vert_24dp),
+                        contentDescription = stringResource(R.string.acc_more),
+                        backdrop = backdrop,
+                        liquidGlass = liquidGlass
                     )
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        scrollState = moreMenuScrollState,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier
+                            .heightIn(max = maxMenuHeight)
+                            .verticalScrollbar(moreMenuScrollState)
+                    ) {
+                        AppDropdownMenuItems(
+                            items = menuActions,
+                            labelRes = { it.labelRes },
+                            onSelected = { action ->
+                                showMenu = false
+                                onMoreMenuAction(action)
+                            }
+                        )
+                    }
                 }
             }
         }

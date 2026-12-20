@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -64,6 +65,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -1157,28 +1159,13 @@ private fun CountryBadge(
         )
         return
     }
-    val turn = remember { Animatable(0f) }
-    LaunchedEffect(checking) {
-        if (checking) {
-            while (true) {
-                // Keep the angle small: a probe can repeat for minutes and a growing float would
-                // eventually stop moving by a visible quarter turn.
-                turn.snapTo(turn.value % 360f)
-                turn.animateTo(
-                    targetValue = turn.value + 90f,
-                    animationSpec = tween(durationMillis = 1_500, easing = LinearEasing)
-                )
-            }
-        } else {
-            // Stop on the nearest quarter, which is where a quarter-turn-symmetric clover rests.
-            val rest = ceil(turn.value / 90f) * 90f
-            turn.animateTo(
-                targetValue = rest,
-                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
-            )
-        }
-    }
-    val fill = MaterialTheme.colorScheme.surfaceContainerHigh
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 1.25f else 1f,
+        animationSpec = spring(dampingRatio = 0.593f, stiffness = 311f),
+        label = "countryBadgePress"
+    )
     val accessibilityLabel = if (code != null) {
         stringResource(
             R.string.dashboard_test_current_exit_accessibility,
@@ -1190,48 +1177,55 @@ private fun CountryBadge(
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clickable(enabled = enabled, onClick = onClick)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
             .semantics {
-                role = Role.Button
                 contentDescription = accessibilityLabel
             },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(
-            modifier = Modifier
-                .size(48.dp)
-                .graphicsLayer { rotationZ = turn.value }
-        ) {
-            drawClover(fill)
-        }
         if (code != null) {
             FlagIcon(
                 code = code,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(elevation = 3.dp, shape = CircleShape, clip = false)
             )
         } else {
-            // Unknown region: the badge keeps its clover so the retry target stays where it was.
-            Text(
-                text = UNKNOWN_BADGE_TEXT,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
+            // Unknown region: a neutral disc keeps the retry target where the flag sits.
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = UNKNOWN_BADGE_TEXT,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (checking && code != null) {
+            // FlClash's activity ring clears the 48 dp flag (20/24 of the ring's box).
+            CircularProgressIndicator(
+                modifier = Modifier.size(60.dp),
+                strokeWidth = 2.dp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
-}
-
-/** Four lobes plus a centre, which is the clover the reference badge is cut from. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawClover(color: Color) {
-    val radius = size.minDimension * 0.285f
-    val shift = size.minDimension * 0.175f
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    drawCircle(color, radius, Offset(cx - shift, cy))
-    drawCircle(color, radius, Offset(cx + shift, cy))
-    drawCircle(color, radius, Offset(cx, cy - shift))
-    drawCircle(color, radius, Offset(cx, cy + shift))
-    drawCircle(color, radius * 0.92f, Offset(cx, cy))
 }
 
 /**
@@ -2392,9 +2386,9 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                         if (flagCode != null) {
                             FlagIcon(
                                 code = flagCode,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(24.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(6.dp))
                         }
                         Text(
                             text = activePolicy,

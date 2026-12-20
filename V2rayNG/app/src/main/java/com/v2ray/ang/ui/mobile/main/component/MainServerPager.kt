@@ -80,6 +80,7 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.ui.mobile.compose.FlagIcon
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
@@ -476,6 +477,7 @@ private fun GroupSectionHeader(
 internal fun GroupHeaderCard(
     title: String,
     nodeCount: Int,
+    countryCode: String? = null,
     onTcpTest: (() -> Unit)? = null,
     onRealPingTest: (() -> Unit)? = null,
     onProbeTest: (() -> Unit)? = null,
@@ -536,19 +538,43 @@ internal fun GroupHeaderCard(
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (isCurrent) colors.primary else colors.primary.copy(alpha = 0.14f)
+                        if (countryCode != null) Color.Transparent
+                        else if (isCurrent) colors.primary
+                        else colors.primary.copy(alpha = 0.14f)
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (isCurrent) {
-                    Icon(
+                when {
+                    countryCode != null -> {
+                        FlagIcon(
+                            code = countryCode,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        if (isCurrent) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_action_done),
+                                    contentDescription = stringResource(R.string.acc_selected_server),
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                            }
+                        }
+                    }
+                    isCurrent -> Icon(
                         painterResource(R.drawable.ic_action_done),
                         contentDescription = stringResource(R.string.acc_selected_server),
                         tint = colors.onPrimary,
                         modifier = Modifier.size(20.dp)
                     )
-                } else {
-                    Text(
+                    else -> Text(
                         text = groupAvatarText(title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,

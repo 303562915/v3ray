@@ -699,9 +699,9 @@ private fun PolicyGroupCriteriaSection(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FlagIcon(
                                 code = preset.isoCode,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(preset.labelRes))
                         }
                     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -62,6 +63,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.mobile.compose.FlagIcon
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -419,6 +421,13 @@ private fun PolicyGroupTabBar(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (card.entry.countryCode != null) {
+                    FlagIcon(
+                        code = card.entry.countryCode,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 Text(
                     text = card.remarks,
                     style = MaterialTheme.typography.bodySmall,
@@ -878,6 +887,7 @@ private fun PolicyGroupHeader(
     ) {
         GroupHeaderCard(
             title = card.remarks,
+            countryCode = card.entry.countryCode,
             nodeCount = rows.size,
             onTcpTest = if (card.canTest && showTcpButton) ({ onTest(TestMode.TCP) }) else null,
             onRealPingTest = if (card.canTest && showRealButton) ({ onTest(TestMode.REAL_PING) }) else null,
