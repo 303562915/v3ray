@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-20T03:07:23Z",
-  "version": "2.4.4.481",
-  "versionCode": 100481,
+  "generatedAt": "2026-12-20T16:20:05Z",
+  "version": "2.4.4.482",
+  "versionCode": 100482,
   "tag": "dev",
-  "notes": "dev build 481 · d81e0fee\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 482 · 26eca187\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.481_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.481_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.482_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.482_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100481,
-    "armeabi-v7a": 4100481
+    "arm64-v8a": 4100482,
+    "armeabi-v7a": 4100482
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.481_arm64-v8a.apk": "baf08487a4ba86d2ac0b9b605da315bcc49b776362a55d1f182054578aa19389",
-    "v3ray_2.4.4.481_armeabi-v7a.apk": "f1be7d3b7e21cdc8396732ba83323f106094d15a90a19aff28baca5b607f8bfd"
+    "v3ray_2.4.4.482_arm64-v8a.apk": "753259e3d3408bba99ca80574562678f74a2b56e84dfcbb137ee3a0acfad7eee",
+    "v3ray_2.4.4.482_armeabi-v7a.apk": "2041ac22cf295b8205724fe2d2a4cc325890e6857dcbb26ab5cdf8f71cb19fe0"
   },
   "history": [
     {
-      "version_name": "2.4.4.481",
-      "build_number": 481,
-      "published_at": "2026-12-20T03:07:23Z",
-      "notes": "- Merge pull request #154 from 303562915/codex/topbar-glass-20261220\n- fix(ui): drop default black shadow and add FlClash hairline on top-bar glass\n- Merge pull request #153 from 303562915/codex/topbar-no-ring-20261220\n- fix(ui): drop bright highlight rim from top-bar glass buttons\n- Merge pull request #152 from 303562915/codex/flags-glass-topbar-20261220\n- fix(ui): match FlClash top-bar glass buttons and enlarge flags"
+      "version_name": "2.4.4.482",
+      "build_number": 482,
+      "published_at": "2026-12-20T16:20:05Z",
+      "notes": "- Merge pull request #155 from 303562915/codex/topbar-glass-v2-20261221\n- fix(ui): port FlClash glass rim shine and side-weighted hairline\n- Merge pull request #154 from 303562915/codex/topbar-glass-20261220\n- fix(ui): drop default black shadow and add FlClash hairline on top-bar glass\n- Merge pull request #153 from 303562915/codex/topbar-no-ring-20261220\n- fix(ui): drop bright highlight rim from top-bar glass buttons"
     }
   ]
 }
