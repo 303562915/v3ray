@@ -16,15 +16,19 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.vector.PathParser
 import kotlin.math.min
 
 /**
- * The four FlClash dock glyphs, drawn the way FlClash's GlyphPainter draws them at fill = 1:
- * filled body shapes, details cut out of them, and handle lines stroked on top.
+ * FlClash's glyphs, drawn the way FlClash's GlyphPainter draws them at fill = 1: filled body
+ * shapes, details cut out of them, and handle lines stroked on top.
  *
  * Shapes are on FlClash's 24 x 24 grid, so a glyph scales as a whole and keeps its stroke widths.
  */
-enum class FlGlyph { Dashboard, Proxies, Profiles, Tools }
+enum class FlGlyph {
+    Dashboard, Proxies, Profiles, Tools,
+    Sun, PureBlack, Palette, Layers, Motion, LiquidGlass
+}
 
 private const val GLYPH_GRID = 24f
 private const val GLYPH_STROKE = 1.8f
@@ -32,7 +36,28 @@ private const val GLYPH_LINE_STROKE = 2.2f
 
 private class GlyphVertex(val x: Float, val y: Float, val radius: Float = 0f)
 
-private class GlyphPaths(val body: List<Path>, val details: List<Path>, val lines: List<Path>)
+private class GlyphPaths(
+    val body: List<Path>,
+    val details: List<Path>,
+    val lines: List<Path>,
+    val solidDetails: List<Path> = emptyList(),
+)
+
+private fun svgPath(data: String): Path = PathParser().parsePathString(data).toPath()
+
+private fun arc(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    startRadians: Float,
+    sweepRadians: Float,
+): Path = Path().apply {
+    addArc(
+        Rect(cx - radius, cy - radius, cx + radius, cy + radius),
+        Math.toDegrees(startRadians.toDouble()).toFloat(),
+        Math.toDegrees(sweepRadians.toDouble()).toFloat()
+    )
+}
 
 private fun roundBox(left: Float, top: Float, right: Float, bottom: Float, radius: Float): Path =
     Path().apply {
@@ -159,6 +184,101 @@ private val glyphPaths: Map<FlGlyph, GlyphPaths> = mapOf(
             )
         ),
     ),
+    FlGlyph.Sun to GlyphPaths(
+        body = listOf(circle(12f, 12f, 4f)),
+        details = emptyList(),
+        lines = listOf(
+            polyline(listOf(GlyphVertex(12f, 2.9f), GlyphVertex(12f, 4.4f))),
+            polyline(listOf(GlyphVertex(12f, 19.6f), GlyphVertex(12f, 21.1f))),
+            polyline(listOf(GlyphVertex(2.9f, 12f), GlyphVertex(4.4f, 12f))),
+            polyline(listOf(GlyphVertex(19.6f, 12f), GlyphVertex(21.1f, 12f))),
+            polyline(listOf(GlyphVertex(5.57f, 5.57f), GlyphVertex(6.63f, 6.63f))),
+            polyline(listOf(GlyphVertex(18.43f, 5.57f), GlyphVertex(17.37f, 6.63f))),
+            polyline(listOf(GlyphVertex(5.57f, 18.43f), GlyphVertex(6.63f, 17.37f))),
+            polyline(listOf(GlyphVertex(18.43f, 18.43f), GlyphVertex(17.37f, 17.37f))),
+        ),
+    ),
+    FlGlyph.PureBlack to GlyphPaths(
+        body = listOf(roundBox(3f, 3.5f, 21f, 16.5f, 2.5f)),
+        details = emptyList(),
+        lines = listOf(
+            polyline(listOf(GlyphVertex(12f, 16.5f), GlyphVertex(12f, 20.4f))),
+            polyline(listOf(GlyphVertex(8f, 20.4f), GlyphVertex(16f, 20.4f))),
+        ),
+        solidDetails = listOf(
+            svgPath(
+                "M7 6H17A1.5 1.5 0 0 1 18.5 7.5V12.5A1.5 1.5 0 0 1 17 14H7" +
+                    "A1.5 1.5 0 0 1 5.5 12.5V7.5A1.5 1.5 0 0 1 7 6Z"
+            )
+        ),
+    ),
+    FlGlyph.Palette to GlyphPaths(
+        body = listOf(
+            svgPath(
+                "M20.59 13.9A8.8 8.8 0 1 0 13.9 20.59A1.2 1.2 0 0 0 14.83 19.28" +
+                    "A4 4 0 0 1 19.28 14.83A1.2 1.2 0 0 0 20.59 13.9Z"
+            )
+        ),
+        details = emptyList(),
+        lines = emptyList(),
+        solidDetails = listOf(
+            circle(7.54f, 13.89f, 1.4f),
+            circle(7.96f, 9.32f, 1.4f),
+            circle(12f, 7.15f, 1.4f),
+            circle(16.04f, 9.32f, 1.4f),
+        ),
+    ),
+    FlGlyph.Layers to GlyphPaths(
+        body = listOf(
+            polyline(
+                listOf(
+                    GlyphVertex(12f, 3f, 1.5f),
+                    GlyphVertex(20.8f, 7.6f, 1.2f),
+                    GlyphVertex(12f, 12.2f, 1.5f),
+                    GlyphVertex(3.2f, 7.6f, 1.2f),
+                ),
+                closed = true,
+            )
+        ),
+        details = emptyList(),
+        lines = listOf(
+            polyline(
+                listOf(
+                    GlyphVertex(3.2f, 12f),
+                    GlyphVertex(12f, 16.6f, 1.5f),
+                    GlyphVertex(20.8f, 12f),
+                )
+            ),
+            polyline(
+                listOf(
+                    GlyphVertex(3.2f, 16.4f),
+                    GlyphVertex(12f, 21f, 1.5f),
+                    GlyphVertex(20.8f, 16.4f),
+                )
+            ),
+        ),
+    ),
+    FlGlyph.Motion to GlyphPaths(
+        body = listOf(circle(15.6f, 12f, 5.3f)),
+        details = emptyList(),
+        lines = listOf(
+            polyline(listOf(GlyphVertex(4.4f, 8f), GlyphVertex(7.6f, 8f))),
+            polyline(listOf(GlyphVertex(2.9f, 12f), GlyphVertex(6.5f, 12f))),
+            polyline(listOf(GlyphVertex(4.4f, 16f), GlyphVertex(7.6f, 16f))),
+        ),
+    ),
+    FlGlyph.LiquidGlass to GlyphPaths(
+        body = listOf(
+            svgPath(
+                "M12 3.4C14.6 6.2 18.4 10.2 18.4 14.4A6.4 6.4 0 0 1 5.6 14.4" +
+                    "C5.6 10.2 9.4 6.2 12 3.4Z"
+            )
+        ),
+        details = listOf(
+            arc(12f, 14.4f, 3.4f, (Math.PI * 0.6).toFloat(), (Math.PI * 0.36).toFloat())
+        ),
+        lines = emptyList(),
+    ),
 )
 
 @Composable
@@ -183,6 +303,13 @@ private fun DrawScope.drawFlGlyph(glyph: FlGlyph, tint: Color) {
             isAntiAlias = true
         }
         paths.body.forEach { canvas.drawPath(it, fill) }
+        val solidCut = Paint().apply {
+            color = tint
+            style = PaintingStyle.Fill
+            blendMode = BlendMode.Clear
+            isAntiAlias = true
+        }
+        paths.solidDetails.forEach { canvas.drawPath(it, solidCut) }
         val cut = Paint().apply {
             color = tint
             style = PaintingStyle.Stroke

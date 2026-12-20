@@ -1057,7 +1057,8 @@ class MainViewModel(
                     PolicyGroupNodeCard(
                         entry = DashboardGroupEntry(
                             id = guid,
-                            name = region?.let { "${it.flag} ${group.remarks}" } ?: group.remarks,
+                            name = group.remarks,
+                            countryCode = region?.isoCode,
                             nodeCount = rows.size,
                             memberGuids = rows.map { it.guid },
                             delayMillis = rows.asSequence().map { it.testDelayMillis }.filter { it > 0L }.minOrNull() ?: 0L,

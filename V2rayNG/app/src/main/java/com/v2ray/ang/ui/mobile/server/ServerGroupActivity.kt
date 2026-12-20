@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +67,7 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
+import com.v2ray.ang.ui.mobile.compose.FlagIcon
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
@@ -693,7 +695,16 @@ private fun PolicyGroupCriteriaSection(
                 FilterChip(
                     selected = criteria.countries.contains(preset.name),
                     onClick = { onToggleCountry(preset.name) },
-                    label = { Text("${preset.flag} ${stringResource(preset.labelRes)}") }
+                    label = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlagIcon(
+                                code = preset.isoCode,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(preset.labelRes))
+                        }
+                    }
                 )
             }
         }

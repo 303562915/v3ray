@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -85,23 +88,37 @@ fun <T> PreviewChoiceGroup(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     inset: Dp = 14.dp,
+    /** FlClash's InfoHeader glyph, shown before the heading the way the reference theme page does. */
+    glyph: FlGlyph? = null,
 ) {
     if (choices.isEmpty()) {
         return
     }
     Column(modifier = modifier.fillMaxWidth()) {
         if (title.isNotEmpty()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
                 modifier = Modifier.padding(
                     start = inset,
                     end = inset,
                     top = TITLE_TOP,
                     bottom = TITLE_BOTTOM
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (glyph != null) {
+                    FlGlyphIcon(
+                        glyph = glyph,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            )
+            }
         }
         FlowRow(
             modifier = Modifier
