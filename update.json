@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-20T02:26:03Z",
-  "version": "2.4.4.479",
-  "versionCode": 100479,
+  "generatedAt": "2026-12-20T02:41:30Z",
+  "version": "2.4.4.480",
+  "versionCode": 100480,
   "tag": "dev",
-  "notes": "dev build 479 · fce232cb\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 480 · bbd92238\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.479_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.479_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.480_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.480_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100479,
-    "armeabi-v7a": 4100479
+    "arm64-v8a": 4100480,
+    "armeabi-v7a": 4100480
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.479_arm64-v8a.apk": "f7de19b14a2e94326e85b9f7df4cda50e18c1780049a8d0a5b7f33ee9c165564",
-    "v3ray_2.4.4.479_armeabi-v7a.apk": "c9d76f484c4d241de8793d536685f13827ee0aee227605ab2477b359658d639e"
+    "v3ray_2.4.4.480_arm64-v8a.apk": "2919f44edef2cb6a00a302aca58bc692366f70703f25175035044db406618a33",
+    "v3ray_2.4.4.480_armeabi-v7a.apk": "e8e2f5ac2a2abe0c19ca3981665aa1055716691c3dec0b26722eaa09b500d5c5"
   },
   "history": [
     {
-      "version_name": "2.4.4.479",
-      "build_number": 479,
-      "published_at": "2026-12-20T02:26:03Z",
-      "notes": "- Merge pull request #152 from 303562915/codex/flags-glass-topbar-20261220\n- fix(ui): match FlClash top-bar glass buttons and enlarge flags\n- Merge pull request #151 from 303562915/codex/flags-glass-icons-20261220\n- fix: restore ISO codes on country presets\n- feat(ui): use SVG country flags and FlClash setting glyphs\n- Merge pull request #150 from 303562915/codex/dock-lens-height-20261219"
+      "version_name": "2.4.4.480",
+      "build_number": 480,
+      "published_at": "2026-12-20T02:41:30Z",
+      "notes": "- Merge pull request #153 from 303562915/codex/topbar-no-ring-20261220\n- fix(ui): drop bright highlight rim from top-bar glass buttons\n- Merge pull request #152 from 303562915/codex/flags-glass-topbar-20261220\n- fix(ui): match FlClash top-bar glass buttons and enlarge flags\n- Merge pull request #151 from 303562915/codex/flags-glass-icons-20261220\n- fix: restore ISO codes on country presets"
     }
   ]
 }
