@@ -32,7 +32,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 
 /** FlClash's bar icon button (TonalButtonSize.bar): a 44 dp pane with a 24 dp glyph. */
@@ -51,7 +50,8 @@ private val LocalTopBarPressSource = staticCompositionLocalOf<MutableInteraction
 
 /**
  * FlClash's `LiquidGlassStyle.regular` pane in Kyant's backdrop: 2.5 dp frost, a 12 x 24 dp lens,
- * vibrancy, the 28% rim and the light tint (`#8AFDFDFD`, dark: lifted surface at 62%).
+ * vibrancy and the light tint (`#8AFDFDFD`, dark: lifted surface at 62%). `highlight = null`
+ * keeps Kyant's default bright rim off the button (same fix as the dock).
  */
 @Composable
 private fun Modifier.topBarGlass(
@@ -76,16 +76,14 @@ private fun Modifier.topBarGlass(
             blur(2.5f.dp.toPx())
             lens(12f.dp.toPx(), 24f.dp.toPx())
         },
-        highlight = {
-            Highlight.Default.copy(width = 1.2f.dp, alpha = 0.28f)
-        },
+        highlight = null,
         onDrawSurface = { drawRect(tint) }
     )
 }
 
 /**
  * A top-bar action rendered with FlClash's liquid glass button: a 44 dp pane carrying a 24 dp
- * glyph, regular glass style (frost, lens, vibrancy, 28% rim, tint), swelling on press.
+ * glyph, regular glass style (frost, lens, vibrancy, tint), swelling on press.
  *
  * The caller must pass a backdrop recorded from a layer that does NOT contain this button. Without
  * a backdrop (glass off, or API < 31) this falls back to a filled surface pill.
