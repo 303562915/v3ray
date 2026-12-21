@@ -973,7 +973,9 @@ internal fun ServerListItem(
     /** Whether the masked address/port line is shown. */
     showAddress: Boolean = true,
     /** Whether the protocol type line is shown. */
-    showType: Boolean = true
+    showType: Boolean = true,
+    /** True for the group's best measured member; uses a distinct tint and badge. */
+    best: Boolean = false,
 ) {
     // The real-connection figure wins; a TCPing value only fills the slot while nothing better
     // exists, and it is drawn in the muted colour because it proves the port, not the node.
@@ -1002,15 +1004,15 @@ internal fun ServerListItem(
     }
     val probeUnmeasured = probe == null
     val probeUnmeasuredLabel = stringResource(R.string.acc_node_probe_unmeasured)
-    val selectedStateDescription = if (isSelected) {
-        stringResource(R.string.acc_selected_server)
-    } else {
-        null
+    val selectedStateDescription = when {
+        isSelected -> stringResource(R.string.acc_selected_server)
+        best -> stringResource(R.string.policy_group_best_node_badge)
+        else -> null
     }
-    val cardColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
+    val cardColor = when {
+        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.surfaceContainer
     }
     Box(
         modifier = modifier
@@ -1022,14 +1024,18 @@ internal fun ServerListItem(
             .clip(SERVER_CARD_SHAPE)
             .background(cardColor)
             .then(
-                if (isSelected) {
-                    Modifier.border(
+                when {
+                    isSelected -> Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
                         shape = SERVER_CARD_SHAPE
                     )
-                } else {
-                    Modifier
+                    best -> Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
+                        shape = SERVER_CARD_SHAPE
+                    )
+                    else -> Modifier
                 }
             )
             .semantics {
@@ -1058,16 +1064,38 @@ internal fun ServerListItem(
                 )
         ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                row.remarks,
-                style = if (compact) {
-                    MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Paragraph)
-                } else {
-                    MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph)
-                },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    row.remarks,
+                    modifier = Modifier.weight(1f),
+                    style = if (compact) {
+                        MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Paragraph)
+                    } else {
+                        MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph)
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (best) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.policy_group_best_node_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             if (showAddress && row.statistics.isNotBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

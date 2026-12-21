@@ -18,18 +18,29 @@ data class DashboardGroupMember(
 )
 
 /**
- * Picks the member the picker should mark as the best measured route.
+ * Picks the best measured member by the same rule used on every policy-group surface.
  *
- * The balancer's leastPing strategy only uses live latency, so the picker highlights the best
- * recorded downstream separately: highest measured speed wins, while a failed last delay test is
- * excluded. When no member has a speed record, the lowest positive delay is the fallback.
+ * The balancer's leastPing strategy only uses live latency, so the UI highlights the best recorded
+ * downstream separately: highest measured speed wins, while a failed last delay test is excluded.
+ * When no member has a speed record, the lowest positive delay is the fallback.
  */
+internal fun bestMeasuredGuid(
+    candidates: Sequence<Triple<String, Long, Double>>,
+): String? {
+    candidates
+        .filter { it.second >= 0L && it.third > 0.0 }
+        .maxByOrNull { it.third }
+        ?.let { return it.first }
+    return candidates
+        .filter { it.second > 0L }
+        .minByOrNull { it.second }
+        ?.first
+}
+
+/** Picks the member the picker should mark as the best measured route. */
 internal fun bestDashboardGroupMember(members: List<DashboardGroupMember>): DashboardGroupMember? {
-    members.asSequence()
-        .filter { it.delayMillis >= 0L && it.downMbps > 0.0 }
-        .maxByOrNull { it.downMbps }
-        ?.let { return it }
-    return members.asSequence()
-        .filter { it.delayMillis > 0L }
-        .minByOrNull { it.delayMillis }
+    val bestGuid = bestMeasuredGuid(
+        members.asSequence().map { Triple(it.guid, it.delayMillis, it.downMbps) }
+    )
+    return members.firstOrNull { it.guid == bestGuid }
 }

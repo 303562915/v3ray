@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
+import com.v2ray.ang.dto.bestMeasuredGuid
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.handler.MmkvManager
@@ -73,6 +76,14 @@ import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.launch
+
+/** Picks the best measured visible member of one policy group page, using the picker's rule. */
+internal fun bestServerRowGuid(rows: List<ServerRowUiModel>): String? =
+    bestMeasuredGuid(
+        rows.asSequence().map {
+            Triple(it.guid, it.testDelayMillis, it.probe?.downMbps ?: 0.0)
+        }
+    )
 
 /** Displays policy groups and their visible member rows in the configured node layout. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -114,6 +125,9 @@ internal fun AllGroupsNodeList(
         policyGroups.map { card ->
             card to filterNodeRows(card.rows, hiddenServerGuids, showHiddenServers)
         }
+    }
+    val bestByGroup = remember(policyRows) {
+        policyRows.associate { (card, rows) -> card.guid to bestServerRowGuid(rows) }
     }
     val header: @Composable (MainViewModel.PolicyGroupNodeCard, List<ServerRowUiModel>, Boolean) -> Unit =
         { card, rows, collapsed ->
@@ -198,6 +212,7 @@ internal fun AllGroupsNodeList(
                         ServerListItem(
                             row = row,
                             isSelected = row.guid == selectedGuid,
+                            best = row.guid == bestByGroup[card.guid],
                             compact = true,
                             actions = actions,
                             density = cardDensity,
@@ -239,6 +254,7 @@ internal fun AllGroupsNodeList(
                     rows = rows,
                     displayMode = displayMode,
                     selectedGuid = selectedGuid,
+                    bestGuid = bestByGroup[card.guid],
                     actions = actions,
                     cardDensity = cardDensity,
                     onMoreServer = onMoreServer,
@@ -351,6 +367,7 @@ private fun PolicyGroupPage(
     mainViewModel: MainViewModel,
     contentPadding: PaddingValues,
 ) {
+    val bestGuid = remember(rows) { bestServerRowGuid(rows) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -378,6 +395,7 @@ private fun PolicyGroupPage(
             rows = rows,
             displayMode = AppConfig.NODES_DISPLAY_GRID,
             selectedGuid = selectedGuid,
+            bestGuid = bestGuid,
             actions = actions,
             cardDensity = cardDensity,
             onMoreServer = onMoreServer,
@@ -458,6 +476,7 @@ private fun PolicyGroupTabBar(
 private fun NodeCardRow(
     row: List<ServerRowUiModel>,
     selectedGuid: String?,
+    bestGuid: String? = null,
     actions: ServerRowActions,
     cardDensity: String,
     onMoreServer: (String, ProfileItem) -> Unit,
@@ -477,6 +496,7 @@ private fun NodeCardRow(
             ServerListItem(
                 row = item,
                 isSelected = item.guid == selectedGuid,
+                best = item.guid == bestGuid,
                 compact = true,
                 actions = actions,
                 density = cardDensity,
@@ -510,6 +530,7 @@ private fun LazyListScope.nodeItems(
     rows: List<ServerRowUiModel>,
     displayMode: String,
     selectedGuid: String?,
+    bestGuid: String? = null,
     actions: ServerRowActions,
     cardDensity: String,
     onMoreServer: (String, ProfileItem) -> Unit,
@@ -528,6 +549,7 @@ private fun LazyListScope.nodeItems(
             NodeTableRow(
                 row = row,
                 isSelected = row.guid == selectedGuid,
+                best = row.guid == bestGuid,
                 actions = actions,
                 onMoreServer = onMoreServer,
                 testing = row.guid == testingGuid,
@@ -543,6 +565,7 @@ private fun LazyListScope.nodeItems(
             ServerListItem(
                 row = row,
                 isSelected = row.guid == selectedGuid,
+                best = row.guid == bestGuid,
                 compact = false,
                 actions = actions,
                 density = cardDensity,
@@ -561,6 +584,7 @@ private fun LazyListScope.nodeItems(
             NodeCardRow(
                 row = pair,
                 selectedGuid = selectedGuid,
+                bestGuid = bestGuid,
                 actions = actions,
                 cardDensity = cardDensity,
                 onMoreServer = onMoreServer,
@@ -590,6 +614,7 @@ private fun LazyListScope.nodeItems(
 private fun NodeTableRow(
     row: ServerRowUiModel,
     isSelected: Boolean,
+    best: Boolean = false,
     actions: ServerRowActions,
     onMoreServer: (String, ProfileItem) -> Unit,
     testing: Boolean,
@@ -643,10 +668,10 @@ private fun NodeTableRow(
         purity >= PURITY_FAIR -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val nameColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val nameColor = when {
+        isSelected -> MaterialTheme.colorScheme.primary
+        best -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurface
     }
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     val selectedRowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -656,17 +681,32 @@ private fun NodeTableRow(
     val rowColor = when {
         isSelected -> selectedRowColor
         testing -> testingRowColor
+        best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f)
         else -> Color.Transparent
     }
+    val bestBarColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
+    val bestLabel = if (best) stringResource(R.string.policy_group_best_node_badge) else null
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowColor)
+            .semantics {
+                if (bestLabel != null && !isSelected) {
+                    stateDescription = bestLabel
+                }
+            }
             .combinedClickable(
                 onClick = { actions.select(row.guid) },
                 onLongClick = { onMoreServer(row.guid, row.profile) }
             )
             .drawBehind {
+                if (best) {
+                    drawRect(
+                        color = bestBarColor,
+                        topLeft = Offset.Zero,
+                        size = Size(3.dp.toPx(), size.height),
+                    )
+                }
                 val stroke = 1.dp.toPx()
                 val y = size.height - stroke / 2f
                 drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), stroke)
