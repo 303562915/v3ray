@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T04:40:05Z",
-  "version": "2.4.4.491",
-  "versionCode": 100491,
+  "generatedAt": "2026-12-21T04:50:21Z",
+  "version": "2.4.4.492",
+  "versionCode": 100492,
   "tag": "dev",
-  "notes": "dev build 491 · 998e655e\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 492 · 4b5bcfc2\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.491_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.491_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.492_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.492_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100491,
-    "armeabi-v7a": 4100491
+    "arm64-v8a": 4100492,
+    "armeabi-v7a": 4100492
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.491_arm64-v8a.apk": "90ff8938d564a0cb4e46cc0af67ff39e2c379c45fb8c0b1fc7a7fbccae55002f",
-    "v3ray_2.4.4.491_armeabi-v7a.apk": "725eb76d298d37b4058bbb64bb3dda910d4cb6fc99a0d28e352efd75991f8db8"
+    "v3ray_2.4.4.492_arm64-v8a.apk": "97756c4a9eb7512f2f28b464ea68d568a6ea7bfad5a1eceac0dd573eaee342fa",
+    "v3ray_2.4.4.492_armeabi-v7a.apk": "196f41d5b664006a14d440583463bcd869bb143bede6cde155f0ed0819582039"
   },
   "history": [
     {
-      "version_name": "2.4.4.491",
-      "build_number": 491,
-      "published_at": "2026-12-21T04:40:05Z",
-      "notes": "- Merge pull request #164 from 303562915/codex/topology-group-icons-compact-20261221\n- fix: import FlowRow for AppIconRow wrap\n- fix(ui): flow merged policy icons in one compact row\n- Merge pull request #163 from 303562915/codex/topology-group-icons-20261221\n- fix(ui): draw every merged policy's app icons in topology group box\n- Merge pull request #162 from 303562915/codex/topology-icons-20261221"
+      "version_name": "2.4.4.492",
+      "build_number": 492,
+      "published_at": "2026-12-21T04:50:21Z",
+      "notes": "- Merge pull request #165 from 303562915/codex/policy-best-highlight-20261221\n- feat: highlight best measured node in policy picker\n- Merge pull request #164 from 303562915/codex/topology-group-icons-compact-20261221\n- fix: import FlowRow for AppIconRow wrap\n- fix(ui): flow merged policy icons in one compact row\n- Merge pull request #163 from 303562915/codex/topology-group-icons-20261221"
     }
   ]
 }
