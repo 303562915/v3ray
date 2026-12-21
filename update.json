@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-20T16:20:05Z",
-  "version": "2.4.4.482",
-  "versionCode": 100482,
+  "generatedAt": "2026-12-21T01:54:58Z",
+  "version": "2.4.4.483",
+  "versionCode": 100483,
   "tag": "dev",
-  "notes": "dev build 482 · 26eca187\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 483 · 8cfc7fad\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.482_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.482_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.483_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.483_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100482,
-    "armeabi-v7a": 4100482
+    "arm64-v8a": 4100483,
+    "armeabi-v7a": 4100483
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.482_arm64-v8a.apk": "753259e3d3408bba99ca80574562678f74a2b56e84dfcbb137ee3a0acfad7eee",
-    "v3ray_2.4.4.482_armeabi-v7a.apk": "2041ac22cf295b8205724fe2d2a4cc325890e6857dcbb26ab5cdf8f71cb19fe0"
+    "v3ray_2.4.4.483_arm64-v8a.apk": "674f5920a1a54a376627d7cc593e46cc2b5b812d6840efe3eeff186a954719e7",
+    "v3ray_2.4.4.483_armeabi-v7a.apk": "ccde0effa916847c3861a9ac50b42437f34527d186102570f0564030ffe7b182"
   },
   "history": [
     {
-      "version_name": "2.4.4.482",
-      "build_number": 482,
-      "published_at": "2026-12-20T16:20:05Z",
-      "notes": "- Merge pull request #155 from 303562915/codex/topbar-glass-v2-20261221\n- fix(ui): port FlClash glass rim shine and side-weighted hairline\n- Merge pull request #154 from 303562915/codex/topbar-glass-20261220\n- fix(ui): drop default black shadow and add FlClash hairline on top-bar glass\n- Merge pull request #153 from 303562915/codex/topbar-no-ring-20261220\n- fix(ui): drop bright highlight rim from top-bar glass buttons"
+      "version_name": "2.4.4.483",
+      "build_number": 483,
+      "published_at": "2026-12-21T01:54:58Z",
+      "notes": "- Merge pull request #156 from 303562915/codex/dashboard-skeleton-20261221\n- fix(ui): show skeletons instead of dashes for unknown dashboard status figures\n- Merge pull request #155 from 303562915/codex/topbar-glass-v2-20261221\n- fix(ui): port FlClash glass rim shine and side-weighted hairline\n- Merge pull request #154 from 303562915/codex/topbar-glass-20261220\n- fix(ui): drop default black shadow and add FlClash hairline on top-bar glass"
     }
   ]
 }
