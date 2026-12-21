@@ -158,11 +158,13 @@ fun SettingsGroupCard(
         if (title != null) {
             PreferenceGroupHeader(title = title)
         }
+        val shape = RoundedCornerShape(GroupCorner)
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = GroupInset),
-            shape = RoundedCornerShape(GroupCorner),
+                .padding(horizontal = GroupInset)
+                .flClashCardShadow(GroupCorner),
+            shape = shape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             content = content
@@ -254,6 +256,7 @@ fun CollapsiblePreferenceGroupHeader(
 @Composable
 private fun SettingsItemRow(
     icon: Painter?,
+    glyph: FlGlyph? = null,
     title: String,
     description: String?,
     enabled: Boolean,
@@ -283,7 +286,14 @@ private fun SettingsItemRow(
                 .padding(horizontal = RowPaddingH, vertical = RowPaddingV),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) {
+            if (glyph != null) {
+                FlGlyphIcon(
+                    glyph = glyph,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(LeadingIcon)
+                )
+                Spacer(modifier = Modifier.width(LeadingGap))
+            } else if (icon != null) {
                 Icon(
                     painter = icon,
                     contentDescription = null,
@@ -486,6 +496,7 @@ fun SettingsListItem(
 @Composable
 fun SettingsMenuItem(
     icon: Painter? = null,
+    glyph: FlGlyph? = null,
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -499,6 +510,7 @@ fun SettingsMenuItem(
 ) {
     SettingsItemRow(
         icon = icon,
+        glyph = glyph,
         title = title,
         description = subtitle,
         enabled = true,

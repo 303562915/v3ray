@@ -61,6 +61,7 @@ import com.v2ray.ang.ui.mobile.base.PredictiveBackGesture
 import com.v2ray.ang.ui.mobile.base.backPreviewBounds
 import com.v2ray.ang.ui.mobile.base.backPreviewForeground
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.FlGlyph
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
@@ -398,22 +399,19 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // Routing is the group that is reached for most, so it stays on the tab itself. The
-            // rule list and the managed mode that fills it in are one feature seen from two sides
-            // — what the rules say, and where the built-in service rules point — so they share one
-            // page instead of two entries that only differ by which half of it you need.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
+            Spacer(modifier = Modifier.height(10.dp))
+            // FlClash's tools page keeps the common entries first and omits section labels. The
+            // first card is the daily set; the second card is the system/other set.
+            SettingsGroupCard {
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_routing_24dp),
+                    glyph = FlGlyph.Rules,
                     title = stringResource(R.string.settings_builtin_split),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.BuiltinSplit) },
                     divider = true,
                 )
-                // Per-app routing lives on its own screen; keeping the entry here saves the trip
-                // through the routing screen's overflow menu.
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_per_apps_24dp),
+                    glyph = FlGlyph.AppsList,
                     title = stringResource(R.string.app_policy_title),
                     showChevron = true,
                     onClick = {
@@ -421,11 +419,8 @@ private fun SettingsHomeScreen(
                     },
                     divider = true,
                 )
-                // The per-app VPN filter (which apps go through the tunnel at all) is a different
-                // switch from the app policies above, and it used to only live on the dashboard
-                // shortcut. It belongs next to the policy row.
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_checklist_24dp),
+                    glyph = FlGlyph.Filter,
                     title = stringResource(R.string.per_app_proxy_settings),
                     showChevron = true,
                     onClick = {
@@ -434,43 +429,38 @@ private fun SettingsHomeScreen(
                     divider = true,
                 )
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_flash_on_24dp),
+                    glyph = FlGlyph.Bolt,
                     title = stringResource(R.string.title_policy_group),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.PolicyGroup) },
                     divider = true,
                 )
-                // Theme settings are reached for most from the routing group, so they share the
-                // card instead of standing alone in their own.
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_palette_24dp),
+                    glyph = FlGlyph.Paintbrush,
                     title = stringResource(R.string.title_ui_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.Appearance) }
                 )
             }
 
-            // Everything else is one tap away: the two grouped pages, then the about page, which is
-            // kept here because it carries the update checker.
-            SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
+            Spacer(modifier = Modifier.height(12.dp))
+            SettingsGroupCard {
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_routing_24dp),
+                    glyph = FlGlyph.Connections,
                     title = stringResource(R.string.title_network_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.Network) },
                     divider = true,
                 )
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_settings_24dp),
+                    glyph = FlGlyph.Settings,
                     title = stringResource(R.string.title_general_settings),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.General) },
                     divider = true,
                 )
-                // The log lives on the tab itself: finding it used to mean two levels down (general
-                // settings → other), which is the wrong depth for the screen a bug report starts from.
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_logcat_24dp),
+                    glyph = FlGlyph.Logs,
                     title = stringResource(R.string.title_logcat),
                     showChevron = true,
                     onClick = {
@@ -479,7 +469,7 @@ private fun SettingsHomeScreen(
                     divider = true,
                 )
                 SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_about_24dp),
+                    glyph = FlGlyph.Info,
                     title = stringResource(R.string.title_about),
                     onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
                 )

@@ -125,6 +125,7 @@ import com.v2ray.ang.enums.IpQuality
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.ui.mobile.compose.AppIconRow
 import com.v2ray.ang.ui.mobile.compose.FlagIcon
+import com.v2ray.ang.ui.mobile.compose.flClashCardShadow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
@@ -245,6 +246,7 @@ internal fun DashboardCardShell(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .flClashCardShadow(DashboardMetrics.CARD_RADIUS.dp)
             .clip(CARD_SHAPE)
             .background(Brush.verticalGradient(listOf(top, bottom)))
             .border(

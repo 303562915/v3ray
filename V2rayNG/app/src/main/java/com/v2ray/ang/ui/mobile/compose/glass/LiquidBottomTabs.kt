@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -51,7 +52,9 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
@@ -198,12 +201,33 @@ fun LiquidBottomTabs(
                 }
         }
 
+        val glassTint = if (darkTheme) {
+            lerp(containerColor, Color.White, 0.08f).copy(alpha = 0.48f)
+        } else {
+            Color.White.copy(alpha = 0.576f)
+        }
         Row(
             Modifier
                 .graphicsLayer {
                     translationX = panelOffset
                 }
-                .background(containerColor, Capsule())
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { Capsule() },
+                            effects = {
+                                vibrancy()
+                                blur(15.6f.dp.toPx())
+                            },
+                            highlight = null,
+                            shadow = null,
+                            onDrawSurface = { drawRect(glassTint) }
+                        )
+                    } else {
+                        Modifier.background(containerColor, Capsule())
+                    }
+                )
                 .height(62f.dp)
                 .fillMaxWidth()
                 .padding(4f.dp),
@@ -223,16 +247,6 @@ fun LiquidBottomTabs(
                         .graphicsLayer {
                             translationX = panelOffset
                         }
-                        .drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { Capsule() },
-                            effects = {},
-                            highlight = {
-                                val progress = dampedDragAnimation.pressProgress
-                                Highlight.Default.copy(alpha = progress)
-                            },
-                            onDrawSurface = { drawRect(containerColor) }
-                        )
                         .height(54f.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 4f.dp)
@@ -266,17 +280,17 @@ fun LiquidBottomTabs(
                             },
                             highlight = {
                                 val progress = dampedDragAnimation.pressProgress
-                                Highlight.Default.copy(alpha = progress)
+                                Highlight.Default.copy(alpha = progress * 0.55f)
                             },
                             shadow = {
                                 val progress = dampedDragAnimation.pressProgress
-                                Shadow(alpha = progress)
+                                Shadow(alpha = progress * 0.25f)
                             },
                             innerShadow = {
                                 val progress = dampedDragAnimation.pressProgress
                                 InnerShadow(
-                                    radius = 8f.dp * progress,
-                                    alpha = progress
+                                    radius = 4f.dp * progress,
+                                    alpha = progress * 0.2f
                                 )
                             },
                             layerBlock = {
@@ -289,7 +303,7 @@ fun LiquidBottomTabs(
                             onDrawSurface = {
                                 val progress = dampedDragAnimation.pressProgress
                                 drawRect(selectionColor, alpha = 1f - progress)
-                                drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                                drawRect(Color.Black.copy(alpha = 0.02f * progress))
                             }
                         )
                     } else {
