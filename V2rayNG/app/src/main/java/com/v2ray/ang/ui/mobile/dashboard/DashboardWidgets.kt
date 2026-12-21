@@ -2508,22 +2508,32 @@ private fun TopologyPolicyBox(
             // Icons on top and the label underneath: the app row is what identifies the policy at a
             // glance, so it takes the larger half of the node, the same way the policy page draws it.
             if (groupMembers.size > 1) {
-                // A merged group draws every member's icon row, so no policy's apps are hidden.
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    groupMembers.forEach { member ->
-                        AppIconRow(
-                            node = member,
-                            appIcons = appIcons,
-                            colorScheme = scheme,
-                            iconSize = 20.dp,
-                            activePackages = activePolicyIconPackages(
-                                member,
-                                activePolicyApps,
-                                running
-                            )
-                        )
-                    }
+                // A merged group shows every member's app icons in one flowing row, so the icons
+                // stay visible without giving each member its own line.
+                val packages = remember(groupMembers) {
+                    groupMembers.flatMap { it.iconPackages }.distinct()
                 }
+                val active = remember(groupMembers, activePolicyApps, running) {
+                    groupMembers
+                        .flatMap { activePolicyIconPackages(it, activePolicyApps, running) }
+                        .toSet()
+                }
+                val combined = remember(node, groupMembers, packages) {
+                    node.copy(
+                        iconPackages = packages,
+                        appCount = groupMembers.sumOf {
+                            it.appCount - it.iconPackages.size
+                        } + packages.size
+                    )
+                }
+                AppIconRow(
+                    node = combined,
+                    appIcons = appIcons,
+                    colorScheme = scheme,
+                    iconSize = 20.dp,
+                    activePackages = active,
+                    wrap = true
+                )
             } else {
                 AppIconRow(
                     node = node,
