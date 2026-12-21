@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -143,6 +145,7 @@ internal fun AppPolicyRouteMapCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppIconRow(
     node: AppPolicyRouteNode,
@@ -152,6 +155,8 @@ internal fun AppIconRow(
     iconSize: Dp = 15.dp,
     /** All app icons stay in color; current proxy activity is shown by an animated halo. */
     activePackages: Set<String>,
+    /** Let icons flow onto another line instead of overflowing a single row. */
+    wrap: Boolean = false,
 ) {
     if (node.iconPackages.isEmpty()) {
         Text(
@@ -164,80 +169,122 @@ internal fun AppIconRow(
         return
     }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        node.iconPackages.forEach { packageName ->
-            key(packageName) {
-                val active = packageName in activePackages
-                val haloAlpha by animateFloatAsState(
-                    targetValue = if (active) 1f else 0f,
-                    animationSpec = tween(durationMillis = 350),
-                    label = "topologyAppActivityHalo"
+    val hidden = node.appCount - node.iconPackages.size
+    if (wrap) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            node.iconPackages.forEach { packageName ->
+                PolicyAppIcon(
+                    packageName = packageName,
+                    appIcons = appIcons,
+                    colorScheme = colorScheme,
+                    iconSize = iconSize,
+                    activePackages = activePackages
                 )
-                val icon = appIcons[packageName]
-                Box(
-                    modifier = Modifier
-                        .size(iconSize + 6.dp)
-                        .drawBehind {
-                            if (haloAlpha > 0f) {
-                                val haloColor = colorScheme.primary
-                                val inset = 1.5.dp.toPx()
-                                val outlineTopLeft = Offset(inset, inset)
-                                val outlineSize = Size(
-                                    width = size.width - inset * 2f,
-                                    height = size.height - inset * 2f,
-                                )
-                                val outlineRadius = CornerRadius(7.dp.toPx())
-                                // A soft, substantial rounded-square stroke follows the app icon
-                                // instead of putting a circular ring around it.
-                                drawRoundRect(
-                                    color = haloColor.copy(alpha = 0.28f * haloAlpha),
-                                    topLeft = outlineTopLeft,
-                                    size = outlineSize,
-                                    cornerRadius = outlineRadius,
-                                    style = Stroke(width = 4.dp.toPx())
-                                )
-                                drawRoundRect(
-                                    color = haloColor.copy(alpha = 0.96f * haloAlpha),
-                                    topLeft = outlineTopLeft,
-                                    size = outlineSize,
-                                    cornerRadius = outlineRadius,
-                                    style = Stroke(width = 2.4.dp.toPx())
-                                )
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (icon != null) {
-                        Image(
-                            bitmap = icon,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(iconSize)
-                                .clip(RoundedCornerShape(4.dp))
-                        )
-                    } else {
-                        // Keep missing icons bright as well; the halo alone indicates current activity.
-                        Box(
-                            modifier = Modifier
-                                .size(iconSize)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(colorScheme.surfaceVariant)
-                        )
-                    }
-                }
+            }
+            if (hidden > 0) {
+                Text(
+                    text = "+$hidden",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
         }
-        val hidden = node.appCount - node.iconPackages.size
-        if (hidden > 0) {
-            Text(
-                text = "+$hidden",
-                style = MaterialTheme.typography.labelSmall,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            node.iconPackages.forEach { packageName ->
+                PolicyAppIcon(
+                    packageName = packageName,
+                    appIcons = appIcons,
+                    colorScheme = colorScheme,
+                    iconSize = iconSize,
+                    activePackages = activePackages
+                )
+            }
+            if (hidden > 0) {
+                Text(
+                    text = "+$hidden",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PolicyAppIcon(
+    packageName: String,
+    appIcons: Map<String, ImageBitmap>,
+    colorScheme: ColorScheme,
+    iconSize: Dp,
+    activePackages: Set<String>,
+) {
+    key(packageName) {
+        val active = packageName in activePackages
+        val haloAlpha by animateFloatAsState(
+            targetValue = if (active) 1f else 0f,
+            animationSpec = tween(durationMillis = 350),
+            label = "topologyAppActivityHalo"
+        )
+        val icon = appIcons[packageName]
+        Box(
+            modifier = Modifier
+                .size(iconSize + 6.dp)
+                .drawBehind {
+                    if (haloAlpha > 0f) {
+                        val haloColor = colorScheme.primary
+                        val inset = 1.5.dp.toPx()
+                        val outlineTopLeft = Offset(inset, inset)
+                        val outlineSize = Size(
+                            width = size.width - inset * 2f,
+                            height = size.height - inset * 2f,
+                        )
+                        val outlineRadius = CornerRadius(7.dp.toPx())
+                        // A soft, substantial rounded-square stroke follows the app icon
+                        // instead of putting a circular ring around it.
+                        drawRoundRect(
+                            color = haloColor.copy(alpha = 0.28f * haloAlpha),
+                            topLeft = outlineTopLeft,
+                            size = outlineSize,
+                            cornerRadius = outlineRadius,
+                            style = Stroke(width = 4.dp.toPx())
+                        )
+                        drawRoundRect(
+                            color = haloColor.copy(alpha = 0.96f * haloAlpha),
+                            topLeft = outlineTopLeft,
+                            size = outlineSize,
+                            cornerRadius = outlineRadius,
+                            style = Stroke(width = 2.4.dp.toPx())
+                        )
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .clip(RoundedCornerShape(4.dp))
+                )
+            } else {
+                // Keep missing icons bright as well; the halo alone indicates current activity.
+                Box(
+                    modifier = Modifier
+                        .size(iconSize)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colorScheme.surfaceVariant)
+                )
+            }
         }
     }
 }
