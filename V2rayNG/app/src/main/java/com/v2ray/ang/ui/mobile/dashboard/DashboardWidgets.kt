@@ -1884,6 +1884,19 @@ internal fun TopologyGraph(
         pending.forEach { setOutbound(it.policyId, target) }
     }
 
+    // A merged group is one route: members left over from older builds are aligned to the box's
+    // first member so the single drawn edge and the stored policies agree.
+    LaunchedEffect(displayItems) {
+        displayItems
+            .filter { it.members.size > 1 }
+            .forEach { item ->
+                val routeTag = item.members.first().tag
+                item.members
+                    .filter { it.tag != routeTag }
+                    .forEach { setOutbound(it.policyId, routeTag) }
+            }
+    }
+
     // The same travelling packet the policy page draws, from the same clock: one packet per edge at
     // the rate that edge is really carrying, parked the moment the tunnel stops.
     val flow = rememberTopologyFlow(
@@ -1950,47 +1963,46 @@ internal fun TopologyGraph(
                 val path = Path()
                 displayItems.forEachIndexed { index, item ->
                     val startY = leftTopOffset + leftTop(index) + leftHeight(index) / 2f
-                    item.members.forEach { node ->
-                        val targetIndex = tags.indexOf(node.tag)
-                        if (targetIndex < 0) return@forEach
-                        val pinned = highlightedTag == node.tag
-                        val dimmed = highlightedTag != null && !pinned
-                        val endY = rightTopOffset + rightTop(targetIndex) +
-                            rightHeight(targetIndex) / 2f
-                        path.reset()
-                        path.moveTo(startX, startY)
-                        path.cubicTo(startX + control, startY, endX - control, endY, endX, endY)
-                        drawPath(
-                            path = path,
+                    val node = item.members.first()
+                    val targetIndex = tags.indexOf(node.tag)
+                    if (targetIndex < 0) return@forEachIndexed
+                    val pinned = highlightedTag == node.tag
+                    val dimmed = highlightedTag != null && !pinned
+                    val endY = rightTopOffset + rightTop(targetIndex) +
+                        rightHeight(targetIndex) / 2f
+                    path.reset()
+                    path.moveTo(startX, startY)
+                    path.cubicTo(startX + control, startY, endX - control, endY, endX, endY)
+                    drawPath(
+                        path = path,
+                        color = topologyColor(node.tag, scheme).copy(
+                            alpha = when {
+                                dimmed -> 0.12f
+                                item.members.any { it.enabled } -> 0.65f
+                                else -> 0.25f
+                            }
+                        ),
+                        style = Stroke(
+                            width = (if (pinned) 2.dp else 1.3.dp).toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    )
+                    // A packet running along the edge, toward the outbound only, so the direction
+                    // of the route reads without a legend. Its position comes from this edge's own
+                    // phase, which the clock advances at the rate this outbound is carrying, and
+                    // it only exists while the tunnel does.
+                    if (flow.alpha > 0.01f) {
+                        val travel = flow.phases.getOrElse(nodeIndexById[node.policyId] ?: 0) { 0f }
+                        drawCircle(
                             color = topologyColor(node.tag, scheme).copy(
-                                alpha = when {
-                                    dimmed -> 0.12f
-                                    node.enabled -> 0.65f
-                                    else -> 0.25f
-                                }
+                                alpha = (if (dimmed) 0.2f else 0.95f) * flow.alpha
                             ),
-                            style = Stroke(
-                                width = (if (pinned) 2.dp else 1.3.dp).toPx(),
-                                cap = StrokeCap.Round
+                            radius = 2.2.dp.toPx(),
+                            center = Offset(
+                                cubicAt(startX, startX + control, endX - control, endX, travel),
+                                cubicAt(startY, startY, endY, endY, travel)
                             )
                         )
-                        // A packet running along the edge, toward the outbound only, so the direction
-                        // of the route reads without a legend. Its position comes from this edge's own
-                        // phase, which the clock advances at the rate this outbound is carrying, and
-                        // it only exists while the tunnel does.
-                        if (flow.alpha > 0.01f) {
-                            val travel = flow.phases.getOrElse(nodeIndexById[node.policyId] ?: 0) { 0f }
-                            drawCircle(
-                                color = topologyColor(node.tag, scheme).copy(
-                                    alpha = (if (dimmed) 0.2f else 0.95f) * flow.alpha
-                                ),
-                                radius = 2.2.dp.toPx(),
-                                center = Offset(
-                                    cubicAt(startX, startX + control, endX - control, endX, travel),
-                                    cubicAt(startY, startY, endY, endY, travel)
-                                )
-                            )
-                        }
                     }
                 }
             }
@@ -2104,6 +2116,14 @@ internal fun TopologyGraph(
                                                                 into = into.members.map { it.policyId }
                                                             )
                                                         )
+                                                        // Merging means sharing one route: every
+                                                        // merged policy adopts the target box's
+                                                        // outbound, so the box has one edge only.
+                                                        val routeTag = into.members.first().tag
+                                                        (item.members + into.members)
+                                                            .distinctBy { it.policyId }
+                                                            .filter { it.tag != routeTag }
+                                                            .forEach { setOutbound(it.policyId, routeTag) }
                                                     }
                                             }
                                         }
@@ -2318,7 +2338,17 @@ private fun TopologyPolicyDialog(
                         TopologyCompactAction(
                             text = tag,
                             selected = tag == selected.tag,
-                            onClick = { if (tag != selected.tag) onSetOutbound(selected.policyId, tag) }
+                            onClick = {
+                                // A merged group shares one route, so changing the outbound applies
+                                // to every member instead of splitting the group again.
+                                if (item.members.size > 1) {
+                                    item.members
+                                        .filter { it.tag != tag }
+                                        .forEach { onSetOutbound(it.policyId, tag) }
+                                } else if (tag != selected.tag) {
+                                    onSetOutbound(selected.policyId, tag)
+                                }
+                            }
                         )
                     }
                 }
