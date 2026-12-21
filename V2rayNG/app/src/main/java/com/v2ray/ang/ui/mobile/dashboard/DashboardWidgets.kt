@@ -848,16 +848,33 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
 }
 
 @Composable
-private fun DelayLabel(delay: Long?, testing: Boolean) {
-    val text = when {
-        testing -> "…"
-        delay == null -> "—"
-        delay < 0 -> stringResource(R.string.dashboard_timeout)
-        else -> "$delay ms"
+private fun DelayLabel(
+    delay: Long?,
+    testing: Boolean,
+    sweepState: State<Float>? = null,
+) {
+    if (delay == null) {
+        if (!testing) {
+            SkeletonBox(
+                modifier = Modifier
+                    .width(44.dp)
+                    .height(16.dp),
+                sweepState = sweepState
+            )
+            return
+        }
+        Text(
+            text = "…",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        return
     }
+    val text = if (delay < 0) stringResource(R.string.dashboard_timeout) else "$delay ms"
     val color = when {
-        delay != null && delay < 0 -> colorPingRed
-        delay != null && delay < 600 -> colorPing
+        delay < 0 -> colorPingRed
+        delay < 600 -> colorPing
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Text(
@@ -1055,7 +1072,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (shownRunning) {
-                                DelayLabel(view.delayMillis, view.testing)
+                                DelayLabel(view.delayMillis, view.testing, view.skeletonSweep)
                             } else {
                                 Chip(
                                     text = stringResource(R.string.dashboard_direct),
@@ -1583,15 +1600,26 @@ private fun IntranetCard(view: DashboardViewState) {
             trailing = { view.tick.intranetTransport?.let { Chip(text = it) } }
         )
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = view.tick.intranetIp ?: "—",
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontFeatureSettings = TABULAR_FIGURES
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        val intranetIp = view.tick.intranetIp?.takeIf { it.isNotBlank() }
+        if (intranetIp == null) {
+            SkeletonBox(
+                modifier = Modifier
+                    .fillMaxWidth(0.6f)
+                    .height(28.dp),
+                shape = RoundedCornerShape(8.dp),
+                sweepState = view.skeletonSweep
+            )
+        } else {
+            Text(
+                text = intranetIp,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
