@@ -16,3 +16,20 @@ data class DashboardGroupMember(
     val downMbps: Double = 0.0,
     val purity: Int? = null,
 )
+
+/**
+ * Picks the member the picker should mark as the best measured route.
+ *
+ * The balancer's leastPing strategy only uses live latency, so the picker highlights the best
+ * recorded downstream separately: highest measured speed wins, while a failed last delay test is
+ * excluded. When no member has a speed record, the lowest positive delay is the fallback.
+ */
+internal fun bestDashboardGroupMember(members: List<DashboardGroupMember>): DashboardGroupMember? {
+    members.asSequence()
+        .filter { it.delayMillis >= 0L && it.downMbps > 0.0 }
+        .maxByOrNull { it.downMbps }
+        ?.let { return it }
+    return members.asSequence()
+        .filter { it.delayMillis > 0L }
+        .minByOrNull { it.delayMillis }
+}

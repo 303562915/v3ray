@@ -82,6 +82,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
+import com.v2ray.ang.dto.bestDashboardGroupMember
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.main.TestMode
@@ -101,7 +102,7 @@ import kotlin.math.roundToInt
  * The policy picker, opened from the status card the way Bettbox opens its proxy sheet.
  *
  * The chips are the policy groups: tapping one makes that group the exit, and its balancer keeps
- * choosing the fastest member on its own interval. Below the chips are that group's members —
+ * choosing the lowest-latency member on its own interval. Below the chips are that group's members —
  * tapping one pins the exit to that node, which is what Bettbox does when a member is chosen inside
  * a computed group. Members are resolved on demand and dropped with the sheet.
  */
@@ -141,19 +142,18 @@ internal fun GroupServersSheet(
             .getOrDefault(true)
     }
 
-    // Where the member list should land when it appears: the exit itself when the exit is one of the
-    // members, otherwise the member the group's balancer would pick for itself — the shortest delay
-    // it has measured. A group with no measurement yet has no best member and stays at the top.
-    val focusMember = remember(members, selectedGuid) {
+    val bestGuid = remember(members) { members?.let(::bestDashboardGroupMember)?.guid }
+
+    // Where the member list should land when it appears: the selected member when one is pinned,
+    // otherwise the best measured member (fastest recorded speed, falling back to lowest delay).
+    // A group with no measurement yet stays at the top.
+    val focusMember = remember(members, selectedGuid, bestGuid) {
         val list = members ?: return@remember -1
         val pinned = list.indexOfFirst { it.guid == selectedGuid }
         if (pinned >= 0) {
             pinned
         } else {
-            list.withIndex()
-                .filter { it.value.delayMillis > 0L }
-                .minByOrNull { it.value.delayMillis }
-                ?.index ?: -1
+            list.indexOfFirst { it.guid == bestGuid }.takeIf { it >= 0 } ?: -1
         }
     }
     // Keyed on the index as well as the list, so switching to a group whose best member sits at the
@@ -304,6 +304,7 @@ internal fun GroupServersSheet(
                     MemberTable(
                         members = members,
                         selectedGuid = selectedGuid,
+                        bestGuid = bestGuid,
                         onSelect = onSelectMember,
                         state = tableState,
                         showPurity = showPurity
@@ -325,6 +326,7 @@ internal fun GroupServersSheet(
                                 delayMillis = member.delayMillis,
                                 downMbps = member.downMbps,
                                 selected = member.guid == selectedGuid,
+                                best = member.guid == bestGuid,
                                 onClick = { onSelectMember(member.guid) },
                             )
                         }
@@ -578,33 +580,59 @@ private fun MemberCard(
     delayMillis: Long,
     downMbps: Double,
     selected: Boolean,
+    best: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
+    val accent = if (selected) colors.primary else colors.tertiary
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 74.dp)
             .clip(shape)
             .background(
-                if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHigh
+                when {
+                    selected -> colors.primary.copy(alpha = 0.16f)
+                    best -> colors.tertiary.copy(alpha = 0.12f)
+                    else -> colors.surfaceContainerHigh
+                }
             )
             .then(
-                if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = 0.5f), shape)
-                else Modifier
+                when {
+                    selected -> Modifier.border(1.dp, colors.primary.copy(alpha = 0.5f), shape)
+                    best -> Modifier.border(1.dp, colors.tertiary.copy(alpha = 0.5f), shape)
+                    else -> Modifier
+                }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) colors.primary else colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = name,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = when {
+                    selected -> colors.primary
+                    best -> colors.tertiary
+                    else -> colors.onSurface
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (best) {
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.policy_group_best_node_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent,
+                    maxLines = 1
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = delayLabel(delayMillis),
@@ -648,6 +676,7 @@ private fun MemberCard(
 private fun MemberTable(
     members: List<DashboardGroupMember>,
     selectedGuid: String?,
+    bestGuid: String?,
     onSelect: (String) -> Unit,
     state: LazyListState,
     showPurity: Boolean = true,
@@ -665,6 +694,7 @@ private fun MemberTable(
             MemberTableRow(
                 member = member,
                 selected = member.guid == selectedGuid,
+                best = member.guid == bestGuid,
                 onClick = { onSelect(member.guid) },
                 showPurity = showPurity
             )
@@ -721,6 +751,7 @@ private fun MemberTableHeader(showPurity: Boolean = true) {
 private fun MemberTableRow(
     member: DashboardGroupMember,
     selected: Boolean,
+    best: Boolean = false,
     onClick: () -> Unit,
     showPurity: Boolean = true,
 ) {
@@ -736,12 +767,24 @@ private fun MemberTableRow(
         "—"
     }
     val dividerColor = colors.outlineVariant.copy(alpha = 0.4f)
+    val rowColor = when {
+        selected -> colors.primary.copy(alpha = 0.12f)
+        best -> colors.tertiary.copy(alpha = 0.10f)
+        else -> Color.Transparent
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .background(rowColor)
             .clickable(onClick = onClick)
             .drawBehind {
+                if (best) {
+                    drawRect(
+                        color = colors.tertiary.copy(alpha = 0.85f),
+                        topLeft = Offset.Zero,
+                        size = Size(3.dp.toPx(), size.height),
+                    )
+                }
                 val stroke = 1.dp.toPx()
                 val y = size.height - stroke / 2f
                 drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), stroke)
@@ -753,7 +796,11 @@ private fun MemberTableRow(
             text = member.name,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) colors.primary else colors.onSurface,
+            color = when {
+                selected -> colors.primary
+                best -> colors.tertiary
+                else -> colors.onSurface
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
