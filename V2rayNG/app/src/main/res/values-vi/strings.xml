@@ -1041,4 +1041,5 @@
     <string name="backup_cloud_ttl_days">%1$d ngày</string>
     <string name="backup_cloud_expires_at">Có hiệu lực đến %1$s</string>
     <string name="backup_cloud_code_expired">Mã này đã hết hạn</string>
+    <string name="dashboard_topology_take_out">Lấy ra</string>
 </resources>

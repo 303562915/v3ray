@@ -1047,4 +1047,5 @@
     <string name="backup_cloud_ttl_days">%1$d дн.</string>
     <string name="backup_cloud_expires_at">Действует до %1$s</string>
     <string name="backup_cloud_code_expired">Срок действия кода истёк</string>
+    <string name="dashboard_topology_take_out">Вынуть</string>
 </resources>

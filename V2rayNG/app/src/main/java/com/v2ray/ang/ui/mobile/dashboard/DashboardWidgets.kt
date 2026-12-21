@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,11 +52,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +106,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -1743,6 +1748,44 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
     }
 }
 
+/** One left-column item: a single policy, or several policies merged into one box. */
+private data class TopologyLeftItem(
+    val key: String,
+    val members: List<AppPolicyRouteNode>
+)
+
+private fun buildTopologyLeftItems(
+    nodes: List<AppPolicyRouteNode>,
+    groups: List<List<String>>,
+): List<TopologyLeftItem> {
+    val byId = nodes.associateBy { it.policyId }
+    val grouped = mutableSetOf<String>()
+    val items = mutableListOf<TopologyLeftItem>()
+    nodes.forEach { node ->
+        if (node.policyId in grouped) return@forEach
+        val group = groups.firstOrNull { node.policyId in it }
+        val members = if (group == null) {
+            listOf(node)
+        } else {
+            val resolved = group.mapNotNull { byId[it] }
+            if (resolved.size >= 2) {
+                resolved.forEach { grouped.add(it.policyId) }
+                resolved
+            } else {
+                listOf(node)
+            }
+        }
+        if (members.size == 1) grouped.add(node.policyId)
+        items.add(
+            TopologyLeftItem(
+                key = members.joinToString("+") { it.policyId },
+                members = members
+            )
+        )
+    }
+    return items
+}
+
 @Composable
 internal fun TopologyGraph(
     nodes: List<AppPolicyRouteNode>,
@@ -1786,26 +1829,45 @@ internal fun TopologyGraph(
             }
         }
     }
-    val tags = remember(nodes) { nodes.map { it.tag }.distinct() }
-    // Keep positions in saved rule order. Rates may affect styling, never placement.
+    // Right column keeps every outbound the card has shown: the quick targets are always present,
+    // and a tag stays after the last policy pointing at it is merged onto another outbound.
+    val tags = remember {
+        mutableStateListOf<String>().apply {
+            addAll((TOPOLOGY_QUICK_TARGETS + nodes.map { it.tag }).distinct())
+        }
+    }
+    LaunchedEffect(nodes) {
+        nodes.forEach { node -> if (node.tag !in tags) tags.add(node.tag) }
+    }
+    var groups by remember { mutableStateOf(TopologyGroupStore.load()) }
+    val displayItems = remember(nodes, groups) { buildTopologyLeftItems(nodes, groups) }
+    var expandedPolicyId by remember { mutableStateOf<String?>(null) }
     // The outbound one tap is holding open: its edges stay bright while the rest fade back.
     var highlightedTag by remember(nodes) { mutableStateOf<String?>(null) }
-    // Reorder and link-drag state: which node is held, how far it has moved, which outbound it is
-    // hovering and how long it has stayed there.
-    var draggingIndex by remember(nodes) { mutableStateOf(-1) }
+    // Drag state: which left item is held, how far it moved, and what it hovers.
+    var draggingKey by remember(nodes) { mutableStateOf<String?>(null) }
     var dragDelta by remember(nodes) { mutableStateOf(Offset.Zero) }
     var dragHoverTag by remember(nodes) { mutableStateOf<String?>(null) }
+    var dragHoverItemKey by remember(nodes) { mutableStateOf<String?>(null) }
     var dragHoverProgress by remember(nodes) { mutableStateOf(0f) }
     var dragDwellDone by remember(nodes) { mutableStateOf(false) }
-    val movePolicy by rememberUpdatedState(onMove)
     val setOutbound by rememberUpdatedState(onSetOutbound)
 
-    // Holding a dragged policy over an outbound for this long switches its link, with the target
-    // filling up while the finger stays there.
-    LaunchedEffect(draggingIndex, dragHoverTag) {
-        val dragged = nodes.getOrNull(draggingIndex)
+    fun updateGroups(next: List<List<String>>) {
+        groups = next
+        TopologyGroupStore.save(next)
+    }
+
+    // Holding a dragged policy over an outbound switches its link after the progress fills.
+    LaunchedEffect(draggingKey, dragHoverTag) {
+        val dragged = displayItems.firstOrNull { it.key == draggingKey } ?: return@LaunchedEffect
         val target = dragHoverTag
-        if (dragged == null || target == null || dragged.tag == target || dragDwellDone) {
+        if (target == null) {
+            dragHoverProgress = 0f
+            return@LaunchedEffect
+        }
+        val pending = dragged.members.filter { it.tag != target }
+        if (pending.isEmpty() || dragDwellDone) {
             dragHoverProgress = 0f
             return@LaunchedEffect
         }
@@ -1816,7 +1878,7 @@ internal fun TopologyGraph(
             dragHoverProgress = (step + 1) / steps.toFloat()
         }
         dragDwellDone = true
-        setOutbound(dragged.policyId, target)
+        pending.forEach { setOutbound(it.policyId, target) }
     }
 
     // The same travelling packet the policy page draws, from the same clock: one packet per edge at
@@ -1826,6 +1888,9 @@ internal fun TopologyGraph(
         trafficByTag = trafficByTag,
         running = running
     )
+    val nodeIndexById = remember(nodes) {
+        nodes.mapIndexed { index, node -> node.policyId to index }.toMap()
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -1842,9 +1907,9 @@ internal fun TopologyGraph(
         val minNodeHeightPx = with(density) { TOPOLOGY_NODE_HEIGHT.roundToPx() }
         // Boxes measure themselves: long titles or extra app icons make a node taller, and the
         // connectors follow the measured centres instead of a fixed row pitch.
-        val leftHeights = remember(nodes) { mutableStateMapOf<String, Int>() }
+        val leftHeights = remember(displayItems) { mutableStateMapOf<String, Int>() }
         val rightHeights = remember(tags) { mutableStateMapOf<String, Int>() }
-        fun leftHeight(index: Int): Int = leftHeights[nodes[index].policyId] ?: minNodeHeightPx
+        fun leftHeight(index: Int): Int = leftHeights[displayItems[index].key] ?: minNodeHeightPx
         fun leftTop(index: Int): Int {
             var y = 0
             for (i in 0 until index) y += leftHeight(i) + gapPx
@@ -1856,14 +1921,17 @@ internal fun TopologyGraph(
             for (i in 0 until index) y += rightHeight(i) + gapPx
             return y
         }
-        val leftTotal = if (nodes.isEmpty()) 0 else
-            (0 until nodes.size).sumOf { leftHeight(it) } + gapPx * (nodes.size - 1)
+        val leftTotal = if (displayItems.isEmpty()) 0 else
+            (0 until displayItems.size).sumOf { leftHeight(it) } +
+                gapPx * (displayItems.size - 1)
         val rightTotal = if (tags.isEmpty()) 0 else
             (0 until tags.size).sumOf { rightHeight(it) } + gapPx * (tags.size - 1)
         val graphHeightPx = maxOf(leftTotal, rightTotal)
+        val leftTopOffset = (graphHeightPx - leftTotal) / 2
         val rightTopOffset = (graphHeightPx - rightTotal) / 2
         val graphHeight = with(density) { graphHeightPx.toDp() }
         val graphWidthPx = with(density) { graphWidth.toPx() }
+        val leftWidthPx = with(density) { leftWidth.toPx() }
         val rightWidthPx = with(density) { rightWidth.toPx() }
 
         Box(
@@ -1877,59 +1945,64 @@ internal fun TopologyGraph(
                 val control = connector.toPx() * 0.5f
                 // One path reused per edge keeps the draw pass allocation-free.
                 val path = Path()
-                nodes.forEachIndexed { index, node ->
-                    val targetIndex = tags.indexOf(node.tag)
-                    if (targetIndex < 0) return@forEachIndexed
-                    val pinned = highlightedTag == node.tag
-                    val dimmed = highlightedTag != null && !pinned
-                    val startY = leftTop(index) + leftHeight(index) / 2f
-                    val endY = rightTopOffset + rightTop(targetIndex) + rightHeight(targetIndex) / 2f
-                    path.reset()
-                    path.moveTo(startX, startY)
-                    path.cubicTo(startX + control, startY, endX - control, endY, endX, endY)
-                    drawPath(
-                        path = path,
-                        color = topologyColor(node.tag, scheme).copy(
-                            alpha = when {
-                                dimmed -> 0.12f
-                                node.enabled -> 0.65f
-                                else -> 0.25f
-                            }
-                        ),
-                        style = Stroke(
-                            width = (if (pinned) 2.dp else 1.3.dp).toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    )
-                    // A packet running along the edge, toward the outbound only, so the direction of
-                    // the route reads without a legend. Its position comes from this edge's own
-                    // phase, which the clock advances at the rate this outbound is carrying, and it
-                    // only exists while the tunnel does.
-                    if (flow.alpha > 0.01f) {
-                        val travel = flow.phases.getOrElse(index) { 0f }
-                        drawCircle(
+                displayItems.forEachIndexed { index, item ->
+                    val startY = leftTopOffset + leftTop(index) + leftHeight(index) / 2f
+                    item.members.forEach { node ->
+                        val targetIndex = tags.indexOf(node.tag)
+                        if (targetIndex < 0) return@forEach
+                        val pinned = highlightedTag == node.tag
+                        val dimmed = highlightedTag != null && !pinned
+                        val endY = rightTopOffset + rightTop(targetIndex) +
+                            rightHeight(targetIndex) / 2f
+                        path.reset()
+                        path.moveTo(startX, startY)
+                        path.cubicTo(startX + control, startY, endX - control, endY, endX, endY)
+                        drawPath(
+                            path = path,
                             color = topologyColor(node.tag, scheme).copy(
-                                alpha = (if (dimmed) 0.2f else 0.95f) * flow.alpha
+                                alpha = when {
+                                    dimmed -> 0.12f
+                                    node.enabled -> 0.65f
+                                    else -> 0.25f
+                                }
                             ),
-                            radius = 2.2.dp.toPx(),
-                            center = Offset(
-                                cubicAt(startX, startX + control, endX - control, endX, travel),
-                                cubicAt(startY, startY, endY, endY, travel)
+                            style = Stroke(
+                                width = (if (pinned) 2.dp else 1.3.dp).toPx(),
+                                cap = StrokeCap.Round
                             )
                         )
+                        // A packet running along the edge, toward the outbound only, so the direction
+                        // of the route reads without a legend. Its position comes from this edge's own
+                        // phase, which the clock advances at the rate this outbound is carrying, and
+                        // it only exists while the tunnel does.
+                        if (flow.alpha > 0.01f) {
+                            val travel = flow.phases.getOrElse(nodeIndexById[node.policyId] ?: 0) { 0f }
+                            drawCircle(
+                                color = topologyColor(node.tag, scheme).copy(
+                                    alpha = (if (dimmed) 0.2f else 0.95f) * flow.alpha
+                                ),
+                                radius = 2.2.dp.toPx(),
+                                center = Offset(
+                                    cubicAt(startX, startX + control, endX - control, endX, travel),
+                                    cubicAt(startY, startY, endY, endY, travel)
+                                )
+                            )
+                        }
                     }
                 }
             }
-            nodes.forEachIndexed { index, node ->
-                val dragging = index == draggingIndex
-                var menuOpen by remember(node.policyId) { mutableStateOf(false) }
+            displayItems.forEachIndexed { index, item ->
+                val dragging = item.key == draggingKey
                 Box(
                     modifier = Modifier
                         .zIndex(if (dragging) 1f else 0f)
-                        .offset(x = 0.dp, y = with(density) { leftTop(index).toDp() })
+                        .offset(
+                            x = 0.dp,
+                            y = with(density) { (leftTopOffset + leftTop(index)).toDp() }
+                        )
                         .width(leftWidth)
                         .heightIn(min = TOPOLOGY_NODE_HEIGHT)
-                        .onSizeChanged { leftHeights[node.policyId] = it.height }
+                        .onSizeChanged { leftHeights[item.key] = it.height }
                         .graphicsLayer {
                             if (dragging) {
                                 translationX = dragDelta.x
@@ -1943,19 +2016,34 @@ internal fun TopologyGraph(
                         }
                 ) {
                     TopologyPolicyBox(
-                        node = node,
+                        node = item.members.first(),
                         appIcons = appIcons,
                         activePolicyApps = activePolicyApps,
                         running = running,
-                        rateBps = nodeBps[node.policyId] ?: 0L,
-                        totalBytes = nodeTotal[node.policyId] ?: 0L,
-                        onClick = if (interactive) ({ menuOpen = true }) else null,
+                        rateBps = item.members.sumOf { nodeBps[it.policyId] ?: 0L },
+                        totalBytes = item.members.sumOf { nodeTotal[it.policyId] ?: 0L },
+                        groupCount = item.members.size,
+                        highlight = dragHoverItemKey == item.key && draggingKey != item.key,
+                        onClick = if (interactive) {
+                            { expandedPolicyId = item.members.first().policyId }
+                        } else {
+                            null
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = TOPOLOGY_NODE_HEIGHT)
-                            .pointerInput(node.policyId, nodes, tags, interactive, graphWidthPx, rightWidthPx) {
+                            .pointerInput(
+                                item.key,
+                                displayItems,
+                                tags,
+                                interactive,
+                                graphWidthPx,
+                                leftWidthPx,
+                                rightWidthPx
+                            ) {
                                 if (!interactive) return@pointerInput
-                                fun lHeight(i: Int): Int = leftHeights[nodes[i].policyId] ?: minNodeHeightPx
+                                fun lHeight(i: Int): Int =
+                                    leftHeights[displayItems[i].key] ?: minNodeHeightPx
                                 fun lTop(i: Int): Int {
                                     var y = 0
                                     for (k in 0 until i) y += lHeight(k) + gapPx
@@ -1967,80 +2055,86 @@ internal fun TopologyGraph(
                                     for (k in 0 until i) y += rHeight(k) + gapPx
                                     return y
                                 }
-                                val totalLeft = if (nodes.isEmpty()) 0 else
-                                    (0 until nodes.size).sumOf { lHeight(it) } + gapPx * (nodes.size - 1)
+                                val totalLeft = if (displayItems.isEmpty()) 0 else
+                                    (0 until displayItems.size).sumOf { lHeight(it) } +
+                                        gapPx * (displayItems.size - 1)
                                 val totalRight = if (tags.isEmpty()) 0 else
-                                    (0 until tags.size).sumOf { rHeight(it) } + gapPx * (tags.size - 1)
-                                val rightOffset = (maxOf(totalLeft, totalRight) - totalRight) / 2
+                                    (0 until tags.size).sumOf { rHeight(it) } +
+                                        gapPx * (tags.size - 1)
+                                val height = maxOf(totalLeft, totalRight)
+                                val lOffset = (height - totalLeft) / 2
+                                val rOffset = (height - totalRight) / 2
+                                fun resetDrag() {
+                                    draggingKey = null
+                                    dragDelta = Offset.Zero
+                                    dragHoverTag = null
+                                    dragHoverItemKey = null
+                                    dragHoverProgress = 0f
+                                    dragDwellDone = false
+                                }
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
-                                        draggingIndex = index
+                                        draggingKey = item.key
                                         dragDelta = Offset.Zero
                                         dragHoverTag = null
+                                        dragHoverItemKey = null
                                         dragHoverProgress = 0f
                                         dragDwellDone = false
                                     },
-                                    onDragCancel = {
-                                        draggingIndex = -1
-                                        dragDelta = Offset.Zero
-                                        dragHoverTag = null
-                                        dragHoverProgress = 0f
-                                        dragDwellDone = false
-                                    },
+                                    onDragCancel = { resetDrag() },
                                     onDragEnd = {
-                                        val hover = dragHoverTag
                                         if (!dragDwellDone) {
-                                            if (hover != null && hover != node.tag) {
-                                                setOutbound(node.policyId, hover)
-                                            } else if (hover == null) {
-                                                val centerY = lTop(index) + lHeight(index) / 2f + dragDelta.y
-                                                var target = index
-                                                var best = Float.MAX_VALUE
-                                                for (i in nodes.indices) {
-                                                    val c = lTop(i) + lHeight(i) / 2f
-                                                    val d = kotlin.math.abs(centerY - c)
-                                                    if (d < best) {
-                                                        best = d
-                                                        target = i
+                                            val target = dragHoverTag
+                                            val leftTarget = dragHoverItemKey
+                                            if (target != null) {
+                                                item.members
+                                                    .filter { it.tag != target }
+                                                    .forEach { setOutbound(it.policyId, target) }
+                                            } else if (leftTarget != null && leftTarget != item.key) {
+                                                displayItems.firstOrNull { it.key == leftTarget }
+                                                    ?.let { into ->
+                                                        updateGroups(
+                                                            mergeTopologyGroups(
+                                                                groups = groups,
+                                                                from = item.members.map { it.policyId },
+                                                                into = into.members.map { it.policyId }
+                                                            )
+                                                        )
                                                     }
-                                                }
-                                                if (target != index) {
-                                                    movePolicy(node.policyId, nodes[target].policyId)
-                                                }
                                             }
                                         }
-                                        draggingIndex = -1
-                                        dragDelta = Offset.Zero
-                                        dragHoverTag = null
-                                        dragHoverProgress = 0f
-                                        dragDwellDone = false
+                                        resetDrag()
                                     },
                                     onDrag = { change, amount ->
                                         change.consume()
                                         dragDelta += amount
                                         val pointerX = change.position.x + dragDelta.x
-                                        val pointerY = lTop(index) + dragDelta.y + change.position.y
-                                        val hover = if (pointerX >= graphWidthPx - rightWidthPx) {
-                                            tags.indices.firstOrNull { i ->
-                                                val top = rightOffset + rTop(i)
-                                                val height = rHeight(i)
-                                                pointerY >= top && pointerY <= top + height
+                                        val pointerY =
+                                            lOffset + lTop(index) + dragDelta.y + change.position.y
+                                        if (pointerX >= graphWidthPx - rightWidthPx) {
+                                            val hoverTag = tags.indices.firstOrNull { i ->
+                                                val top = rOffset + rTop(i)
+                                                val h = rHeight(i)
+                                                pointerY >= top && pointerY <= top + h
                                             }?.let { tags[it] }
+                                            if (hoverTag != dragHoverTag) dragHoverTag = hoverTag
+                                            if (dragHoverItemKey != null) dragHoverItemKey = null
+                                        } else if (pointerX <= leftWidthPx) {
+                                            val hoverItem = displayItems.indices.firstOrNull { i ->
+                                                if (i == index) return@firstOrNull false
+                                                val top = lOffset + lTop(i)
+                                                val h = lHeight(i)
+                                                pointerY >= top && pointerY <= top + h
+                                            }?.let { displayItems[it].key }
+                                            if (hoverItem != dragHoverItemKey) dragHoverItemKey = hoverItem
+                                            if (dragHoverTag != null) dragHoverTag = null
                                         } else {
-                                            null
+                                            if (dragHoverTag != null) dragHoverTag = null
+                                            if (dragHoverItemKey != null) dragHoverItemKey = null
                                         }
-                                        if (hover != dragHoverTag) dragHoverTag = hover
                                     }
                                 )
                             }
-                    )
-                    TopologyPolicyMenu(
-                        expanded = menuOpen,
-                        node = node,
-                        onDismiss = { menuOpen = false },
-                        onOpenPolicy = onOpenPolicy,
-                        onSetOutbound = onSetOutbound,
-                        onToggleEnabled = onToggleEnabled
                     )
                 }
             }
@@ -2075,6 +2169,185 @@ internal fun TopologyGraph(
                         .heightIn(min = TOPOLOGY_NODE_HEIGHT)
                         .onSizeChanged { rightHeights[tag] = it.height }
                 )
+            }
+        }
+    }
+
+    val expandedItem = expandedPolicyId?.let { id ->
+        displayItems.firstOrNull { item -> item.members.any { it.policyId == id } }
+    }
+    if (expandedItem != null) {
+        TopologyPolicyDialog(
+            item = expandedItem,
+            tags = tags,
+            appIcons = appIcons,
+            activePolicyApps = activePolicyApps,
+            running = running,
+            rateByPolicy = nodeBps,
+            totalByPolicy = nodeTotal,
+            onDismiss = { expandedPolicyId = null },
+            onOpenPolicy = onOpenPolicy,
+            onSetOutbound = onSetOutbound,
+            onToggleEnabled = onToggleEnabled,
+            onTakeOut = { policyId ->
+                updateGroups(removeFromTopologyGroups(groups, policyId))
+            }
+        )
+    }
+}
+
+@Composable
+private fun TopologyCompactAction(
+    text: String,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) scheme.primary.copy(alpha = 0.18f) else scheme.surface)
+            .border(
+                width = 0.6.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun TopologyPolicyDialog(
+    item: TopologyLeftItem,
+    tags: List<String>,
+    appIcons: Map<String, ImageBitmap>,
+    activePolicyApps: Map<String, Set<String>>,
+    running: Boolean,
+    rateByPolicy: Map<String, Long>,
+    totalByPolicy: Map<String, Long>,
+    onDismiss: () -> Unit,
+    onOpenPolicy: (String) -> Unit,
+    onSetOutbound: (String, String) -> Unit,
+    onToggleEnabled: (String, Boolean) -> Unit,
+    onTakeOut: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var selectedId by remember(item.key) { mutableStateOf(item.members.first().policyId) }
+    val selected = item.members.firstOrNull { it.policyId == selectedId } ?: item.members.first()
+    val fallbackTitle = stringResource(R.string.dashboard_no_profile)
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = scheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = selected.title.ifBlank { fallbackTitle },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TopologyCompactAction(
+                        text = stringResource(R.string.action_close),
+                        onClick = onDismiss
+                    )
+                }
+                if (item.members.size > 1) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item.members.forEach { member ->
+                            TopologyCompactAction(
+                                text = member.title.ifBlank { fallbackTitle },
+                                selected = member.policyId == selected.policyId,
+                                onClick = { selectedId = member.policyId }
+                            )
+                        }
+                    }
+                }
+                // Compact actions across the top of the enlarged view.
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TopologyCompactAction(
+                        text = stringResource(R.string.app_policy_edit_title),
+                        onClick = {
+                            onDismiss()
+                            onOpenPolicy(selected.policyId)
+                        }
+                    )
+                    TopologyCompactAction(
+                        text = stringResource(
+                            if (selected.enabled) {
+                                R.string.app_policy_route_map_disable
+                            } else {
+                                R.string.app_policy_route_map_enable
+                            }
+                        ),
+                        onClick = { onToggleEnabled(selected.policyId, !selected.enabled) }
+                    )
+                    Text(
+                        text = stringResource(R.string.dashboard_topology_outbound),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                    tags.forEach { tag ->
+                        TopologyCompactAction(
+                            text = tag,
+                            selected = tag == selected.tag,
+                            onClick = { if (tag != selected.tag) onSetOutbound(selected.policyId, tag) }
+                        )
+                    }
+                }
+                TopologyPolicyBox(
+                    node = selected,
+                    appIcons = appIcons,
+                    activePolicyApps = activePolicyApps,
+                    running = running,
+                    rateBps = rateByPolicy[selected.policyId] ?: 0L,
+                    totalBytes = totalByPolicy[selected.policyId] ?: 0L,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                )
+                if (item.members.size > 1) {
+                    item.members.forEach { member ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = member.title.ifBlank { fallbackTitle },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            TopologyCompactAction(
+                                text = stringResource(R.string.dashboard_topology_take_out),
+                                onClick = { onTakeOut(member.policyId) }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -2179,15 +2452,25 @@ private fun TopologyPolicyBox(
     rateBps: Long = 0L,
     /** Bytes this policy's own outbound has carried since the tunnel came up. */
     totalBytes: Long = 0L,
+    /** How many policies this box represents; above one it shows a merged-group count. */
+    groupCount: Int = 1,
+    /** A dragged item is hovering this box to merge into it. */
+    highlight: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .clip(TOPOLOGY_NODE_SHAPE)
-            .background(scheme.surfaceContainerHigh)
+            .background(
+                if (highlight) {
+                    scheme.primary.copy(alpha = 0.18f).compositeOver(scheme.surfaceContainerHigh)
+                } else {
+                    scheme.surfaceContainerHigh
+                }
+            )
             .border(
-                width = 0.6.dp,
-                color = scheme.outlineVariant,
+                width = if (highlight) 2.dp else 0.6.dp,
+                color = if (highlight) scheme.primary else scheme.outlineVariant,
                 shape = TOPOLOGY_NODE_SHAPE
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -2226,21 +2509,33 @@ private fun TopologyPolicyBox(
                 activePackages = activePolicyIconPackages(node, activePolicyApps, running)
             )
             Spacer(Modifier.height(3.dp))
-            Text(
-                text = if (node.untitled) {
-                    stringResource(R.string.app_policy_route_map_untitled)
-                } else {
-                    node.title
-                },
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = if (node.enabled) {
-                    scheme.onSurface
-                } else {
-                    scheme.onSurface.copy(alpha = 0.5f)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (node.untitled) {
+                        stringResource(R.string.app_policy_route_map_untitled)
+                    } else {
+                        node.title
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (node.enabled) {
+                        scheme.onSurface
+                    } else {
+                        scheme.onSurface.copy(alpha = 0.5f)
+                    },
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (groupCount > 1) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "+${groupCount - 1}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.primary,
+                        maxLines = 1
+                    )
                 }
-            )
+            }
             Spacer(Modifier.height(2.dp))
             // Per-policy traffic: live speed and the session's running total, both cleared the
             // moment the tunnel stops. Shares the clone-tag lookup the edge animation uses.

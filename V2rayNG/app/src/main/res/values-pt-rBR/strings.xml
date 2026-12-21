@@ -1026,4 +1026,5 @@
     <string name="backup_cloud_ttl_days">%1$d dias</string>
     <string name="backup_cloud_expires_at">Válido até %1$s</string>
     <string name="backup_cloud_code_expired">Este código expirou</string>
+    <string name="dashboard_topology_take_out">Retirar</string>
 </resources>

@@ -1051,4 +1051,5 @@
     <string name="backup_cloud_ttl_days">%1$d يوم</string>
     <string name="backup_cloud_expires_at">صالح حتى %1$s</string>
     <string name="backup_cloud_code_expired">انتهت صلاحية هذا الرمز</string>
+    <string name="dashboard_topology_take_out">إخراج</string>
 </resources>

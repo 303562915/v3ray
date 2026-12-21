@@ -150,3 +150,59 @@ internal object DashboardMetrics {
     const val MAX_COLUMN_WIDTH = 560
     const val MIN_SIDE_PADDING = 16
 }
+
+/**
+ * Visual groups of routing policies on the dashboard topology card. Only policy ids are stored, so
+ * a policy removed elsewhere simply drops out of its group on the next load.
+ */
+internal object TopologyGroupStore {
+    private const val PREF_TOPOLOGY_GROUPS = "pref_topology_groups"
+
+    fun load(): List<List<String>> =
+        decodeTopologyGroups(MmkvManager.decodeSettingsString(PREF_TOPOLOGY_GROUPS))
+
+    fun save(groups: List<List<String>>) {
+        MmkvManager.encodeSettings(PREF_TOPOLOGY_GROUPS, encodeTopologyGroups(groups))
+    }
+}
+
+internal fun encodeTopologyGroups(groups: List<List<String>>): String =
+    groups.map { group -> group.distinct() }
+        .filter { it.size >= 2 }
+        .joinToString(";") { it.joinToString(",") }
+
+internal fun decodeTopologyGroups(raw: String?): List<List<String>> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val seen = mutableSetOf<String>()
+    return raw.split(';').mapNotNull { part ->
+        val ids = part.split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .filter { seen.add(it) }
+        ids.takeIf { it.size >= 2 }
+    }
+}
+
+/** Merges two left-column items into one group, dropping any previous group they belonged to. */
+internal fun mergeTopologyGroups(
+    groups: List<List<String>>,
+    from: Collection<String>,
+    into: Collection<String>,
+): List<List<String>> {
+    val ids = (from + into).distinct()
+    if (ids.size < 2) return groups
+    val remaining = groups.filter { group -> group.none { it in ids } }
+    return remaining + listOf(ids)
+}
+
+/** Takes one policy out of its group; a group left with fewer than two members dissolves. */
+internal fun removeFromTopologyGroups(
+    groups: List<List<String>>,
+    policyId: String,
+): List<List<String>> = groups.mapNotNull { group ->
+    if (policyId !in group) {
+        group
+    } else {
+        group.filterNot { it == policyId }.takeIf { it.size >= 2 }
+    }
+}

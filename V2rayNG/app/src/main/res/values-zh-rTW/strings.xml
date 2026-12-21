@@ -1078,4 +1078,5 @@
     <string name="backup_cloud_ttl_days">%1$d 天</string>
     <string name="backup_cloud_expires_at">有效期限至 %1$s</string>
     <string name="backup_cloud_code_expired">分享碼已過期</string>
+    <string name="dashboard_topology_take_out">取出</string>
 </resources>

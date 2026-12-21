@@ -1043,4 +1043,5 @@
     <string name="backup_cloud_ttl_days">%1$d দিন</string>
     <string name="backup_cloud_expires_at">%1$s পর্যন্ত বৈধ</string>
     <string name="backup_cloud_code_expired">এই কোডের মেয়াদ শেষ</string>
+    <string name="dashboard_topology_take_out">বের করুন</string>
 </resources>
