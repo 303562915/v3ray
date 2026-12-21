@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T07:11:34Z",
-  "version": "2.4.4.493",
-  "versionCode": 100493,
+  "generatedAt": "2026-12-21T07:34:07Z",
+  "version": "2.4.4.494",
+  "versionCode": 100494,
   "tag": "dev",
-  "notes": "dev build 493 · b905caad\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 494 · e41b7e70\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.493_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.493_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.494_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.494_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100493,
-    "armeabi-v7a": 4100493
+    "arm64-v8a": 4100494,
+    "armeabi-v7a": 4100494
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.493_arm64-v8a.apk": "8795d0e7bf5f79a0aa461ca14f8c4cea4192b8e8eb5472584a9b9ecbb9505261",
-    "v3ray_2.4.4.493_armeabi-v7a.apk": "8bc4a65493b19912a215d4b0b19cba6e0a9d9a6b4880e99486275f4fce01eb70"
+    "v3ray_2.4.4.494_arm64-v8a.apk": "578ad0208ae64c74fd4caa91ae49b2c6d79667501106ee96d2854d84caa74033",
+    "v3ray_2.4.4.494_armeabi-v7a.apk": "67969fae773083788e377c1c703361c6721944369a7869b542965dda7271b36c"
   },
   "history": [
     {
-      "version_name": "2.4.4.493",
-      "build_number": 493,
-      "published_at": "2026-12-21T07:11:34Z",
-      "notes": "- Merge pull request #166 from 303562915/codex/policy-page-best-highlight-20261221\n- feat: highlight best measured node on policy group page\n- Merge pull request #165 from 303562915/codex/policy-best-highlight-20261221\n- feat: highlight best measured node in policy picker\n- Merge pull request #164 from 303562915/codex/topology-group-icons-compact-20261221\n- fix: import FlowRow for AppIconRow wrap"
+      "version_name": "2.4.4.494",
+      "build_number": 494,
+      "published_at": "2026-12-21T07:34:07Z",
+      "notes": "- Merge pull request #167 from 303562915/codex/topology-merge-route-20261221\n- fix(ui): merged topology policies share the target policy's single outbound route\n- Merge pull request #166 from 303562915/codex/policy-page-best-highlight-20261221\n- feat: highlight best measured node on policy group page\n- Merge pull request #165 from 303562915/codex/policy-best-highlight-20261221\n- feat: highlight best measured node in policy picker"
     }
   ]
 }
