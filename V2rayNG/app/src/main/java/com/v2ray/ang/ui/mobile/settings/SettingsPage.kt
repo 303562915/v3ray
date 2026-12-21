@@ -399,10 +399,9 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            Spacer(modifier = Modifier.height(10.dp))
-            // FlClash's tools page keeps the common entries first and omits section labels. The
-            // first card is the daily set; the second card is the system/other set.
-            SettingsGroupCard {
+            // FlClash's tools page groups entries under a section label; keep the daily set first
+            // and the system/other entries second instead of one long unlabeled list.
+            SettingsGroupCard(title = stringResource(R.string.title_settings)) {
                 SettingsMenuItem(
                     glyph = FlGlyph.Rules,
                     title = stringResource(R.string.settings_builtin_split),
@@ -443,8 +442,7 @@ private fun SettingsHomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            SettingsGroupCard {
+            SettingsGroupCard(title = stringResource(R.string.settings_group_other)) {
                 SettingsMenuItem(
                     glyph = FlGlyph.Connections,
                     title = stringResource(R.string.title_network_settings),

@@ -56,13 +56,13 @@ import com.v2ray.ang.R
 // Material list.
 
 /** Side inset of a group card from the screen edge. */
-private val GroupInset = 13.dp
+private val GroupInset = 17.dp
 
 /** Corner radius of a group card. */
 private val GroupCorner = 12.dp
 
 /** Horizontal padding inside a row. */
-private val RowPaddingH = 14.dp
+private val RowPaddingH = 15.dp
 
 /** Vertical padding inside a row. */
 private val RowPaddingV = 9.dp
