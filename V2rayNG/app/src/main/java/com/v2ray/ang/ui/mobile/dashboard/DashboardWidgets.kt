@@ -1829,11 +1829,12 @@ internal fun TopologyGraph(
             }
         }
     }
-    // Right column keeps every outbound the card has shown: the quick targets are always present,
-    // and a tag stays after the last policy pointing at it is merged onto another outbound.
+    // Right column lists only outbounds some policy currently points at; tags seen earlier stay
+    // after the last policy pointing at them is moved away, so a merge never loses an outbound.
+    // proxy / direct / blocked are not forced onto the graph: they are chosen in the policy dialog.
     val tags = remember {
         mutableStateListOf<String>().apply {
-            addAll((TOPOLOGY_QUICK_TARGETS + nodes.map { it.tag }).distinct())
+            addAll(nodes.map { it.tag }.distinct())
         }
     }
     LaunchedEffect(nodes) {
@@ -2022,7 +2023,7 @@ internal fun TopologyGraph(
                         running = running,
                         rateBps = item.members.sumOf { nodeBps[it.policyId] ?: 0L },
                         totalBytes = item.members.sumOf { nodeTotal[it.policyId] ?: 0L },
-                        groupCount = item.members.size,
+                        groupMembers = item.members,
                         highlight = dragHoverItemKey == item.key && draggingKey != item.key,
                         onClick = if (interactive) {
                             { expandedPolicyId = item.members.first().policyId }
@@ -2179,7 +2180,7 @@ internal fun TopologyGraph(
     if (expandedItem != null) {
         TopologyPolicyDialog(
             item = expandedItem,
-            tags = tags,
+            tags = (TOPOLOGY_QUICK_TARGETS + tags).distinct(),
             appIcons = appIcons,
             activePolicyApps = activePolicyApps,
             running = running,
@@ -2454,6 +2455,8 @@ private fun TopologyPolicyBox(
     totalBytes: Long = 0L,
     /** How many policies this box represents; above one it shows a merged-group count. */
     groupCount: Int = 1,
+    /** All policies of a merged group; when there is more than one every member is listed outside. */
+    groupMembers: List<AppPolicyRouteNode> = emptyList(),
     /** A dragged item is hovering this box to merge into it. */
     highlight: Boolean = false,
 ) {
@@ -2478,7 +2481,44 @@ private fun TopologyPolicyBox(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
-        if (node.policyId == ALL_APPS_NODE_ID) {
+        if (groupMembers.size > 1) {
+            // A merged group lists every member outside the dialog, each with its own colour dot
+            // and outbound tag so the policies stay distinguishable at a glance.
+            groupMembers.forEach { member ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(topologyColor(member.tag, scheme))
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (member.untitled) {
+                            stringResource(R.string.app_policy_route_map_untitled)
+                        } else {
+                            member.title
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (member.enabled) {
+                            scheme.onSurface
+                        } else {
+                            scheme.onSurface.copy(alpha = 0.5f)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = member.tag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = topologyColor(member.tag, scheme),
+                        maxLines = 1
+                    )
+                }
+            }
+        } else if (node.policyId == ALL_APPS_NODE_ID) {
             // The no-per-app node: every app rides the proxy, so one glyph stands in for the crowd.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
