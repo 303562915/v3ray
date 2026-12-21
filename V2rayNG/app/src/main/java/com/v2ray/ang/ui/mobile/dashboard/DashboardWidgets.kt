@@ -2026,6 +2026,7 @@ internal fun TopologyGraph(
                         rateBps = item.members.sumOf { nodeBps[it.policyId] ?: 0L },
                         totalBytes = item.members.sumOf { nodeTotal[it.policyId] ?: 0L },
                         groupCount = item.members.size,
+                        groupMembers = item.members,
                         highlight = dragHoverItemKey == item.key && draggingKey != item.key,
                         onClick = if (interactive) {
                             { expandedPolicyId = item.members.first().policyId }
@@ -2457,6 +2458,8 @@ private fun TopologyPolicyBox(
     totalBytes: Long = 0L,
     /** How many policies this box represents; above one it shows a merged-group count. */
     groupCount: Int = 1,
+    /** All policies of a merged group, so every member's app icons are drawn in the box. */
+    groupMembers: List<AppPolicyRouteNode> = emptyList(),
     /** A dragged item is hovering this box to merge into it. */
     highlight: Boolean = false,
 ) {
@@ -2504,13 +2507,32 @@ private fun TopologyPolicyBox(
         } else {
             // Icons on top and the label underneath: the app row is what identifies the policy at a
             // glance, so it takes the larger half of the node, the same way the policy page draws it.
-            AppIconRow(
-                node = node,
-                appIcons = appIcons,
-                colorScheme = scheme,
-                iconSize = 20.dp,
-                activePackages = activePolicyIconPackages(node, activePolicyApps, running)
-            )
+            if (groupMembers.size > 1) {
+                // A merged group draws every member's icon row, so no policy's apps are hidden.
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    groupMembers.forEach { member ->
+                        AppIconRow(
+                            node = member,
+                            appIcons = appIcons,
+                            colorScheme = scheme,
+                            iconSize = 20.dp,
+                            activePackages = activePolicyIconPackages(
+                                member,
+                                activePolicyApps,
+                                running
+                            )
+                        )
+                    }
+                }
+            } else {
+                AppIconRow(
+                    node = node,
+                    appIcons = appIcons,
+                    colorScheme = scheme,
+                    iconSize = 20.dp,
+                    activePackages = activePolicyIconPackages(node, activePolicyApps, running)
+                )
+            }
             Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
