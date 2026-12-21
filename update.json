@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T02:46:55Z",
-  "version": "2.4.4.485",
-  "versionCode": 100485,
+  "generatedAt": "2026-12-21T03:11:25Z",
+  "version": "2.4.4.486",
+  "versionCode": 100486,
   "tag": "dev",
-  "notes": "dev build 485 · 3e0f0bcc\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 486 · 8ba58b56\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.485_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.485_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.486_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.486_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100485,
-    "armeabi-v7a": 4100485
+    "arm64-v8a": 4100486,
+    "armeabi-v7a": 4100486
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.485_arm64-v8a.apk": "8a165220a59af58f887ad12507e49e6a24ffc952d4ed5695a91942ad9e29bcaf",
-    "v3ray_2.4.4.485_armeabi-v7a.apk": "b421c739000d25f4bb58446ae87a10d0b7436646d1cf3453cf4118f4e3707414"
+    "v3ray_2.4.4.486_arm64-v8a.apk": "febd91f7cbf5928d37fec27b391c2c9a4807aa0850af9ce496eb4765fdfb3b39",
+    "v3ray_2.4.4.486_armeabi-v7a.apk": "a47dda6a35fccc23991c6a5b50198d2369b3eedc82c9d95e54ff03667fd35af2"
   },
   "history": [
     {
-      "version_name": "2.4.4.485",
-      "build_number": 485,
-      "published_at": "2026-12-21T02:46:55Z",
-      "notes": "- Merge pull request #158 from 303562915/codex/topology-drag-20261221\n- feat(ui): keep outbound targets, merge topology policies and enlarge policy dialog\n- Merge pull request #157 from 303562915/codex/topology-drag-20261221\n- fix: index topology target hover by position\n- feat(ui): topology picker, adaptive nodes and drag-to-switch outbound\n- Merge pull request #156 from 303562915/codex/dashboard-skeleton-20261221"
+      "version_name": "2.4.4.486",
+      "build_number": 486,
+      "published_at": "2026-12-21T03:11:25Z",
+      "notes": "- Merge pull request #159 from 303562915/codex/topology-drag-20261221\n- fix(ui): drop forced quick outputs from graph and show all merged members\n- Merge pull request #158 from 303562915/codex/topology-drag-20261221\n- feat(ui): keep outbound targets, merge topology policies and enlarge policy dialog\n- Merge pull request #157 from 303562915/codex/topology-drag-20261221\n- fix: index topology target hover by position"
     }
   ]
 }
