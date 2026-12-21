@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T07:43:22Z",
-  "version": "2.4.4.495",
-  "versionCode": 100495,
+  "generatedAt": "2026-12-21T08:05:42Z",
+  "version": "2.4.4.496",
+  "versionCode": 100496,
   "tag": "dev",
-  "notes": "dev build 495 · 4bac99bb\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 496 · ab528657\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.495_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.495_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.496_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.496_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100495,
-    "armeabi-v7a": 4100495
+    "arm64-v8a": 4100496,
+    "armeabi-v7a": 4100496
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.495_arm64-v8a.apk": "8af160b0c92439e09a622c48bba3a9d426d31e89403d630c59233fc8d7fa9442",
-    "v3ray_2.4.4.495_armeabi-v7a.apk": "9ae906d03006176d19a92faf27c6b400f95876e0b0fbfbd3acc3a8871c5c101e"
+    "v3ray_2.4.4.496_arm64-v8a.apk": "7456cc8243bb32a9364d89809f65263c7e4feff16eea0882f284dd0294fa8e42",
+    "v3ray_2.4.4.496_armeabi-v7a.apk": "e9bdfaf4b82e6fe452a52b876b833d06498d8121964aac7d60c143dd2e9d3711"
   },
   "history": [
     {
-      "version_name": "2.4.4.495",
-      "build_number": 495,
-      "published_at": "2026-12-21T07:43:22Z",
-      "notes": "- Merge pull request #168 from 303562915/codex/settings-layout-20261221\n- Merge pull request #167 from 303562915/codex/topology-merge-route-20261221\n- feat: reorganize settings sections and align spacing\n- fix(ui): merged topology policies share the target policy's single outbound route\n- Merge pull request #166 from 303562915/codex/policy-page-best-highlight-20261221\n- feat: highlight best measured node on policy group page"
+      "version_name": "2.4.4.496",
+      "build_number": 496,
+      "published_at": "2026-12-21T08:05:42Z",
+      "notes": "- Merge pull request #169 from 303562915/codex/topology-default-lines-20261221\n- fix(ui): center default proxy topology connectors with matchParentSize canvas\n- Merge pull request #168 from 303562915/codex/settings-layout-20261221\n- Merge pull request #167 from 303562915/codex/topology-merge-route-20261221\n- feat: reorganize settings sections and align spacing\n- fix(ui): merged topology policies share the target policy's single outbound route"
     }
   ]
 }
