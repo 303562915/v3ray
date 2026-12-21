@@ -27,7 +27,8 @@ import kotlin.math.min
  */
 enum class FlGlyph {
     Dashboard, Proxies, Profiles, Tools,
-    Sun, PureBlack, Palette, Layers, Motion, LiquidGlass
+    Sun, PureBlack, Palette, Layers, Motion, LiquidGlass,
+    Rules, AppsList, Filter, Bolt, Paintbrush, Connections, Settings, Logs, Info
 }
 
 private const val GLYPH_GRID = 24f
@@ -81,6 +82,18 @@ private fun circle(cx: Float, cy: Float, radius: Float): Path =
 
 private fun oval(left: Float, top: Float, right: Float, bottom: Float): Path =
     Path().apply { addOval(Rect(left, top, right, bottom)) }
+
+private fun link(from: Offset, to: Offset, radius: Float): Path {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val distance = kotlin.math.hypot(dx, dy)
+    if (distance == 0f) return Path()
+    val inset = (radius + GLYPH_STROKE) / distance
+    return Path().apply {
+        moveTo(from.x + dx * inset, from.y + dy * inset)
+        lineTo(to.x - dx * inset, to.y - dy * inset)
+    }
+}
 
 private fun corner(vertices: List<GlyphVertex>, index: Int): Pair<Offset, Offset> {
     val count = vertices.size
@@ -279,6 +292,156 @@ private val glyphPaths: Map<FlGlyph, GlyphPaths> = mapOf(
         ),
         lines = emptyList(),
     ),
+    FlGlyph.Rules to GlyphPaths(
+        body = listOf(roundBox(3f, 4f, 21f, 20f, 3f)),
+        details = listOf(
+            polyline(listOf(GlyphVertex(10.8f, 8f), GlyphVertex(17.2f, 8f))),
+            polyline(listOf(GlyphVertex(10.8f, 12f), GlyphVertex(17.2f, 12f))),
+            polyline(listOf(GlyphVertex(10.8f, 16f), GlyphVertex(17.2f, 16f))),
+        ),
+        lines = emptyList(),
+        solidDetails = listOf(
+            circle(7f, 8f, 1.1f),
+            circle(7f, 12f, 1.1f),
+            circle(7f, 16f, 1.1f),
+        ),
+    ),
+    FlGlyph.AppsList to GlyphPaths(
+        body = listOf(
+            roundBox(3.5f, 3.3f, 6.9f, 6.7f, 1f),
+            roundBox(3.5f, 10.3f, 6.9f, 13.7f, 1f),
+            roundBox(3.5f, 17.3f, 6.9f, 20.7f, 1f),
+        ),
+        details = emptyList(),
+        lines = listOf(
+            polyline(listOf(GlyphVertex(10.5f, 5f), GlyphVertex(20.5f, 5f))),
+            polyline(listOf(GlyphVertex(10.5f, 12f), GlyphVertex(20.5f, 12f))),
+            polyline(listOf(GlyphVertex(10.5f, 19f), GlyphVertex(20.5f, 19f))),
+        ),
+    ),
+    FlGlyph.Filter to GlyphPaths(
+        body = emptyList(),
+        details = emptyList(),
+        lines = listOf(
+            polyline(listOf(GlyphVertex(4f, 7f), GlyphVertex(20f, 7f))),
+            polyline(listOf(GlyphVertex(7f, 12f), GlyphVertex(17f, 12f))),
+            polyline(listOf(GlyphVertex(10f, 17f), GlyphVertex(14f, 17f))),
+        ),
+    ),
+    FlGlyph.Bolt to GlyphPaths(
+        body = listOf(
+            polyline(
+                listOf(
+                    GlyphVertex(8.4f, 2.8f, 2f),
+                    GlyphVertex(16.8f, 2.8f, 2f),
+                    GlyphVertex(13.8f, 9.4f, 1.2f),
+                    GlyphVertex(19.2f, 9.4f, 2.2f),
+                    GlyphVertex(9.4f, 21.2f, 4.2f),
+                    GlyphVertex(11f, 13.6f, 1.2f),
+                    GlyphVertex(5.2f, 13.6f, 2.2f),
+                ),
+                closed = true,
+            )
+        ),
+        details = emptyList(),
+        lines = emptyList(),
+    ),
+    FlGlyph.Paintbrush to GlyphPaths(
+        body = listOf(
+            polyline(
+                listOf(
+                    GlyphVertex(9.1f, 10.51f, 1.2f),
+                    GlyphVertex(13.49f, 14.9f, 1.2f),
+                    GlyphVertex(9.95f, 18.43f, 3.6f),
+                    GlyphVertex(4.08f, 20.2f, 1f),
+                    GlyphVertex(5.57f, 14.05f, 3.6f),
+                ),
+                closed = true,
+            ),
+            polyline(
+                listOf(
+                    GlyphVertex(12.64f, 8.96f, 0.6f),
+                    GlyphVertex(15.04f, 11.36f, 0.6f),
+                    GlyphVertex(21.4f, 5f, 1.7f),
+                    GlyphVertex(19f, 2.6f, 1.7f),
+                ),
+                closed = true,
+            ),
+        ),
+        details = emptyList(),
+        lines = emptyList(),
+    ),
+    FlGlyph.Connections to GlyphPaths(
+        body = listOf(
+            circle(12f, 5.2f, 2.4f),
+            circle(5.2f, 17.6f, 2.4f),
+            circle(18.8f, 17.6f, 2.4f),
+        ),
+        details = emptyList(),
+        lines = listOf(
+            link(Offset(12f, 5.2f), Offset(5.2f, 17.6f), 2.4f),
+            link(Offset(12f, 5.2f), Offset(18.8f, 17.6f), 2.4f),
+            link(Offset(5.2f, 17.6f), Offset(18.8f, 17.6f), 2.4f),
+        ),
+    ),
+    FlGlyph.Settings to GlyphPaths(
+        body = listOf(
+            polyline(
+                listOf(
+                    GlyphVertex(9.87f, 5.44f, 0.6f),
+                    GlyphVertex(10.09f, 3f, 0.9f),
+                    GlyphVertex(13.91f, 3f, 0.9f),
+                    GlyphVertex(14.13f, 5.44f, 0.6f),
+                    GlyphVertex(16.62f, 6.87f, 0.6f),
+                    GlyphVertex(18.84f, 5.84f, 0.9f),
+                    GlyphVertex(20.75f, 9.16f, 0.9f),
+                    GlyphVertex(18.75f, 10.57f, 0.6f),
+                    GlyphVertex(18.75f, 13.43f, 0.6f),
+                    GlyphVertex(20.75f, 14.84f, 0.9f),
+                    GlyphVertex(18.84f, 18.16f, 0.9f),
+                    GlyphVertex(16.62f, 17.13f, 0.6f),
+                    GlyphVertex(14.13f, 18.56f, 0.6f),
+                    GlyphVertex(13.91f, 21f, 0.9f),
+                    GlyphVertex(10.09f, 21f, 0.9f),
+                    GlyphVertex(9.87f, 18.56f, 0.6f),
+                    GlyphVertex(7.38f, 17.13f, 0.6f),
+                    GlyphVertex(5.16f, 18.16f, 0.9f),
+                    GlyphVertex(3.25f, 14.84f, 0.9f),
+                    GlyphVertex(5.25f, 13.43f, 0.6f),
+                    GlyphVertex(5.25f, 10.57f, 0.6f),
+                    GlyphVertex(3.25f, 9.16f, 0.9f),
+                    GlyphVertex(5.16f, 5.84f, 0.9f),
+                    GlyphVertex(7.38f, 6.87f, 0.6f),
+                ),
+                closed = true,
+            )
+        ),
+        details = listOf(circle(12f, 12f, 3f)),
+        lines = emptyList(),
+    ),
+    FlGlyph.Logs to GlyphPaths(
+        body = listOf(
+            roundBox(3f, 4.5f, 21f, 19.5f, 3.5f),
+            polyline(
+                listOf(
+                    GlyphVertex(7.3f, 9.3f),
+                    GlyphVertex(9.9f, 11.9f, 0.4f),
+                    GlyphVertex(7.3f, 14.5f),
+                )
+            ),
+            polyline(listOf(GlyphVertex(12.2f, 14.5f), GlyphVertex(16.2f, 14.5f))),
+        ),
+        details = emptyList(),
+        lines = emptyList(),
+    ),
+    FlGlyph.Info to GlyphPaths(
+        body = listOf(circle(12f, 12f, 8.8f)),
+        details = listOf(
+            polyline(listOf(GlyphVertex(12f, 11.8f), GlyphVertex(12f, 16.7f)))
+        ),
+        lines = emptyList(),
+        solidDetails = listOf(circle(12f, 7.5f, 1.4f)),
+    ),
 )
 
 @Composable
@@ -320,6 +483,15 @@ private fun DrawScope.drawFlGlyph(glyph: FlGlyph, tint: Color) {
             isAntiAlias = true
         }
         paths.details.forEach { canvas.drawPath(it, cut) }
+        val bodyStroke = Paint().apply {
+            color = tint
+            style = PaintingStyle.Stroke
+            strokeWidth = GLYPH_STROKE
+            strokeCap = StrokeCap.Round
+            strokeJoin = StrokeJoin.Round
+            isAntiAlias = true
+        }
+        paths.body.forEach { canvas.drawPath(it, bodyStroke) }
         val line = Paint().apply {
             color = tint
             style = PaintingStyle.Stroke
