@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T01:54:58Z",
-  "version": "2.4.4.483",
-  "versionCode": 100483,
+  "generatedAt": "2026-12-21T02:14:55Z",
+  "version": "2.4.4.484",
+  "versionCode": 100484,
   "tag": "dev",
-  "notes": "dev build 483 · 8cfc7fad\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 484 · 3625359f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.483_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.483_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.484_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.484_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100483,
-    "armeabi-v7a": 4100483
+    "arm64-v8a": 4100484,
+    "armeabi-v7a": 4100484
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.483_arm64-v8a.apk": "674f5920a1a54a376627d7cc593e46cc2b5b812d6840efe3eeff186a954719e7",
-    "v3ray_2.4.4.483_armeabi-v7a.apk": "ccde0effa916847c3861a9ac50b42437f34527d186102570f0564030ffe7b182"
+    "v3ray_2.4.4.484_arm64-v8a.apk": "0593c0830238a0431369e487f77f76db32004b4d07328286f27dbb9371f39789",
+    "v3ray_2.4.4.484_armeabi-v7a.apk": "78440952b2a21428f5aea20d668c5cd3853b2884a824ca3c96f6093c0ba84131"
   },
   "history": [
     {
-      "version_name": "2.4.4.483",
-      "build_number": 483,
-      "published_at": "2026-12-21T01:54:58Z",
-      "notes": "- Merge pull request #156 from 303562915/codex/dashboard-skeleton-20261221\n- fix(ui): show skeletons instead of dashes for unknown dashboard status figures\n- Merge pull request #155 from 303562915/codex/topbar-glass-v2-20261221\n- fix(ui): port FlClash glass rim shine and side-weighted hairline\n- Merge pull request #154 from 303562915/codex/topbar-glass-20261220\n- fix(ui): drop default black shadow and add FlClash hairline on top-bar glass"
+      "version_name": "2.4.4.484",
+      "build_number": 484,
+      "published_at": "2026-12-21T02:14:55Z",
+      "notes": "- Merge pull request #157 from 303562915/codex/topology-drag-20261221\n- fix: index topology target hover by position\n- feat(ui): topology picker, adaptive nodes and drag-to-switch outbound\n- Merge pull request #156 from 303562915/codex/dashboard-skeleton-20261221\n- fix(ui): show skeletons instead of dashes for unknown dashboard status figures\n- Merge pull request #155 from 303562915/codex/topbar-glass-v2-20261221"
     }
   ]
 }
