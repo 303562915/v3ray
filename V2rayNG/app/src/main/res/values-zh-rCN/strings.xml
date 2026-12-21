@@ -240,6 +240,7 @@
     <string name="dashboard_groups_all">全部</string>
     <string name="dashboard_group_nodes">%1$d 个节点</string>
     <string name="policy_group_best_member">优选 %1$s · %2$d ms</string>
+    <string name="policy_group_best_node_badge">最优</string>
     <string name="policy_group_active_member">当前使用 %1$s · %2$d ms</string>
     <string name="dashboard_group_sheet_empty">这个策略组还没有节点</string>
     <string name="dashboard_group_unit">个</string>
