@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T03:58:42Z",
-  "version": "2.4.4.487",
-  "versionCode": 100487,
+  "generatedAt": "2026-12-21T04:05:44Z",
+  "version": "2.4.4.489",
+  "versionCode": 100489,
   "tag": "dev",
-  "notes": "dev build 487 · 1ca45b9a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 489 · 3253a54a\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.487_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.487_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.489_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.489_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100487,
-    "armeabi-v7a": 4100487
+    "arm64-v8a": 4100489,
+    "armeabi-v7a": 4100489
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.487_arm64-v8a.apk": "b30462bf7ad49f510935049629c96092ac356ed11e17eda6fd16ceb03b51c76d",
-    "v3ray_2.4.4.487_armeabi-v7a.apk": "b0ff9ec621041b72bd2daa860bd97a210d8ff5d8c6a5ba11d19e82ffb53f8c23"
+    "v3ray_2.4.4.489_arm64-v8a.apk": "5872a8e6b9270d59944d3aeb9fed6f2e5a5b70aefb059b7a66e881a797bea262",
+    "v3ray_2.4.4.489_armeabi-v7a.apk": "55a6ddf69371d23c3ced8e4e12587989cd1cc67d46dd49b5a1409054a719b295"
   },
   "history": [
     {
-      "version_name": "2.4.4.487",
-      "build_number": 487,
-      "published_at": "2026-12-21T03:58:42Z",
-      "notes": "- Merge pull request #160 from 303562915/codex/settings-flclash-20261221\n- feat(ui): align settings entries and glass with FlClash\n- Merge pull request #159 from 303562915/codex/topology-drag-20261221\n- fix(ui): drop forced quick outputs from graph and show all merged members\n- Merge pull request #158 from 303562915/codex/topology-drag-20261221\n- feat(ui): keep outbound targets, merge topology policies and enlarge policy dialog"
+      "version_name": "2.4.4.489",
+      "build_number": 489,
+      "published_at": "2026-12-21T04:05:44Z",
+      "notes": "- Merge pull request #162 from 303562915/codex/topology-icons-20261221\n- Merge pull request #161 from 303562915/codex/node-switch-fast-20261221\n- fix(ui): restore app icon row on merged topology boxes with +N count\n- Merge pull request #160 from 303562915/codex/settings-flclash-20261221\n- perf: reuse decoded node measurements in policy group refresh\n- feat(ui): align settings entries and glass with FlClash"
     }
   ]
 }
