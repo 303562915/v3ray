@@ -1030,18 +1030,28 @@ class MainViewModel(
         policyGroupsJob?.cancel()
         policyGroupsJob = viewModelScope.launch(ioDispatcher) {
             try {
+                // Decode every profile once per refresh. The previous path re-read MMKV JSON for each
+                // probe condition and each card row, which made a node-tab switch scale with the
+                // number of groups multiplied by their members.
                 val profiles = decodeAllProfiles()
                 val nodes = profiles.filter { (_, profile) -> PolicyGroupMembers.isEligibleNode(profile) }
                 val regions = CountryPreset.entries.filter { it in _managedRegions.value }.associateBy { it.filter }
                 val regionOrder = regions.keys.withIndex().associate { it.value to it.index }
                 val groups = profiles.filter { (_, profile) -> profile.configType == EConfigType.POLICYGROUP }
                     .sortedBy { (_, group) -> regionOrder[group.policyGroupFilter] ?: Int.MAX_VALUE }
+                // Measurements are only needed when there is at least one policy group; each eligible
+                // node is read once instead of once per group and again for its rendered row.
+                val affiliations: Map<String, ServerAffiliationInfo?> = if (groups.isEmpty()) {
+                    emptyMap()
+                } else {
+                    nodes.associate { (guid, _) -> guid to decodeAffiliationInfo(guid) }
+                }
                 val cards = groups.map { (guid, group) ->
                     ensureActive()
                     val candidates = PolicyGroupMembers.candidates(group, nodes)
-                    val members = PolicyGroupMembers.resolveCandidates(group, candidates)
+                    val members = PolicyGroupMembers.resolveCandidates(group, candidates, affiliations)
                     val rows = members.map { (memberGuid, member) ->
-                        val affiliation = decodeAffiliationInfo(memberGuid)
+                        val affiliation = affiliations[memberGuid]
                         buildServerRowUiModel(
                             server = ServersCache(
                                 guid = memberGuid,
