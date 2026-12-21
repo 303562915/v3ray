@@ -2824,7 +2824,7 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
         val exitWidth = contentWidth - clusterWidth - groupWidth
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Box(Modifier.fillMaxWidth().heightIn(min = 88.dp)) {
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.matchParentSize()) {
                 fun x(logical: Float) = if (rtl) size.width - logical else logical
                 val y = size.height / 2f
                 val start = clusterWidth.toPx()
