@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T04:05:44Z",
-  "version": "2.4.4.489",
-  "versionCode": 100489,
+  "generatedAt": "2026-12-21T04:22:55Z",
+  "version": "2.4.4.490",
+  "versionCode": 100490,
   "tag": "dev",
-  "notes": "dev build 489 · 3253a54a\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 490 · 244be41e\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.489_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.489_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.490_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.490_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100489,
-    "armeabi-v7a": 4100489
+    "arm64-v8a": 4100490,
+    "armeabi-v7a": 4100490
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.489_arm64-v8a.apk": "5872a8e6b9270d59944d3aeb9fed6f2e5a5b70aefb059b7a66e881a797bea262",
-    "v3ray_2.4.4.489_armeabi-v7a.apk": "55a6ddf69371d23c3ced8e4e12587989cd1cc67d46dd49b5a1409054a719b295"
+    "v3ray_2.4.4.490_arm64-v8a.apk": "fc0fa0d207a99cf2df3acc184f2266ecc6fc65d794e270e43de065fcbdce8ce9",
+    "v3ray_2.4.4.490_armeabi-v7a.apk": "2d3898926697408f5fe8ef53e3556c74ae096b870a20f3dc3a78f132327d6a52"
   },
   "history": [
     {
-      "version_name": "2.4.4.489",
-      "build_number": 489,
-      "published_at": "2026-12-21T04:05:44Z",
-      "notes": "- Merge pull request #162 from 303562915/codex/topology-icons-20261221\n- Merge pull request #161 from 303562915/codex/node-switch-fast-20261221\n- fix(ui): restore app icon row on merged topology boxes with +N count\n- Merge pull request #160 from 303562915/codex/settings-flclash-20261221\n- perf: reuse decoded node measurements in policy group refresh\n- feat(ui): align settings entries and glass with FlClash"
+      "version_name": "2.4.4.490",
+      "build_number": 490,
+      "published_at": "2026-12-21T04:22:55Z",
+      "notes": "- Merge pull request #163 from 303562915/codex/topology-group-icons-20261221\n- fix(ui): draw every merged policy's app icons in topology group box\n- Merge pull request #162 from 303562915/codex/topology-icons-20261221\n- Merge pull request #161 from 303562915/codex/node-switch-fast-20261221\n- fix(ui): restore app icon row on merged topology boxes with +N count\n- Merge pull request #160 from 303562915/codex/settings-flclash-20261221"
     }
   ]
 }
