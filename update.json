@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T07:34:07Z",
-  "version": "2.4.4.494",
-  "versionCode": 100494,
+  "generatedAt": "2026-12-21T07:43:22Z",
+  "version": "2.4.4.495",
+  "versionCode": 100495,
   "tag": "dev",
-  "notes": "dev build 494 · e41b7e70\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 495 · 4bac99bb\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.494_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.494_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.495_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.495_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100494,
-    "armeabi-v7a": 4100494
+    "arm64-v8a": 4100495,
+    "armeabi-v7a": 4100495
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.494_arm64-v8a.apk": "578ad0208ae64c74fd4caa91ae49b2c6d79667501106ee96d2854d84caa74033",
-    "v3ray_2.4.4.494_armeabi-v7a.apk": "67969fae773083788e377c1c703361c6721944369a7869b542965dda7271b36c"
+    "v3ray_2.4.4.495_arm64-v8a.apk": "8af160b0c92439e09a622c48bba3a9d426d31e89403d630c59233fc8d7fa9442",
+    "v3ray_2.4.4.495_armeabi-v7a.apk": "9ae906d03006176d19a92faf27c6b400f95876e0b0fbfbd3acc3a8871c5c101e"
   },
   "history": [
     {
-      "version_name": "2.4.4.494",
-      "build_number": 494,
-      "published_at": "2026-12-21T07:34:07Z",
-      "notes": "- Merge pull request #167 from 303562915/codex/topology-merge-route-20261221\n- fix(ui): merged topology policies share the target policy's single outbound route\n- Merge pull request #166 from 303562915/codex/policy-page-best-highlight-20261221\n- feat: highlight best measured node on policy group page\n- Merge pull request #165 from 303562915/codex/policy-best-highlight-20261221\n- feat: highlight best measured node in policy picker"
+      "version_name": "2.4.4.495",
+      "build_number": 495,
+      "published_at": "2026-12-21T07:43:22Z",
+      "notes": "- Merge pull request #168 from 303562915/codex/settings-layout-20261221\n- Merge pull request #167 from 303562915/codex/topology-merge-route-20261221\n- feat: reorganize settings sections and align spacing\n- fix(ui): merged topology policies share the target policy's single outbound route\n- Merge pull request #166 from 303562915/codex/policy-page-best-highlight-20261221\n- feat: highlight best measured node on policy group page"
     }
   ]
 }
