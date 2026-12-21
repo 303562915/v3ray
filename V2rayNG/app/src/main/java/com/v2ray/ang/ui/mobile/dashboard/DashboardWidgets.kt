@@ -2021,11 +2021,11 @@ internal fun TopologyGraph(
                                         val pointerX = change.position.x + dragDelta.x
                                         val pointerY = lTop(index) + dragDelta.y + change.position.y
                                         val hover = if (pointerX >= graphWidthPx - rightWidthPx) {
-                                            tags.indexOfFirst { i ->
+                                            tags.indices.firstOrNull { i ->
                                                 val top = rightOffset + rTop(i)
                                                 val height = rHeight(i)
                                                 pointerY >= top && pointerY <= top + height
-                                            }.takeIf { it >= 0 }?.let { tags[it] }
+                                            }?.let { tags[it] }
                                         } else {
                                             null
                                         }
