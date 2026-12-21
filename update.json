@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-21T02:14:55Z",
-  "version": "2.4.4.484",
-  "versionCode": 100484,
+  "generatedAt": "2026-12-21T02:46:55Z",
+  "version": "2.4.4.485",
+  "versionCode": 100485,
   "tag": "dev",
-  "notes": "dev build 484 · 3625359f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 485 · 3e0f0bcc\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.484_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.484_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.485_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.485_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100484,
-    "armeabi-v7a": 4100484
+    "arm64-v8a": 4100485,
+    "armeabi-v7a": 4100485
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.484_arm64-v8a.apk": "0593c0830238a0431369e487f77f76db32004b4d07328286f27dbb9371f39789",
-    "v3ray_2.4.4.484_armeabi-v7a.apk": "78440952b2a21428f5aea20d668c5cd3853b2884a824ca3c96f6093c0ba84131"
+    "v3ray_2.4.4.485_arm64-v8a.apk": "8a165220a59af58f887ad12507e49e6a24ffc952d4ed5695a91942ad9e29bcaf",
+    "v3ray_2.4.4.485_armeabi-v7a.apk": "b421c739000d25f4bb58446ae87a10d0b7436646d1cf3453cf4118f4e3707414"
   },
   "history": [
     {
-      "version_name": "2.4.4.484",
-      "build_number": 484,
-      "published_at": "2026-12-21T02:14:55Z",
-      "notes": "- Merge pull request #157 from 303562915/codex/topology-drag-20261221\n- fix: index topology target hover by position\n- feat(ui): topology picker, adaptive nodes and drag-to-switch outbound\n- Merge pull request #156 from 303562915/codex/dashboard-skeleton-20261221\n- fix(ui): show skeletons instead of dashes for unknown dashboard status figures\n- Merge pull request #155 from 303562915/codex/topbar-glass-v2-20261221"
+      "version_name": "2.4.4.485",
+      "build_number": 485,
+      "published_at": "2026-12-21T02:46:55Z",
+      "notes": "- Merge pull request #158 from 303562915/codex/topology-drag-20261221\n- feat(ui): keep outbound targets, merge topology policies and enlarge policy dialog\n- Merge pull request #157 from 303562915/codex/topology-drag-20261221\n- fix: index topology target hover by position\n- feat(ui): topology picker, adaptive nodes and drag-to-switch outbound\n- Merge pull request #156 from 303562915/codex/dashboard-skeleton-20261221"
     }
   ]
 }
