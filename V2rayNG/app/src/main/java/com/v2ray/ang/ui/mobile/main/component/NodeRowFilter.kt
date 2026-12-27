@@ -16,3 +16,7 @@ internal fun filterNodeRows(
     if (showHidden || hiddenGuids.isEmpty()) return rows
     return rows.filterNot { it.guid in hiddenGuids }
 }
+
+/** Search reveals matches without persisting an expand-all operation. */
+internal fun searchCollapsedGroups(saved: Set<String>, searching: Boolean): Set<String> =
+    if (searching) emptySet() else saved

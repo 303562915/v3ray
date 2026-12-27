@@ -546,6 +546,7 @@ object AppConfig {
 
     const val MSG_SUB_UPDATE_START = 8
     const val MSG_SUB_UPDATE_CANCEL = 81
+    const val MSG_SUB_UPDATE_RESULT = 82
 
     /**
      * One-second traffic sample pushed from the `:daemon` process. The core counter can only be read

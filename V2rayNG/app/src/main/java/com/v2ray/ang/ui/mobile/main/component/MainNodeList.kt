@@ -3,9 +3,9 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +66,6 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.bestMeasuredGuid
 import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.FlagIcon
 import com.v2ray.ang.ui.mobile.compose.colorPing
@@ -117,7 +118,9 @@ internal fun AllGroupsNodeList(
         ServerRowActions(onSelectServer, onEditServer, onShareServer, onMoreServer, onRemoveServer)
     }
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
-    val collapsedGroupIds by mainViewModel.collapsedGroupIds.collectAsStateWithLifecycle()
+    val savedCollapsed by mainViewModel.collapsedGroupIds.collectAsStateWithLifecycle()
+    val searching = uiState.searchQuery.isNotBlank()
+    val collapsedGroupIds = searchCollapsedGroups(savedCollapsed, searching)
     val listState = rememberLazyListState()
     val gridState = rememberLazyStaggeredGridState()
     val isWaterfall = displayMode == AppConfig.NODES_DISPLAY_WATERFALL
@@ -141,6 +144,7 @@ internal fun AllGroupsNodeList(
                 showRealButton = showRealButton,
                 showProbeButton = showProbeButton,
                 onSelectGroup = { actions.select(card.guid) },
+                showFold = !searching,
                 onToggle = { mainViewModel.setGroupCollapsed(card.guid, !collapsed) },
                 onMore = onMoreGroup?.let { open -> { open(card.guid) } },
                 onTest = { mode -> mainViewModel.testPolicyGroup(card.guid, mode) },
@@ -435,7 +439,7 @@ private fun PolicyGroupTabBar(
                         color = if (selected) colors.primary.copy(alpha = 0.45f) else colors.outlineVariant.copy(alpha = 0.3f),
                         shape = CircleShape,
                     )
-                    .clickable { onTabClick(index) }
+                    .selectable(selected = selected, role = Role.Tab) { onTabClick(index) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -691,12 +695,14 @@ private fun NodeTableRow(
             .fillMaxWidth()
             .background(rowColor)
             .semantics {
+                selected = isSelected
                 if (bestLabel != null && !isSelected) {
                     stateDescription = bestLabel
                 }
             }
             .combinedClickable(
                 onClick = { actions.select(row.guid) },
+                onLongClickLabel = stringResource(R.string.acc_more),
                 onLongClick = { onMoreServer(row.guid, row.profile) }
             )
             .drawBehind {
@@ -911,11 +917,9 @@ private fun PolicyGroupHeader(
     val fastest = rows.asSequence()
         .filter { it.testDelayMillis > 0L }
         .minByOrNull { it.testDelayMillis }
-    val latencyStrategy = card.strategy == BalancerStrategyType.LEAST_PING ||
-        card.strategy == BalancerStrategyType.LEAST_LOAD
     val delayLabel = fastest?.let {
         stringResource(
-            if (latencyStrategy) R.string.policy_group_active_member else R.string.policy_group_best_member,
+            R.string.policy_group_best_member,
             it.remarks,
             it.testDelayMillis
         )

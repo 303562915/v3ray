@@ -1049,4 +1049,21 @@
     <string name="backup_cloud_expires_at">Действует до %1$s</string>
     <string name="backup_cloud_code_expired">Срок действия кода истёк</string>
     <string name="dashboard_topology_take_out">Вынуть</string>
+
+    <string name="vpn_waiting_permission">Ждём разрешения</string>
+    <string name="vpn_connecting">Подключение</string>
+    <string name="vpn_stopping">Отключение</string>
+    <string name="vpn_permission_cancelled">Нет разрешения на VPN</string>
+    <string name="exit_lookup_retry">Не удалось узнать выходной IP · Повторить</string>
+    <string name="nodes_no_matches">Подходящих узлов нет</string>
+    <string name="policy_inactive">В этом режиме или профиле политики приложений не действуют</string>
+    <string name="policy_restart_hint">Изменение перезапустит службу, если она запущена.</string>
+    <string name="search_outbound">Поиск узла или группы политик</string>
+    <string name="sub_update_failed">Не удалось обновить подписку</string>
+    <string name="summary_builtin_split">Правила маршрутизации и шаблоны сервисов</string>
+    <string name="summary_policy_routes">Выбор выхода для каждого приложения</string>
+    <string name="summary_vpn_apps">Какие приложения используют VPN или обходят его</string>
+    <string name="topology_configured">Заданные выходы</string>
+    <string name="topology_last_best">Лучший в последнем тесте</string>
+    <string name="topology_measured_exit">Измеренный выход: %1$s</string>
 </resources>

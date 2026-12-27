@@ -16,6 +16,7 @@ import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CompletableDeferred
@@ -133,6 +134,7 @@ class SubscriptionUpdateService : Service() {
             if (result.configCount > 0) {
                 SettingsChangeManager.markNodesChanged()
             }
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_SUB_UPDATE_RESULT, subId)
         }
 
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {

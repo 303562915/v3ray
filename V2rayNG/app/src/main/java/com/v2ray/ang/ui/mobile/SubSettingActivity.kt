@@ -1,6 +1,9 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -47,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,8 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -182,7 +188,19 @@ fun SubSettingScreen(
     // Coming back from the editor is how a profile is added here; without this the list kept the
     // snapshot it was composed with and the new card only appeared after a tab switch.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.reload() }
-    var pullRefreshing by remember { mutableStateOf(false) }
+    // Background updates finish in :tasks. Listen only while the subscription list is visible.
+    val context = LocalContext.current
+    LifecycleStartEffect(viewModel, context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.getIntExtra("key", 0) == AppConfig.MSG_SUB_UPDATE_RESULT) viewModel.reload()
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onStopOrDispose { context.unregisterReceiver(receiver) }
+    }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdateSubId by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -251,13 +269,8 @@ fun SubSettingScreen(
                 )
             } else {
                 PullToRefreshBox(
-                    isRefreshing = pullRefreshing,
-                    onRefresh = {
-                        pullRefreshing = true
-                        viewModel.reload()
-                        // The header read is the slow half; the spinner stays until it answers.
-                        viewModel.refreshUsageInfo(force = true) { pullRefreshing = false }
-                    },
+                    isRefreshing = isLoading,
+                    onRefresh = onSubUpdate,
                     modifier = Modifier.weight(1f)
                 ) {
                 LazyColumn(
@@ -388,6 +401,9 @@ fun SubSettingScreen(
                                     enabled = subCache.subscription.enabled,
                                     usageRatio = usageRatio,
                                     updatedText = updatedText,
+                                    updateFailed = subCache.subscription.lastUpdateFailed && subCache.subscription.url.isNotBlank(),
+                                    retryEnabled = !isLoading && subCache.subscription.enabled,
+                                    onRetry = { onSingleSubUpdate(subCache.guid) },
                                     expireText = expireText,
                                     expireLevel = expireLevel,
                                     onEnabledChange = { checked ->
@@ -573,6 +589,9 @@ private fun SubscriptionCard(
     enabled: Boolean,
     usageRatio: Float?,
     updatedText: String,
+    updateFailed: Boolean,
+    retryEnabled: Boolean,
+    onRetry: () -> Unit,
     expireText: String,
     expireLevel: ExpireLevel,
     onEnabledChange: (Boolean) -> Unit,
@@ -635,6 +654,19 @@ private fun SubscriptionCard(
                     contentDescription = stringResource(R.string.acc_more),
                     modifier = Modifier.size(20.dp)
                 )
+            }
+        }
+        if (updateFailed) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.sub_update_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onRetry, enabled = retryEnabled) {
+                    Text(stringResource(R.string.update_retry))
+                }
             }
         }
         if (usageRatio != null) {

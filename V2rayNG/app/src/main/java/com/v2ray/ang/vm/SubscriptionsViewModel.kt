@@ -112,8 +112,10 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
     }
 
     fun updateSubscriptions(subId: String? = null) {
+        if (isLoading.value) return
         SubscriptionUpdateViewModel(app).updateSubscriptions(
             subId = subId,
+            forceUpdate = true,
             onLoadingStateChanged = { loading -> setLoading(loading) },
             onUpdated = { reload() }
         )
@@ -176,11 +178,11 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
                 // Networking happens off the main thread; the cache and the outcome map are written
                 // back here so the list is never mutated from two threads.
                 val results = withContext(Dispatchers.IO) {
-                    targets.map { (guid, subscription) -> guid to readUsageInfo(guid, subscription) }
+                    targets.map { (guid, subscription) -> Triple(guid, subscription, readUsageInfo(guid, subscription)) }
                 }
                 val outcomes = HashMap<String, UsageOutcome>()
                 var changed = false
-                for ((guid, result) in results) {
+                for ((guid, requested, result) in results) {
                     val info = result.getOrNull()
                     outcomes[guid] = when {
                         result.isFailure -> UsageOutcome.Failed
@@ -194,8 +196,8 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
                     if (info == null) continue
                     val index = subscriptions.indexOfFirst { it.guid == guid }
                     if (index < 0) continue
-                    val current = subscriptions[index].subscription
-                    if (current.usageInfo == info) continue
+                    val current = MmkvManager.decodeSubscription(guid) ?: continue
+                    if (current.url != requested.url || current.lastUpdated != requested.lastUpdated || current.usageInfo == info) continue
                     val updated = current.copy().apply { usageInfo = info }
                     subscriptions[index] = SubscriptionCache(guid, updated)
                     MmkvManager.encodeSubscription(guid, updated)

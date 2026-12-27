@@ -15,6 +15,16 @@ class SubscriptionItemTest {
 
         assertEquals("airport", item.remarks)
         assertNull(item.remarksAuto)
+        assertEquals(false, item.lastUpdateFailed)
+    }
+
+    @Test
+    fun failedUpdatePreservesLastSuccessAcrossReload() {
+        val item = SubscriptionItem(lastUpdated = 1234L, lastUpdateFailed = true)
+        val decoded = JsonUtil.fromJsonSafe(JsonUtil.toJson(item), SubscriptionItem::class.java)!!
+
+        assertEquals(true, decoded.lastUpdateFailed)
+        assertEquals(1234L, decoded.lastUpdated)
     }
 
     @Test

@@ -54,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
@@ -135,12 +136,16 @@ import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import com.v2ray.ang.ui.mobile.main.ConnectionRequest
 import java.util.Locale
 
 /** Everything a card needs to draw itself, sampled once per tick. */
 internal data class DashboardViewState(
     val isRunning: Boolean,
     val statusText: String,
+    val connectionRequest: ConnectionRequest?,
+    val needsImport: Boolean,
+    val importing: Boolean,
     val delayMillis: Long?,
     val testing: Boolean,
     val country: String?,
@@ -169,6 +174,7 @@ internal data class DashboardViewState(
     val groups: List<DashboardGroupEntry> = emptyList(),
     /** Stored app policies, read once whenever the page comes back to the front. */
     val topology: List<AppPolicyRouteNode> = emptyList(),
+    val policyReady: Boolean,
     /** Icons of the apps the sketch shows, loaded on demand and dropped with the page. */
     val topologyIcons: Map<String, ImageBitmap> = emptyMap(),
     /** What each sketched outbound resolves to, so its node can print the node and delay. */
@@ -188,6 +194,8 @@ internal data class DashboardViewState(
 internal data class DashboardCallbacks(
     /** Carries the target instead of "flip it": a fast second tap has to be able to cancel. */
     val onToggle: (running: Boolean) -> Unit,
+    val onPaste: () -> Unit,
+    val onScan: () -> Unit,
     val onTestCurrent: () -> Unit,
     val onTestAll: () -> Unit,
     val onUpdateSubscriptions: () -> Unit,
@@ -659,12 +667,6 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
 /** FlClash's morph timing, `_morphDuration`; the button and the card decoration share it. */
 private const val START_MORPH_MS = 450
 
-/**
- * How long a tapped state is believed before the button gives up on it. Starting a tunnel that
- * fails to come up leaves the shape in its running form for this long, then it falls back.
- */
-private const val START_OPTIMISTIC_MS = 6_000L
-
 /** The number of lobes on the start button. */
 private const val START_LOBES = 9
 
@@ -691,6 +693,7 @@ private const val UNKNOWN_BADGE_TEXT = "--"
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
+    pending: Boolean,
     onToggle: () -> Unit,
     enabled: Boolean,
 ) {
@@ -713,6 +716,7 @@ private fun StartToggle(
             morph.animateTo(0f, tween(START_MORPH_MS, easing = EaseInCubic))
         }
     }
+    val label = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
     val fill = colorFabActive
     val ink = Color.White
     val shadow = scheme.primary.copy(alpha = 0.3f)
@@ -740,11 +744,10 @@ private fun StartToggle(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
-                onClickLabel = stringResource(
-                    if (isRunning) R.string.acc_stop else R.string.acc_start
-                ),
+                role = Role.Button,
                 onClick = onToggle
-            ),
+            )
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -770,11 +773,15 @@ private fun StartToggle(
                 drawPath(outline, color = fill)
             }
         }
-        PlayPauseGlyph(
-            progress = morph.value,
-            color = ink,
-            modifier = Modifier.size(START_GLYPH_SIZE)
-        )
+        if (pending) {
+            CircularProgressIndicator(modifier = Modifier.size(START_GLYPH_SIZE), color = ink)
+        } else {
+            PlayPauseGlyph(
+                progress = morph.value,
+                color = ink,
+                modifier = Modifier.size(START_GLYPH_SIZE)
+            )
+        }
     }
 }
 
@@ -820,7 +827,7 @@ private const val GLYPH_UNITS = 24f
  * chip on the card used to look like it had no wrap at all.
  */
 @Composable
-private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
+private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?, request: ConnectionRequest?) {
     val target = when {
         testing -> MaterialTheme.colorScheme.onSurfaceVariant
         isRunning && delay != null && delay >= 0 -> colorPing
@@ -842,7 +849,9 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?) {
         label = "statusChipContainer"
     )
     val text = when {
-        testing -> "…"
+        request == ConnectionRequest.AwaitingPermission -> stringResource(R.string.vpn_waiting_permission)
+        request == ConnectionRequest.Starting -> stringResource(R.string.vpn_connecting)
+        request == ConnectionRequest.Stopping -> stringResource(R.string.vpn_stopping)
         isRunning -> stringResource(R.string.dashboard_status_running)
         else -> stringResource(R.string.dashboard_status_stopped)
     }
@@ -964,27 +973,14 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     val exitOrganization = if (view.isRunning) view.ipOrganization else view.direct?.organization
     // A finished lookup with no address is "unknown", not "loading": the card says so and keeps its
     // tap-to-retry, which is the only thing a user can act on when every endpoint failed.
-    val exitUnknown = view.isRunning && view.exitLookupFailed
-    // The button answers the tap, not the tunnel. Starting takes a few hundred milliseconds while
-    // the core builds its config, and waiting for that made the whole card look stuck — FlClash
-    // morphs the shape immediately and lets the state catch up. The guess is dropped the moment the
-    // real state agrees with it, and after [START_OPTIMISTIC_MS] if the tunnel never comes up.
-    var optimisticRunning by remember { mutableStateOf<Boolean?>(null) }
-    val shownRunning = optimisticRunning ?: view.isRunning
-    LaunchedEffect(view.isRunning) {
-        if (optimisticRunning != null && optimisticRunning == view.isRunning) {
-            optimisticRunning = null
-        }
-    }
-    LaunchedEffect(optimisticRunning) {
-        if (optimisticRunning != null) {
-            delay(START_OPTIMISTIC_MS)
-            optimisticRunning = null
-        }
-    }
+    val exitUnknown = view.exitLookupFailed
+    val request = view.connectionRequest
+    val starting = request == ConnectionRequest.Starting
+    val stopping = request == ConnectionRequest.Stopping
+    val waiting = request == ConnectionRequest.AwaitingPermission
     // Keep room for the toggle shadow now that the background no longer sets the card height.
     // All status placeholders sample the same sweep State; SkeletonBox reads it during drawing.
-    DashboardCardShell(glow = shownRunning, flower = true, bottomPadding = 12.dp) {
+    DashboardCardShell(glow = view.isRunning, flower = true, bottomPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 CardHeader(
@@ -1000,7 +996,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            StatusChip(shownRunning, view.testing, view.delayMillis)
+                            StatusChip(view.isRunning, view.testing, view.delayMillis, request)
                             IpTagChip(quality = exitQuality, purity = exitPurity)
                             if (!exitIp.isNullOrBlank() && !exitQualityChecked) {
                                 SkeletonBox(
@@ -1080,7 +1076,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (shownRunning) {
+                            if (view.isRunning) {
                                 DelayLabel(view.delayMillis, view.testing, view.skeletonSweep)
                             } else {
                                 Chip(
@@ -1117,9 +1113,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     MetricCell(
                         label = stringResource(R.string.dashboard_uptime),
-                        // No tunnel is a loading state, not a dash: the cell keeps its shape and shows the
-                        // same skeleton every other unknown figure on this page uses.
-                        value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else null,
+                        value = if (view.isRunning) formatUptime(view.tick.uptimeMillis) else "—",
                         modifier = Modifier.weight(1f),
                         sweepState = view.skeletonSweep,
                     )
@@ -1132,7 +1126,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     ChoiceCell(
                         label = stringResource(R.string.dashboard_current_policy),
                         value = activePolicy,
-                        enabled = callbacks.interactive,
+                        enabled = callbacks.interactive && !view.needsImport,
                         onClick = callbacks.onOpenGroupSheet,
                         modifier = Modifier.weight(1f)
                     )
@@ -1144,17 +1138,35 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 contentAlignment = Alignment.Center
             ) {
                 StartToggle(
-                    isRunning = shownRunning,
-                    onToggle = {
-                        // The tap names the state it wants. Flipping a flag here and letting the
-                        // activity re-derive the direction from the service is what made two fast
-                        // taps both mean "start".
-                        val target = !shownRunning
-                        optimisticRunning = target
-                        callbacks.onToggle(target)
-                    },
-                    enabled = callbacks.interactive
+                    isRunning = starting || view.isRunning,
+                    pending = waiting || starting || stopping || view.importing,
+                    onToggle = { callbacks.onToggle(!starting && !view.isRunning) },
+                    enabled = callbacks.interactive && !waiting && !stopping && !view.needsImport
                 )
+            }
+        }
+        if (view.needsImport) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                val canImport = callbacks.interactive && !view.importing
+                TextButton(onClick = callbacks.onPaste, enabled = canImport, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.menu_item_import_config_clipboard))
+                }
+                TextButton(onClick = callbacks.onScan, enabled = canImport, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.menu_item_import_config_qrcode))
+                }
+            }
+        } else if (request is ConnectionRequest.Failed) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(request.reason, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { callbacks.onToggle(!view.isRunning) }, enabled = callbacks.interactive) {
+                    Text(stringResource(R.string.update_retry))
+                }
+            }
+        }
+        if (exitUnknown) {
+            TextButton(onClick = callbacks.onTestCurrent, enabled = callbacks.interactive) {
+                Text(stringResource(R.string.exit_lookup_retry))
             }
         }
     }
@@ -1722,6 +1734,10 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
         )
         Spacer(Modifier.height(10.dp))
         DefaultProxyTopology(view, callbacks)
+        if (nodes.any { it.enabled } && !view.policyReady) {
+            Text(stringResource(R.string.policy_inactive), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error)
+        }
         Spacer(Modifier.height(10.dp))
         val sketched = nodes
         if (nodes.isEmpty()) {
@@ -1738,7 +1754,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 trafficByTag = view.trafficByTag,
                 trafficByTagTotal = view.trafficByTagTotal,
                 activePolicyApps = view.activePolicyApps,
-                running = view.isRunning,
+                running = view.isRunning && view.policyReady,
                 interactive = interactive,
                 onOpenPolicy = callbacks.onTopologyOpenPolicy,
                 onSetOutbound = callbacks.onTopologySetOutbound,
@@ -2671,7 +2687,7 @@ private fun TopologyTargetBox(
             Text(
                 text = tag,
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
@@ -2693,6 +2709,10 @@ private fun TopologyTargetBox(
                     )
                 }
             }
+        }
+        if (nodeName != null) {
+            Text(stringResource(R.string.topology_last_best), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (nodeName != null || delayMillis > 0L) {
             Row(
@@ -2813,6 +2833,8 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
         .clip(shape)
         .background(scheme.surface)
         .border(0.6.dp, scheme.outlineVariant, shape)
+    Text(stringResource(R.string.topology_configured), style = MaterialTheme.typography.labelMedium,
+        color = scheme.onSurfaceVariant)
     // Same picker sheet as the status card's 当前策略 cell: groups and their member nodes.
     val selectGroup = callbacks.onOpenGroupSheet
 
@@ -2937,16 +2959,18 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                             )
                         }
                     }
-                    if (testedIp != null) {
-                        Text(testedIp, style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                    }
                     if (view.isRunning) DelayLabel(view.delayMillis, view.testing)
                 }
             }
         }
     }
+    val exit = when {
+        !view.isRunning -> stringResource(R.string.dashboard_status_stopped)
+        testedIp != null -> testedIp
+        else -> stringResource(R.string.dashboard_ip_unknown)
+    }
+    Text(stringResource(R.string.topology_measured_exit, exit),
+        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
 }
 
 //region formatting

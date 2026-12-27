@@ -522,6 +522,20 @@ object AngConfigManager {
      * @return Subscription update result.
      */
     fun updateConfigViaSub(it: SubscriptionCache): SubscriptionUpdateResult {
+        val result = refreshSubscription(it)
+        if (result.failureCount > 0) {
+            // Keep newer edits or a successful parallel update. Never recreate a deleted subscription.
+            val current = MmkvManager.decodeSubscription(it.guid)
+            if (current != null && current.url == it.subscription.url &&
+                current.lastUpdated == it.subscription.lastUpdated && !current.lastUpdateFailed
+            ) {
+                MmkvManager.encodeSubscription(it.guid, current.copy(lastUpdateFailed = true))
+            }
+        }
+        return result
+    }
+
+    private fun refreshSubscription(it: SubscriptionCache): SubscriptionUpdateResult {
         try {
             // Check if disabled
             if (!it.subscription.enabled) {
@@ -545,7 +559,6 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            LogUtil.i(AppConfig.TAG, url)
             val userAgent = it.subscription.userAgent
             val requestHeaders = it.subscription.requestHeaders
             val proxyUsername = SettingsManager.getSocksUsername()
@@ -599,25 +612,30 @@ object AngConfigManager {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
+            val current = MmkvManager.decodeSubscription(it.guid)
+            if (current == null || !current.enabled || current.url != it.subscription.url) {
+                return SubscriptionUpdateResult(skipCount = 1)
+            }
             val count = parseConfigViaSub(configText, it.guid, false)
             if (count > 0) {
-                it.subscription.lastUpdated = System.currentTimeMillis()
+                current.lastUpdated = System.currentTimeMillis()
+                current.lastUpdateFailed = false
                 // Replaced on every successful update so the box disappears if the panel stops
                 // sending the headers. Panels that send none put the same numbers in the profile
                 // body as notice nodes ("剩余流量：..."), so the body is the fallback.
-                it.subscription.usageInfo = usageInfo
+                current.usageInfo = usageInfo
                     ?: SubscriptionInfoParser.parseFromProfileText(configText)
                 // The URL fragment wins over the panel title: it is what the user pasted and expects
                 // to see. Only an automatically generated name is refreshed; a user-edited one stays.
-                if (it.subscription.remarksAuto != false) {
-                    val autoName = SubscriptionInfoParser.subscriptionTitle(it.subscription.url)
+                if (current.remarksAuto != false) {
+                    val autoName = SubscriptionInfoParser.subscriptionTitle(current.url)
                         ?: usageInfo?.title
                     if (!autoName.isNullOrBlank()) {
-                        it.subscription.remarks = autoName
+                        current.remarks = autoName
                     }
                 }
-                MmkvManager.encodeSubscription(it.guid, it.subscription)
-                LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
+                MmkvManager.encodeSubscription(it.guid, current)
+                LogUtil.i(AppConfig.TAG, "Subscription updated: ${current.remarks}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,
                     successCount = 1

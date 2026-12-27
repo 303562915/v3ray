@@ -142,7 +142,7 @@ fun ImportMenuButton(
     Box(modifier = modifier.wrapContentSize(Alignment.TopEnd)) {
         LiquidGlassTopBarButton(
             onClick = { expanded = true },
-            painter = painterResource(R.drawable.ic_add_24dp),
+            painter = painterResource(R.drawable.ic_cloud_download_24dp),
             contentDescription = stringResource(R.string.acc_add),
             backdrop = backdrop,
             liquidGlass = liquidGlass,

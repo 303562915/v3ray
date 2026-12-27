@@ -280,6 +280,11 @@ object SettingsManager {
         return canUseProcessRouting()
     }
 
+    /** A TUN change cannot enable per-app routing in root/proxy mode or for a full custom config. */
+    fun canConfigureAppPolicies(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isVpnMode() && !isRootMode() &&
+            MmkvManager.getSelectServer()?.let(::decodeServerConfig)?.configType != EConfigType.CUSTOM
+
     /**
      * Switch the run mode to the one app policies require.
      *
@@ -289,6 +294,7 @@ object SettingsManager {
      * @return true when at least one setting changed.
      */
     fun ensureAppPolicyRuntimeMode(): Boolean {
+        if (!canConfigureAppPolicies()) return false
         var changed = false
         if (isUsingHevTun()) {
             MmkvManager.encodeSettings(AppConfig.PREF_USE_HEV_TUNNEL, false)

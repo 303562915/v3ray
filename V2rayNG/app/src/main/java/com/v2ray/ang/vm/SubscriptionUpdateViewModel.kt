@@ -19,7 +19,8 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
     fun updateSubscriptions(
         subId: String? = null,
         onLoadingStateChanged: ((Boolean) -> Unit)? = null,
-        onUpdated: (() -> Unit)? = null
+        onUpdated: (() -> Unit)? = null,
+        forceUpdate: Boolean = false
     ) {
         val autoTestAfterUpdateSubscription = MmkvManager.decodeSettingsBool(
             AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false
@@ -27,7 +28,7 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
 
         when {
             // If auto test is enabled, trigger background service for long-running task
-            autoTestAfterUpdateSubscription -> updateSubscriptionsMore(subId, onUpdated)
+            autoTestAfterUpdateSubscription -> updateSubscriptionsMore(subId, onUpdated, forceUpdate)
             // Perform local update with UI loading state
             else -> updateSubscriptionsOnly(subId, onLoadingStateChanged, onUpdated)
         }
@@ -84,6 +85,8 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
                     // that is not the one that started this update.
                     SettingsChangeManager.markNodesChanged()
                 }
+                // A save can initiate this update from the main screen while the card is visible.
+                MessageHelper.sendMsg2UI(app, AppConfig.MSG_SUB_UPDATE_RESULT, subId.orEmpty())
                 onUpdated?.invoke()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -96,7 +99,7 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
         }
     }
 
-    fun updateSubscriptionsMore(subId: String? = null, onUpdated: (() -> Unit)? = null) {
+    fun updateSubscriptionsMore(subId: String? = null, onUpdated: (() -> Unit)? = null, forceUpdate: Boolean = false) {
         SettingsChangeManager.makeSetupGroupTab()
         val subIds = if (subId != null) {
             listOf(subId)
@@ -109,7 +112,7 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
         if (subIds.isNotEmpty()) {
             MessageHelper.sendMsg2SubscriptionService(
                 app,
-                SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, false, subIds)
+                SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, forceUpdate, subIds)
             )
         }
 
