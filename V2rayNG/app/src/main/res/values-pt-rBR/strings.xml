@@ -1028,4 +1028,21 @@
     <string name="backup_cloud_expires_at">Válido até %1$s</string>
     <string name="backup_cloud_code_expired">Este código expirou</string>
     <string name="dashboard_topology_take_out">Retirar</string>
+
+    <string name="vpn_waiting_permission">Aguardando permissão</string>
+    <string name="vpn_connecting">Conectando</string>
+    <string name="vpn_stopping">Desconectando</string>
+    <string name="vpn_permission_cancelled">Permissão de VPN não concedida</string>
+    <string name="exit_lookup_retry">Falha ao obter o IP de saída · Tentar de novo</string>
+    <string name="nodes_no_matches">Nenhum nó encontrado</string>
+    <string name="policy_inactive">Políticas de apps inativas neste modo ou perfil</string>
+    <string name="policy_restart_hint">A alteração reiniciará o serviço se estiver em execução.</string>
+    <string name="search_outbound">Buscar nós ou grupos de políticas</string>
+    <string name="sub_update_failed">Falha ao atualizar a assinatura</string>
+    <string name="summary_builtin_split">Gerenciar regras de roteamento e serviços predefinidos</string>
+    <string name="summary_policy_routes">Escolher a saída de cada app</string>
+    <string name="summary_vpn_apps">Escolher quais apps usam ou ignoram a VPN</string>
+    <string name="topology_configured">Saídas configuradas</string>
+    <string name="topology_last_best">Mais rápido no último teste</string>
+    <string name="topology_measured_exit">Saída medida: %1$s</string>
 </resources>

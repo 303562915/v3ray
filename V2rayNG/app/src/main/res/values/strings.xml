@@ -1083,4 +1083,21 @@
     <string name="backup_cloud_expires_at">Valid until %1$s</string>
     <string name="backup_cloud_code_expired">This share code has expired</string>
     <string name="dashboard_topology_take_out">Take out</string>
+
+    <string name="vpn_waiting_permission">Awaiting permission</string>
+    <string name="vpn_connecting">Connecting</string>
+    <string name="vpn_stopping">Disconnecting</string>
+    <string name="vpn_permission_cancelled">VPN permission was not granted</string>
+    <string name="exit_lookup_retry">IP lookup failed · Retry</string>
+    <string name="nodes_no_matches">No matching nodes</string>
+    <string name="policy_inactive">App policies are inactive in this mode or profile</string>
+    <string name="policy_restart_hint">Applying this change restarts the service if it is running.</string>
+    <string name="search_outbound">Search nodes and policy groups</string>
+    <string name="sub_update_failed">Subscription update failed</string>
+    <string name="summary_builtin_split">Manage routing rules and service presets</string>
+    <string name="summary_policy_routes">Choose an outbound for each app</string>
+    <string name="summary_vpn_apps">Choose which apps use or bypass the VPN</string>
+    <string name="topology_configured">Configured routes</string>
+    <string name="topology_last_best">Last test · fastest</string>
+    <string name="topology_measured_exit">Measured exit: %1$s</string>
 </resources>

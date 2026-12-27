@@ -1053,4 +1053,21 @@
     <string name="backup_cloud_expires_at">صالح حتى %1$s</string>
     <string name="backup_cloud_code_expired">انتهت صلاحية هذا الرمز</string>
     <string name="dashboard_topology_take_out">إخراج</string>
+
+    <string name="vpn_waiting_permission">بانتظار الإذن</string>
+    <string name="vpn_connecting">جارٍ الاتصال</string>
+    <string name="vpn_stopping">جارٍ قطع الاتصال</string>
+    <string name="vpn_permission_cancelled">لم يتم منح إذن VPN</string>
+    <string name="exit_lookup_retry">تعذر جلب IP الخروج · إعادة المحاولة</string>
+    <string name="nodes_no_matches">لا توجد عُقد مطابقة</string>
+    <string name="policy_inactive">سياسات التطبيقات غير مفعّلة في هذا الوضع أو الملف</string>
+    <string name="policy_restart_hint">سيؤدي تطبيق التغيير إلى إعادة تشغيل الخدمة إن كانت تعمل.</string>
+    <string name="search_outbound">البحث عن عُقد أو مجموعات سياسات</string>
+    <string name="sub_update_failed">تعذر تحديث الاشتراك</string>
+    <string name="summary_builtin_split">إدارة قواعد التوجيه والخدمات المحددة مسبقًا</string>
+    <string name="summary_policy_routes">تحديد مخرج لكل تطبيق</string>
+    <string name="summary_vpn_apps">اختيار التطبيقات التي تستخدم VPN أو تتجاوزه</string>
+    <string name="topology_configured">المخارج المحددة</string>
+    <string name="topology_last_best">الأسرع في آخر اختبار</string>
+    <string name="topology_measured_exit">المخرج المقاس: %1$s</string>
 </resources>

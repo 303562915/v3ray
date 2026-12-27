@@ -31,6 +31,23 @@ enum class TestMode {
     PROBE,
 }
 
+/** The pending UI action is separate from the last state reported by the daemon. */
+sealed interface ConnectionRequest {
+    data object AwaitingPermission : ConnectionRequest
+    data object Starting : ConnectionRequest
+    data object Stopping : ConnectionRequest
+    data class Failed(val reason: String) : ConnectionRequest
+}
+
+internal fun ConnectionRequest?.afterReport(running: Boolean, stopConfirmed: Boolean): ConnectionRequest? =
+    when (this) {
+        ConnectionRequest.AwaitingPermission, ConnectionRequest.Starting ->
+            if (running || stopConfirmed) null else this
+        ConnectionRequest.Stopping -> if (running) this else null
+        is ConnectionRequest.Failed -> if (running) null else this
+        null -> null
+    }
+
 /**
  * Main UI state
  */
@@ -39,6 +56,9 @@ data class MainUiState(
     val selectedGroupId: String = "",
     val selectedGuid: String? = null,
     val isRunning: Boolean = false,
+    val connectionRequest: ConnectionRequest? = null,
+    val hasProfiles: Boolean? = null,
+    val directLookupFailed: Boolean = false,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
@@ -142,6 +162,7 @@ sealed class MainServiceEvent {
     ) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()
+    data class SubscriptionUpdateComplete(val remainingBatches: Int) : MainServiceEvent()
 }
 
 /** Main-thread request ownership; a late reply must not complete a newer test. */

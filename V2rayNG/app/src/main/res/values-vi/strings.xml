@@ -1043,4 +1043,21 @@
     <string name="backup_cloud_expires_at">Có hiệu lực đến %1$s</string>
     <string name="backup_cloud_code_expired">Mã này đã hết hạn</string>
     <string name="dashboard_topology_take_out">Lấy ra</string>
+
+    <string name="vpn_waiting_permission">Chờ cấp quyền</string>
+    <string name="vpn_connecting">Đang kết nối</string>
+    <string name="vpn_stopping">Đang ngắt</string>
+    <string name="vpn_permission_cancelled">Chưa cấp quyền VPN</string>
+    <string name="exit_lookup_retry">Không lấy được IP đầu ra · Thử lại</string>
+    <string name="nodes_no_matches">Không tìm thấy nút phù hợp</string>
+    <string name="policy_inactive">Chính sách ứng dụng chưa có hiệu lực với chế độ hoặc cấu hình này</string>
+    <string name="policy_restart_hint">Thay đổi này sẽ khởi động lại dịch vụ nếu đang chạy.</string>
+    <string name="search_outbound">Tìm nút hoặc nhóm chính sách</string>
+    <string name="sub_update_failed">Cập nhật đăng ký thất bại</string>
+    <string name="summary_builtin_split">Quản lý quy tắc định tuyến và dịch vụ đặt sẵn</string>
+    <string name="summary_policy_routes">Chọn đầu ra cho từng ứng dụng</string>
+    <string name="summary_vpn_apps">Chọn ứng dụng dùng hoặc bỏ qua VPN</string>
+    <string name="topology_configured">Đầu ra đã đặt</string>
+    <string name="topology_last_best">Nhanh nhất lần đo trước</string>
+    <string name="topology_measured_exit">Đầu ra đo được: %1$s</string>
 </resources>

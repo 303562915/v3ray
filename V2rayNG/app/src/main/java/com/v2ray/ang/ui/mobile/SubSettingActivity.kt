@@ -182,7 +182,6 @@ fun SubSettingScreen(
     // Coming back from the editor is how a profile is added here; without this the list kept the
     // snapshot it was composed with and the new card only appeared after a tab switch.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.reload() }
-    var pullRefreshing by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdateSubId by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -251,13 +250,8 @@ fun SubSettingScreen(
                 )
             } else {
                 PullToRefreshBox(
-                    isRefreshing = pullRefreshing,
-                    onRefresh = {
-                        pullRefreshing = true
-                        viewModel.reload()
-                        // The header read is the slow half; the spinner stays until it answers.
-                        viewModel.refreshUsageInfo(force = true) { pullRefreshing = false }
-                    },
+                    isRefreshing = isLoading,
+                    onRefresh = onSubUpdate,
                     modifier = Modifier.weight(1f)
                 ) {
                 LazyColumn(
@@ -388,6 +382,9 @@ fun SubSettingScreen(
                                     enabled = subCache.subscription.enabled,
                                     usageRatio = usageRatio,
                                     updatedText = updatedText,
+                                    updateFailed = subCache.subscription.lastUpdateFailed && subCache.subscription.url.isNotBlank(),
+                                    retryEnabled = !isLoading && subCache.subscription.enabled,
+                                    onRetry = { onSingleSubUpdate(subCache.guid) },
                                     expireText = expireText,
                                     expireLevel = expireLevel,
                                     onEnabledChange = { checked ->
@@ -485,9 +482,9 @@ fun SubSettingScreen(
 
     if (showUpdateDialog) {
         SubscriptionUpdateDialog(
-            subId = pendingUpdateSubId,
-            onLoadingStateChanged = { loading -> viewModel.setLoading(loading) },
-            onUpdated = { viewModel.reload() },
+            onConfirm = {
+                viewModel.updateSubscriptions(pendingUpdateSubId, forceUpdate = false)
+            },
             onDismiss = { showUpdateDialog = false }
         )
     }
@@ -573,6 +570,9 @@ private fun SubscriptionCard(
     enabled: Boolean,
     usageRatio: Float?,
     updatedText: String,
+    updateFailed: Boolean,
+    retryEnabled: Boolean,
+    onRetry: () -> Unit,
     expireText: String,
     expireLevel: ExpireLevel,
     onEnabledChange: (Boolean) -> Unit,
@@ -635,6 +635,19 @@ private fun SubscriptionCard(
                     contentDescription = stringResource(R.string.acc_more),
                     modifier = Modifier.size(20.dp)
                 )
+            }
+        }
+        if (updateFailed) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.sub_update_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onRetry, enabled = retryEnabled) {
+                    Text(stringResource(R.string.update_retry))
+                }
             }
         }
         if (usageRatio != null) {

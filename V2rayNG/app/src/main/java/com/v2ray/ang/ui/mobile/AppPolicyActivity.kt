@@ -46,6 +46,7 @@ import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.RouteTargetStatus
 import com.v2ray.ang.dto.entities.AppPolicyItem
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -99,6 +100,7 @@ class AppPolicyActivity : BaseComponentActivity() {
         AppPolicyScreen(
             policies = policies,
             runtimeReady = runtimeReady,
+            running = mainState.isRunning,
             knownOutboundTags = knownOutboundTags,
             appIcons = appIcons,
             targetStatus = targetStatus,
@@ -108,6 +110,7 @@ class AppPolicyActivity : BaseComponentActivity() {
             onSelectServer = { guid ->
                 if (guid != mainState.selectedGuid) {
                     mainViewModel.updateSelectedGuid(guid)
+                    viewModel.reload()
                     // Restart messages do not start the service when the tunnel is stopped.
                     LauncherManager.restartService(this)
                 }
@@ -130,6 +133,7 @@ class AppPolicyActivity : BaseComponentActivity() {
 fun AppPolicyScreen(
     policies: List<AppPolicyItem>,
     runtimeReady: Boolean,
+    running: Boolean,
     knownOutboundTags: Set<String>,
     appIcons: Map<String, ImageBitmap>,
     targetStatus: Map<String, RouteTargetStatus>,
@@ -156,6 +160,10 @@ fun AppPolicyScreen(
         val fromIndex = policies.indexOfFirst { it.id == from.key }
         val toIndex = policies.indexOfFirst { it.id == to.key }
         onMove(fromIndex, toIndex)
+    }
+    val toggle = policyToggleWithRestartNotice(running && runtimeReady) { id, enabled ->
+        val position = policies.indexOfFirst { it.id == id }
+        if (position >= 0) onEnabledChange(position, enabled)
     }
     var showRuntimeConfirm by rememberSaveable { mutableStateOf(false) }
     var sheetGroupId by remember { mutableStateOf<String?>(null) }
@@ -217,6 +225,7 @@ fun AppPolicyScreen(
                         policies = policies,
                         appIcons = appIcons,
                         targetStatus = targetStatus,
+                        runtimeReady = runtimeReady,
                         onOpenPolicy = { id ->
                             val index = policies.indexOfFirst { it.id == id }
                             if (index >= 0) onEditClick(index)
@@ -225,10 +234,7 @@ fun AppPolicyScreen(
                             val index = policies.indexOfFirst { it.id == id }
                             if (index >= 0) onOutboundChange(index, tag)
                         },
-                        onToggleEnabled = { id, enabled ->
-                            val index = policies.indexOfFirst { it.id == id }
-                            if (index >= 0) onEnabledChange(index, enabled)
-                        },
+                        onToggleEnabled = toggle,
                         onMove = { fromId, toId ->
                             val from = policies.indexOfFirst { it.id == fromId }
                             val to = policies.indexOfFirst { it.id == toId }
@@ -278,9 +284,8 @@ fun AppPolicyScreen(
                             outboundKnown = policy.outboundTag.isNullOrBlank() ||
                                 policy.outboundTag in knownOutboundTags,
                             onEdit = { if (policyIndex >= 0) onEditClick(policyIndex) },
-                            onEnabledChange = { enabled ->
-                                if (policyIndex >= 0) onEnabledChange(policyIndex, enabled)
-                            }
+                            runtimeReady = runtimeReady,
+                            onEnabledChange = { enabled -> toggle(policy.id, enabled) }
                         )
                     }
                     ItemDivider()
@@ -356,13 +361,15 @@ private fun RuntimeModeCard(onApply: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
-            TextButton(onClick = onApply) {
-                Icon(
-                    painterResource(R.drawable.ic_per_apps_24dp),
-                    contentDescription = null
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.app_policy_runtime_fix))
+            if (SettingsManager.canConfigureAppPolicies()) {
+                TextButton(onClick = onApply) {
+                    Icon(
+                        painterResource(R.drawable.ic_per_apps_24dp),
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.app_policy_runtime_fix))
+                }
             }
         }
     }
@@ -372,6 +379,7 @@ private fun RuntimeModeCard(onApply: () -> Unit) {
 private fun AppPolicyRow(
     policy: AppPolicyItem,
     outboundKnown: Boolean,
+    runtimeReady: Boolean,
     onEdit: () -> Unit,
     onEnabledChange: (Boolean) -> Unit
 ) {
@@ -408,6 +416,10 @@ private fun AppPolicyRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+            if (policy.enabled && !runtimeReady) {
+                Text(stringResource(R.string.policy_inactive), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
             }
             policy.outboundTag?.takeIf { it.isNotBlank() }?.let { tag ->
                 Spacer(modifier = Modifier.height(4.dp))
@@ -447,6 +459,31 @@ private fun AppPolicyRow(
                     checkedTrackColor = MaterialTheme.colorScheme.secondary
                 )
             )
+        }
+    }
+}
+
+/** The policy list and both maps must ask before a toggle interrupts a running connection. */
+@Composable
+internal fun policyToggleWithRestartNotice(
+    restartRequired: Boolean,
+    apply: (String, Boolean) -> Unit
+): (String, Boolean) -> Unit {
+    var pendingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingValue by rememberSaveable { mutableStateOf(false) }
+    pendingId?.let { id ->
+        ConfirmDialog(
+            message = stringResource(R.string.policy_restart_hint),
+            onConfirm = { apply(id, pendingValue) },
+            onDismiss = { pendingId = null }
+        )
+    }
+    return { id, enabled ->
+        if (restartRequired) {
+            pendingId = id
+            pendingValue = enabled
+        } else {
+            apply(id, enabled)
         }
     }
 }

@@ -58,7 +58,11 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     private val requestVpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) startV2Ray()
+            if (it.resultCode == RESULT_OK) {
+                startV2Ray()
+            } else {
+                mainViewModel.setConnectionRequest(ConnectionRequest.Failed(getString(R.string.vpn_permission_cancelled)))
+            }
         }
 
     private val profileEditorLauncher =
@@ -159,7 +163,12 @@ open class MainActivity : HelperBaseComponentActivity() {
             is MainAction.SetServiceRunning -> {
                 // The target comes from the tap, not from the service: a fast second tap must be
                 // able to cancel a start that has not landed yet.
-                if (action.running) requestServiceStart() else LauncherManager.stopService(this)
+                if (action.running) {
+                    requestServiceStart()
+                } else {
+                    mainViewModel.setConnectionRequest(ConnectionRequest.Stopping)
+                    LauncherManager.stopService(this)
+                }
             }
             MainAction.TestCurrentServer -> handleLayoutTestClick()
             MainAction.ImportQRcode -> importQRcode()
@@ -213,7 +222,17 @@ open class MainActivity : HelperBaseComponentActivity() {
             return
         }
         val intent = VpnService.prepare(this)
-        if (intent == null) startV2Ray() else requestVpnPermission.launch(intent)
+        if (intent == null) {
+            startV2Ray()
+            return
+        }
+        mainViewModel.setConnectionRequest(ConnectionRequest.AwaitingPermission)
+        try {
+            requestVpnPermission.launch(intent)
+        } catch (error: android.content.ActivityNotFoundException) {
+            LogUtil.e(AppConfig.TAG, "VPN permission dialog unavailable", error)
+            mainViewModel.setConnectionRequest(ConnectionRequest.Failed(getString(R.string.vpn_permission_cancelled)))
+        }
     }
 
     private fun handleLayoutTestClick() {
@@ -225,6 +244,7 @@ open class MainActivity : HelperBaseComponentActivity() {
     private fun startV2Ray() {
         // 没有当前出口时自动落到策略组（或第一个可用节点），不再要求先手点一行。
         if (mainViewModel.ensureSelectionForConnect().isNullOrEmpty()) {
+            mainViewModel.setConnectionRequest(ConnectionRequest.Failed(getString(R.string.title_file_chooser)))
             toast(R.string.title_file_chooser)
             return
         }
@@ -232,7 +252,10 @@ open class MainActivity : HelperBaseComponentActivity() {
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
-        LauncherManager.startService(this)
+        mainViewModel.setConnectionRequest(ConnectionRequest.Starting)
+        LauncherManager.startService(this, onFailure = { reason ->
+            mainViewModel.setConnectionRequest(ConnectionRequest.Failed(reason))
+        })
     }
 
     private fun importManually(createConfigType: Int) {

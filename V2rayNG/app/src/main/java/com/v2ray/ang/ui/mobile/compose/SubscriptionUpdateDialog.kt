@@ -8,18 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
-import com.v2ray.ang.vm.SubscriptionUpdateViewModel
 
 @Composable
 fun SubscriptionUpdateDialog(
-    subId: String? = null,
-    updateViewModel: SubscriptionUpdateViewModel = viewModel(),
-    onLoadingStateChanged: ((Boolean) -> Unit)? = null,
-    onUpdated: () -> Unit = {},
+    onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var updateSubscription by rememberMmkvBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
@@ -65,7 +60,7 @@ fun SubscriptionUpdateDialog(
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                updateViewModel.updateSubscriptions(subId, onLoadingStateChanged, onUpdated)
+                onConfirm()
             }) {
                 Text(text = stringResource(R.string.action_ok))
             }

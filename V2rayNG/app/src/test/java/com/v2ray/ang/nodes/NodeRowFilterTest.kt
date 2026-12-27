@@ -4,10 +4,18 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.filterNodeRows
+import com.v2ray.ang.ui.mobile.main.component.searchCollapsedGroups
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class NodeRowFilterTest {
+    @Test
+    fun searchTemporarilyRevealsCollapsedMatches() {
+        val saved = setOf("hk", "jp")
+        assertEquals(emptySet<String>(), searchCollapsedGroups(saved, searching = true))
+        assertEquals(setOf("hk", "jp"), searchCollapsedGroups(saved, searching = false))
+    }
+
     private val profile = ProfileItem(configType = EConfigType.VLESS)
     private val rows = listOf("a", "b", "c").map { ServerRowUiModel(it, profile, "", "", "", 0, "") }
 

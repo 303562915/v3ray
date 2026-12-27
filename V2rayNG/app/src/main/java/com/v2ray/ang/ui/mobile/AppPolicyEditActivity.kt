@@ -43,6 +43,7 @@ import com.v2ray.ang.AppConfig.TAG_PROXY
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -115,6 +116,7 @@ fun AppPolicyEditScreen(
     val context = LocalContext.current
     val appPickerTitle = stringResource(R.string.app_policy_apps_pick)
     val scrollState = rememberScrollState()
+    val ready = SettingsManager.canConfigureAppPolicies() && SettingsManager.canUseAppPolicies()
 
     var remarks by rememberSaveable { mutableStateOf(initial?.remarks ?: "") }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
@@ -217,7 +219,11 @@ fun AppPolicyEditScreen(
             )
             SettingsSwitchItem(
                 title = stringResource(R.string.app_policy_enabled),
-                summary = stringResource(R.string.app_policy_enabled_summary),
+                summary = stringResource(when {
+                    enabled && !ready -> R.string.policy_inactive
+                    ready && (enabled || initial?.enabled == true) -> R.string.policy_restart_hint
+                    else -> R.string.app_policy_enabled_summary
+                }),
                 checked = enabled,
                 onCheckedChange = { enabled = it }
             )
@@ -371,7 +377,7 @@ fun AppPolicyEditScreen(
                 IconButton(onClick = { showOutboundDialog = true }) {
                     Icon(
                         painterResource(R.drawable.ic_search_24dp),
-                        contentDescription = stringResource(R.string.title_file_chooser)
+                        contentDescription = stringResource(R.string.search_outbound)
                     )
                 }
             }

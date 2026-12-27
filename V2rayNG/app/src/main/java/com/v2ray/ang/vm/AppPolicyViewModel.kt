@@ -37,7 +37,7 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
     private val _policies = MutableStateFlow<List<AppPolicyItem>>(emptyList())
     val policies: StateFlow<List<AppPolicyItem>> = _policies.asStateFlow()
 
-    private val _runtimeReady = MutableStateFlow(SettingsManager.canUseAppPolicies())
+    private val _runtimeReady = MutableStateFlow(false)
     val runtimeReady: StateFlow<Boolean> = _runtimeReady.asStateFlow()
 
     /** Outbound tags that resolve to something the core can build; everything else falls back. */
@@ -97,7 +97,7 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
 
     fun reload() {
         _policies.value = SettingsManager.getAppPolicies().toList()
-        _runtimeReady.value = SettingsManager.canUseAppPolicies()
+        _runtimeReady.value = SettingsManager.canConfigureAppPolicies() && SettingsManager.canUseAppPolicies()
         _knownOutboundTags.value =
             (SettingsManager.getProfileRemarks() + AppConfig.BUILTIN_OUTBOUND_TAGS).toSet()
     }
@@ -166,11 +166,8 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         if (policy.enabled == enabled) return
 
         SettingsManager.saveAppPolicy(position, policy.copy(enabled = enabled))
-        if (enabled) {
-            SettingsManager.ensureAppPolicyRuntimeMode()
-        }
         reload()
-        restartRunningCore()
+        if (_runtimeReady.value) restartRunningCore()
     }
 
     /**
@@ -198,15 +195,14 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
      */
     fun applyRuntimeMode() {
         val changed = SettingsManager.ensureAppPolicyRuntimeMode()
-        _runtimeReady.value = SettingsManager.canUseAppPolicies()
+        _runtimeReady.value = SettingsManager.canConfigureAppPolicies() && SettingsManager.canUseAppPolicies()
         when {
+            !_runtimeReady.value -> toast(R.string.app_policy_runtime_missing)
             changed -> {
                 toastSuccess(R.string.app_policy_runtime_switched)
                 restartRunningCore()
             }
-            _runtimeReady.value -> toast(R.string.app_policy_runtime_ok)
-            // Root mode, proxy-only mode and Android 9 or lower cannot be fixed by settings.
-            else -> toast(R.string.app_policy_runtime_missing)
+            else -> toast(R.string.app_policy_runtime_ok)
         }
     }
 

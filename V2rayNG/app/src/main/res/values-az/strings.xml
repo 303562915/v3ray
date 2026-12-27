@@ -1047,4 +1047,21 @@
     <string name="backup_cloud_expires_at">%1$s tarixinə qədər etibarlıdır</string>
     <string name="backup_cloud_code_expired">Bu kodun vaxtı bitib</string>
     <string name="dashboard_topology_take_out">Çıxar</string>
+
+    <string name="vpn_waiting_permission">İcazə gözlənilir</string>
+    <string name="vpn_connecting">Qoşulur</string>
+    <string name="vpn_stopping">Ayrılır</string>
+    <string name="vpn_permission_cancelled">VPN icazəsi verilmədi</string>
+    <string name="exit_lookup_retry">Çıxış IP-si alınmadı · Yenidən sınayın</string>
+    <string name="nodes_no_matches">Uyğun qovşaq tapılmadı</string>
+    <string name="policy_inactive">Bu rejimdə və ya profildə tətbiq siyasətləri aktiv deyil</string>
+    <string name="policy_restart_hint">Dəyişiklik işləyən xidməti yenidən başladacaq.</string>
+    <string name="search_outbound">Qovşaq və ya siyasət qrupu axtar</string>
+    <string name="sub_update_failed">Abunə yenilənmədi</string>
+    <string name="summary_builtin_split">Marşrut qaydalarını və hazır xidmətləri idarə edin</string>
+    <string name="summary_policy_routes">Hər tətbiq üçün çıxış seçin</string>
+    <string name="summary_vpn_apps">VPN-dən istifadə edən və ya yan keçən tətbiqləri seçin</string>
+    <string name="topology_configured">Təyin edilmiş çıxışlar</string>
+    <string name="topology_last_best">Son testdə ən sürətli</string>
+    <string name="topology_measured_exit">Ölçülmüş çıxış: %1$s</string>
 </resources>

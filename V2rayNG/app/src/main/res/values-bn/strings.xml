@@ -1045,4 +1045,21 @@
     <string name="backup_cloud_expires_at">%1$s পর্যন্ত বৈধ</string>
     <string name="backup_cloud_code_expired">এই কোডের মেয়াদ শেষ</string>
     <string name="dashboard_topology_take_out">বের করুন</string>
+
+    <string name="vpn_waiting_permission">অনুমতির অপেক্ষায়</string>
+    <string name="vpn_connecting">সংযোগ হচ্ছে</string>
+    <string name="vpn_stopping">সংযোগ বিচ্ছিন্ন হচ্ছে</string>
+    <string name="vpn_permission_cancelled">VPN ব্যবহারের অনুমতি মেলেনি</string>
+    <string name="exit_lookup_retry">বহির্গামী IP পাওয়া যায়নি · আবার চেষ্টা করুন</string>
+    <string name="nodes_no_matches">মিল আছে এমন নোড নেই</string>
+    <string name="policy_inactive">এই মোড বা প্রোফাইলে অ্যাপ নীতি কার্যকর নয়</string>
+    <string name="policy_restart_hint">পরিবর্তনটি প্রয়োগ করলে চলমান পরিষেবা পুনরায় চালু হবে।</string>
+    <string name="search_outbound">নোড বা নীতি গ্রুপ খুঁজুন</string>
+    <string name="sub_update_failed">সাবস্ক্রিপশন আপডেট ব্যর্থ হয়েছে</string>
+    <string name="summary_builtin_split">রাউটিং নিয়ম ও পূর্বনির্ধারিত পরিষেবা পরিচালনা করুন</string>
+    <string name="summary_policy_routes">প্রতিটি অ্যাপের জন্য বহির্গমন পথ বাছুন</string>
+    <string name="summary_vpn_apps">কোন অ্যাপ VPN ব্যবহার করবে বা এড়াবে তা বাছুন</string>
+    <string name="topology_configured">নির্ধারিত বহির্গমন পথ</string>
+    <string name="topology_last_best">শেষ পরীক্ষায় দ্রুততম</string>
+    <string name="topology_measured_exit">পরিমাপ করা বহির্গমন পথ: %1$s</string>
 </resources>

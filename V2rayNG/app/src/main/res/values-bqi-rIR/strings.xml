@@ -1045,4 +1045,21 @@
     <string name="backup_cloud_expires_at">معتبر تا %1$s</string>
     <string name="backup_cloud_code_expired">این کد منقضی شده</string>
     <string name="dashboard_topology_take_out">خارج کردن</string>
+
+    <string name="vpn_waiting_permission">منتظرِ اجازت</string>
+    <string name="vpn_connecting">دَر حال وصل</string>
+    <string name="vpn_stopping">دَر حال قطع</string>
+    <string name="vpn_permission_cancelled">اجازت VPN داده نَبی</string>
+    <string name="exit_lookup_retry">گِرِتن IP خروجی نَبی · دووارَه تلاش کُن</string>
+    <string name="nodes_no_matches">هیچ گرهی پیدا نَبی</string>
+    <string name="policy_inactive">سیاستای برنامَه دِ ای حالت یا پیکربندی فعال نیِن</string>
+    <string name="policy_restart_hint">اِی تغییر سرویسِ دَر حال کار نِه دووارَه راه میندازه.</string>
+    <string name="search_outbound">گره یا گروه سیاست نِه بجور</string>
+    <string name="sub_update_failed">به‌روز کردن اشتراک نَبی</string>
+    <string name="summary_builtin_split">مدیریت قانونای مسیریابی و سرویسای آماده</string>
+    <string name="summary_policy_routes">وا هر برنامَه یه خروجی انتخاب کُن</string>
+    <string name="summary_vpn_apps">برنامَه‌هایی نِه انتخاب کُن کِ اَ VPN استفاده کُنِن یا دورِش بزنِن</string>
+    <string name="topology_configured">خروجیای تنظیم‌شُده</string>
+    <string name="topology_last_best">تندترین دِ آخرین آزمایش</string>
+    <string name="topology_measured_exit">خروجیِ سنجیده‌شُده: %1$s</string>
 </resources>

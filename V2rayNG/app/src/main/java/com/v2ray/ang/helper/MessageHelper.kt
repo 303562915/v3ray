@@ -115,7 +115,7 @@ object MessageHelper {
      * @param ctx The context.
      * @param message The subscription service message containing key and subId.
      */
-    fun sendMsg2SubscriptionService(ctx: Context, message: SubscriptionUpdateMessage) {
+    fun sendMsg2SubscriptionService(ctx: Context, message: SubscriptionUpdateMessage): Boolean {
         try {
             val intent = Intent()
             intent.component = ComponentName(ctx, SubscriptionUpdateService::class.java)
@@ -137,8 +137,10 @@ object MessageHelper {
                     ctx.startService(intent)
                 }
             }
+            return true
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to send message to subscription service", e)
+            return false
         }
     }
 

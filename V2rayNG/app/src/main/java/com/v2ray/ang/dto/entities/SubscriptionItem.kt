@@ -22,5 +22,7 @@ data class SubscriptionItem(
      * existed decode to, and it means the same as true.
      */
     var remarksAuto: Boolean? = null,
+    /** Missing in older subscriptions. Keep the last successful timestamp on a failed refresh. */
+    var lastUpdateFailed: Boolean = false,
 )
 

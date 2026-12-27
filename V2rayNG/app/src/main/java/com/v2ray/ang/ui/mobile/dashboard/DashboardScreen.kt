@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.ui.mobile.policyToggleWithRestartNotice
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.TrafficSample
@@ -75,6 +77,7 @@ import com.v2ray.ang.ui.mobile.compose.LiquidGlass
 import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarButton
 import com.v2ray.ang.ui.mobile.compose.buildAppPolicyRouteNodes
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
+import com.v2ray.ang.ui.mobile.main.ConnectionRequest
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
@@ -98,6 +101,9 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 internal fun DashboardScreen(
     isRunning: Boolean,
     status: MainStatus,
+    connectionRequest: ConnectionRequest?,
+    needsImport: Boolean,
+    directLookupFailed: Boolean,
     isTesting: Boolean,
     showTcpTest: Boolean,
     showRealPingTest: Boolean,
@@ -130,6 +136,8 @@ internal fun DashboardScreen(
     // The routing sketch the topology card draws. It is re-read whenever the page comes back to the
     // front — the policy page behind that card is where the list changes — never polled.
     var topology by remember { mutableStateOf(loadTopologyNodes()) }
+    fun policyModeReady() = SettingsManager.canUseAppPolicies() && SettingsManager.canConfigureAppPolicies()
+    var policyReady by remember(selectedGuid) { mutableStateOf(policyModeReady()) }
     // The sketch draws the same icon row and outbound caption as the policy page, so it borrows
     // that page's caches instead of keeping its own: the view model loads icons on IO with a
     // bounded cache and cancels the previous pass, and only the few visible nodes are requested.
@@ -148,6 +156,7 @@ internal fun DashboardScreen(
     LaunchedEffect(sketchedNodes) { refreshSketchDetails() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         topology = loadTopologyNodes()
+        policyReady = policyModeReady()
         refreshSketchDetails()
     }
     val tick = rememberDashboardTick(isRunning, traffic)
@@ -182,7 +191,10 @@ internal fun DashboardScreen(
         ipAddress = test?.ipAddress,
         ipQuality = test?.ipQuality,
         ipQualityChecked = test?.ipQualityChecked ?: false,
-        exitLookupFailed = exitLookupFailed,
+        exitLookupFailed = if (isRunning) exitLookupFailed else directLookupFailed,
+        connectionRequest = connectionRequest,
+        needsImport = needsImport,
+        importing = needsImport && refreshing,
         ipPurity = test?.ipPurity,
         ipOrganization = test?.ipOrganization,
         profileName = profile?.remarks.orEmpty(),
@@ -193,6 +205,7 @@ internal fun DashboardScreen(
         tick = tick,
         groups = dashboardGroups,
         topology = topology,
+        policyReady = policyReady,
         topologyIcons = topologyIcons,
         topologyTargets = topologyTargets,
         // Rates only ever come from a sample the running core produced. The daemon stops sending
@@ -219,6 +232,8 @@ internal fun DashboardScreen(
         // The card works out which state the tap wants; the service is asked for that state
         // directly, so a second tap during a slow start still means "stop".
         onToggle = { running -> onAction(MainAction.SetServiceRunning(running)) },
+        onPaste = { onAction(MainAction.ImportClipboard) },
+        onScan = { onAction(MainAction.ImportQRcode) },
         // With the tunnel down there is no delay to measure, so the badge re-reads the DIRECT exit.
         onTestCurrent = {
             if (isRunning) onAction(MainAction.TestCurrentServer) else onRefreshDirectExit()
@@ -275,15 +290,13 @@ internal fun DashboardScreen(
                 if (isRunning) onAction(MainAction.RestartService)
             }
         },
-        onTopologyToggleEnabled = { policyId, enabled ->
+        onTopologyToggleEnabled = policyToggleWithRestartNotice(isRunning && policyReady) { policyId, enabled ->
             val index = policyIndex(policyId)
             val policy = if (index >= 0) SettingsManager.getAppPolicy(index) else null
             if (policy != null && policy.enabled != enabled) {
                 SettingsManager.saveAppPolicy(index, policy.copy(enabled = enabled))
-                // Same rule the policy page follows: enabling needs a mode that can route by app.
-                if (enabled) SettingsManager.ensureAppPolicyRuntimeMode()
                 reloadTopology()
-                if (isRunning) onAction(MainAction.RestartService)
+                if (isRunning && policyReady) LauncherManager.restartService(context)
             }
         },
         onTopologyMove = { fromPolicyId, toPolicyId ->

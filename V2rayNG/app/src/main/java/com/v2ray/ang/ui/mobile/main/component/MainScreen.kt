@@ -77,6 +77,7 @@ import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.TabAnimation
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.dashboard.DashboardScreen
+import com.v2ray.ang.ui.mobile.main.ConnectionRequest
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.vm.MainViewModel
@@ -248,7 +249,8 @@ fun MainScreen(
         releaseArmedAt = if (starts) SystemClock.elapsedRealtime() else 0L
         onAction(action)
     }
-    LaunchedEffect(isRunning, releaseArmedAt) {
+    LaunchedEffect(isRunning, releaseArmedAt, uiState.connectionRequest) {
+        if (uiState.connectionRequest is ConnectionRequest.Failed) releaseArmedAt = 0L
         if (!isRunning || releaseArmedAt == 0L) return@LaunchedEffect
         val armedAt = releaseArmedAt
         releaseArmedAt = 0L
@@ -541,15 +543,13 @@ fun MainScreen(
                                 backdrop = backdrop.takeIf { glassActive },
                                 liquidGlass = liquidGlass
                             ) {
-                                LiquidGlassTopBarGroupButton(
-                                    onClick = {
-                                        onAction(MainAction.Search(""))
-                                        showSearch = false
-                                        rawNodesOpen = true
-                                    },
-                                    painter = painterResource(R.drawable.ic_explore_24dp),
-                                    contentDescription = stringResource(R.string.menu_nodes)
-                                )
+                                TextButton(onClick = {
+                                    onAction(MainAction.Search(""))
+                                    showSearch = false
+                                    rawNodesOpen = true
+                                }) {
+                                    Text(stringResource(R.string.menu_nodes), maxLines = 1)
+                                }
                                 LiquidGlassTopBarGroupButton(
                                     onClick = { subscriptionsViewModel.updateSubscriptions() },
                                     painter = painterResource(R.drawable.ic_restore_24dp),
@@ -619,6 +619,9 @@ fun MainScreen(
                             DashboardScreen(
                                 isRunning = isRunning,
                                 status = uiState.status,
+                                connectionRequest = uiState.connectionRequest,
+                                needsImport = uiState.hasProfiles == false && !isRunning,
+                                directLookupFailed = uiState.directLookupFailed,
                                 isTesting = uiState.isTesting,
                                 displayText = displayText,
                                 selectedGuid = selectedGuid,
@@ -666,7 +669,13 @@ fun MainScreen(
                                         end = innerPadding.calculateEndPadding(layoutDirection)
                                     )
                             ) {
-                                if (nodesDisplayMode == AppConfig.NODES_DISPLAY_TABS) {
+                                if (searchQuery.isNotBlank() && policyGroupNodeCards.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.nodes_no_matches),
+                                        modifier = Modifier.align(Alignment.Center),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else if (nodesDisplayMode == AppConfig.NODES_DISPLAY_TABS) {
                                     PolicyTabsLayout(
                                         policyGroups = policyGroupNodeCards,
                                         mainViewModel = mainViewModel,

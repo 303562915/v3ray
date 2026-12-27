@@ -36,10 +36,9 @@ class AppPolicyEditViewModel(application: Application) : BaseViewModel(applicati
         if (policy.id.isBlank()) {
             policy.id = UUID.randomUUID().toString()
         }
+        val affectsRouting = policy.enabled || SettingsManager.getAppPolicy(position)?.enabled == true
         SettingsManager.saveAppPolicy(position, policy)
-        if (policy.enabled && SettingsManager.ensureAppPolicyRuntimeMode()) {
-            // The run mode changed; restart the running core now so the policy is live without
-            // waiting for the main screen to resume.
+        if (affectsRouting && SettingsManager.canConfigureAppPolicies() && SettingsManager.canUseAppPolicies()) {
             LauncherManager.restartService(app)
         }
         toastSuccess(R.string.toast_success)

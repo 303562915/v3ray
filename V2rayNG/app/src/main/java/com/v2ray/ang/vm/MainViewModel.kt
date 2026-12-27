@@ -54,6 +54,8 @@ import com.v2ray.ang.handler.SubscriptionPolicyGroups
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.handler.UpdateCenter
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.ui.mobile.main.ConnectionRequest
+import com.v2ray.ang.ui.mobile.main.afterReport
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -63,6 +65,7 @@ import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
+import com.v2ray.ang.ui.mobile.main.component.filterNodeRows
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -234,6 +237,10 @@ class MainViewModel(
 
                 AppConfig.MSG_MEASURE_CONFIG_CANCEL -> MainServiceEvent.MeasureConfigCancelled(requestId)
 
+                AppConfig.MSG_SUB_UPDATE_COMPLETE -> MainServiceEvent.SubscriptionUpdateComplete(
+                    safeIntent.getStringExtra("content")?.toIntOrNull() ?: 0
+                )
+
                 // The daemon owns the only traffic reader; this keeps the newest sample for the
                 // dashboard and must not go through the UI state, which would recompose the page.
                 AppConfig.MSG_TRAFFIC_STATS -> {
@@ -325,7 +332,6 @@ class MainViewModel(
 
     internal data class PolicyGroupNodeCard(
         val entry: DashboardGroupEntry,
-        val strategy: BalancerStrategyType,
         val rows: List<ServerRowUiModel>,
     ) {
         val guid: String get() = entry.id
@@ -340,10 +346,18 @@ class MainViewModel(
 
     private val _searchQuery = MutableStateFlow(uiState.value.searchQuery)
     internal val policyGroupNodeCards: StateFlow<List<PolicyGroupNodeCard>> =
-        combine(_policyGroupNodeCardsBase, _searchQuery) { cards, keyword ->
-            if (keyword.isEmpty()) cards
-            else cards.map { card ->
-                card.copy(rows = card.rows.filter { row -> matchesKeyword(row.profile, keyword) })
+        combine(_policyGroupNodeCardsBase, _searchQuery, _hiddenServerGuids, _showHiddenServers) { cards, query, hidden, showHidden ->
+            val keyword = query.trim()
+            if (keyword.isEmpty()) return@combine cards
+            val regex = searchPattern(keyword)
+            cards.mapNotNull { card ->
+                val rows = filterNodeRows(card.rows, hidden, showHidden)
+                if (card.remarks.matchesPattern(regex, keyword)) {
+                    card.copy(rows = rows)
+                } else {
+                    val matches = rows.filter { row -> matchesKeyword(row.profile, keyword, regex) }
+                    if (matches.isEmpty()) null else card.copy(rows = matches)
+                }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), emptyList())
 
@@ -389,6 +403,7 @@ class MainViewModel(
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
     private var autoDelayTestJob: Job? = null
+    private var backgroundSubscriptionUpdatePending = false
 
     /**
      * The exit measured last for the selected outbound. Stopping and starting the tunnel does not
@@ -436,6 +451,9 @@ class MainViewModel(
                     toastError(R.string.toast_services_failure)
                 }
                 updateRunningState(false)
+                setConnectionRequest(ConnectionRequest.Failed(
+                    event.message?.takeIf { it.isNotBlank() } ?: getString(R.string.toast_services_failure)
+                ))
             }
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
@@ -494,6 +512,14 @@ class MainViewModel(
                     resetTestStatus()
                 }
             }
+
+            is MainServiceEvent.SubscriptionUpdateComplete -> {
+                setupGroupTab(forceRefresh = true)
+                if (event.remainingBatches <= 0 && backgroundSubscriptionUpdatePending) {
+                    backgroundSubscriptionUpdatePending = false
+                    setLoading(false)
+                }
+            }
         }
     }
 
@@ -540,8 +566,7 @@ class MainViewModel(
                 rows = applyTestDelayResultsToRows(current.rows, updates, probes),
             )
         }
-        // A strategy card carries the same measurements: its header names the member the balancer
-        // would pick from them, so it has to follow the batch while it lands, not only at the end.
+        // Keep the fastest measured member in the strategy header in sync with the batch.
         _policyGroupNodeCardsBase.update { cards ->
             if (cards.none { it.guid == request.groupId }) return@update cards
             cards.map { card ->
@@ -872,20 +897,18 @@ class MainViewModel(
 
     private fun applyKeywordFilter(servers: List<ServersCache>, keyword: String): List<ServersCache> {
         if (keyword.isEmpty()) return servers
-        return servers.filter { cache -> matchesKeyword(cache.profile, keyword) }
+        val regex = searchPattern(keyword)
+        return servers.filter { cache -> matchesKeyword(cache.profile, keyword, regex) }
     }
 
-    /**
-     * The keyword match both the subscription cards' rows and the policy-group cards' rows use: a
-     * row survives when its remarks, description, address or type name carries the query. An
-     * invalid pattern keeps every row, the way the subscription cards treat it.
-     */
-    private fun matchesKeyword(profile: ProfileItem, keyword: String): Boolean {
-        val regex = try {
-            Regex(keyword, RegexOption.IGNORE_CASE)
-        } catch (_: PatternSyntaxException) {
-            return true
-        }
+    // Compile once per query. A partial regular expression still works as literal search text.
+    private fun searchPattern(keyword: String): Regex? = try {
+        Regex(keyword, RegexOption.IGNORE_CASE)
+    } catch (_: PatternSyntaxException) {
+        null
+    }
+
+    private fun matchesKeyword(profile: ProfileItem, keyword: String, regex: Regex?): Boolean {
         return profile.remarks.matchesPattern(regex, keyword) ||
                 profile.description.orEmpty().matchesPattern(regex, keyword) ||
                 profile.server.orEmpty().matchesPattern(regex, keyword) ||
@@ -1075,12 +1098,14 @@ class MainViewModel(
                             downMbps = rows.maxOfOrNull { it.probe?.downMbps ?: 0.0 } ?: 0.0,
                             canTest = candidates.isNotEmpty(),
                         ),
-                        strategy = BalancerStrategyType.from(group.policyGroupType),
                         rows = rows,
                     )
                 }
                 ensureActive()
                 _policyGroupNodeCardsBase.value = cards
+                // Auto-created groups can exist on a fresh install before any node is imported.
+                val hasProfiles = profiles.any { it.second.configType != EConfigType.POLICYGROUP }
+                _uiState.update { it.copy(hasProfiles = hasProfiles) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1099,6 +1124,7 @@ class MainViewModel(
      * no timer: the page asks when it becomes visible and when the badge is tapped.
      */
     fun refreshDirectExit() {
+        _uiState.update { it.copy(directLookupFailed = false) }
         if (uiState.value.isRunning) {
             directExitJob?.cancel()
             directQualityJob?.cancel()
@@ -1118,7 +1144,10 @@ class MainViewModel(
                 LogUtil.e(AppConfig.TAG, "Failed to read the direct exit address", error)
                 null
             }
+            ensureActive()
+            if (uiState.value.isRunning) return@launch
             _directExit.value = info
+            _uiState.update { it.copy(directLookupFailed = info?.ipAddress.isNullOrBlank()) }
             val ip = info?.ipAddress ?: return@launch
             directQualityJob = launch(ioDispatcher) {
                 try {
@@ -1274,7 +1303,10 @@ class MainViewModel(
                             setupGroupTab(forceRefresh = true)
                         }
 
-                        countSub > 0 -> setupGroupTab(forceRefresh = true)
+                        countSub > 0 -> {
+                            toastSuccess(R.string.import_subscription_success)
+                            setupGroupTab(forceRefresh = true)
+                        }
                         else -> toastError(R.string.toast_failure)
                     }
                 } catch (cancelled: CancellationException) {
@@ -1290,11 +1322,15 @@ class MainViewModel(
 
 
     private fun updateSubscriptions(subId: String = uiState.value.selectedGroupId) {
-        SubscriptionUpdateViewModel(app).updateSubscriptions(
+        if (isLoading.value) return
+        val backgroundUpdate = SubscriptionUpdateViewModel(app).updateSubscriptions(
             subId = subId,
-            onLoadingStateChanged = { loading -> setLoading(loading) },
+            onLoadingStateChanged = { loading ->
+                if (loading || !backgroundSubscriptionUpdatePending) setLoading(loading)
+            },
             onUpdated = { setupGroupTab(forceRefresh = true) }
         )
+        if (backgroundUpdate) backgroundSubscriptionUpdatePending = true
     }
 
     /**
@@ -1925,6 +1961,22 @@ class MainViewModel(
     }
 
     // ---------- Running state ----------
+    private var requestTimeout: Job? = null
+
+    fun setConnectionRequest(request: ConnectionRequest?) {
+        requestTimeout?.cancel()
+        _uiState.update { it.copy(connectionRequest = request) }
+        // Waiting in Android's permission dialog has no deadline. Only a dispatched command can time out.
+        if (request != ConnectionRequest.Starting && request != ConnectionRequest.Stopping) return
+        requestTimeout = viewModelScope.launch {
+            delay(15_000L)
+            _uiState.update { state ->
+                if (state.connectionRequest != request) state
+                else state.copy(connectionRequest = ConnectionRequest.Failed(getString(R.string.dashboard_timeout)))
+            }
+        }
+    }
+
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         if (!running) autoDelayTestJob?.cancel()
@@ -1934,12 +1986,14 @@ class MainViewModel(
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
+                connectionRequest = state.connectionRequest.afterReport(running, stopConfirmed = !running && clearTestingText),
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
                 else if (running) restored ?: MainStatus.Connected
                 else MainStatus.Disconnected
             )
         }
+        if (uiState.value.connectionRequest == null) requestTimeout?.cancel()
         if (becameRunning) {
             scheduleDelayTestAfterConnect()
             SwitchLog.power(true, currentProfileName())

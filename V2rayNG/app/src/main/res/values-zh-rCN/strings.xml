@@ -1080,4 +1080,21 @@
     <string name="backup_cloud_expires_at">有效期至 %1$s</string>
     <string name="backup_cloud_code_expired">分享码已过期</string>
     <string name="dashboard_topology_take_out">取出</string>
+
+    <string name="vpn_waiting_permission">等待授权</string>
+    <string name="vpn_connecting">连接中</string>
+    <string name="vpn_stopping">断开中</string>
+    <string name="vpn_permission_cancelled">未授权 VPN，无法连接</string>
+    <string name="exit_lookup_retry">出口 IP 获取失败，点此重试</string>
+    <string name="nodes_no_matches">没有匹配的节点</string>
+    <string name="policy_inactive">当前模式或配置下，应用策略未生效</string>
+    <string name="policy_restart_hint">应用此更改会重启正在运行的服务。</string>
+    <string name="search_outbound">搜索节点或策略组</string>
+    <string name="sub_update_failed">订阅更新失败</string>
+    <string name="summary_builtin_split">管理路由规则和预设服务分流</string>
+    <string name="summary_policy_routes">为指定应用选择出口</string>
+    <string name="summary_vpn_apps">选择哪些应用使用或绕过 VPN</string>
+    <string name="topology_configured">配置的出口</string>
+    <string name="topology_last_best">上次测速最佳</string>
+    <string name="topology_measured_exit">实测出口：%1$s</string>
 </resources>

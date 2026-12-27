@@ -405,6 +405,7 @@ private fun SettingsHomeScreen(
                 SettingsMenuItem(
                     glyph = FlGlyph.Rules,
                     title = stringResource(R.string.settings_builtin_split),
+                    subtitle = stringResource(R.string.summary_builtin_split),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.BuiltinSplit) },
                     divider = true,
@@ -412,6 +413,7 @@ private fun SettingsHomeScreen(
                 SettingsMenuItem(
                     glyph = FlGlyph.AppsList,
                     title = stringResource(R.string.app_policy_title),
+                    subtitle = stringResource(R.string.summary_policy_routes),
                     showChevron = true,
                     onClick = {
                         context.startActivity(Intent(context, AppPolicyActivity::class.java))
@@ -421,6 +423,7 @@ private fun SettingsHomeScreen(
                 SettingsMenuItem(
                     glyph = FlGlyph.Filter,
                     title = stringResource(R.string.per_app_proxy_settings),
+                    subtitle = stringResource(R.string.summary_vpn_apps),
                     showChevron = true,
                     onClick = {
                         context.startActivity(Intent(context, PerAppProxyActivity::class.java))
@@ -469,6 +472,7 @@ private fun SettingsHomeScreen(
                 SettingsMenuItem(
                     glyph = FlGlyph.Info,
                     title = stringResource(R.string.title_about),
+                    subtitle = stringResource(R.string.update_check_for_update),
                     onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
                 )
             }
