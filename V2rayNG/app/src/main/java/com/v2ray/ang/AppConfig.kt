@@ -218,8 +218,12 @@ object AppConfig {
     const val RELEASE_UI_OFF = "off"
     const val RELEASE_UI_EXIT = "exit"
 
-    /** When the system kills the core process, let Android bring the service back. */
+    /** When the system ends the app or core process, let Android restore the runtime. */
     const val PREF_KERNEL_AUTO_RESTORE = "pref_kernel_auto_restore"
+    /** Transient crash-recovery state shared by the UI and daemon processes. */
+    const val PREF_APP_RESTART_ATTEMPTS = "pref_app_restart_attempts"
+    const val PREF_APP_RESTART_WINDOW_START = "pref_app_restart_window_start"
+    const val PREF_APP_RESTART_LAST_ATTEMPT = "pref_app_restart_last_attempt"
     /** User marked background keep-alive as done manually, when the vendor battery page isn't read by the API. */
     const val PREF_BATTERY_OPTIMIZATION_MANUALLY_DONE = "pref_battery_optimization_manually_done"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"

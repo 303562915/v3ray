@@ -294,8 +294,8 @@
     <string name="title_network_settings">Suniq tənzimləmələr</string>
     <string name="title_kernel_toggle">Nüvəni başlat / dayandır</string>
     <string name="summary_kernel_toggle">Sürətli keçid düyməsi ilə eyni; istiqaməti nüvə prosesi müəyyən edir.</string>
-    <string name="title_kernel_auto_restore">Sistem nüvəni sonlandırdıqdan sonra bərpa et</string>
-    <string name="summary_kernel_auto_restore">Söndürsəniz, Android fon təmizliyində nüvəni geri qaldırmaz.</string>
+    <string name="title_kernel_auto_restore">Sistem tətbiqi və nüvəni bağladıqdan sonra bərpa et</string>
+    <string name="summary_kernel_auto_restore">Aktiv olduqda, Android fon təmizliyindən və ya gözlənilməz çıxışdan sonra tətbiqi və nüvəni yenidən açır.</string>
     <string name="title_advanced_settings">Qabaqcıl parametrlər</string>
     <string name="title_kernel_control">Nüvə açarı</string>
     <string name="title_route_rules">Marşrut qaydaları</string>

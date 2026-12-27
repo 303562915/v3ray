@@ -294,8 +294,8 @@
     <string name="title_network_settings">تنظیمات شبکه</string>
     <string name="title_kernel_toggle">شروع / توقف هسته</string>
     <string name="summary_kernel_toggle">همان کلید میان‌بر؛ جهت را فرآیند هسته تعیین می‌کند.</string>
-    <string name="title_kernel_auto_restore">بازیابی هسته پس از پایان توسط سیستم</string>
-    <string name="summary_kernel_auto_restore">با خاموش کردن، اندروید هسته را پس از پاک‌سازی پس‌زمینه بالا نمی‌آورد.</string>
+    <string name="title_kernel_auto_restore">بازیابی برنامه و هسته پس از پایان توسط سیستم</string>
+    <string name="summary_kernel_auto_restore">با فعال بودن، اندروید پس از پاک‌سازی پس‌زمینه یا خروج غیرمنتظره برنامه و هسته را دوباره باز می‌کند.</string>
     <string name="title_advanced_settings">تنظیمات پیشرفته</string>
     <string name="title_kernel_control">کلید هسته</string>
     <string name="title_route_rules">قواعد مسیر</string>
