@@ -294,8 +294,8 @@
     <string name="title_network_settings">網路設定</string>
     <string name="title_kernel_toggle">啟動 / 停止核心</string>
     <string name="summary_kernel_toggle">開：開始接管流量；關：停掉核心回到直連</string>
-    <string name="title_kernel_auto_restore">系統結束後自動恢復</string>
-    <string name="summary_kernel_auto_restore">關閉後不再自動拉起核心</string>
+    <string name="title_kernel_auto_restore">系統結束後自動恢復應用程式與核心</string>
+    <string name="summary_kernel_auto_restore">開啟後，系統清理背景或應用程式異常退出時，會自動重新開啟應用程式並拉起核心。</string>
     <string name="title_advanced_settings">進階設定</string>
     <string name="title_kernel_control">核心開關</string>
     <string name="title_route_rules">分流規則</string>

@@ -290,8 +290,8 @@
     <string name="title_network_settings">Configurações de rede</string>
     <string name="title_kernel_toggle">Iniciar / parar o núcleo</string>
     <string name="summary_kernel_toggle">Mesmo alternador do atalho rápido; o processo do núcleo decide o sentido.</string>
-    <string name="title_kernel_auto_restore">Restaurar o núcleo após o sistema encerrá-lo</string>
-    <string name="summary_kernel_auto_restore">Desligue para o Android não reativar o núcleo ao limpar segundo plano.</string>
+    <string name="title_kernel_auto_restore">Restaurar o app e o núcleo após o encerramento pelo sistema</string>
+    <string name="summary_kernel_auto_restore">Quando ativado, o Android reabre o app e inicia o núcleo após limpar o segundo plano ou ocorrer uma saída inesperada.</string>
     <string name="title_advanced_settings">Configurações avançadas</string>
     <string name="title_kernel_control">Interruptor do núcleo</string>
     <string name="title_route_rules">Regras de rota</string>

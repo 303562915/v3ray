@@ -294,8 +294,8 @@
     <string name="title_network_settings">Cài đặt mạng</string>
     <string name="title_kernel_toggle">Khởi động / dừng nhân</string>
     <string name="summary_kernel_toggle">Cùng một lệnh chuyển đổi như ô tiện ích; tiến trình nhân tự quyết định chiều.</string>
-    <string name="title_kernel_auto_restore">Tự khôi phục nhân sau khi bị hệ thống kết thúc</string>
-    <string name="summary_kernel_auto_restore">Tắt để Android không tự bật lại nhân khi dọn ứng dụng nền.</string>
+    <string name="title_kernel_auto_restore">Tự khôi phục ứng dụng và nhân sau khi hệ thống kết thúc</string>
+    <string name="summary_kernel_auto_restore">Khi bật, Android sẽ mở lại ứng dụng và khởi động nhân sau khi dọn ứng dụng nền hoặc thoát bất ngờ.</string>
     <string name="title_advanced_settings">Cài đặt nâng cao</string>
     <string name="title_kernel_control">Công tắc nhân</string>
     <string name="title_route_rules">Quy tắc phân luồng</string>

@@ -294,8 +294,8 @@
     <string name="title_network_settings">Сетевые настройки</string>
     <string name="title_kernel_toggle">Запустить / остановить ядро</string>
     <string name="summary_kernel_toggle">Тот же переключатель, что и в шторке; направление определяет процесс ядра.</string>
-    <string name="title_kernel_auto_restore">Восстанавливать ядро после завершения системой</string>
-    <string name="summary_kernel_auto_restore">Выключите, чтобы Android не поднимал ядро при очистке фона.</string>
+    <string name="title_kernel_auto_restore">Восстанавливать приложение и ядро после завершения системой</string>
+    <string name="summary_kernel_auto_restore">При включении Android снова откроет приложение и запустит ядро после очистки фона или неожиданного выхода.</string>
     <string name="title_advanced_settings">Дополнительные настройки</string>
     <string name="title_kernel_control">Ядро вкл/выкл</string>
     <string name="title_route_rules">Правила маршрутов</string>

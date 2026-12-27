@@ -726,7 +726,7 @@ object SettingsManager {
      * Check if HEV TUN is being used.
      * @return True if HEV TUN is used, false otherwise.
      */
-    /** Whether Android may restart the core service after the system kills the process. */
+    /** Whether Android may restore the app UI and core service after an unexpected process end. */
     fun isKernelAutoRestoreEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_KERNEL_AUTO_RESTORE, true)
 

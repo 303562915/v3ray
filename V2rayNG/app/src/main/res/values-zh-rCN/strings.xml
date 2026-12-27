@@ -294,8 +294,8 @@
     <string name="title_network_settings">网络设置</string>
     <string name="title_kernel_toggle">启动 / 停止内核</string>
     <string name="summary_kernel_toggle">开：开始接管流量；关：停掉核心回到直连</string>
-    <string name="title_kernel_auto_restore">系统结束后自动恢复</string>
-    <string name="summary_kernel_auto_restore">关闭后不再自动拉起内核</string>
+    <string name="title_kernel_auto_restore">系统结束后自动恢复应用和内核</string>
+    <string name="summary_kernel_auto_restore">开启后，系统清理后台或应用异常退出时，会自动重新打开应用并拉起内核。</string>
     <string name="title_advanced_settings">高级设置</string>
     <string name="title_kernel_control">内核开关</string>
     <string name="title_route_rules">分流规则</string>

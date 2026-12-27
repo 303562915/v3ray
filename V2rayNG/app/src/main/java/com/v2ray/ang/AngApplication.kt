@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.work.Configuration
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.handler.AppLocaleManager
+import com.v2ray.ang.handler.AppRestartManager
 import com.v2ray.ang.handler.CrashLogStore
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
@@ -57,6 +58,11 @@ class AngApplication : Application(), Configuration.Provider {
 
         // Ensure critical preference defaults are present in MMKV early
         SettingsManager.initApp(this)
+
+        // Keep the launcher recoverable after an unexpected UI or daemon-process crash. The
+        // restart manager delegates to Android's default crash handler after scheduling a bounded
+        // delayed launch, so normal process termination and explicit force-stop are unaffected.
+        AppRestartManager.install(this)
 
         // Initialize theme state from MMKV
         ThemeManager.refresh()

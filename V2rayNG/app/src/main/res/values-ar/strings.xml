@@ -294,8 +294,8 @@
     <string name="title_network_settings">إعدادات الشبكة</string>
     <string name="title_kernel_toggle">تشغيل / إيقاف النواة</string>
     <string name="summary_kernel_toggle">نفس مفتاح الاختصار؛ عملية النواة تحدد الاتجاه.</string>
-    <string name="title_kernel_auto_restore">استعادة النواة بعد إنهائها من النظام</string>
-    <string name="summary_kernel_auto_restore">أوقفه لمنع أندرويد من إعادة تشغيل النواة عند تنظيف الخلفية.</string>
+    <string name="title_kernel_auto_restore">استعادة التطبيق والنواة بعد إنهائهما من النظام</string>
+    <string name="summary_kernel_auto_restore">عند تفعيله، يعيد أندرويد فتح التطبيق وتشغيل النواة بعد تنظيف الخلفية أو الخروج غير المتوقع.</string>
     <string name="title_advanced_settings">إعدادات متقدمة</string>
     <string name="title_kernel_control">مفتاح النواة</string>
     <string name="title_route_rules">قواعد التوجيه</string>
