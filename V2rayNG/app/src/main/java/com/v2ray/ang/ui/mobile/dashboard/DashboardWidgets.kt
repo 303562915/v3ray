@@ -978,6 +978,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     val starting = request == ConnectionRequest.Starting
     val stopping = request == ConnectionRequest.Stopping
     val waiting = request == ConnectionRequest.AwaitingPermission
+    val canCheckExit = callbacks.interactive && !view.testing && !starting && !stopping && !waiting
     // Keep room for the toggle shadow now that the background no longer sets the card height.
     // All status placeholders sample the same sweep State; SkeletonBox reads it during drawing.
     DashboardCardShell(glow = view.isRunning, flower = true, bottomPadding = 12.dp) {
@@ -1014,7 +1015,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                         country = exitCountry,
                         checking = view.testing || (!exitQualityChecked && !exitIp.isNullOrBlank()),
                         unknown = exitUnknown,
-                        enabled = callbacks.interactive,
+                        enabled = canCheckExit,
                         onClick = callbacks.onTestCurrent,
                         sweepState = view.skeletonSweep,
                     )
@@ -1164,8 +1165,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 }
             }
         }
-        if (exitUnknown) {
-            TextButton(onClick = callbacks.onTestCurrent, enabled = callbacks.interactive) {
+        if (exitUnknown && !view.needsImport && request !is ConnectionRequest.Failed) {
+            TextButton(onClick = callbacks.onTestCurrent, enabled = canCheckExit) {
                 Text(stringResource(R.string.exit_lookup_retry))
             }
         }

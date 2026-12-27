@@ -399,9 +399,7 @@ private fun SettingsHomeScreen(
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
-            // FlClash's tools page groups entries under a section label; keep the daily set first
-            // and the system/other entries second instead of one long unlabeled list.
-            SettingsGroupCard(title = stringResource(R.string.title_settings)) {
+            SettingsGroupCard(title = stringResource(R.string.settings_group_routing)) {
                 SettingsMenuItem(
                     glyph = FlGlyph.Rules,
                     title = stringResource(R.string.settings_builtin_split),
@@ -435,8 +433,10 @@ private fun SettingsHomeScreen(
                     title = stringResource(R.string.title_policy_group),
                     showChevron = true,
                     onClick = { onPageSelected(SettingsPage.PolicyGroup) },
-                    divider = true,
                 )
+            }
+
+            SettingsGroupCard(title = stringResource(R.string.settings_group_appearance)) {
                 SettingsMenuItem(
                     glyph = FlGlyph.Paintbrush,
                     title = stringResource(R.string.title_ui_settings),
@@ -472,7 +472,7 @@ private fun SettingsHomeScreen(
                 SettingsMenuItem(
                     glyph = FlGlyph.Info,
                     title = stringResource(R.string.title_about),
-                    subtitle = stringResource(R.string.update_check_for_update),
+                    showChevron = true,
                     onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
                 )
             }

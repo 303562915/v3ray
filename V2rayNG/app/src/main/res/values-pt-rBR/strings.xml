@@ -10,6 +10,7 @@
     <string name="action_stop_service">Parar serviço</string>
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_clear">Limpar</string>
     <string name="migration_fail">Falha na migração de dados!</string>
     <string name="pull_down_to_refresh">Puxe para baixo para atualizar!</string>
 
