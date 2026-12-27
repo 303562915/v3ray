@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-27T07:08:55Z",
-  "version": "2.4.4.497",
-  "versionCode": 100497,
+  "generatedAt": "2026-12-27T08:12:05Z",
+  "version": "2.4.4.498",
+  "versionCode": 100498,
   "tag": "dev",
-  "notes": "dev build 497 · d21140f9\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 498 · 0e8ae32d\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.497_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.497_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.498_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.498_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100497,
-    "armeabi-v7a": 4100497
+    "arm64-v8a": 4100498,
+    "armeabi-v7a": 4100498
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.497_arm64-v8a.apk": "8a8ac399f328b01083a7a4e82422bcff09682225f11363da764bb92975237648",
-    "v3ray_2.4.4.497_armeabi-v7a.apk": "8bd5c80294aaf6ecf677d7cfede9d30c964b819200616368d97d79dab8ca26db"
+    "v3ray_2.4.4.498_arm64-v8a.apk": "8d9336ec75455f39fbe26a4bd8ead8b45d3a6c03b50b369a36006f1c8ee81c58",
+    "v3ray_2.4.4.498_armeabi-v7a.apk": "9bf2cc5d86e8642538f87dfdea3a2151551798f9f68a765d8798d84d11f58ef2"
   },
   "history": [
     {
-      "version_name": "2.4.4.497",
-      "build_number": 497,
-      "published_at": "2026-12-27T07:08:55Z",
-      "notes": "- Merge pull request #170 from 303562915/codex/auto-restart-20261227\n- test: use junit 5 crash restart annotations\n- test: use the configured junit assertions\n- feat: restart app after unexpected process exit\n- Merge pull request #169 from 303562915/codex/topology-default-lines-20261221\n- fix(ui): center default proxy topology connectors with matchParentSize canvas"
+      "version_name": "2.4.4.498",
+      "build_number": 498,
+      "published_at": "2026-12-27T08:12:05Z",
+      "notes": "- Merge pull request #171 from 303562915/codex/mobile-ui-20261227\n- fix: 修复订阅后台更新加载状态\n- Merge pull request #170 from 303562915/codex/auto-restart-20261227\n- test: use junit 5 crash restart annotations\n- fix: 让手机端连接、策略、搜索和订阅操作反馈与实际结果一致\n- test: use the configured junit assertions"
     }
   ]
 }
