@@ -32,7 +32,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +67,7 @@ import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingScreen
 import com.v2ray.ang.ui.mobile.settings.SettingsScreen
 import com.v2ray.ang.ui.mobile.settings.rememberSettingsNavState
+import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DockStyle
 import com.v2ray.ang.ui.mobile.compose.LiquidGlassTopBarGroup
@@ -175,6 +175,10 @@ fun MainScreen(
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var rawSearchOpen by rememberSaveable { mutableStateOf(false) }
     val searchQuery = uiState.searchQuery
+    fun closeNodeSearch() {
+        showSearch = false
+        onAction(MainAction.Search(""))
+    }
     fun closeRawSearch() {
         onAction(MainAction.Search(""))
         rawSearchOpen = false
@@ -183,8 +187,12 @@ fun MainScreen(
         closeRawSearch()
         rawNodesOpen = false
     }
-    BackHandler(enabled = rawNodesVisible) {
-        if (rawSearchOpen) closeRawSearch() else closeRawNodes()
+    BackHandler(enabled = rawNodesVisible || (currentTab == MainTab.Nodes && showSearch)) {
+        when {
+            rawNodesVisible && rawSearchOpen -> closeRawSearch()
+            rawNodesVisible -> closeRawNodes()
+            else -> closeNodeSearch()
+        }
     }
     var showDelAllConfirm by remember { mutableStateOf(false) }
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
@@ -317,6 +325,16 @@ fun MainScreen(
     LaunchedEffect(currentTab) {
         dock.show()
         tabDetailOpen = false
+        if (currentTab != MainTab.Subscriptions) {
+            rawNodesOpen = false
+            rawSearchOpen = false
+        }
+        if (currentTab != MainTab.Nodes) {
+            showSearch = false
+        }
+        if (!showSearch && !rawSearchOpen && searchQuery.isNotEmpty()) {
+            onAction(MainAction.Search(""))
+        }
         // A section belongs to the tab it was opened from: coming back to settings starts at the
         // entry list rather than inside the section that was left open.
         settingsNav.clear()
@@ -506,10 +524,7 @@ fun MainScreen(
                     showSearch = showSearch,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { onAction(MainAction.Search(it)) },
-                    onSearchClose = {
-                        onAction(MainAction.Search(""))
-                        showSearch = false
-                    },
+                    onSearchClose = ::closeNodeSearch,
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onLocateClick = { onAction(MainAction.LocateSelectedServer) },
                     menuActions = policyMenuActions,
@@ -527,35 +542,36 @@ fun MainScreen(
                         }
                     }
                 )
-            } else if (currentTab != MainTab.Home && currentTab != MainTab.Settings) {
-                TopAppBar(
-                    title = { Text(stringResource(currentTab.labelRes)) },
+            } else if (currentTab == MainTab.Subscriptions) {
+                AppTopBar(
+                    title = stringResource(currentTab.labelRes),
+                    onBackClick = {},
+                    showBackButton = false,
+                    isLoading = subscriptionsLoading,
                     actions = {
-                        if (currentTab == MainTab.Subscriptions) {
-                            // Import leads this tab's actions; subscription creation stays on the FAB,
-                            // while node browsing remains a secondary navigation action.
-                            ImportMenuButton(
-                                onAction = onAction,
-                                backdrop = backdrop.takeIf { glassActive },
-                                liquidGlass = liquidGlass,
-                            )
-                            LiquidGlassTopBarGroup(
-                                backdrop = backdrop.takeIf { glassActive },
-                                liquidGlass = liquidGlass
-                            ) {
-                                TextButton(onClick = {
-                                    onAction(MainAction.Search(""))
-                                    showSearch = false
-                                    rawNodesOpen = true
-                                }) {
-                                    Text(stringResource(R.string.menu_nodes), maxLines = 1)
-                                }
-                                LiquidGlassTopBarGroupButton(
-                                    onClick = { subscriptionsViewModel.updateSubscriptions() },
-                                    painter = painterResource(R.drawable.ic_restore_24dp),
-                                    contentDescription = stringResource(R.string.acc_update_subscriptions)
-                                )
+                        // Import leads this tab's actions; subscription creation stays on the FAB,
+                        // while node browsing remains a secondary navigation action.
+                        ImportMenuButton(
+                            onAction = onAction,
+                            backdrop = backdrop.takeIf { glassActive },
+                            liquidGlass = liquidGlass,
+                        )
+                        LiquidGlassTopBarGroup(
+                            backdrop = backdrop.takeIf { glassActive },
+                            liquidGlass = liquidGlass
+                        ) {
+                            TextButton(onClick = {
+                                onAction(MainAction.Search(""))
+                                rawNodesOpen = true
+                            }) {
+                                Text(stringResource(R.string.menu_nodes), maxLines = 1)
                             }
+                            LiquidGlassTopBarGroupButton(
+                                onClick = { subscriptionsViewModel.updateSubscriptions() },
+                                painter = painterResource(R.drawable.ic_restore_24dp),
+                                contentDescription = stringResource(R.string.acc_update_subscriptions),
+                                enabled = !subscriptionsLoading
+                            )
                         }
                     }
                 )

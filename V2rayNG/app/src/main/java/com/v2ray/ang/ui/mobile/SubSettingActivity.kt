@@ -37,6 +37,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -249,10 +251,22 @@ fun SubSettingScreen(
                     modifier = Modifier.weight(1f)
                 )
             } else {
+                val pullState = rememberPullToRefreshState()
                 PullToRefreshBox(
                     isRefreshing = isLoading,
                     onRefresh = onSubUpdate,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    state = pullState,
+                    indicator = {
+                        // Both hosts show subscription updates in their top bar.
+                        if (!isLoading) {
+                            PullToRefreshDefaults.Indicator(
+                                state = pullState,
+                                isRefreshing = false,
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        }
+                    }
                 ) {
                 LazyColumn(
                     state = lazyListState,
