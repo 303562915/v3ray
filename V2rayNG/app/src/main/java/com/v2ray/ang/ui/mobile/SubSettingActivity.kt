@@ -1,9 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -50,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,10 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -188,19 +182,6 @@ fun SubSettingScreen(
     // Coming back from the editor is how a profile is added here; without this the list kept the
     // snapshot it was composed with and the new card only appeared after a tab switch.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.reload() }
-    // Background updates finish in :tasks. Listen only while the subscription list is visible.
-    val context = LocalContext.current
-    LifecycleStartEffect(viewModel, context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (intent.getIntExtra("key", 0) == AppConfig.MSG_SUB_UPDATE_RESULT) viewModel.reload()
-            }
-        }
-        ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY), ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        onStopOrDispose { context.unregisterReceiver(receiver) }
-    }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdateSubId by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -501,9 +482,9 @@ fun SubSettingScreen(
 
     if (showUpdateDialog) {
         SubscriptionUpdateDialog(
-            subId = pendingUpdateSubId,
-            onLoadingStateChanged = { loading -> viewModel.setLoading(loading) },
-            onUpdated = { viewModel.reload() },
+            onConfirm = {
+                viewModel.updateSubscriptions(pendingUpdateSubId, forceUpdate = false)
+            },
             onDismiss = { showUpdateDialog = false }
         )
     }

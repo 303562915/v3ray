@@ -162,6 +162,7 @@ sealed class MainServiceEvent {
     ) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()
+    data class SubscriptionUpdateComplete(val remainingBatches: Int) : MainServiceEvent()
 }
 
 /** Main-thread request ownership; a late reply must not complete a newer test. */

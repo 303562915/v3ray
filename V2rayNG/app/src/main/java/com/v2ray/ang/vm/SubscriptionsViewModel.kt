@@ -1,7 +1,12 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -35,6 +40,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
     private var usageRefreshJob: Job? = null
     /** When the last header read started, so a tab switch does not repeat it. */
     private var lastUsageRefreshAt = 0L
+    private var backgroundSubscriptionUpdatePending = false
     private val _qrCode = MutableStateFlow<Bitmap?>(null)
     internal val qrCode = _qrCode.asStateFlow()
     private val subscriptions: MutableList<SubscriptionCache> =
@@ -42,6 +48,35 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
 
     private val _subsFlow = MutableStateFlow(subscriptions.toList())
     val subsFlow: StateFlow<List<SubscriptionCache>> = _subsFlow.asStateFlow()
+
+    private val subscriptionUpdateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.getIntExtra("key", 0)) {
+                AppConfig.MSG_SUB_UPDATE_RESULT -> reload()
+                AppConfig.MSG_SUB_UPDATE_COMPLETE -> {
+                    val remainingBatches = intent.getStringExtra("content")?.toIntOrNull() ?: 0
+                    if (remainingBatches <= 0 && backgroundSubscriptionUpdatePending) {
+                        backgroundSubscriptionUpdatePending = false
+                        setLoading(false)
+                    }
+                    reload()
+                }
+            }
+        }
+    }
+
+    init {
+        runCatching {
+            ContextCompat.registerReceiver(
+                app,
+                subscriptionUpdateReceiver,
+                IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY),
+                Utils.receiverFlags()
+            )
+        }.onFailure {
+            LogUtil.e(AppConfig.TAG, "Failed to register subscription update receiver", it)
+        }
+    }
 
     private val _usageOutcomes = MutableStateFlow<Map<String, UsageOutcome>>(emptyMap())
 
@@ -111,14 +146,26 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         }
     }
 
-    fun updateSubscriptions(subId: String? = null) {
+    fun updateSubscriptions(subId: String? = null, forceUpdate: Boolean = true) {
         if (isLoading.value) return
-        SubscriptionUpdateViewModel(app).updateSubscriptions(
+        val backgroundUpdate = SubscriptionUpdateViewModel(app).updateSubscriptions(
             subId = subId,
-            forceUpdate = true,
-            onLoadingStateChanged = { loading -> setLoading(loading) },
+            forceUpdate = forceUpdate,
+            onLoadingStateChanged = { loading ->
+                if (loading || !backgroundSubscriptionUpdatePending) setLoading(loading)
+            },
             onUpdated = { reload() }
         )
+        if (backgroundUpdate) backgroundSubscriptionUpdatePending = true
+    }
+
+    override fun onCleared() {
+        runCatching {
+            app.unregisterReceiver(subscriptionUpdateReceiver)
+        }.onFailure {
+            LogUtil.e(AppConfig.TAG, "Failed to unregister subscription update receiver", it)
+        }
+        super.onCleared()
     }
 
     /**

@@ -21,16 +21,24 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
         onLoadingStateChanged: ((Boolean) -> Unit)? = null,
         onUpdated: (() -> Unit)? = null,
         forceUpdate: Boolean = false
-    ) {
+    ): Boolean {
         val autoTestAfterUpdateSubscription = MmkvManager.decodeSettingsBool(
             AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false
         )
 
-        when {
+        return when {
             // If auto test is enabled, trigger background service for long-running task
-            autoTestAfterUpdateSubscription -> updateSubscriptionsMore(subId, onUpdated, forceUpdate)
+            autoTestAfterUpdateSubscription -> updateSubscriptionsMore(
+                subId = subId,
+                onLoadingStateChanged = onLoadingStateChanged,
+                onUpdated = onUpdated,
+                forceUpdate = forceUpdate
+            )
             // Perform local update with UI loading state
-            else -> updateSubscriptionsOnly(subId, onLoadingStateChanged, onUpdated)
+            else -> {
+                updateSubscriptionsOnly(subId, onLoadingStateChanged, onUpdated)
+                false
+            }
         }
     }
 
@@ -99,7 +107,12 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
         }
     }
 
-    fun updateSubscriptionsMore(subId: String? = null, onUpdated: (() -> Unit)? = null, forceUpdate: Boolean = false) {
+    fun updateSubscriptionsMore(
+        subId: String? = null,
+        onLoadingStateChanged: ((Boolean) -> Unit)? = null,
+        onUpdated: (() -> Unit)? = null,
+        forceUpdate: Boolean = false
+    ): Boolean {
         SettingsChangeManager.makeSetupGroupTab()
         val subIds = if (subId != null) {
             listOf(subId)
@@ -110,13 +123,23 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
         }
 
         if (subIds.isNotEmpty()) {
-            MessageHelper.sendMsg2SubscriptionService(
+            onLoadingStateChanged?.invoke(true)
+            val started = MessageHelper.sendMsg2SubscriptionService(
                 app,
                 SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, forceUpdate, subIds)
             )
+            if (!started) {
+                onLoadingStateChanged?.invoke(false)
+                toastError(R.string.toast_failure)
+                return false
+            }
+            toast(R.string.subscription_updater_job_tips)
+            onUpdated?.invoke()
+            return true
         }
 
         toast(R.string.subscription_updater_job_tips)
         onUpdated?.invoke()
+        return false
     }
 }

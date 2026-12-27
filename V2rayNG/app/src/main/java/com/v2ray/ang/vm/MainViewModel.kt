@@ -237,6 +237,10 @@ class MainViewModel(
 
                 AppConfig.MSG_MEASURE_CONFIG_CANCEL -> MainServiceEvent.MeasureConfigCancelled(requestId)
 
+                AppConfig.MSG_SUB_UPDATE_COMPLETE -> MainServiceEvent.SubscriptionUpdateComplete(
+                    safeIntent.getStringExtra("content")?.toIntOrNull() ?: 0
+                )
+
                 // The daemon owns the only traffic reader; this keeps the newest sample for the
                 // dashboard and must not go through the UI state, which would recompose the page.
                 AppConfig.MSG_TRAFFIC_STATS -> {
@@ -399,6 +403,7 @@ class MainViewModel(
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
     private var autoDelayTestJob: Job? = null
+    private var backgroundSubscriptionUpdatePending = false
 
     /**
      * The exit measured last for the selected outbound. Stopping and starting the tunnel does not
@@ -505,6 +510,14 @@ class MainViewModel(
                 if (testRequests.completeBulk(event.requestId) != null) {
                     cancelPendingTestResults()
                     resetTestStatus()
+                }
+            }
+
+            is MainServiceEvent.SubscriptionUpdateComplete -> {
+                setupGroupTab(forceRefresh = true)
+                if (event.remainingBatches <= 0 && backgroundSubscriptionUpdatePending) {
+                    backgroundSubscriptionUpdatePending = false
+                    setLoading(false)
                 }
             }
         }
@@ -1309,11 +1322,15 @@ class MainViewModel(
 
 
     private fun updateSubscriptions(subId: String = uiState.value.selectedGroupId) {
-        SubscriptionUpdateViewModel(app).updateSubscriptions(
+        if (isLoading.value) return
+        val backgroundUpdate = SubscriptionUpdateViewModel(app).updateSubscriptions(
             subId = subId,
-            onLoadingStateChanged = { loading -> setLoading(loading) },
+            onLoadingStateChanged = { loading ->
+                if (loading || !backgroundSubscriptionUpdatePending) setLoading(loading)
+            },
             onUpdated = { setupGroupTab(forceRefresh = true) }
         )
+        if (backgroundUpdate) backgroundSubscriptionUpdatePending = true
     }
 
     /**
