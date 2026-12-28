@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-28T06:17:59Z",
-  "version": "2.4.4.504",
-  "versionCode": 100504,
+  "generatedAt": "2026-12-28T11:16:38Z",
+  "version": "2.4.4.505",
+  "versionCode": 100505,
   "tag": "dev",
-  "notes": "dev build 504 · 42f2d366\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 505 · c9a167b3\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.504_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.504_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.505_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.505_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100504,
-    "armeabi-v7a": 4100504
+    "arm64-v8a": 4100505,
+    "armeabi-v7a": 4100505
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.504_arm64-v8a.apk": "52b2de90d076f1011a556c765267400d689b3a1cbb670a0883780d963610222e",
-    "v3ray_2.4.4.504_armeabi-v7a.apk": "db281a20e234dd38006c883f0ed16577d2d815da8e9c233f9f052e6ee3714e4a"
+    "v3ray_2.4.4.505_arm64-v8a.apk": "c735472ccaaf6817d046cee2f8c4811678035ff1c72a007ec1aa7ded6c9cd228",
+    "v3ray_2.4.4.505_armeabi-v7a.apk": "49832a0b6e6552227b7fbf6d7aa545864e4d4fca4c63f9bbd399857074148384"
   },
   "history": [
     {
-      "version_name": "2.4.4.504",
-      "build_number": 504,
-      "published_at": "2026-12-28T06:17:59Z",
-      "notes": "- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228\n- fix: resolve dock drag density conversion\n- fix: keep dock drag updates synchronous\n- fix: smooth liquid bottom tab dragging\n- Merge pull request #176 from 303562915/codex/network-monitor-lost-20261228\n- fix: reject stale network handover callbacks"
+      "version_name": "2.4.4.505",
+      "build_number": 505,
+      "published_at": "2026-12-28T11:16:38Z",
+      "notes": "- fix: speed up connection feedback and preserve results\n- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228\n- fix: resolve dock drag density conversion\n- fix: keep dock drag updates synchronous\n- fix: smooth liquid bottom tab dragging\n- Merge pull request #176 from 303562915/codex/network-monitor-lost-20261228"
     }
   ]
 }
