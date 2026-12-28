@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,9 +53,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
@@ -73,10 +70,9 @@ import kotlin.math.sign
  * (`com.kyant.backdrop.catalog.components.LiquidBottomTabs` and `LiquidBottomTab`, tag 2.0.2),
  * Apache-2.0.
  *
- * Deliberate differences from that example: [backdrop] may be null, in which case the bar draws a
- * plain surface instead of sampling the page (glass off, API below 31, or the docked style); the
- * theme comes from the app instead of the system; and [interactive] lets the host take a bar that
- * is sliding out of the window out of touch.
+ * The bar keeps an opaque app surface at rest; [backdrop] only drives the selected tab's lens while
+ * it is pressed or dragged. The theme comes from the app instead of the system, and [interactive]
+ * lets the host take a bar that is sliding out of the window out of touch.
  */
 internal val LocalLiquidBottomTabScale = staticCompositionLocalOf { { 1f } }
 
@@ -216,33 +212,12 @@ fun LiquidBottomTabs(
                 }
         }
 
-        val glassTint = if (darkTheme) {
-            lerp(containerColor, Color.White, 0.08f).copy(alpha = 0.48f)
-        } else {
-            Color.White.copy(alpha = 0.576f)
-        }
         Row(
             Modifier
                 .graphicsLayer {
                     translationX = panelOffset
                 }
-                .then(
-                    if (backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { Capsule() },
-                            effects = {
-                                vibrancy()
-                                blur(15.6f.dp.toPx())
-                            },
-                            highlight = null,
-                            shadow = null,
-                            onDrawSurface = { drawRect(glassTint) }
-                        )
-                    } else {
-                        Modifier.background(containerColor, Capsule())
-                    }
-                )
+                .background(containerColor, Capsule())
                 .height(62f.dp)
                 .fillMaxWidth()
                 .padding(4f.dp),
