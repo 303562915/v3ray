@@ -159,7 +159,7 @@ internal fun DashboardScreen(
         policyReady = policyModeReady()
         refreshSketchDetails()
     }
-    val tick = rememberDashboardTick(isRunning, traffic)
+    val tick = rememberDashboardTick(isRunning, traffic, cards)
     val editSway = if (editing) {
         rememberInfiniteTransition(label = "dashboardEditSway").animateFloat(
             initialValue = 0f,

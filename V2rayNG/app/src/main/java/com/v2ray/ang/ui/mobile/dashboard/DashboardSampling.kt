@@ -94,18 +94,21 @@ internal object ConnectionClock {
  * read locally and only while the screen is actually resumed, so nothing polls in the background.
  */
 @Composable
-internal fun rememberDashboardTick(isRunning: Boolean, traffic: TrafficSample): DashboardTick {
+internal fun rememberDashboardTick(
+    isRunning: Boolean,
+    traffic: TrafficSample,
+    cards: List<DashboardCard>,
+): DashboardTick {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var tick by remember { mutableStateOf(DashboardTick()) }
-    val downHistory = remember { ArrayDeque<Long>(SPEED_HISTORY_SIZE) }
-    val upHistory = remember { ArrayDeque<Long>(SPEED_HISTORY_SIZE) }
+    val showSpeed = DashboardCard.Speed in cards
+    val showMemory = DashboardCard.Memory in cards
+    val showIntranet = DashboardCard.Intranet in cards
 
-    LaunchedEffect(isRunning) {
+    LaunchedEffect(isRunning, lifecycle) {
         ConnectionClock.syncRunning(isRunning)
         if (!isRunning) {
-            downHistory.clear()
-            upHistory.clear()
             tick = tick.copy(
                 downBps = 0L,
                 upBps = 0L,
@@ -128,33 +131,30 @@ internal fun rememberDashboardTick(isRunning: Boolean, traffic: TrafficSample): 
         }
     }
 
-    LaunchedEffect(traffic, isRunning) {
+    LaunchedEffect(traffic, isRunning, showSpeed) {
         if (!isRunning) return@LaunchedEffect
 
-        if (downHistory.size >= SPEED_HISTORY_SIZE) downHistory.removeFirst()
-        downHistory.addLast(traffic.proxyDownBps)
-        if (upHistory.size >= SPEED_HISTORY_SIZE) upHistory.removeFirst()
-        upHistory.addLast(traffic.proxyUpBps)
-
+        // Topology still uses the current rates when the speed graph is hidden.
         tick = tick.copy(
             downBps = traffic.proxyDownBps,
             upBps = traffic.proxyUpBps,
             totalDown = traffic.totalDown,
             totalUp = traffic.totalUp,
-            speedHistory = downHistory.toList(),
-            upHistory = upHistory.toList(),
+            speedHistory = if (showSpeed) tick.speedHistory.withSpeedSample(traffic.proxyDownBps) else emptyList(),
+            upHistory = if (showSpeed) tick.upHistory.withSpeedSample(traffic.proxyUpBps) else emptyList(),
         )
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(showMemory, showIntranet, lifecycle) {
+        if (!showMemory && !showIntranet) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var slowTick = 0
             while (isActive) {
-                if (slowTick % MEMORY_EVERY_SLOW_TICKS == 0) {
+                if (showMemory && slowTick % MEMORY_EVERY_SLOW_TICKS == 0) {
                     val memory = withContext(Dispatchers.IO) { readMemory(context) }
                     tick = tick.copy(memory = memory)
                 }
-                if (slowTick % INTRANET_EVERY_SLOW_TICKS == 0) {
+                if (showIntranet && slowTick % INTRANET_EVERY_SLOW_TICKS == 0) {
                     val local = withContext(Dispatchers.IO) { readLocalNetwork(context) }
                     tick = tick.copy(intranetIp = local.first, intranetTransport = local.second)
                 }
@@ -165,6 +165,12 @@ internal fun rememberDashboardTick(isRunning: Boolean, traffic: TrafficSample): 
     }
 
     return tick
+}
+
+internal fun List<Long>.withSpeedSample(sample: Long): List<Long> = buildList(SPEED_HISTORY_SIZE) {
+    val start = (this@withSpeedSample.size - SPEED_HISTORY_SIZE + 1).coerceAtLeast(0)
+    for (index in start until this@withSpeedSample.size) add(this@withSpeedSample[index])
+    add(sample)
 }
 
 private fun readMemory(context: Context): MemoryUsage {
