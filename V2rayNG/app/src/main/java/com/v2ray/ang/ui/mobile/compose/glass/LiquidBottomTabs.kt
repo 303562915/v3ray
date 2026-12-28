@@ -23,7 +23,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -139,9 +141,12 @@ fun LiquidBottomTabs(
         val tabWidthState = rememberUpdatedState(tabWidth)
 
         val offsetAnimation = remember { Animatable(0f) }
+        var dragOffset by remember { mutableFloatStateOf(0f) }
+        var isDraggingOffset by remember { mutableStateOf(false) }
         val panelOffset by remember(density) {
             derivedStateOf {
-                val fraction = (offsetAnimation.value / constraints.maxWidth).fastCoerceIn(-1f, 1f)
+                val offset = if (isDraggingOffset) dragOffset else offsetAnimation.value
+                val fraction = (offset / constraints.maxWidth).fastCoerceIn(-1f, 1f)
                 with(density) {
                     4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
                 }
@@ -152,6 +157,17 @@ fun LiquidBottomTabs(
         val isLtrState = rememberUpdatedState(isLtr)
         val animationScope = rememberCoroutineScope()
         var currentIndex by remember { mutableIntStateOf(selectedIndexState.value) }
+        fun settlePanelOffset() {
+            val releaseOffset = dragOffset
+            animationScope.launch {
+                offsetAnimation.snapTo(releaseOffset)
+                isDraggingOffset = false
+                offsetAnimation.animateTo(
+                    0f,
+                    spring(1f, 300f, 0.5f)
+                )
+            }
+        }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -165,21 +181,21 @@ fun LiquidBottomTabs(
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
-                    animationScope.launch {
-                        offsetAnimation.animateTo(
-                            0f,
-                            spring(1f, 300f, 0.5f)
-                        )
-                    }
+                    settlePanelOffset()
                 },
                 onDrag = { _, dragAmount ->
                     val width = tabWidthState.value
                     if (width > 0f) {
+                        if (!isDraggingOffset) {
+                            dragOffset = offsetAnimation.value
+                            isDraggingOffset = true
+                        }
                         snapValue(
                             (targetValue + dragAmount.x / width * if (isLtrState.value) 1f else -1f)
                                 .fastCoerceIn(0f, (tabsCount - 1).toFloat())
                         )
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                        dragOffset = (dragOffset + dragAmount.x)
+                            .coerceIn(-16.dp.toPx(), 16.dp.toPx())
                     }
                 }
             )
@@ -329,6 +345,8 @@ fun LiquidBottomTabs(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
+                        dragOffset = offsetAnimation.value
+                        isDraggingOffset = true
                         dampedDragAnimation.press()
                         var released = false
                         try {
@@ -350,12 +368,7 @@ fun LiquidBottomTabs(
                                         dampedDragAnimation.animateToValue(target.toFloat())
                                         onTabSelectedState.value(target)
                                     }
-                                    animationScope.launch {
-                                        offsetAnimation.animateTo(
-                                            0f,
-                                            spring(1f, 300f, 0.5f)
-                                        )
-                                    }
+                                    settlePanelOffset()
                                     released = true
                                     break
                                 }
@@ -363,20 +376,13 @@ fun LiquidBottomTabs(
                                 lastX = change.position.x
                                 change.consume()
                                 dampedDragAnimation.snapValue(valueAt(change.position.x))
-                                offsetAnimation.snapTo(
-                                    (offsetAnimation.value + dx)
-                                        .coerceIn(-16.dp.toPx(), 16.dp.toPx())
-                                )
+                                dragOffset = (dragOffset + dx)
+                                    .coerceIn(-16.dp.toPx(), 16.dp.toPx())
                             }
                         } finally {
                             if (!released) {
                                 dampedDragAnimation.animateToValue(currentIndex.toFloat())
-                                animationScope.launch {
-                                    offsetAnimation.animateTo(
-                                        0f,
-                                        spring(1f, 300f, 0.5f)
-                                    )
-                                }
+                                settlePanelOffset()
                             }
                         }
                     }
