@@ -138,6 +138,7 @@ fun LiquidBottomTabs(
         val tabWidth = with(density) {
             (constraints.maxWidth.toFloat() - 8f.dp.toPx()) / tabsCount
         }
+        val dragOffsetLimit = with(density) { 16.dp.toPx() }
         val tabWidthState = rememberUpdatedState(tabWidth)
 
         val offsetAnimation = remember { Animatable(0f) }
@@ -168,7 +169,7 @@ fun LiquidBottomTabs(
                 )
             }
         }
-        val dampedDragAnimation = remember(animationScope) {
+        val dampedDragAnimation = remember(animationScope, density) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = selectedIndexState.value.toFloat(),
@@ -195,7 +196,7 @@ fun LiquidBottomTabs(
                                 .fastCoerceIn(0f, (tabsCount - 1).toFloat())
                         )
                         dragOffset = (dragOffset + dragAmount.x)
-                            .coerceIn(-16.dp.toPx(), 16.dp.toPx())
+                            .coerceIn(-dragOffsetLimit, dragOffsetLimit)
                     }
                 }
             )
