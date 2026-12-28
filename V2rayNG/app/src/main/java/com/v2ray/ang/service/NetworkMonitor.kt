@@ -9,7 +9,6 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -25,6 +24,7 @@ import kotlinx.coroutines.launch
  */
 class NetworkMonitor(
     private val connectivity: ConnectivityManager,
+    private val scope: CoroutineScope,
     private val onUnderlyingNetworksChanged: (Array<Network>?) -> Unit,
     private val onHandover: () -> Unit,
 ) {
@@ -32,9 +32,12 @@ class NetworkMonitor(
         const val HANDOVER_DEBOUNCE_MS = 1000L
     }
 
-    private var upstream: Network? = null
+    private val stateLock = Any()
+    private val state = NetworkMonitorState<Network>()
     private var handoverJob: Job? = null
-    private var registered = false
+
+    val isRegistered: Boolean
+        get() = synchronized(stateLock) { state.isRegistered() }
 
     /**
      * Unfortunately registerDefaultNetworkCallback is going to return our VPN interface:
@@ -55,21 +58,33 @@ class NetworkMonitor(
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            val previous = upstream
-            upstream = network
-            onUnderlyingNetworksChanged(arrayOf(network))
-            if (previous != null && previous != network) {
-                scheduleHandover(network)
+            val generation = synchronized(stateLock) {
+                if (!state.isRegistered()) return
+                val nextGeneration = state.onAvailable(network)
+                if (nextGeneration != null) {
+                    handoverJob?.cancel()
+                    handoverJob = null
+                }
+                onUnderlyingNetworksChanged(arrayOf(network))
+                nextGeneration
             }
+            if (generation != null) scheduleHandover(network, generation)
         }
 
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            // it's a good idea to refresh capabilities
-            onUnderlyingNetworksChanged(arrayOf(network))
+            synchronized(stateLock) {
+                if (!state.shouldPublishCapabilities(network)) return
+                onUnderlyingNetworksChanged(arrayOf(network))
+            }
         }
 
         override fun onLost(network: Network) {
-            onUnderlyingNetworksChanged(null)
+            synchronized(stateLock) {
+                if (!state.onLost(network)) return
+                handoverJob?.cancel()
+                handoverJob = null
+                onUnderlyingNetworksChanged(null)
+            }
         }
     }
 
@@ -77,12 +92,16 @@ class NetworkMonitor(
      * Starts watching. Safe to call more than once, only the first call registers.
      */
     fun register() {
-        if (registered) return
-        try {
-            connectivity.requestNetwork(request, callback)
-            registered = true
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "NetworkMonitor: Failed to request network", e)
+        synchronized(stateLock) {
+            if (!state.register()) return
+            try {
+                connectivity.requestNetwork(request, callback)
+            } catch (e: Exception) {
+                state.unregister()
+                handoverJob?.cancel()
+                handoverJob = null
+                LogUtil.e(AppConfig.TAG, "NetworkMonitor: Failed to request network", e)
+            }
         }
     }
 
@@ -90,29 +109,38 @@ class NetworkMonitor(
      * Stops watching and drops the tracked state. Safe to call more than once.
      */
     fun unregister() {
-        handoverJob?.cancel()
-        handoverJob = null
-        upstream = null
-        if (!registered) return
-        registered = false
-        try {
-            connectivity.unregisterNetworkCallback(callback)
-        } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "NetworkMonitor: Failed to unregister callback", e)
+        synchronized(stateLock) {
+            if (!state.unregister()) return
+            handoverJob?.cancel()
+            handoverJob = null
+            try {
+                connectivity.unregisterNetworkCallback(callback)
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "NetworkMonitor: Failed to unregister callback", e)
+            }
         }
     }
 
-    private fun scheduleHandover(network: Network) {
+    private fun scheduleHandover(network: Network, generation: Long) {
         LogUtil.i(AppConfig.TAG, "NetworkMonitor: Upstream is now $network")
-        handoverJob?.cancel()
-        handoverJob = CoroutineScope(Dispatchers.IO).launch {
+        val job = scope.launch {
             try {
                 delay(HANDOVER_DEBOUNCE_MS)
-                onHandover()
+                synchronized(stateLock) {
+                    if (!state.isCurrentHandover(generation)) return@synchronized
+                    onHandover()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "NetworkMonitor: Failed to handle upstream change", e)
+            }
+        }
+        synchronized(stateLock) {
+            if (state.isCurrentHandover(generation)) {
+                handoverJob = job
+            } else {
+                job.cancel()
             }
         }
     }

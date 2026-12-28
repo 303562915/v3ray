@@ -52,6 +52,7 @@ class CoreProxyOnlyService : Service(), ServiceControl {
      * Destroys the service.
      */
     override fun onDestroy() {
+        CoreServiceManager.stopNetworkMonitor()
         super.onDestroy()
         CoreServiceManager.stopCoreLoop()
     }

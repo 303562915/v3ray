@@ -35,6 +35,7 @@ import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
@@ -53,7 +54,10 @@ object CoreServiceManager {
     private var currentConfig: ProfileItem? = null
     private var processFinder: XrayProcessFinder? = null
     private var browserDialer: IDialerService? = null
+    private val networkMonitorLock = Any()
+    @Volatile
     private var networkMonitor: NetworkMonitor? = null
+    private var networkMonitorJob: Job? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
@@ -203,11 +207,9 @@ object CoreServiceManager {
         // Stopped before the early return below: a service that is already gone still must not leave
         // the traffic reader sampling a core that is not there.
         TrafficMonitor.stop()
-        val service = getService() ?: return false
-
-        networkMonitor?.unregister()
-        networkMonitor = null
+        stopNetworkMonitor()
         currentVpnInterface = null
+        val service = getService() ?: return false
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -245,15 +247,39 @@ object CoreServiceManager {
      * and root mode as well, not just behind the VPN interface.
      */
     private fun startNetworkMonitor(service: Service) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
-        if (networkMonitor != null) return
+        synchronized(networkMonitorLock) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+            if (networkMonitor != null) return
 
-        val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
-        networkMonitor = NetworkMonitor(
-            connectivity = connectivity,
-            onUnderlyingNetworksChanged = { networks -> serviceControl?.get()?.setUnderlyingNetworks(networks) },
-            onHandover = { reloadCore() },
-        ).also { it.register() }
+            val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            val monitorJob = SupervisorJob()
+            val monitorScope = CoroutineScope(monitorJob + Dispatchers.IO)
+            lateinit var monitor: NetworkMonitor
+            monitor = NetworkMonitor(
+                connectivity = connectivity,
+                scope = monitorScope,
+                onUnderlyingNetworksChanged = { networks -> serviceControl?.get()?.setUnderlyingNetworks(networks) },
+                onHandover = onHandover@{
+                    if (networkMonitor !== monitor || !monitor.isRegistered || !isRunning()) {
+                        return@onHandover
+                    }
+                    reloadCore()
+                },
+            )
+            networkMonitorJob = monitorJob
+            networkMonitor = monitor
+            monitor.register()
+        }
+    }
+
+    internal fun stopNetworkMonitor() {
+        synchronized(networkMonitorLock) {
+            val monitor = networkMonitor ?: return
+            monitor.unregister()
+            networkMonitorJob?.cancel()
+            networkMonitor = null
+            networkMonitorJob = null
+        }
     }
 
     /**
