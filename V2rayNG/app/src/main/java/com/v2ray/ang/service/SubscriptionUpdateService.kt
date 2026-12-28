@@ -27,7 +27,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+
+internal fun subscriptionCleanupCandidates(scheduledNodeCount: Int, delays: Map<String, Long>): Set<String> {
+    val reachableCount = delays.values.count { it >= 0L }
+    // Keep nodes during a broad outage or an incomplete test run with too few confirmed connections.
+    if (reachableCount == 0 || reachableCount < scheduledNodeCount - reachableCount) return emptySet()
+    return delays.filterValues { it < 0L }.keys
+}
 
 class SubscriptionUpdateService : Service() {
 
@@ -139,26 +147,38 @@ class SubscriptionUpdateService : Service() {
             content = getString(R.string.subscription_update_updating, subItem.remarks)
         )
 
+        var nodesChanged = false
         try {
             if (forcedUpdate || MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)) {
                 val result = AngConfigManager.updateConfigViaSub(sub)
-                // This service runs in `:tasks`; the flag has to reach the UI process through MMKV.
-                if (result.configCount > 0) {
-                    SettingsChangeManager.markNodesChanged()
+                if (result.successCount == 0) {
+                    LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: skipping post-update actions for $subId after unsuccessful refresh")
+                    return
                 }
+                nodesChanged = result.configCount > 0
             }
 
             if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
-                testSubscriptionServers(sub)
+                val testedSubscription = MmkvManager.decodeSubscription(subId) ?: return
+                if (!testedSubscription.enabled || testedSubscription.url != subItem.url) return
+                val autoRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
+                val failedGuids = testSubscriptionServers(sub, autoRemove)
+                val currentSubscription = MmkvManager.decodeSubscription(subId) ?: return
+                if (!currentSubscription.enabled || currentSubscription.url != testedSubscription.url ||
+                    currentSubscription.lastUpdated != testedSubscription.lastUpdated
+                ) return
 
-                if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
+                if (failedGuids.isNotEmpty() &&
+                    MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
+                ) {
                     LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: removing invalid servers for ${subItem.remarks}")
                     showNotification(
                         context = this,
                         titleResId = R.string.title_del_invalid_config,
                         content = subItem.remarks
                     )
-                    AngConfigManager.removeInvalidServer(subId)
+                    AngConfigManager.removeInvalidServer(subId, failedGuids)
+                    nodesChanged = true
                 }
                 if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
                     LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for ${subItem.remarks}")
@@ -168,9 +188,12 @@ class SubscriptionUpdateService : Service() {
                         content = subItem.remarks
                     )
                     AngConfigManager.sortByTestResultsForSub(subId)
+                    nodesChanged = true
                 }
             }
         } finally {
+            // The UI process reloads nodes after the last mutation in this task.
+            if (nodesChanged) SettingsChangeManager.markNodesChanged()
             // Notify only after the optional test/sort phase, so the UI keeps its loading state for
             // the whole background task rather than becoming tappable while work is still running.
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_SUB_UPDATE_RESULT, subId)
@@ -178,7 +201,10 @@ class SubscriptionUpdateService : Service() {
         }
     }
 
-    private suspend fun testSubscriptionServers(sub: SubscriptionCache) {
+    private suspend fun testSubscriptionServers(
+        sub: SubscriptionCache,
+        collectCleanupCandidates: Boolean,
+    ): Set<String> {
         val subId = sub.guid
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: starting test phase for ${sub.subscription.remarks}")
         showNotification(
@@ -188,27 +214,34 @@ class SubscriptionUpdateService : Service() {
         )
 
         val guids = MmkvManager.decodeServerList(subId)
-        if (guids.isNotEmpty()) {
-            val deferred = CompletableDeferred<Unit>()
-            lateinit var worker: RealPingWorkerService
-            worker = RealPingWorkerService(
-                context = this,
-                guids = guids,
-                onEvent = { event ->
-                    handleWorkerEvent(event, sub.subscription.remarks) {
-                        activeWorkers.remove(worker)
-                        deferred.complete(Unit)
-                    }
+        if (guids.isEmpty()) return emptySet()
+
+        val delays = if (collectCleanupCandidates) ConcurrentHashMap<String, Long>() else null
+        val deferred = CompletableDeferred<Unit>()
+        lateinit var worker: RealPingWorkerService
+        worker = RealPingWorkerService(
+            context = this,
+            guids = guids,
+            onEvent = { event ->
+                handleWorkerEvent(event, sub.subscription.remarks, delays) {
+                    activeWorkers.remove(worker)
+                    deferred.complete(Unit)
                 }
-            )
-            activeWorkers.add(worker)
-            worker.start()
-            deferred.await()
-            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: test phase finished for ${sub.subscription.remarks}")
-        }
+            }
+        )
+        activeWorkers.add(worker)
+        worker.start()
+        deferred.await()
+        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: test phase finished for ${sub.subscription.remarks}")
+        return if (delays != null) subscriptionCleanupCandidates(guids.size, delays) else emptySet()
     }
 
-    private fun handleWorkerEvent(event: RealPingEvent, remarks: String, onWorkerDone: () -> Unit) {
+    private fun handleWorkerEvent(
+        event: RealPingEvent,
+        remarks: String,
+        delays: MutableMap<String, Long>?,
+        onWorkerDone: () -> Unit,
+    ) {
         when (event) {
             is RealPingEvent.Progress -> {
                 val notificationText = getString(
@@ -226,6 +259,7 @@ class SubscriptionUpdateService : Service() {
 
             is RealPingEvent.Result -> {
                 MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis)
+                delays?.set(event.guid, event.delayMillis)
             }
 
             is RealPingEvent.Finish -> {
