@@ -35,6 +35,16 @@ private val FlClashDarkShadows = listOf(
     ShadowSpec(0x8C, 10f, 28f, -6f)
 )
 
+private val SettingsLightShadows = listOf(
+    ShadowSpec(0x0C, 0.5f, 3f),
+    ShadowSpec(0x08, 2f, 6f, -1f)
+)
+
+private val SettingsDarkShadows = listOf(
+    ShadowSpec(0x36, 0.5f, 3f),
+    ShadowSpec(0x28, 2f, 6f, -1f)
+)
+
 private fun flutterBlurRadius(cssBlur: Float): Float =
     if (cssBlur <= 1f) 0f else (cssBlur / 2f - 0.5f) / 0.57735f
 
@@ -44,10 +54,15 @@ private fun flutterBlurRadius(cssBlur: Float): Float =
  * spread layers directly so light and dark themes keep the same depth.
  */
 @Composable
-internal fun Modifier.flClashCardShadow(cornerRadius: Dp): Modifier {
+internal fun Modifier.flClashCardShadow(cornerRadius: Dp, subtle: Boolean = false): Modifier {
     val dark = LocalDarkTheme.current
     return drawBehind {
-        val shadows = if (dark) FlClashDarkShadows else FlClashLightShadows
+        val shadows = when {
+            dark && subtle -> SettingsDarkShadows
+            subtle -> SettingsLightShadows
+            dark -> FlClashDarkShadows
+            else -> FlClashLightShadows
+        }
         val radius = cornerRadius.toPx().coerceAtLeast(0f)
         shadows.forEach { spec ->
             val spread = spec.spread.dp.toPx()

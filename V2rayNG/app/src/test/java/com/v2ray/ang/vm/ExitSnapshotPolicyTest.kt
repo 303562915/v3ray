@@ -1,5 +1,6 @@
 package com.v2ray.ang.vm
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -10,6 +11,12 @@ import org.junit.jupiter.api.Test
  * that was measured seconds ago.
  */
 class ExitSnapshotPolicyTest {
+    @Test
+    fun directNodesAreProbedSoonerThanPolicyGroups() {
+        assertEquals(750L, connectProbeDelayMs(isPolicyGroup = false))
+        assertEquals(6_500L, connectProbeDelayMs(isPolicyGroup = true))
+    }
+
     @Test
     fun aSnapshotOfTheSelectedOutboundIsReusable() {
         assertTrue(

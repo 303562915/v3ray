@@ -163,7 +163,7 @@ fun SettingsGroupCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = GroupInset)
-                .flClashCardShadow(GroupCorner),
+                .flClashCardShadow(GroupCorner, subtle = true),
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),

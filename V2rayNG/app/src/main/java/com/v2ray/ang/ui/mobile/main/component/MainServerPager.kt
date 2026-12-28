@@ -513,8 +513,8 @@ internal fun GroupHeaderCard(
     ) {
         // The name area is the group switch: tapping it makes this group the active one, while the
         // chevron on the far right stays the fold control. A current group marks itself with the tick
-        // the node cards use, so the active group is readable without a label. A long press remains
-        // a shortcut for the visible overflow action beside the group controls.
+        // the node cards use, so the active group is readable without a label. A long press opens
+        // the group actions without adding another visible overflow button.
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -630,18 +630,6 @@ internal fun GroupHeaderCard(
                     label = stringResource(R.string.title_probe_all_nodes),
                     tint = colors.secondary,
                     onClick = onProbeTest
-                )
-            }
-        }
-        if (onMore != null) {
-            IconButton(
-                onClick = onMore,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_more_vert_24dp),
-                    contentDescription = stringResource(R.string.acc_more),
-                    tint = colors.onSurfaceVariant
                 )
             }
         }

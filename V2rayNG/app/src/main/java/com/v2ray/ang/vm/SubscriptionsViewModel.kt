@@ -27,10 +27,13 @@ import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -38,6 +41,9 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
     private var qrCodeJob: Job? = null
     /** In-flight or finished header read; a second call while it runs is dropped. */
     private var usageRefreshJob: Job? = null
+    private val targetedUsageRefreshJobs = mutableMapOf<String, Job>()
+    private val bulkUsageReadSemaphore = Semaphore(2)
+    private val targetedUsageReadSemaphore = Semaphore(1)
     /** When the last header read started, so a tab switch does not repeat it. */
     private var lastUsageRefreshAt = 0L
     private var backgroundSubscriptionUpdatePending = false
@@ -197,64 +203,84 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
      * Throttled because a tab switch must not hammer the provider; [force] skips the throttle for
      * the card menu's explicit refresh.
      */
-    fun refreshUsageInfo(force: Boolean = false, onDone: (() -> Unit)? = null) {
-        if (usageRefreshJob?.isActive == true) {
+    fun refreshUsageInfo(
+        force: Boolean = false,
+        onDone: (() -> Unit)? = null,
+        targetSubId: String? = null
+    ) {
+        if (targetSubId == null && usageRefreshJob?.isActive == true) {
             // A read is already in flight; the caller that asked now still has to be released, or
             // its pull-to-refresh spinner never stops.
             onDone?.invoke()
             return
         }
+        if (targetSubId != null && targetedUsageRefreshJobs[targetSubId]?.isActive == true) {
+            onDone?.invoke()
+            return
+        }
         val now = System.currentTimeMillis()
-        if (!force && now - lastUsageRefreshAt < USAGE_REFRESH_INTERVAL_MS) {
+        if (targetSubId == null && !force && now - lastUsageRefreshAt < USAGE_REFRESH_INTERVAL_MS) {
             onDone?.invoke()
             return
         }
 
         val targets = subscriptions
-            .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
+            .filter { (targetSubId == null || it.guid == targetSubId) && it.subscription.enabled && it.subscription.url.isNotEmpty() }
             .map { it.guid to it.subscription }
         if (targets.isEmpty()) {
             onDone?.invoke()
             return
         }
 
-        lastUsageRefreshAt = now
-        _usageOutcomes.value = targets.associate { (guid, _) -> guid to UsageOutcome.Reading }
-        usageRefreshJob = viewModelScope.launch {
+        if (targetSubId == null) lastUsageRefreshAt = now
+        _usageOutcomes.value = _usageOutcomes.value + targets.associate { (guid, _) -> guid to UsageOutcome.Reading }
+        val refreshJob = viewModelScope.launch {
             try {
-                // Networking happens off the main thread; the cache and the outcome map are written
-                // back here so the list is never mutated from two threads.
-                val results = withContext(Dispatchers.IO) {
-                    targets.map { (guid, subscription) -> Triple(guid, subscription, readUsageInfo(guid, subscription)) }
-                }
-                val outcomes = HashMap<String, UsageOutcome>()
-                var changed = false
-                for ((guid, requested, result) in results) {
-                    val info = result.getOrNull()
-                    outcomes[guid] = when {
-                        result.isFailure -> UsageOutcome.Failed
-                        info == null -> UsageOutcome.NoAccountHeaders
-                        else -> UsageOutcome.Read
+                coroutineScope {
+                    targets.forEach { (guid, requested) ->
+                        launch {
+                            val semaphore = if (targetSubId == null) {
+                                bulkUsageReadSemaphore
+                            } else {
+                                targetedUsageReadSemaphore
+                            }
+                            val result = semaphore.withPermit {
+                                withContext(Dispatchers.IO) { readUsageInfo(guid, requested) }
+                            }
+                            val info = result.getOrNull()
+                            val outcome = when {
+                                result.isFailure -> UsageOutcome.Failed
+                                info == null -> UsageOutcome.NoAccountHeaders
+                                else -> UsageOutcome.Read
+                            }
+                            _usageOutcomes.value = _usageOutcomes.value + (guid to outcome)
+                            LogUtil.i(
+                                AppConfig.TAG,
+                                "usage refresh $guid: $outcome${result.exceptionOrNull()?.let { " ($it)" }.orEmpty()}"
+                            )
+                            if (info == null) return@launch
+                            val index = subscriptions.indexOfFirst { it.guid == guid }
+                            if (index < 0) return@launch
+                            val current = MmkvManager.decodeSubscription(guid) ?: return@launch
+                            if (current.url != requested.url || current.lastUpdated != requested.lastUpdated || current.usageInfo == info) {
+                                return@launch
+                            }
+                            val updated = current.copy().apply { usageInfo = info }
+                            subscriptions[index] = SubscriptionCache(guid, updated)
+                            MmkvManager.encodeSubscription(guid, updated)
+                            _subsFlow.value = subscriptions.toList()
+                        }
                     }
-                    LogUtil.i(
-                        AppConfig.TAG,
-                        "usage refresh $guid: ${outcomes[guid]}${result.exceptionOrNull()?.let { " ($it)" }.orEmpty()}"
-                    )
-                    if (info == null) continue
-                    val index = subscriptions.indexOfFirst { it.guid == guid }
-                    if (index < 0) continue
-                    val current = MmkvManager.decodeSubscription(guid) ?: continue
-                    if (current.url != requested.url || current.lastUpdated != requested.lastUpdated || current.usageInfo == info) continue
-                    val updated = current.copy().apply { usageInfo = info }
-                    subscriptions[index] = SubscriptionCache(guid, updated)
-                    MmkvManager.encodeSubscription(guid, updated)
-                    changed = true
                 }
-                _usageOutcomes.value = outcomes
-                if (changed) _subsFlow.value = subscriptions.toList()
             } finally {
+                if (targetSubId != null) targetedUsageRefreshJobs.remove(targetSubId)
                 onDone?.invoke()
             }
+        }
+        if (targetSubId == null) {
+            usageRefreshJob = refreshJob
+        } else {
+            targetedUsageRefreshJobs[targetSubId] = refreshJob
         }
     }
 
