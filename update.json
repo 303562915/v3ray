@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-28T03:04:26Z",
-  "version": "2.4.4.500",
-  "versionCode": 100500,
+  "generatedAt": "2026-12-28T03:17:59Z",
+  "version": "2.4.4.501",
+  "versionCode": 100501,
   "tag": "dev",
-  "notes": "dev build 500 · 40f8afa2\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 501 · e413762d\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.500_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.500_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.501_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.501_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100500,
-    "armeabi-v7a": 4100500
+    "arm64-v8a": 4100501,
+    "armeabi-v7a": 4100501
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.500_arm64-v8a.apk": "9069b6571533a8851d01a1898844548d8ff0d14670ec0472fff132e00334befc",
-    "v3ray_2.4.4.500_armeabi-v7a.apk": "14dfc553b0abfba14c1ff1c590897e138df1694c86d3050d4e03a25664b796f5"
+    "v3ray_2.4.4.501_arm64-v8a.apk": "7968613c83190cbda3586bbf0629fc3891ab6c3179c79458fe252d453ae6e380",
+    "v3ray_2.4.4.501_armeabi-v7a.apk": "7c3b7d575584a881cd5f48a65d9c6ab639afc7d7a15322cdfffdaf45d973d1d3"
   },
   "history": [
     {
-      "version_name": "2.4.4.500",
-      "build_number": 500,
-      "published_at": "2026-12-28T03:04:26Z",
-      "notes": "- Merge pull request #173 from 303562915/codex/safe-core-logging-20261228\n- fix: keep node credentials out of core startup logs\n- Merge pull request #172 from 303562915/codex/ui-polish-continuation-20261227\n- fix(ui): 统一订阅进度与手机端搜索反馈\n- Merge pull request #171 from 303562915/codex/mobile-ui-20261227\n- fix: 修复订阅后台更新加载状态"
+      "version_name": "2.4.4.501",
+      "build_number": 501,
+      "published_at": "2026-12-28T03:17:59Z",
+      "notes": "- Merge pull request #175 from 303562915/codex/subscription-cleanup-20261228\n- Merge pull request #173 from 303562915/codex/safe-core-logging-20261228\n- fix: limit automatic removal to failed real connections in the current test batch\n- fix: preserve subscription nodes after failed refresh or widespread probe failures\n- fix: keep node credentials out of core startup logs\n- Merge pull request #172 from 303562915/codex/ui-polish-continuation-20261227"
     }
   ]
 }
