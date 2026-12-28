@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-28T04:06:05Z",
-  "version": "2.4.4.503",
-  "versionCode": 100503,
+  "generatedAt": "2026-12-28T06:17:59Z",
+  "version": "2.4.4.504",
+  "versionCode": 100504,
   "tag": "dev",
-  "notes": "dev build 503 · c0defb88\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 504 · 42f2d366\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.503_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.503_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.504_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.504_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100503,
-    "armeabi-v7a": 4100503
+    "arm64-v8a": 4100504,
+    "armeabi-v7a": 4100504
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.503_arm64-v8a.apk": "6887e4971710215dd752f699d2a760bca381d27a9c18ef6efefd81666498fb43",
-    "v3ray_2.4.4.503_armeabi-v7a.apk": "8963300f975d86175665d3cf1a165c08be01b86aee88fdc9103d4f674e3a13ce"
+    "v3ray_2.4.4.504_arm64-v8a.apk": "52b2de90d076f1011a556c765267400d689b3a1cbb670a0883780d963610222e",
+    "v3ray_2.4.4.504_armeabi-v7a.apk": "db281a20e234dd38006c883f0ed16577d2d815da8e9c233f9f052e6ee3714e4a"
   },
   "history": [
     {
-      "version_name": "2.4.4.503",
-      "build_number": 503,
-      "published_at": "2026-12-28T04:06:05Z",
-      "notes": "- Merge pull request #176 from 303562915/codex/network-monitor-lost-20261228\n- fix: reject stale network handover callbacks\n- Merge pull request #174 from 303562915/codex/node-group-cache-20261228\n- Merge pull request #175 from 303562915/codex/subscription-cleanup-20261228\n- perf: skip memory, network and chart history work for hidden dashboard cards\n- Merge pull request #173 from 303562915/codex/safe-core-logging-20261228"
+      "version_name": "2.4.4.504",
+      "build_number": 504,
+      "published_at": "2026-12-28T06:17:59Z",
+      "notes": "- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228\n- fix: resolve dock drag density conversion\n- fix: keep dock drag updates synchronous\n- fix: smooth liquid bottom tab dragging\n- Merge pull request #176 from 303562915/codex/network-monitor-lost-20261228\n- fix: reject stale network handover callbacks"
     }
   ]
 }
