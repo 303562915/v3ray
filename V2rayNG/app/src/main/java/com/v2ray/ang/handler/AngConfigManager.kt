@@ -654,12 +654,12 @@ object AngConfigManager {
      * Removes invalid server configurations for a subscription.
      *
      * @param subId The subscription ID.
-     * @param candidates Restrict removal to nodes that failed the current test, when provided.
+     * @param candidates Nodes that failed the current real-connection test.
      */
-    fun removeInvalidServer(subId: String, candidates: Set<String>? = null) {
+    fun removeInvalidServer(subId: String, candidates: Set<String>) {
         val serverList = MmkvManager.decodeServerList(subId)
         val invalidServers = serverList.filter {
-            if (candidates != null && it !in candidates) return@filter false
+            if (it !in candidates) return@filter false
             val aff = MmkvManager.decodeServerAffiliationInfo(it)
             val config = MmkvManager.decodeServerConfig(it)
             aff != null && aff.testDelayMillis < 0L &&

@@ -120,10 +120,20 @@ class CoreTestService : Service() {
         }
 
         if (guidsList.isNotEmpty()) {
+            // A TCP-only check or a bandwidth probe cannot confirm a failed real connection.
+            val collectFailures = message.subscriptionId.isNotEmpty() && !message.onlyTcp && !message.probe &&
+                MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
+            val delays = if (collectFailures) ConcurrentHashMap<String, Long>() else null
             lateinit var worker: ServerTestWorker
             val onEvent: (RealPingEvent) -> Unit = { event ->
                 if (activeWorkers.containsKey(worker)) {
-                    handleWorkerEvent(event, message, requestId) { activeWorkers.remove(worker) }
+                    if (event is RealPingEvent.Result) delays?.set(event.guid, event.delayMillis)
+                    val failedGuids = if (event is RealPingEvent.Finish && delays != null) {
+                        subscriptionCleanupCandidates(guidsList.size, delays)
+                    } else {
+                        emptySet()
+                    }
+                    handleWorkerEvent(event, message, requestId, failedGuids) { activeWorkers.remove(worker) }
                 }
             }
             worker = if (message.probe) {
@@ -149,7 +159,13 @@ class CoreTestService : Service() {
         }
     }
 
-    private fun handleWorkerEvent(event: RealPingEvent, message: TestServiceMessage, requestId: String, onWorkerDone: () -> Unit) {
+    private fun handleWorkerEvent(
+        event: RealPingEvent,
+        message: TestServiceMessage,
+        requestId: String,
+        failedGuids: Set<String>,
+        onWorkerDone: () -> Unit,
+    ) {
         when (event) {
             is RealPingEvent.Progress -> {
                 NotificationHelper.updateNotification(
@@ -188,8 +204,10 @@ class CoreTestService : Service() {
                 val subscriptionIsGroup = MmkvManager.decodeServerConfig(message.subscriptionId)
                     ?.configType?.isComplexType() == true
                 if (message.subscriptionId.isNotEmpty() && !subscriptionIsGroup) {
-                    if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
-                        AngConfigManager.removeInvalidServer(message.subscriptionId)
+                    if (failedGuids.isNotEmpty() &&
+                        MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
+                    ) {
+                        AngConfigManager.removeInvalidServer(message.subscriptionId, failedGuids)
                     }
 
                     if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
