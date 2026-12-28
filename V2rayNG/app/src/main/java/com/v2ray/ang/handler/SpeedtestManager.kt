@@ -17,6 +17,7 @@ import java.net.Proxy
 import java.net.Socket
 import java.net.UnknownHostException
 import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -168,22 +169,14 @@ object SpeedtestManager {
         val proxyUsername = SettingsManager.getSocksUsername()
         val proxyPassword = SettingsManager.getSocksPassword()
 
-        urls.forEach { url ->
-            repeat(attempts) { attempt ->
-                if (attempt > 0) Thread.sleep(GEO_LOOKUP_RETRY_MS)
-                val content = HttpUtil.getUrlContent(
-                    UrlContentRequest(
-                        url = url,
-                        timeout = GEO_LOOKUP_TIMEOUT_MS,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    )
-                )
-                val info = content?.let { parseGeoResponse(it) }
-                if (info != null) return info
-                LogUtil.w(AppConfig.TAG, "Exit geo lookup failed: $url (attempt ${attempt + 1})")
+        repeat(attempts) { attempt ->
+            if (attempt > 0) Thread.sleep(GEO_LOOKUP_RETRY_MS)
+            val info = if (custom == null && thorough && urls.size > 1) {
+                firstSuccessfulGeoResponse(urls, httpPort, proxyUsername, proxyPassword, attempt + 1)
+            } else {
+                readGeoResponse(urls.single(), httpPort, proxyUsername, proxyPassword, attempt + 1)
             }
+            if (info != null) return info
         }
 
         // Last resort after every endpoint failed through the proxy: the local inbound may not be
@@ -203,6 +196,59 @@ object SpeedtestManager {
             LogUtil.w(AppConfig.TAG, "Exit geo lookup failed without the local proxy as well")
         }
         return null
+    }
+
+    private fun firstSuccessfulGeoResponse(
+        urls: List<String>,
+        httpPort: Int,
+        proxyUsername: String,
+        proxyPassword: String,
+        attempt: Int,
+    ): RemoteEndpointInfo? {
+        val executor = Executors.newFixedThreadPool(urls.size)
+        val completion = ExecutorCompletionService<RemoteEndpointInfo?>(executor)
+        val requests = urls.map { url ->
+            completion.submit(Callable {
+                try {
+                    readGeoResponse(url, httpPort, proxyUsername, proxyPassword, attempt)
+                } catch (error: Exception) {
+                    LogUtil.w(AppConfig.TAG, "Exit geo lookup failed for " + url + " (attempt " + attempt + "): " + error.message)
+                    null
+                }
+            })
+        }
+        return try {
+            repeat(urls.size) {
+                completion.take().get()?.let { return it }
+            }
+            null
+        } finally {
+            requests.forEach { it.cancel(true) }
+            executor.shutdownNow()
+        }
+    }
+
+    private fun readGeoResponse(
+        url: String,
+        httpPort: Int,
+        proxyUsername: String,
+        proxyPassword: String,
+        attempt: Int,
+    ): RemoteEndpointInfo? {
+        val content = HttpUtil.getUrlContent(
+            UrlContentRequest(
+                url = url,
+                timeout = GEO_LOOKUP_TIMEOUT_MS,
+                httpPort = httpPort,
+                proxyUsername = proxyUsername,
+                proxyPassword = proxyPassword
+            )
+        )
+        return content?.let(::parseGeoResponse).also { info ->
+            if (info == null) {
+                LogUtil.w(AppConfig.TAG, "Exit geo lookup failed: " + url + " (attempt " + attempt + ")")
+            }
+        }
     }
 
     /**

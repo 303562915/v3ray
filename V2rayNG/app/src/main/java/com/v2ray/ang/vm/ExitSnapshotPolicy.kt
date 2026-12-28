@@ -13,3 +13,9 @@ internal fun isExitSnapshotReusable(
     ageMs: Long,
     maxAgeMs: Long,
 ): Boolean = snapshotGuid == selectedGuid && ageMs <= maxAgeMs
+
+internal const val DIRECT_NODE_CONNECT_PROBE_DELAY_MS = 750L
+internal const val POLICY_GROUP_CONNECT_PROBE_DELAY_MS = 6_500L
+
+internal fun connectProbeDelayMs(isPolicyGroup: Boolean): Long =
+    if (isPolicyGroup) POLICY_GROUP_CONNECT_PROBE_DELAY_MS else DIRECT_NODE_CONNECT_PROBE_DELAY_MS

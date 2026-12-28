@@ -348,7 +348,7 @@ object AngConfigManager {
      * collision would mean the subscription really is the same entry twice.
      */
     private fun profileFingerprint(profile: ProfileItem): String =
-        JsonUtil.toJson(profile).orEmpty()
+        JsonUtil.toJson(profile.duplicateIdentity()).orEmpty()
 
     /**
      * Parses a custom configuration server.

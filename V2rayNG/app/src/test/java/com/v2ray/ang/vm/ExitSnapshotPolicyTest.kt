@@ -11,6 +11,12 @@ import org.junit.jupiter.api.Test
  */
 class ExitSnapshotPolicyTest {
     @Test
+    fun directNodesAreProbedSoonerThanPolicyGroups() {
+        assertEquals(750L, connectProbeDelayMs(isPolicyGroup = false))
+        assertEquals(6_500L, connectProbeDelayMs(isPolicyGroup = true))
+    }
+
+    @Test
     fun aSnapshotOfTheSelectedOutboundIsReusable() {
         assertTrue(
             isExitSnapshotReusable(

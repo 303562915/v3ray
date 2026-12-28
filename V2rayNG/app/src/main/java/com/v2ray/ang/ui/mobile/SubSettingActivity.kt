@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -393,6 +394,7 @@ fun SubSettingScreen(
                                     remarks = subCache.subscription.remarks,
                                     subtitleText = subtitleText,
                                     subtitleKind = subtitleKind,
+                                    usageRefreshing = outcome == UsageOutcome.Reading,
                                     enabled = subCache.subscription.enabled,
                                     usageRatio = usageRatio,
                                     updatedText = updatedText,
@@ -439,7 +441,10 @@ fun SubSettingScreen(
                         showUpdateDialog = true
                     }
                     // Skips the throttle: someone tapping this wants the numbers now.
-                    SubscriptionMenuAction.RefreshUsage -> viewModel.refreshUsageInfo(force = true)
+                    SubscriptionMenuAction.RefreshUsage -> viewModel.refreshUsageInfo(
+                        force = true,
+                        targetSubId = target.guid
+                    )
                     SubscriptionMenuAction.GenerateGroup -> onGenerateGroup(target.guid)
                     SubscriptionMenuAction.Share -> {
                         shareTarget = Pair(target.guid, target.url)
@@ -581,6 +586,7 @@ private fun SubscriptionCard(
     remarks: String,
     subtitleText: String?,
     subtitleKind: SubscriptionSubtitleKind,
+    usageRefreshing: Boolean,
     enabled: Boolean,
     usageRatio: Float?,
     updatedText: String,
@@ -614,24 +620,36 @@ private fun SubscriptionCard(
                 // The line under the name carries the quota when there is one. Otherwise it says
                 // what happened to the read, and only falls back to the url when nothing has been
                 // tried yet: an unchanged-looking card is exactly what made this hard to read.
-                if (subtitleText != null) {
+                if (subtitleText != null || usageRefreshing) {
                     val fromQuota = subtitleKind == SubscriptionSubtitleKind.Quota
-                    Text(
-                        text = subtitleText,
-                        style = if (fromQuota) {
-                            MaterialTheme.typography.bodyMedium
-                        } else {
-                            MaterialTheme.typography.bodySmall
-                        },
-                        fontWeight = if (fromQuota) FontWeight.Medium else FontWeight.Normal,
-                        color = if (subtitleKind == SubscriptionSubtitleKind.NoteError) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        subtitleText?.let { text ->
+                            Text(
+                                text = text,
+                                style = if (fromQuota) {
+                                    MaterialTheme.typography.bodyMedium
+                                } else {
+                                    MaterialTheme.typography.bodySmall
+                                },
+                                fontWeight = if (fromQuota) FontWeight.Medium else FontWeight.Normal,
+                                color = if (subtitleKind == SubscriptionSubtitleKind.NoteError) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                        }
+                        if (usageRefreshing) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(13.dp),
+                                strokeWidth = 1.5.dp
+                            )
+                        }
+                    }
                 }
             }
             Switch(
