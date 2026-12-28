@@ -884,9 +884,10 @@ class MainViewModel(
         forceRefresh: Boolean = false
     ): List<ServersCache> {
         val loadMutex = groupLoadMutexes.computeIfAbsent(groupId) { Mutex() }
-        return loadMutex.withLock {
+        return loadMutex.withLock loadGroup@{
             if (!forceRefresh) {
-                cacheMutex.withLock { groupDataCache[groupId]?.let { return@withLock it } }
+                val cached = cacheMutex.withLock { groupDataCache[groupId] }
+                if (cached != null) return@loadGroup cached
             }
             val servers = buildServersCache(getServerGuidList(groupId))
             currentCoroutineContext().ensureActive()
@@ -1677,6 +1678,8 @@ class MainViewModel(
                 try {
                     val order = moveServerInGroup(groupId, action.fromGuid, action.toGuid)
                     cacheMutex.withLock {
+                        // The All tab also uses the stored order from this subscription.
+                        groupDataCache.remove("")
                         val cached = groupDataCache.remove(groupId)?.associateBy { it.guid }
                         if (order != null && cached != null && order.size == cached.size && order.all(cached::containsKey)) {
                             groupDataCache[groupId] = order.map(cached::getValue)
