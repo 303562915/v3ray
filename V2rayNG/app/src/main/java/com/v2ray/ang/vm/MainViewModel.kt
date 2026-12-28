@@ -95,6 +95,23 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
+/** Called under the per-group lock. Other groups can read their cache while a miss is loading. */
+internal suspend fun MutableMap<String, List<ServersCache>>.loadServerGroup(
+    groupId: String,
+    forceRefresh: Boolean,
+    cacheMutex: Mutex,
+    readServers: suspend () -> List<ServersCache>,
+): List<ServersCache> {
+    if (!forceRefresh) {
+        val cached = cacheMutex.withLock { this[groupId] }
+        if (cached != null) return cached
+    }
+    val servers = readServers()
+    currentCoroutineContext().ensureActive()
+    cacheMutex.withLock { this[groupId] = servers }
+    return servers
+}
+
 internal fun locateProfileGroupId(subscriptionId: String, groups: List<GroupMapItem>): String? {
     // A blank ID in an imported profile means Default; a blank UI group ID means All.
     val groupId = subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
@@ -885,13 +902,9 @@ class MainViewModel(
     ): List<ServersCache> {
         val loadMutex = groupLoadMutexes.computeIfAbsent(groupId) { Mutex() }
         return loadMutex.withLock {
-            if (!forceRefresh) {
-                cacheMutex.withLock { groupDataCache[groupId]?.let { return@withLock it } }
+            groupDataCache.loadServerGroup(groupId, forceRefresh, cacheMutex) {
+                buildServersCache(getServerGuidList(groupId))
             }
-            val servers = buildServersCache(getServerGuidList(groupId))
-            currentCoroutineContext().ensureActive()
-            cacheMutex.withLock { groupDataCache[groupId] = servers }
-            servers
         }
     }
 
@@ -1677,6 +1690,8 @@ class MainViewModel(
                 try {
                     val order = moveServerInGroup(groupId, action.fromGuid, action.toGuid)
                     cacheMutex.withLock {
+                        // The All tab also uses the stored order from this subscription.
+                        groupDataCache.remove("")
                         val cached = groupDataCache.remove(groupId)?.associateBy { it.guid }
                         if (order != null && cached != null && order.size == cached.size && order.all(cached::containsKey)) {
                             groupDataCache[groupId] = order.map(cached::getValue)
