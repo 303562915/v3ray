@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-28T03:17:59Z",
-  "version": "2.4.4.501",
-  "versionCode": 100501,
+  "generatedAt": "2026-12-28T03:31:42Z",
+  "version": "2.4.4.502",
+  "versionCode": 100502,
   "tag": "dev",
-  "notes": "dev build 501 · e413762d\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 502 · 4cf51098\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.501_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.501_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.502_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.502_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100501,
-    "armeabi-v7a": 4100501
+    "arm64-v8a": 4100502,
+    "armeabi-v7a": 4100502
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.501_arm64-v8a.apk": "7968613c83190cbda3586bbf0629fc3891ab6c3179c79458fe252d453ae6e380",
-    "v3ray_2.4.4.501_armeabi-v7a.apk": "7c3b7d575584a881cd5f48a65d9c6ab639afc7d7a15322cdfffdaf45d973d1d3"
+    "v3ray_2.4.4.502_arm64-v8a.apk": "4bc138c6746540c4e17e920d6b8b2bbe243e11ecedfeaa99620a5e65676231f3",
+    "v3ray_2.4.4.502_armeabi-v7a.apk": "fda1a08edb4a5b4448989a628ef12055bc7118bb71c61b7475faa750e0c8fb8a"
   },
   "history": [
     {
-      "version_name": "2.4.4.501",
-      "build_number": 501,
-      "published_at": "2026-12-28T03:17:59Z",
-      "notes": "- Merge pull request #175 from 303562915/codex/subscription-cleanup-20261228\n- Merge pull request #173 from 303562915/codex/safe-core-logging-20261228\n- fix: limit automatic removal to failed real connections in the current test batch\n- fix: preserve subscription nodes after failed refresh or widespread probe failures\n- fix: keep node credentials out of core startup logs\n- Merge pull request #172 from 303562915/codex/ui-polish-continuation-20261227"
+      "version_name": "2.4.4.502",
+      "build_number": 502,
+      "published_at": "2026-12-28T03:31:42Z",
+      "notes": "- Merge pull request #174 from 303562915/codex/node-group-cache-20261228\n- Merge pull request #175 from 303562915/codex/subscription-cleanup-20261228\n- perf: skip memory, network and chart history work for hidden dashboard cards\n- Merge pull request #173 from 303562915/codex/safe-core-logging-20261228\n- test: cover node group cache hits, misses and forced refreshes\n- fix: limit automatic removal to failed real connections in the current test batch"
     }
   ]
 }
