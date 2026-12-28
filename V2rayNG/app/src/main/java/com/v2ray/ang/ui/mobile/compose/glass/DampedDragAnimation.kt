@@ -47,7 +47,7 @@ class DampedDragAnimation(
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
     /** The finger's travel since the previous move, in this node's coordinates. */
-    val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
+    val onDrag: suspend DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
 
     private val valueAnimationSpec = spring(0.9f, 1600f, visibilityThreshold)
@@ -125,15 +125,13 @@ class DampedDragAnimation(
      * finger on the same frame it moves. Velocity is still sampled so the pill keeps its stretch
      * through the settle after the release.
      */
-    fun snapValue(value: Float) {
+    suspend fun snapValue(value: Float) {
         val target = value.coerceIn(valueRange)
         velocityTracker.addPosition(SystemClock.uptimeMillis(), Offset(target, 0f))
         val range = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
         val velocity = velocityTracker.calculateVelocity().x / range
-        animationScope.launch {
-            valueAnimation.snapTo(target)
-            velocityAnimation.snapTo(velocity)
-        }
+        valueAnimation.snapTo(target)
+        velocityAnimation.snapTo(velocity)
     }
 
     fun animateToValue(value: Float) {

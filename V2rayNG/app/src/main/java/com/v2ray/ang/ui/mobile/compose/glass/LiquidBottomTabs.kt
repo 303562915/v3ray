@@ -179,9 +179,7 @@ fun LiquidBottomTabs(
                             (targetValue + dragAmount.x / width * if (isLtrState.value) 1f else -1f)
                                 .fastCoerceIn(0f, (tabsCount - 1).toFloat())
                         )
-                        animationScope.launch {
-                            offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
-                        }
+                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
                     }
                 }
             )
@@ -332,32 +330,53 @@ fun LiquidBottomTabs(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
                         dampedDragAnimation.press()
-                        dampedDragAnimation.snapValue(
-                            valueAt(down.position.x).roundToInt()
-                                .coerceIn(0, tabsCount - 1).toFloat()
-                        )
-                        var lastX = down.position.x
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
+                        var released = false
+                        try {
+                            dampedDragAnimation.snapValue(
+                                valueAt(down.position.x).roundToInt()
+                                    .coerceIn(0, tabsCount - 1).toFloat()
+                            )
+                            var lastX = down.position.x
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    val target = valueAt(change.position.x).roundToInt()
+                                        .coerceIn(0, tabsCount - 1)
+                                    val selectionChanged = target != currentIndex
+                                    currentIndex = target
+                                    if (!selectionChanged) {
+                                        dampedDragAnimation.animateToValue(target.toFloat())
+                                        onTabSelectedState.value(target)
+                                    }
+                                    animationScope.launch {
+                                        offsetAnimation.animateTo(
+                                            0f,
+                                            spring(1f, 300f, 0.5f)
+                                        )
+                                    }
+                                    released = true
+                                    break
+                                }
+                                val dx = change.position.x - lastX
+                                lastX = change.position.x
                                 change.consume()
-                                val target = valueAt(change.position.x).roundToInt()
-                                    .coerceIn(0, tabsCount - 1)
-                                currentIndex = target
-                                dampedDragAnimation.animateToValue(target.toFloat())
-                                onTabSelectedState.value(target)
-                                break
-                            }
-                            val dx = change.position.x - lastX
-                            lastX = change.position.x
-                            change.consume()
-                            dampedDragAnimation.snapValue(valueAt(change.position.x))
-                            animationScope.launch {
+                                dampedDragAnimation.snapValue(valueAt(change.position.x))
                                 offsetAnimation.snapTo(
                                     (offsetAnimation.value + dx)
                                         .coerceIn(-16.dp.toPx(), 16.dp.toPx())
                                 )
+                            }
+                        } finally {
+                            if (!released) {
+                                dampedDragAnimation.animateToValue(currentIndex.toFloat())
+                                animationScope.launch {
+                                    offsetAnimation.animateTo(
+                                        0f,
+                                        spring(1f, 300f, 0.5f)
+                                    )
+                                }
                             }
                         }
                     }
