@@ -201,8 +201,8 @@ object SpeedtestManager {
     private fun firstSuccessfulGeoResponse(
         urls: List<String>,
         httpPort: Int,
-        proxyUsername: String,
-        proxyPassword: String,
+        proxyUsername: String?,
+        proxyPassword: String?,
         attempt: Int,
     ): RemoteEndpointInfo? {
         val executor = Executors.newFixedThreadPool(urls.size)
@@ -231,8 +231,8 @@ object SpeedtestManager {
     private fun readGeoResponse(
         url: String,
         httpPort: Int,
-        proxyUsername: String,
-        proxyPassword: String,
+        proxyUsername: String?,
+        proxyPassword: String?,
         attempt: Int,
     ): RemoteEndpointInfo? {
         val content = HttpUtil.getUrlContent(
