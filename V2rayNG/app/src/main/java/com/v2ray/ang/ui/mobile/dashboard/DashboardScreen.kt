@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
 import android.content.Intent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -26,7 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -359,19 +360,39 @@ internal fun DashboardScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(DashboardMetrics.CARD_GAP.dp)
                 ) {
-                    items(cards, key = { it.key }) { card ->
-                        ReorderableItem(state = reorderState, key = card.key) { isDragging ->
-                            EditableCard(
-                                card = card,
-                                dragging = isDragging,
-                                editing = editing,
-                                view = view,
-                                callbacks = callbacks,
-                                onRemove = { cards = cards.filterNot { it == card } },
-                                dragHandle = reorderableDragHandle(),
-                                sway = editSway,
-                                swayIndex = cards.indexOf(card),
+                    itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
+                        val entrance = remember(card.key) { Animatable(0f) }
+                        LaunchedEffect(card.key) {
+                            delay((index.coerceAtMost(5) * 45L).toLong())
+                            entrance.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(
+                                    durationMillis = 360,
+                                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                                )
                             )
+                        }
+                        ReorderableItem(state = reorderState, key = card.key) { isDragging ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = entrance.value
+                                        translationY = (1f - entrance.value) * 28.dp.toPx()
+                                    }
+                            ) {
+                                EditableCard(
+                                    card = card,
+                                    dragging = isDragging,
+                                    editing = editing,
+                                    view = view,
+                                    callbacks = callbacks,
+                                    onRemove = { cards = cards.filterNot { it == card } },
+                                    dragHandle = reorderableDragHandle(),
+                                    sway = editSway,
+                                    swayIndex = cards.indexOf(card),
+                                )
+                            }
                         }
                     }
                     if (editing) {

@@ -2,6 +2,9 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -12,8 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,6 +116,14 @@ fun MainNavigationBar(
         ) {
             tabs.forEachIndexed { index, tab ->
                 val tint = if (index == selectedIndex) scheme.primary else scheme.onSurfaceVariant
+                val iconScale by animateFloatAsState(
+                    targetValue = if (index == selectedIndex) 1.14f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "tabIconScale"
+                )
                 LiquidBottomTab(
                     onClick = {
                         if (index == selectedIndex) onTabReselected(tab) else onTabSelected(tab)
@@ -120,7 +133,12 @@ fun MainNavigationBar(
                     FlGlyphIcon(
                         glyph = tab.glyph,
                         tint = tint,
-                        modifier = Modifier.size(DOCK_ICON_SIZE)
+                        modifier = Modifier
+                            .size(DOCK_ICON_SIZE)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
                     )
                     Text(
                         text = labels[index],
