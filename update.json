@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-28T11:16:38Z",
-  "version": "2.4.4.505",
-  "versionCode": 100505,
+  "generatedAt": "2026-12-29T14:40:56Z",
+  "version": "2.4.4.506",
+  "versionCode": 100506,
   "tag": "dev",
-  "notes": "dev build 505 · c9a167b3\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 506 · 0e5c721c\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.505_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.505_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.506_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.506_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100505,
-    "armeabi-v7a": 4100505
+    "arm64-v8a": 4100506,
+    "armeabi-v7a": 4100506
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.505_arm64-v8a.apk": "c735472ccaaf6817d046cee2f8c4811678035ff1c72a007ec1aa7ded6c9cd228",
-    "v3ray_2.4.4.505_armeabi-v7a.apk": "49832a0b6e6552227b7fbf6d7aa545864e4d4fca4c63f9bbd399857074148384"
+    "v3ray_2.4.4.506_arm64-v8a.apk": "2a1f7eccf007dead0e6d58ff973aa24a5c9f4169c2eb819d396a7767e91099fe",
+    "v3ray_2.4.4.506_armeabi-v7a.apk": "b4155c8d6f422ca5d7f11b2f738f471ca1234aadd409667b79d29ae096d284d3"
   },
   "history": [
     {
-      "version_name": "2.4.4.505",
-      "build_number": 505,
-      "published_at": "2026-12-28T11:16:38Z",
-      "notes": "- fix: speed up connection feedback and preserve results\n- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228\n- fix: resolve dock drag density conversion\n- fix: keep dock drag updates synchronous\n- fix: smooth liquid bottom tab dragging\n- Merge pull request #176 from 303562915/codex/network-monitor-lost-20261228"
+      "version_name": "2.4.4.506",
+      "build_number": 506,
+      "published_at": "2026-12-29T14:40:56Z",
+      "notes": "- Merge pull request #180 from 303562915/codex/ui-motion-libraries-20261229\n- feat(ui): add subtle motion to traffic and subscription values\n- fix: speed up connection feedback and preserve results\n- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228\n- fix: resolve dock drag density conversion\n- fix: keep dock drag updates synchronous"
     }
   ]
 }
