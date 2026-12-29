@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -617,14 +619,18 @@ fun MainScreen(
                             TabAnimation.SLIDE ->
                                 (slideInHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
                                     if (forward) width else -width
-                                } + fadeIn(tween(durationMillis = TAB_SLIDE_MS))) togetherWith
+                                } + fadeIn(tween(durationMillis = TAB_SLIDE_MS)) +
+                                    scaleIn(tween(durationMillis = TAB_SLIDE_MS), initialScale = 0.94f)) togetherWith
                                     (slideOutHorizontally(tween(durationMillis = TAB_SLIDE_MS)) { width ->
                                         if (forward) -width else width
-                                    } + fadeOut(tween(durationMillis = TAB_FADE_MS)))
+                                    } + fadeOut(tween(durationMillis = TAB_FADE_MS)) +
+                                        scaleOut(tween(durationMillis = TAB_FADE_MS), targetScale = 0.98f))
 
                             TabAnimation.FADE ->
-                                fadeIn(tween(durationMillis = TAB_FADE_MS)) togetherWith
-                                    fadeOut(tween(durationMillis = TAB_FADE_MS))
+                                (fadeIn(tween(durationMillis = TAB_FADE_MS)) +
+                                    scaleIn(tween(durationMillis = TAB_FADE_MS), initialScale = 0.96f)) togetherWith
+                                    (fadeOut(tween(durationMillis = TAB_FADE_MS)) +
+                                        scaleOut(tween(durationMillis = TAB_FADE_MS), targetScale = 0.98f))
                         }
                     },
                     contentKey = { it },
