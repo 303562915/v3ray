@@ -4,6 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,6 +86,8 @@ import com.v2ray.ang.vm.SubscriptionsViewModel
 import com.v2ray.ang.vm.UsageOutcome
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+private val SubscriptionMotionEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 private enum class SubscriptionShareAction(@StringRes val labelRes: Int) {
     QRCode(R.string.share_subscription_qrcode),
@@ -683,9 +688,17 @@ private fun SubscriptionCard(
             }
         }
         if (usageRatio != null) {
+            val animatedUsage by animateFloatAsState(
+                targetValue = usageRatio,
+                animationSpec = tween(
+                    durationMillis = 420,
+                    easing = SubscriptionMotionEasing
+                ),
+                label = "subscriptionUsage"
+            )
             Spacer(modifier = Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { usageRatio },
+                progress = { animatedUsage },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
