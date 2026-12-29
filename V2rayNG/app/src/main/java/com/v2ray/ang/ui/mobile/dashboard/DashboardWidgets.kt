@@ -2,8 +2,10 @@ package com.v2ray.ang.ui.mobile.dashboard
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint as FrameworkPaint
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -16,6 +18,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -632,8 +639,18 @@ private fun ValueWithUnit(value: String, unit: String?, modifier: Modifier = Mod
 /** Two-tone usage bar with an end dot, like the quota bar in FlClash's config card. */
 @Composable
 private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryColor: Color) {
-    val first = primaryFraction.coerceIn(0f, 1f)
-    val second = secondaryFraction.coerceIn(0f, 1f - first)
+    val firstTarget = primaryFraction.coerceIn(0f, 1f)
+    val secondTarget = secondaryFraction.coerceIn(0f, 1f - firstTarget)
+    val first by animateFloatAsState(
+        targetValue = firstTarget,
+        animationSpec = tween(durationMillis = 420, easing = DashboardValueEasing),
+        label = "usagePrimary"
+    )
+    val second by animateFloatAsState(
+        targetValue = secondTarget,
+        animationSpec = tween(durationMillis = 420, easing = DashboardValueEasing),
+        label = "usageSecondary"
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -666,6 +683,9 @@ private fun UsageBar(primaryFraction: Float, secondaryFraction: Float, primaryCo
 
 /** FlClash's morph timing, `_morphDuration`; the button and the card decoration share it. */
 private const val START_MORPH_MS = 450
+
+/** A gentle ease-out curve for changing dashboard values, adapted from bezier-easing. */
+private val DashboardValueEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /** The number of lobes on the start button. */
 private const val START_LOBES = 9
@@ -1527,21 +1547,40 @@ private fun SpeedTile(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = formatRateValue(rate),
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontFeatureSettings = TABULAR_FIGURES
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
+                    AnimatedContent(
+                        targetState = formatRateValue(rate),
+                        transitionSpec = {
+                            (slideInVertically(tween(180, easing = DashboardValueEasing)) { height -> height / 3 } +
+                                fadeIn(tween(140, easing = DashboardValueEasing))) togetherWith
+                                (slideOutVertically(tween(180, easing = DashboardValueEasing)) { height -> -height / 3 } +
+                                    fadeOut(tween(140, easing = DashboardValueEasing)))
+                        },
+                        label = "speedRate"
+                    ) { value ->
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontFeatureSettings = TABULAR_FIGURES
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
                     Spacer(Modifier.width(2.dp))
-                    Text(
-                        text = formatRateUnit(rate),
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    AnimatedContent(
+                        targetState = formatRateUnit(rate),
+                        transitionSpec = {
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                        },
+                        label = "speedUnit"
+                    ) { unit ->
+                        Text(
+                            text = unit,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
