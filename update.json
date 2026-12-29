@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-29T14:40:56Z",
-  "version": "2.4.4.506",
-  "versionCode": 100506,
+  "generatedAt": "2026-12-29T15:54:51Z",
+  "version": "2.4.4.507",
+  "versionCode": 100507,
   "tag": "dev",
-  "notes": "dev build 506 · 0e5c721c\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 507 · 2ab63aff\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.506_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.506_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.507_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.507_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100506,
-    "armeabi-v7a": 4100506
+    "arm64-v8a": 4100507,
+    "armeabi-v7a": 4100507
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.506_arm64-v8a.apk": "2a1f7eccf007dead0e6d58ff973aa24a5c9f4169c2eb819d396a7767e91099fe",
-    "v3ray_2.4.4.506_armeabi-v7a.apk": "b4155c8d6f422ca5d7f11b2f738f471ca1234aadd409667b79d29ae096d284d3"
+    "v3ray_2.4.4.507_arm64-v8a.apk": "3759a51cc477820d94cee2c0ae3930c69372493f001aaeac4bb8ec3a5c00de1c",
+    "v3ray_2.4.4.507_armeabi-v7a.apk": "aa1a1ec31be0877188c0d457637cb200552e632b051808b5aba044093aa2f76e"
   },
   "history": [
     {
-      "version_name": "2.4.4.506",
-      "build_number": 506,
-      "published_at": "2026-12-29T14:40:56Z",
-      "notes": "- Merge pull request #180 from 303562915/codex/ui-motion-libraries-20261229\n- feat(ui): add subtle motion to traffic and subscription values\n- fix: speed up connection feedback and preserve results\n- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228\n- fix: resolve dock drag density conversion\n- fix: keep dock drag updates synchronous"
+      "version_name": "2.4.4.507",
+      "build_number": 507,
+      "published_at": "2026-12-29T15:54:51Z",
+      "notes": "- Merge pull request #181 from 303562915/codex/ui-motion-visible-20261229\n- feat(ui): add visible dashboard and tab transitions\n- Merge pull request #180 from 303562915/codex/ui-motion-libraries-20261229\n- feat(ui): add subtle motion to traffic and subscription values\n- fix: speed up connection feedback and preserve results\n- Merge pull request #177 from 303562915/codex/dock-flclash-smooth-20261228"
     }
   ]
 }
