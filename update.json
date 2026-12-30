@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-30T08:36:22Z",
-  "version": "2.4.4.510",
-  "versionCode": 100510,
+  "generatedAt": "2026-12-30T09:14:31Z",
+  "version": "2.4.4.511",
+  "versionCode": 100511,
   "tag": "dev",
-  "notes": "dev build 510 · 1ffd64fe\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 511 · e25d859f\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.510_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.510_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.511_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.511_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100510,
-    "armeabi-v7a": 4100510
+    "arm64-v8a": 4100511,
+    "armeabi-v7a": 4100511
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.510_arm64-v8a.apk": "a9a0baed51f2e97a5b11133aeb91f430218584870708f509fdf02928fe702dac",
-    "v3ray_2.4.4.510_armeabi-v7a.apk": "214ad6aed3897335c8a2172fab79bf8445da3f13736e19e934c357d97bf76d21"
+    "v3ray_2.4.4.511_arm64-v8a.apk": "400a7b1c0e040e2b019667680b2c69be2b4f52d8d98517528d2f892a1597506d",
+    "v3ray_2.4.4.511_armeabi-v7a.apk": "22b003a691259f6b6af3a2e22c417d9ee4e9898929f61480bd9454fa514401c2"
   },
   "history": [
     {
-      "version_name": "2.4.4.510",
-      "build_number": 510,
-      "published_at": "2026-12-30T08:36:22Z",
-      "notes": "- Merge pull request #185 from 303562915/codex/policy-favorites-details-20261230\n- test: include favorite action in node menu expectation\n- feat: add node favorites and policy group priority routing\n- Merge pull request #184 from 303562915/codex/policy-node-ranking-20261230\n- feat: rank policy members by purity, real delay, and speed\n- Merge pull request #183 from 303562915/codex/ui-motion-pages-20261230"
+      "version_name": "2.4.4.511",
+      "build_number": 511,
+      "published_at": "2026-12-30T09:14:31Z",
+      "notes": "- Merge pull request #186 from 303562915/codex/policy-favorite-fixes-20261230\n- fix: refine policy group selection and favorite indicators\n- Merge pull request #185 from 303562915/codex/policy-favorites-details-20261230\n- test: include favorite action in node menu expectation\n- feat: add node favorites and policy group priority routing\n- Merge pull request #184 from 303562915/codex/policy-node-ranking-20261230"
     }
   ]
 }
