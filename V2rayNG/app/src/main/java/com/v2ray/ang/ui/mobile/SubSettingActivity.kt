@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -53,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +86,7 @@ import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.component.isGlassBackdropSupported
 import com.v2ray.ang.vm.SubscriptionsViewModel
 import com.v2ray.ang.vm.UsageOutcome
+import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -287,7 +290,7 @@ fun SubSettingScreen(
                     itemsIndexed(
                         items = subscriptions,
                         key = { _, item -> item.guid }
-                    ) { _, subCache ->
+                    ) { index, subCache ->
                         val usageInfo = subCache.subscription.usageInfo
                         // Three shapes reach here: headers (used + total), notice nodes with both
                         // numbers, and notice nodes that only say what is left — the last one is
@@ -390,38 +393,59 @@ fun SubSettingScreen(
                                 subtitleKind = SubscriptionSubtitleKind.Url
                             }
                         }
-                        ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
-                            ReorderableListItem(
-                                scope = this,
-                                isDragging = isDragging
-                            ) {
-                                SubscriptionCard(
-                                    remarks = subCache.subscription.remarks,
-                                    subtitleText = subtitleText,
-                                    subtitleKind = subtitleKind,
-                                    usageRefreshing = outcome == UsageOutcome.Reading,
-                                    enabled = subCache.subscription.enabled,
-                                    usageRatio = usageRatio,
-                                    updatedText = updatedText,
-                                    updateFailed = subCache.subscription.lastUpdateFailed && subCache.subscription.url.isNotBlank(),
-                                    retryEnabled = !isLoading && subCache.subscription.enabled,
-                                    onRetry = { onSingleSubUpdate(subCache.guid) },
-                                    expireText = expireText,
-                                    expireLevel = expireLevel,
-                                    onEnabledChange = { checked ->
-                                        val updated = subCache.subscription.copy()
-                                        updated.enabled = checked
-                                        viewModel.update(subCache.guid, updated)
-                                        onGroupsChanged()
-                                    },
-                                    onMenu = {
-                                        menuTarget = SubscriptionMenuTarget(
-                                            guid = subCache.guid,
-                                            url = subCache.subscription.url,
-                                            name = subCache.subscription.remarks
-                                        )
-                                    }
+                        val entrance = remember(subCache.guid) { Animatable(0f) }
+                        LaunchedEffect(subCache.guid) {
+                            delay(index.coerceAtMost(6) * 35L)
+                            entrance.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(
+                                    durationMillis = 300,
+                                    easing = SubscriptionMotionEasing
                                 )
+                            )
+                        }
+                        ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
+                            val itemScope = this
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = entrance.value
+                                        translationY = (1f - entrance.value) * 18.dp.toPx()
+                                    }
+                            ) {
+                                ReorderableListItem(
+                                    scope = itemScope,
+                                    isDragging = isDragging
+                                ) {
+                                    SubscriptionCard(
+                                        remarks = subCache.subscription.remarks,
+                                        subtitleText = subtitleText,
+                                        subtitleKind = subtitleKind,
+                                        usageRefreshing = outcome == UsageOutcome.Reading,
+                                        enabled = subCache.subscription.enabled,
+                                        usageRatio = usageRatio,
+                                        updatedText = updatedText,
+                                        updateFailed = subCache.subscription.lastUpdateFailed && subCache.subscription.url.isNotBlank(),
+                                        retryEnabled = !isLoading && subCache.subscription.enabled,
+                                        onRetry = { onSingleSubUpdate(subCache.guid) },
+                                        expireText = expireText,
+                                        expireLevel = expireLevel,
+                                        onEnabledChange = { checked ->
+                                            val updated = subCache.subscription.copy()
+                                            updated.enabled = checked
+                                            viewModel.update(subCache.guid, updated)
+                                            onGroupsChanged()
+                                        },
+                                        onMenu = {
+                                            menuTarget = SubscriptionMenuTarget(
+                                                guid = subCache.guid,
+                                                url = subCache.subscription.url,
+                                                name = subCache.subscription.remarks
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
