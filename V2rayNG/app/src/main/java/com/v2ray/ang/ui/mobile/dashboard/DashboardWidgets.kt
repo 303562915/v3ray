@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
@@ -79,6 +81,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
@@ -92,6 +95,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate as scopeRotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
@@ -107,10 +111,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -329,27 +331,30 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
     val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
-    val fill = lerp(resting, live, progress.coerceIn(0f, 1f))
-    val outline = remember { Path() }
-    Canvas(
+    Box(
         modifier = modifier
             .size(FLOWER_SIZE)
-            .graphicsLayer {
-                rotationZ = 360f / 12f * progress
-                val scale = 1f + 0.12f * progress
-                scaleX = scale
-                scaleY = scale
+            .drawWithCache {
+                val outline = Path()
+                CARD_COOKIE.into(
+                    out = outline,
+                    progress = 1f,
+                    size = size,
+                    depth = COOKIE_DEPTH,
+                    radiusFraction = 0.47f
+                )
+                onDrawBehind {
+                    val phase = progress
+                    val zoom = 1f + 0.12f * phase
+                    withTransform({
+                        rotate(360f / 12f * phase)
+                        scale(zoom, zoom)
+                    }) {
+                        drawPath(outline, color = lerp(resting, live, phase.coerceIn(0f, 1f)))
+                    }
+                }
             }
-    ) {
-        CARD_COOKIE.into(
-            out = outline,
-            progress = 1f,
-            size = size,
-            depth = COOKIE_DEPTH,
-            radiusFraction = 0.47f
-        )
-        drawPath(outline, color = fill)
-    }
+    )
 }
 
 /**
@@ -508,31 +513,18 @@ private fun FitText(
     modifier: Modifier = Modifier,
     minScale: Float = 0.75f,
 ) {
-    BoxWithConstraints(modifier) {
-        val measurer = rememberTextMeasurer()
-        val available = constraints.maxWidth
-        val measured = measurer.measure(
-            text = AnnotatedString(text),
-            style = style,
-            maxLines = 1
-        )
-        val scale = if (available <= 0 || measured.size.width <= available) {
-            1f
-        } else {
-            (available.toFloat() / measured.size.width).coerceIn(minScale, 1f)
-        }
-        Text(
-            text = text,
-            style = if (scale >= 1f || !style.fontSize.isSp) {
-                style
-            } else {
-                style.copy(fontSize = style.fontSize * scale)
-            },
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    val fontSize = style.fontSize
+    val autoSize = remember(fontSize, minScale) {
+        if (fontSize.isSp) TextAutoSize.StepBased(fontSize * minScale, fontSize) else null
     }
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        autoSize = autoSize,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** Grey inner panel FlClash uses for the speed pair and the service pair. */
@@ -1654,13 +1646,13 @@ private fun SpeedTile(
                 Spacer(Modifier.height(6.dp))
                 RollingRate(rate) { reading ->
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
+                        FitText(
                             text = reading.value,
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontFeatureSettings = TABULAR_FIGURES
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            modifier = Modifier.weight(1f, fill = false),
+                            minScale = 0.5f
                         )
                         Spacer(Modifier.width(2.dp))
                         Text(
