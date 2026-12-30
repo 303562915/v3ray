@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-30T09:14:31Z",
-  "version": "2.4.4.511",
-  "versionCode": 100511,
+  "generatedAt": "2026-12-30T10:04:57Z",
+  "version": "2.4.4.512",
+  "versionCode": 100512,
   "tag": "dev",
-  "notes": "dev build 511 · e25d859f\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 512 · 39b671d5\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.511_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.511_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.512_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.512_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100511,
-    "armeabi-v7a": 4100511
+    "arm64-v8a": 4100512,
+    "armeabi-v7a": 4100512
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.511_arm64-v8a.apk": "400a7b1c0e040e2b019667680b2c69be2b4f52d8d98517528d2f892a1597506d",
-    "v3ray_2.4.4.511_armeabi-v7a.apk": "22b003a691259f6b6af3a2e22c417d9ee4e9898929f61480bd9454fa514401c2"
+    "v3ray_2.4.4.512_arm64-v8a.apk": "f68c3906317a0aa434e304970f1debb7ed1533911bb8ec85cc848eb114cf27bf",
+    "v3ray_2.4.4.512_armeabi-v7a.apk": "c922fcc10f2ee616cbf4f9c5eb6823fb5c0771ab0bf32e901f941c075ec7a13a"
   },
   "history": [
     {
-      "version_name": "2.4.4.511",
-      "build_number": 511,
-      "published_at": "2026-12-30T09:14:31Z",
-      "notes": "- Merge pull request #186 from 303562915/codex/policy-favorite-fixes-20261230\n- fix: refine policy group selection and favorite indicators\n- Merge pull request #185 from 303562915/codex/policy-favorites-details-20261230\n- test: include favorite action in node menu expectation\n- feat: add node favorites and policy group priority routing\n- Merge pull request #184 from 303562915/codex/policy-node-ranking-20261230"
+      "version_name": "2.4.4.512",
+      "build_number": 512,
+      "published_at": "2026-12-30T10:04:57Z",
+      "notes": "- Merge pull request #187 from 303562915/codex/policy-favorite-drag-20261230\n- fix: prioritize policy drag gesture over click\n- Merge pull request #186 from 303562915/codex/policy-favorite-fixes-20261230\n- fix: refine policy group selection and favorite indicators\n- Merge pull request #185 from 303562915/codex/policy-favorites-details-20261230\n- test: include favorite action in node menu expectation"
     }
   ]
 }
