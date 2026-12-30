@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -997,11 +998,24 @@ internal fun ServerListItem(
         best -> stringResource(R.string.policy_group_best_node_badge)
         else -> null
     }
-    val cardColor = when {
-        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-        best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.surfaceContainer
-    }
+    val cardColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "nodeCardColor"
+    )
+    val cardBorder by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "nodeCardBorder"
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1011,20 +1025,10 @@ internal fun ServerListItem(
             .heightIn(min = serverCardMinHeight(density))
             .clip(SERVER_CARD_SHAPE)
             .background(cardColor)
-            .then(
-                when {
-                    isSelected -> Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                        shape = SERVER_CARD_SHAPE
-                    )
-                    best -> Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
-                        shape = SERVER_CARD_SHAPE
-                    )
-                    else -> Modifier
-                }
+            .border(
+                width = 1.dp,
+                color = cardBorder,
+                shape = SERVER_CARD_SHAPE
             )
             .semantics {
                 if (selectedStateDescription != null) {

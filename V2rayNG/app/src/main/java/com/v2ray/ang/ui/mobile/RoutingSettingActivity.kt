@@ -4,6 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +59,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.RoutingSettingsViewModel
+import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -213,19 +219,40 @@ fun RoutingSettingScreen(
                 items = rulesets,
                 key = { _, ruleset -> ruleset.id }
             ) { index, ruleset ->
-                ReorderableItem(reorderableState, key = ruleset.id) { isDragging ->
-                    ReorderableListItem(
-                        scope = this,
-                        isDragging = isDragging
-                    ) {
-                        RoutingRulesetItem(
-                            ruleset = ruleset,
-                            onEdit = { onEditRule(index) },
-                            onEnabledChange = { checked ->
-                                val updated = ruleset.copy(enabled = checked)
-                                viewModel.update(index, updated)
-                            }
+                val entrance = remember(ruleset.id) { Animatable(0f) }
+                LaunchedEffect(ruleset.id) {
+                    delay(index.coerceAtMost(6) * 35L)
+                    entrance.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 300,
+                            easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                         )
+                    )
+                }
+                ReorderableItem(reorderableState, key = ruleset.id) { isDragging ->
+                    val itemScope = this
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = entrance.value
+                                translationY = (1f - entrance.value) * 18.dp.toPx()
+                            }
+                    ) {
+                        ReorderableListItem(
+                            scope = itemScope,
+                            isDragging = isDragging
+                        ) {
+                            RoutingRulesetItem(
+                                ruleset = ruleset,
+                                onEdit = { onEditRule(index) },
+                                onEnabledChange = { checked ->
+                                    val updated = ruleset.copy(enabled = checked)
+                                    viewModel.update(index, updated)
+                                }
+                            )
+                        }
                     }
                     ItemDivider()
                 }
