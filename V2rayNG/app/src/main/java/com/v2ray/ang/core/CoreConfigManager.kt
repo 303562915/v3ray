@@ -430,12 +430,18 @@ object CoreConfigManager {
         // The core's first pick is this order's first member, so local measurements decide what
         // the tunnel uses before the observatory has any probe data of its own.
         val favoriteGuids = SettingsManager.favoriteServerGuids()
-        val orderedEntries = orderPolicyGroupMembers(
+        val pinnedGuid = SettingsManager.pinnedMemberForGroup(resolvedOutbound.entry.guid)
+        val rankedEntries = orderPolicyGroupMembers(
             items = resolvedOutbound.resolvedEntries,
             guidOf = { it.guid },
             measurementOf = { guid -> MmkvManager.decodeServerAffiliationInfo(guid) },
             favoriteOf = { guid -> guid in favoriteGuids },
         )
+        val orderedEntries = pinnedGuid?.let { pin ->
+            rankedEntries.firstOrNull { it.guid == pin }?.let { pinned ->
+                listOf(pinned) + rankedEntries.filterNot { it.guid == pin }
+            }
+        } ?: rankedEntries
         val memberPairs = orderedEntries.mapNotNull { entry ->
             convertProfile2Outbound(entry)?.let { ob -> entry to ob }
         }
@@ -481,7 +487,8 @@ object CoreConfigManager {
         // A favorite group uses the ordered priority strategy: the observatory checks every
         // member, and the first alive member in the sorted list wins. The static fallback is the
         // first member, used only before the observatory has produced a report.
-        val orderedPriority = orderedEntries.any { it.guid in favoriteGuids }
+        val orderedPriority = orderedEntries.any { it.guid in favoriteGuids } ||
+            (pinnedGuid != null && orderedEntries.any { it.guid == pinnedGuid })
         val fallbackTag = if (orderedPriority) {
             membersToAdd.first().tag
         } else {

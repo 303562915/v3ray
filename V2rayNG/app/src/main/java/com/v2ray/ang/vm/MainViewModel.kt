@@ -709,6 +709,14 @@ class MainViewModel(
         }
     }
 
+    fun setGroupPinnedMember(groupGuid: String, memberGuid: String?) {
+        if (groupGuid.isBlank()) return
+        SettingsManager.setPinnedMemberForGroup(groupGuid, memberGuid)
+        if (uiState.value.isRunning && uiState.value.selectedGuid == groupGuid) {
+            LauncherManager.restartService(getApplication<Application>())
+        }
+    }
+
     fun setShowHiddenServers(enabled: Boolean) {
         if (_showHiddenServers.value == enabled) return
         SettingsManager.setShowHiddenServersEnabled(enabled)

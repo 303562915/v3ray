@@ -659,6 +659,7 @@ fun MainScreen(
                                 showRealPingTest = showRealButton.value,
                                 showProbeTest = showProbeButton.value,
                                 onToggleFavorite = mainViewModel::toggleFavorite,
+                                onPinGroupMember = mainViewModel::setGroupPinnedMember,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,
