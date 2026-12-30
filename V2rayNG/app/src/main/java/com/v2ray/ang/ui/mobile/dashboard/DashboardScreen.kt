@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -348,6 +350,8 @@ internal fun DashboardScreen(
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val pageBackground = MaterialTheme.colorScheme.surface
+    val ambientColor = MaterialTheme.colorScheme.primary
+    val ambientSecondary = MaterialTheme.colorScheme.tertiary
     val headerScrim = remember(pageBackground, statusBarTop) {
         dashboardHeaderScrim(pageBackground, statusBarTop)
     }
@@ -356,11 +360,32 @@ internal fun DashboardScreen(
         containerColor = pageBackground,
         contentWindowInsets = WindowInsets(0),
     ) { _ ->
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = modifier.fillMaxSize()
+        ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+                    .drawWithCache {
+                        // The mist is part of the captured page; it is redrawn with the page,
+                        // not on a separate timer or into a second backdrop layer.
+                        val span = maxOf(size.width, 1f)
+                        val topHalo = Brush.radialGradient(
+                            colors = listOf(ambientColor.copy(alpha = 0.24f), Color.Transparent),
+                            center = Offset(size.width * 0.88f, size.height * 0.16f),
+                            radius = span
+                        )
+                        val bottomHalo = Brush.radialGradient(
+                            colors = listOf(ambientSecondary.copy(alpha = 0.14f), Color.Transparent),
+                            center = Offset(size.width * 0.08f, size.height * 0.66f),
+                            radius = span * 0.9f
+                        )
+                        onDrawBehind {
+                            drawRect(topHalo)
+                            drawRect(bottomHalo)
+                        }
+                    }
             ) {
                 val side = maxOf(
                     DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
