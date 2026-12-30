@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.dto.PolicyNodeCandidate
 import com.v2ray.ang.dto.RouteTargetStatus
+import com.v2ray.ang.dto.preferredPolicyNodeGuid
 import com.v2ray.ang.dto.entities.AppPolicyItem
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
@@ -151,14 +153,33 @@ class AppPolicyViewModel(application: Application) : BaseViewModel(application) 
         }
         // Same member resolution the generated config uses: subscription scope, remarks regex and
         // the probe conditions. A member the group would not accept must not be shown as its exit.
+        val favorites = SettingsManager.favoriteServerGuids()
         val members = PolicyGroupMembers.resolve(profile, profiles)
             .filter { (_, member) -> !member.configType.isComplexType() && !member.server.isNullOrEmpty() }
             .map { (memberGuid, member) ->
-                member.remarks to (MmkvManager.decodeServerAffiliationInfo(memberGuid)?.testDelayMillis ?: 0L)
+                val affiliation = MmkvManager.decodeServerAffiliationInfo(memberGuid)
+                memberGuid to Triple(
+                    member,
+                    affiliation?.testDelayMillis ?: 0L,
+                    affiliation?.probe,
+                )
             }
-        val best = members.filter { it.second > 0L }.minByOrNull { it.second }
-            ?: return RouteTargetStatus()
-        return RouteTargetStatus(nodeName = best.first, delayMillis = best.second)
+        val selectedGuid = preferredPolicyNodeGuid(
+            candidates = members.asSequence().map { (memberGuid, data) ->
+                PolicyNodeCandidate(
+                    guid = memberGuid,
+                    purity = data.third?.purity,
+                    realDelayMillis = data.second,
+                    downMbps = data.third?.downMbps ?: 0.0,
+                    favorite = memberGuid in favorites,
+                )
+            },
+            pinnedGuid = SettingsManager.pinnedMemberForGroup(guid),
+        ) ?: return RouteTargetStatus()
+        val selected = members.firstOrNull { it.first == selectedGuid } ?: return RouteTargetStatus()
+        val member = selected.second.first
+        val delayMillis = selected.second.second
+        return RouteTargetStatus(nodeName = member.remarks, delayMillis = delayMillis)
     }
 
     fun setEnabled(position: Int, enabled: Boolean) {

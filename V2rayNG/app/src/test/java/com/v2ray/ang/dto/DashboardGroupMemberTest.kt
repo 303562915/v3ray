@@ -32,6 +32,26 @@ class DashboardGroupMemberTest {
     }
 
     @Test
+    fun `pinned live member wins for its group`() {
+        val candidates = sequenceOf(
+            PolicyNodeCandidate("cleaner", purity = 100, realDelayMillis = 40L, downMbps = 90.0),
+            PolicyNodeCandidate("pinned", purity = 60, realDelayMillis = 300L, downMbps = 8.0),
+        )
+
+        assertEquals("pinned", preferredPolicyNodeGuid(candidates, "pinned"))
+    }
+
+    @Test
+    fun `dead pinned member falls through to the best live member`() {
+        val candidates = sequenceOf(
+            PolicyNodeCandidate("dead-pin", purity = 100, realDelayMillis = -1L, downMbps = 120.0),
+            PolicyNodeCandidate("live", purity = 80, realDelayMillis = 120L, downMbps = 16.0),
+        )
+
+        assertEquals("live", preferredPolicyNodeGuid(candidates, "dead-pin"))
+    }
+
+    @Test
     fun `higher purity wins even with slower delay and lower speed`() {
         val members = listOf(
             member("fast-lower-purity", delayMillis = 50L, downMbps = 64.0, purity = 70),

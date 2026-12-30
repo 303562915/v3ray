@@ -59,6 +59,16 @@ internal fun comparePolicyNodeCandidates(a: PolicyNodeCandidate, b: PolicyNodeCa
     return bSpeed.compareTo(aSpeed)
 }
 
+/** Picks a pinned live member for this group, or the best measured member when no pin is usable. */
+internal fun preferredPolicyNodeGuid(
+    candidates: Sequence<PolicyNodeCandidate>,
+    pinnedGuid: String?,
+): String? {
+    val resolved = candidates.toList()
+    resolved.firstOrNull { it.guid == pinnedGuid && it.realDelayMillis >= 0L }?.let { return it.guid }
+    return bestPolicyNodeGuid(resolved.asSequence())
+}
+
 /** Picks the highest-priority member that has at least one usable measurement. */
 internal fun bestPolicyNodeGuid(candidates: Sequence<PolicyNodeCandidate>): String? =
     candidates
