@@ -69,6 +69,9 @@ object AppConfig {
     /** Whether a node card shows the probed purity (cleanliness) chip. Default on. */
     const val PREF_NODE_SHOW_PURITY = "pref_node_show_purity"
 
+    /** Node GUIDs the user marked as favorites. */
+    const val PREF_FAVORITE_SERVER_GUIDS = "pref_favorite_server_guids"
+
     /** Whether a node card shows the masked address/port line. Default on. */
     const val PREF_NODE_SHOW_ADDRESS = "pref_node_show_address"
 

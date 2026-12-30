@@ -27,11 +27,41 @@ class PolicyGroupMemberOrderTest {
     private fun order(
         members: List<String>,
         measurements: Map<String, ServerAffiliationInfo>,
+        favorites: Set<String> = emptySet(),
     ): List<String> = CoreConfigManager.orderPolicyGroupMembers(
         items = members,
         guidOf = { it },
         measurementOf = { measurements[it] },
+        favoriteOf = { it in favorites },
     )
+
+    @Test
+    fun favoriteWinsEvenWithLowerPurityAndSpeed() {
+        val order = order(
+            members = listOf("clean", "favorite"),
+            measurements = mapOf(
+                "clean" to measurement(delayMillis = 20L, purity = 100, downMbps = 100.0),
+                "favorite" to measurement(delayMillis = 300L, purity = 70, downMbps = 8.0),
+            ),
+            favorites = setOf("favorite"),
+        )
+
+        assertEquals(listOf("favorite", "clean"), order)
+    }
+
+    @Test
+    fun favoriteDeadNodeStillGoesLast() {
+        val order = order(
+            members = listOf("dead-favorite", "alive"),
+            measurements = mapOf(
+                "dead-favorite" to measurement(delayMillis = -1L, purity = 100),
+                "alive" to measurement(delayMillis = 300L),
+            ),
+            favorites = setOf("dead-favorite"),
+        )
+
+        assertEquals(listOf("alive", "dead-favorite"), order)
+    }
 
     @Test
     fun purityOutranksRealDelayAndSpeed() {

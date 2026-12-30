@@ -120,6 +120,7 @@ internal fun DashboardScreen(
     onRefreshDirectExit: () -> Unit,
     /** True while a subscription update runs, so the sheet's refresh button can show progress. */
     refreshing: Boolean,
+    onToggleFavorite: (String) -> Unit = {},
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -253,6 +254,18 @@ internal fun DashboardScreen(
             } else {
                 sheetMembers = null
                 sheetGroupId = current.id
+            }
+        },
+        onTopologyOpenGroup = { tag ->
+            val target = topologyPolicyGroup(tag, dashboardGroups)
+            if (target != null) {
+                sheetMembers = null
+                sheetGroupId = target.id
+            }
+        },
+        onTopologySetDefaultGroup = { groupId ->
+            if (dashboardGroups.any { it.id == groupId }) {
+                onAction(MainAction.SelectServer(groupId))
             }
         },
         onOpenPerApp = {
@@ -473,6 +486,12 @@ internal fun DashboardScreen(
             showProbeTest = showProbeTest,
             onTest = { mode -> onAction(MainAction.TestPolicyGroup(openGroup.id, mode)) },
             onCancelTest = { onAction(MainAction.CancelTesting) },
+            onToggleFavorite = { guid ->
+                onToggleFavorite(guid)
+                sheetMembers = sheetMembers?.map {
+                    if (it.guid == guid) it.copy(favorite = !it.favorite) else it
+                }
+            },
             onDismiss = {
                 sheetGroupId = null
                 sheetMembers = null

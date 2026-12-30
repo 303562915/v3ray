@@ -55,7 +55,11 @@ class MainImportMenuTest {
     fun regularMoreMenuContainsEveryActionInDisplayOrder() {
         assertEquals(
             ServerMenuAction.entries,
-            serverMenuActions(isComplexProfile = false, includeManagementActions = true),
+            serverMenuActions(
+                isComplexProfile = false,
+                includeManagementActions = true,
+                includeFavorite = true,
+            ),
         )
     }
 

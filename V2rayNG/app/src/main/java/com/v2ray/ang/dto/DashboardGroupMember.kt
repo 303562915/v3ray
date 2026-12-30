@@ -15,22 +15,27 @@ data class DashboardGroupMember(
     val delayMillis: Long,
     val downMbps: Double = 0.0,
     val purity: Int? = null,
+    val favorite: Boolean = false,
 )
+
+internal fun DashboardGroupMember.toPolicyNodeCandidate(): PolicyNodeCandidate =
+    PolicyNodeCandidate(
+        guid = guid,
+        purity = purity,
+        realDelayMillis = delayMillis,
+        downMbps = downMbps,
+        favorite = favorite,
+    )
 
 /**
  * Picks the best measured member by the same rule used on every policy-group surface:
- * purity, then real-connection delay, then measured downstream speed.
+ * favorite, purity, real-connection delay, then measured downstream speed.
  */
 internal fun bestDashboardGroupMember(members: List<DashboardGroupMember>): DashboardGroupMember? {
-    val bestGuid = bestPolicyNodeGuid(
-        members.asSequence().map {
-            PolicyNodeCandidate(
-                guid = it.guid,
-                purity = it.purity,
-                realDelayMillis = it.delayMillis,
-                downMbps = it.downMbps,
-            )
-        }
-    )
+    val bestGuid = bestPolicyNodeGuid(members.asSequence().map { it.toPolicyNodeCandidate() })
     return members.firstOrNull { it.guid == bestGuid }
 }
+
+/** Orders picker members with the same favorite/purity/delay/speed rule as the group page. */
+internal fun List<DashboardGroupMember>.sortedForPolicyGroup(): List<DashboardGroupMember> =
+    sortedWith(Comparator { a, b -> comparePolicyNodeCandidates(a.toPolicyNodeCandidate(), b.toPolicyNodeCandidate()) })

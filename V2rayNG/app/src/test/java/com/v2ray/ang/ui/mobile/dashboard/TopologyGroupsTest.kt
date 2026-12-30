@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import com.v2ray.ang.dto.DashboardGroupEntry
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -45,5 +47,20 @@ class TopologyGroupsTest {
         val afterSecond = removeFromTopologyGroups(groups, "c")
         assertEquals(listOf(listOf("a", "b"), listOf("d", "e")), afterSecond)
         assertTrue(removeFromTopologyGroups(emptyList(), "x").isEmpty())
+    }
+
+    @Test
+    fun topologyGroupLookupUsesIdOrOutboundTagButNeverBuiltins() {
+        val groups = listOf(
+            DashboardGroupEntry(id = "group-id", name = "Japan", nodeCount = 2),
+            DashboardGroupEntry(id = "other-id", name = "direct", nodeCount = 1),
+        )
+
+        assertEquals("group-id", topologyPolicyGroup("group-id", groups)?.id)
+        assertEquals("group-id", topologyPolicyGroup("Japan", groups)?.id)
+        assertNull(topologyPolicyGroup("direct", groups))
+        assertNull(topologyPolicyGroup("block", groups))
+        assertNull(topologyPolicyGroup("proxy", groups))
+        assertNull(topologyPolicyGroup("unknown", groups))
     }
 }

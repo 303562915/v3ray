@@ -933,6 +933,9 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="nodes_favorite_server">افزودن به علاقه‌مندی‌ها</string>
+    <string name="nodes_unfavorite_server">حذف از علاقه‌مندی‌ها</string>
+    <string name="nodes_favorites">علاقه‌مندی‌ها</string>
     <string name="install_stage_staging">آماده‌سازی بسته</string>
     <string name="install_stage_pushing">ارسال بسته %1$d%%</string>
     <string name="install_stage_installing">در حال نصب</string>

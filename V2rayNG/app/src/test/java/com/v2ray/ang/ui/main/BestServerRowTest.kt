@@ -16,6 +16,7 @@ class BestServerRowTest {
         delayMillis: Long = 0L,
         downMbps: Double = 0.0,
         purity: Int? = null,
+        favorite: Boolean = false,
     ) = ServerRowUiModel(
         guid = guid,
         profile = ProfileItem(configType = EConfigType.VLESS),
@@ -24,12 +25,23 @@ class BestServerRowTest {
         typeDescription = "",
         testDelayMillis = delayMillis,
         subscriptionBadge = "",
+        isFavorite = favorite,
         probe = if (purity != null || downMbps > 0.0) {
             NodeProbe(purity = purity, downMbps = downMbps)
         } else {
             null
         },
     )
+
+    @Test
+    fun `favorite wins on the policy group page`() {
+        val rows = listOf(
+            row("clean", delayMillis = 20L, downMbps = 100.0, purity = 100),
+            row("favorite", delayMillis = 300L, downMbps = 8.0, purity = 70, favorite = true),
+        )
+
+        assertEquals("favorite", bestServerRowGuid(rows))
+    }
 
     @Test
     fun `higher purity wins on the policy group page`() {

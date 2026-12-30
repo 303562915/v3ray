@@ -81,6 +81,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -96,6 +97,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -221,6 +224,10 @@ internal data class DashboardCallbacks(
     val onTopologyToggleEnabled: (String, Boolean) -> Unit = { _, _ -> },
     /** Reorders two policies; the sketch moves the dragged node to the target node's slot. */
     val onTopologyMove: (fromPolicyId: String, toPolicyId: String) -> Unit = { _, _ -> },
+    /** Opens the shared current-policy sheet on the group represented by a topology outbound tag. */
+    val onTopologyOpenGroup: (String) -> Unit = {},
+    /** Makes a policy group the default proxy, using the same SelectServer action as the sheet. */
+    val onTopologySetDefaultGroup: (String) -> Unit = {},
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
 )
@@ -1740,6 +1747,26 @@ private val TOPOLOGY_NODE_GAP = 8.dp
 private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 private const val TOPOLOGY_DWELL_MS = 1_200L
 
+/** Shared drag state for a right-column policy group and the explicit default-proxy drop target. */
+internal class TopologyGroupDragState {
+    var groupId by mutableStateOf<String?>(null)
+    var position by mutableStateOf(Offset.Zero)
+    var sourceBounds by mutableStateOf(Rect.Zero)
+    var dropBounds by mutableStateOf(Rect.Zero)
+
+    fun begin(id: String, bounds: Rect) {
+        groupId = id
+        sourceBounds = bounds
+        position = bounds.center
+    }
+
+    fun clear() {
+        groupId = null
+        position = Offset.Zero
+        sourceBounds = Rect.Zero
+    }
+}
+
 /** Outbounds a node can be re-pointed at without opening the policy editor. */
 private val TOPOLOGY_QUICK_TARGETS = listOf(
     AppConfig.TAG_PROXY,
@@ -1762,6 +1789,12 @@ private val TOPOLOGY_QUICK_TARGETS = listOf(
 private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
     val nodes = view.topology
     val interactive = callbacks.interactive
+    val groupDrag = remember { TopologyGroupDragState() }
+    var dropHover by remember { mutableStateOf(false) }
+    LaunchedEffect(groupDrag.groupId, groupDrag.position, groupDrag.dropBounds) {
+        val id = groupDrag.groupId
+        dropHover = id != null && groupDrag.dropBounds.contains(groupDrag.position)
+    }
     DashboardCardShell(
         onClick = if (interactive) callbacks.onOpenAppPolicies else null
     ) {
@@ -1773,7 +1806,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
             )
         )
         Spacer(Modifier.height(10.dp))
-        DefaultProxyTopology(view, callbacks)
+        DefaultProxyTopology(view, callbacks, groupDrag, dropHover)
         if (nodes.any { it.enabled } && !view.policyReady) {
             Text(stringResource(R.string.policy_inactive), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error)
@@ -1800,7 +1833,11 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 onSetOutbound = callbacks.onTopologySetOutbound,
                 onToggleEnabled = callbacks.onTopologyToggleEnabled,
                 onMove = callbacks.onTopologyMove,
-                onSwitchProxy = callbacks.onOpenGroupSheet
+                policyGroups = view.groups,
+                onOpenGroup = callbacks.onTopologyOpenGroup,
+                onSetDefaultGroup = callbacks.onTopologySetDefaultGroup,
+                onSwitchProxy = callbacks.onOpenGroupSheet,
+                groupDrag = groupDrag,
             )
         }
     }
@@ -1862,7 +1899,11 @@ internal fun TopologyGraph(
     onSetOutbound: (String, String) -> Unit,
     onToggleEnabled: (String, Boolean) -> Unit,
     onMove: (fromPolicyId: String, toPolicyId: String) -> Unit,
-    onSwitchProxy: (() -> Unit)?
+    policyGroups: List<DashboardGroupEntry> = emptyList(),
+    onOpenGroup: (String) -> Unit = {},
+    onSetDefaultGroup: (String) -> Unit = {},
+    onSwitchProxy: (() -> Unit)?,
+    groupDrag: TopologyGroupDragState? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // Live rate per node, from the same per-tag counters the edges read. A tag with no per-policy
@@ -1911,6 +1952,12 @@ internal fun TopologyGraph(
     var dragHoverProgress by remember(nodes) { mutableStateOf(0f) }
     var dragDwellDone by remember(nodes) { mutableStateOf(false) }
     val setOutbound by rememberUpdatedState(onSetOutbound)
+    val openGroup by rememberUpdatedState(onOpenGroup)
+    val setDefaultGroup by rememberUpdatedState(onSetDefaultGroup)
+    val fallbackDrag = remember { TopologyGroupDragState() }
+    val dragState = groupDrag ?: fallbackDrag
+    val groupBounds = remember { mutableStateMapOf<String, Rect>() }
+    var graphOrigin by remember { mutableStateOf(Offset.Zero) }
 
     fun updateGroups(next: List<List<String>>) {
         groups = next
@@ -1968,6 +2015,7 @@ internal fun TopologyGraph(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 2.dp)
+            .onGloballyPositioned { graphOrigin = it.boundsInRoot().topLeft }
     ) {
         val density = LocalDensity.current
         val connector = 26.dp
@@ -2219,6 +2267,8 @@ internal fun TopologyGraph(
                 }
             }
             tags.forEachIndexed { index, tag ->
+                val policyGroup = topologyPolicyGroup(tag, policyGroups)
+                val groupId = policyGroup?.id
                 TopologyTargetBox(
                     tag = tag,
                     color = topologyColor(tag, scheme),
@@ -2227,15 +2277,17 @@ internal fun TopologyGraph(
                     dwellProgress = if (dragHoverTag == tag) dragHoverProgress else 0f,
                     status = targetStatus[tag],
                     onClick = if (interactive) {
-                        if (tag == AppConfig.TAG_PROXY && onSwitchProxy != null) {
-                            onSwitchProxy
-                        } else {
-                            { highlightedTag = if (highlightedTag == tag) null else tag }
+                        when {
+                            policyGroup != null -> {
+                                { openGroup(policyGroup.id) }
+                            }
+                            tag == AppConfig.TAG_PROXY && onSwitchProxy != null -> onSwitchProxy
+                            else -> { { highlightedTag = if (highlightedTag == tag) null else tag } }
                         }
                     } else {
                         null
                     },
-                    onSwitchProxy = if (interactive && tag == AppConfig.TAG_PROXY) {
+                    onSwitchProxy = if (interactive && policyGroup == null && tag == AppConfig.TAG_PROXY) {
                         onSwitchProxy
                     } else {
                         null
@@ -2248,7 +2300,65 @@ internal fun TopologyGraph(
                         .width(rightWidth)
                         .heightIn(min = TOPOLOGY_NODE_HEIGHT)
                         .onSizeChanged { rightHeights[tag] = it.height }
+                        .then(
+                            if (interactive && groupId != null) {
+                                Modifier
+                                    .onGloballyPositioned { coords ->
+                                        groupBounds[groupId] = coords.boundsInRoot()
+                                    }
+                                    .pointerInput(groupId, interactive) {
+                                        if (!interactive) return@pointerInput
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { offset ->
+                                                val bounds = groupBounds[groupId] ?: Rect.Zero
+                                                dragState.begin(groupId, bounds)
+                                                dragState.position = bounds.topLeft + offset
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragState.position += amount
+                                            },
+                                            onDragEnd = {
+                                                val target = dragState.groupId
+                                                val hit = target != null &&
+                                                    dragState.dropBounds.contains(dragState.position)
+                                                dragState.clear()
+                                                if (hit && target != null) setDefaultGroup(target)
+                                            },
+                                            onDragCancel = { dragState.clear() }
+                                        )
+                                    }
+                            } else {
+                                Modifier
+                            }
+                        )
                 )
+            }
+            val draggedGroup = dragState.groupId?.let { id ->
+                policyGroups.firstOrNull { it.id == id }
+            }
+            if (draggedGroup != null) {
+                val delta = dragState.position - dragState.sourceBounds.center
+                val origin = dragState.sourceBounds.topLeft - graphOrigin + delta
+                Box(
+                    modifier = Modifier
+                        .zIndex(2f)
+                        .offset { androidx.compose.ui.unit.IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
+                        .width(rightWidth)
+                        .clip(TOPOLOGY_NODE_SHAPE)
+                        .background(scheme.primary.copy(alpha = 0.18f))
+                        .border(1.2.dp, scheme.primary, TOPOLOGY_NODE_SHAPE)
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = draggedGroup.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -2750,10 +2860,9 @@ private fun TopologyTargetBox(
                 }
             }
         }
-        if (nodeName != null) {
-            Text(stringResource(R.string.topology_last_best), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        // RouteTargetStatus is resolved by AppPolicyViewModel from the lowest positive real-ping
+        // delay, not from the shared favorite/purity/delay/speed ranking; show only that measured
+        // member and its delay instead of labeling it as a recommendation.
         if (nodeName != null || delayMillis > 0L) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -2849,7 +2958,12 @@ internal fun defaultProxySample(group: Boolean, byTag: Map<String, Long>): Defau
 }
 
 @Composable
-private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardCallbacks) {
+private fun DefaultProxyTopology(
+    view: DashboardViewState,
+    callbacks: DashboardCallbacks,
+    groupDrag: TopologyGroupDragState? = null,
+    dropHover: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     val isGroup = view.profileType == EConfigType.POLICYGROUP
     val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
@@ -2936,6 +3050,8 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                 Spacer(Modifier.width(gap))
                 Column(
                     modifier = Modifier.width(groupWidth).heightIn(min = 68.dp).then(tile)
+                        .then(if (dropHover) Modifier.border(2.dp, color, shape) else Modifier)
+                        .onGloballyPositioned { groupDrag?.dropBounds = it.boundsInRoot() }
                         .clickable(enabled = callbacks.interactive, onClick = selectGroup)
                         .padding(horizontal = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

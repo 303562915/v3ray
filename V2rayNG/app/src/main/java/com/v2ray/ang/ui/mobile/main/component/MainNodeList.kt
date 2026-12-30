@@ -94,6 +94,7 @@ internal fun bestServerRowGuid(rows: List<ServerRowUiModel>): String? =
                 purity = it.probe?.purity,
                 realDelayMillis = it.testDelayMillis,
                 downMbps = it.probe?.downMbps ?: 0.0,
+                favorite = it.isFavorite,
             )
         }
     )
@@ -958,10 +959,9 @@ private fun PolicyGroupHeader(
     onCancelTest: () -> Unit,
     showFold: Boolean = true
 ) {
-    val fastest = rows.asSequence()
-        .filter { it.testDelayMillis > 0L }
-        .minByOrNull { it.testDelayMillis }
-    val delayLabel = fastest?.let {
+    val bestGuid = bestServerRowGuid(rows)
+    val bestRow = rows.firstOrNull { it.guid == bestGuid }
+    val delayLabel = bestRow?.let {
         stringResource(
             R.string.policy_group_best_member,
             it.remarks,
