@@ -2992,7 +2992,11 @@ private fun DefaultProxyTopology(
     // Same picker sheet as the status card's 当前策略 cell: groups and their member nodes.
     val selectGroup = callbacks.onOpenGroupSheet
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { groupDrag?.dropBounds = it.boundsInRoot() }
+    ) {
         val gap = minOf(maxWidth * 0.05f, 24.dp)
         val contentWidth = maxWidth - gap * 2f
         val clusterWidth = contentWidth * 0.36f
@@ -3051,7 +3055,6 @@ private fun DefaultProxyTopology(
                 Column(
                     modifier = Modifier.width(groupWidth).heightIn(min = 68.dp).then(tile)
                         .then(if (dropHover) Modifier.border(2.dp, color, shape) else Modifier)
-                        .onGloballyPositioned { groupDrag?.dropBounds = it.boundsInRoot() }
                         .clickable(enabled = callbacks.interactive, onClick = selectGroup)
                         .padding(horizontal = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

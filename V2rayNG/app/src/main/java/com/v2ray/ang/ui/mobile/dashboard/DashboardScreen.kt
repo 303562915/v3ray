@@ -121,6 +121,7 @@ internal fun DashboardScreen(
     /** True while a subscription update runs, so the sheet's refresh button can show progress. */
     refreshing: Boolean,
     onToggleFavorite: (String) -> Unit = {},
+    onPinGroupMember: (String, String?) -> Unit = { _, _ -> },
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -134,6 +135,7 @@ internal fun DashboardScreen(
     // The group whose members the sheet lists, plus the members once they have been resolved.
     // Both live only while the sheet is up, so a large group costs nothing afterwards.
     var sheetGroupId by remember { mutableStateOf<String?>(null) }
+    var sheetFromTopologyGroup by remember { mutableStateOf(false) }
     var sheetMembers by remember { mutableStateOf<List<DashboardGroupMember>?>(null) }
     // The routing sketch the topology card draws. It is re-read whenever the page comes back to the
     // front — the policy page behind that card is where the list changes — never polled.
@@ -253,6 +255,7 @@ internal fun DashboardScreen(
                 onOpenNodes()
             } else {
                 sheetMembers = null
+                sheetFromTopologyGroup = false
                 sheetGroupId = current.id
             }
         },
@@ -260,6 +263,7 @@ internal fun DashboardScreen(
             val target = topologyPolicyGroup(tag, dashboardGroups)
             if (target != null) {
                 sheetMembers = null
+                sheetFromTopologyGroup = true
                 sheetGroupId = target.id
             }
         },
@@ -478,7 +482,11 @@ internal fun DashboardScreen(
             groups = dashboardGroups,
             group = openGroup,
             members = sheetMembers,
-            selectedGuid = selectedGuid,
+            selectedGuid = if (sheetFromTopologyGroup) {
+                SettingsManager.pinnedMemberForGroup(openGroup.id) ?: selectedGuid
+            } else {
+                selectedGuid
+            },
             refreshing = refreshing,
             isTesting = isTesting,
             showTcpTest = showTcpTest,
@@ -495,16 +503,25 @@ internal fun DashboardScreen(
             onDismiss = {
                 sheetGroupId = null
                 sheetMembers = null
+                sheetFromTopologyGroup = false
             },
             onSelectGroup = { entry ->
-                onAction(MainAction.SelectServer(entry.id))
+                if (!sheetFromTopologyGroup) {
+                    onAction(MainAction.SelectServer(entry.id))
+                }
                 if (entry.id != openGroup.id) sheetMembers = null
                 sheetGroupId = entry.id
             },
             onSelectMember = { guid ->
-                onAction(MainAction.SelectServer(guid))
+                if (sheetFromTopologyGroup) {
+                    onPinGroupMember(openGroup.id, guid)
+                    onAction(MainAction.SelectServer(openGroup.id))
+                } else {
+                    onAction(MainAction.SelectServer(guid))
+                }
                 sheetGroupId = null
                 sheetMembers = null
+                sheetFromTopologyGroup = false
             },
             onRefresh = {
                 // Re-pulls the subscription this exit belongs to; the group's members are rebuilt
