@@ -1,7 +1,10 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
@@ -44,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -287,8 +291,19 @@ fun VersionInfoBlock(
 
 @Composable
 private fun reorderableElevation(isDragging: Boolean) = animateDpAsState(
-    targetValue = if (isDragging) 4.dp else 0.dp,
+    targetValue = if (isDragging) 8.dp else 0.dp,
+    animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
     label = "ReorderableElevation"
+)
+
+@Composable
+private fun reorderableScale(isDragging: Boolean) = animateFloatAsState(
+    targetValue = if (isDragging) 1.025f else 1f,
+    animationSpec = spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    ),
+    label = "ReorderableScale"
 )
 
 @Composable
@@ -309,8 +324,14 @@ fun ReorderableListItem(
     content: @Composable RowScope.() -> Unit
 ) {
     val elevation by reorderableElevation(isDragging)
+    val scale by reorderableScale(isDragging)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shadowElevation = elevation
     ) {
         Row(
@@ -330,9 +351,14 @@ fun ReorderableGridItem(
     content: @Composable () -> Unit
 ) {
     val elevation by reorderableElevation(isDragging)
+    val scale by reorderableScale(isDragging)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .then(with(scope) { reorderableDragHandle() }),
         shadowElevation = elevation
     ) {

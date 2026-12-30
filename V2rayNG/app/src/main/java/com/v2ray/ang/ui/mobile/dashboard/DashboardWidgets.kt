@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
@@ -262,9 +263,14 @@ internal fun DashboardCardShell(
     bottomPadding: Dp = DashboardMetrics.CARD_PADDING_V.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val top = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
-    val bottom = MaterialTheme.colorScheme.surfaceContainerLow
-    val accent = MaterialTheme.colorScheme.primary
+    val scheme = MaterialTheme.colorScheme
+    val top = if (flower) {
+        scheme.primary.copy(alpha = if (glow) 0.32f else 0.18f).compositeOver(scheme.surfaceContainerHigh)
+    } else {
+        scheme.surfaceContainerHigh.copy(alpha = 0.72f)
+    }
+    val bottom = scheme.surfaceContainerLow
+    val accent = scheme.primary
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -273,22 +279,27 @@ internal fun DashboardCardShell(
             .background(Brush.verticalGradient(listOf(top, bottom)))
             .border(
                 width = 0.7.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        if (flower) accent.copy(alpha = 0.50f) else scheme.outlineVariant.copy(alpha = 0.75f),
+                        scheme.outlineVariant.copy(alpha = 0.30f)
+                    )
+                ),
                 shape = CARD_SHAPE
             )
-            .drawBehind {
-                if (!glow) return@drawBehind
+            .drawWithCache {
                 val center = Offset(size.width * 0.92f, size.height * 0.08f)
-                val radius = size.width * 0.62f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                val radius = (size.width * 0.72f).coerceAtLeast(1f)
+                val bloom = if (flower) {
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = if (glow) 0.28f else 0.10f), Color.Transparent),
                         center = center,
                         radius = radius
-                    ),
-                    radius = radius,
-                    center = center
-                )
+                    )
+                } else null
+                onDrawBehind {
+                    if (bloom != null) drawCircle(bloom, radius, center)
+                }
             }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
@@ -623,22 +634,42 @@ private fun BreathingDot(color: Color) {
 @Composable
 private fun ValueWithUnit(value: String, unit: String?, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontFeatureSettings = TABULAR_FIGURES
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        if (!unit.isNullOrEmpty()) {
-            Spacer(Modifier.width(3.dp))
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = {
+                (slideInVertically(tween(180, easing = DashboardValueEasing)) { height -> height / 3 } +
+                    fadeIn(tween(140, easing = DashboardValueEasing))) togetherWith
+                    (slideOutVertically(tween(180, easing = DashboardValueEasing)) { height -> -height / 3 } +
+                        fadeOut(tween(140, easing = DashboardValueEasing)))
+            },
+            label = "memoryValue"
+        ) { animatedValue ->
             Text(
-                text = unit,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = animatedValue,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
+        }
+        if (!unit.isNullOrEmpty()) {
+            Spacer(Modifier.width(3.dp))
+            AnimatedContent(
+                targetState = unit,
+                transitionSpec = {
+                    fadeIn(tween(180, easing = DashboardValueEasing)) togetherWith
+                        fadeOut(tween(140, easing = DashboardValueEasing))
+                },
+                label = "memoryUnit"
+            ) { animatedUnit ->
+                Text(
+                    text = animatedUnit,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
