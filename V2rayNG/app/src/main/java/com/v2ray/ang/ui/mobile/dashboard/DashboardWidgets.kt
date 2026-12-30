@@ -2299,39 +2299,37 @@ internal fun TopologyGraph(
                         )
                         .width(rightWidth)
                         .heightIn(min = TOPOLOGY_NODE_HEIGHT)
-                        .onSizeChanged { rightHeights[tag] = it.height }
-                        .then(
-                            if (interactive && groupId != null) {
-                                Modifier
-                                    .onGloballyPositioned { coords ->
-                                        groupBounds[groupId] = coords.boundsInRoot()
-                                    }
-                                    .pointerInput(groupId, interactive) {
-                                        if (!interactive) return@pointerInput
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { offset ->
-                                                val bounds = groupBounds[groupId] ?: Rect.Zero
-                                                dragState.begin(groupId, bounds)
-                                                dragState.position = bounds.topLeft + offset
-                                            },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                dragState.position += amount
-                                            },
-                                            onDragEnd = {
-                                                val target = dragState.groupId
-                                                val hit = target != null &&
-                                                    dragState.dropBounds.contains(dragState.position)
-                                                dragState.clear()
-                                                if (hit && target != null) setDefaultGroup(target)
-                                            },
-                                            onDragCancel = { dragState.clear() }
-                                        )
-                                    }
-                            } else {
-                                Modifier
+                        .onSizeChanged { rightHeights[tag] = it.height },
+                    dragModifier = if (interactive && groupId != null) {
+                        Modifier
+                            .onGloballyPositioned { coords ->
+                                groupBounds[groupId] = coords.boundsInRoot()
                             }
-                        )
+                            .pointerInput(groupId, interactive) {
+                                if (!interactive) return@pointerInput
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { offset ->
+                                        val bounds = groupBounds[groupId] ?: Rect.Zero
+                                        dragState.begin(groupId, bounds)
+                                        dragState.position = bounds.topLeft + offset
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragState.position += amount
+                                    },
+                                    onDragEnd = {
+                                        val target = dragState.groupId
+                                        val hit = target != null &&
+                                            dragState.dropBounds.contains(dragState.position)
+                                        dragState.clear()
+                                        if (hit && target != null) setDefaultGroup(target)
+                                    },
+                                    onDragCancel = { dragState.clear() }
+                                )
+                            }
+                    } else {
+                        Modifier
+                    }
                 )
             }
             val draggedGroup = dragState.groupId?.let { id ->
@@ -2787,6 +2785,7 @@ private fun TopologyTargetBox(
     tag: String,
     color: Color,
     modifier: Modifier = Modifier,
+    dragModifier: Modifier = Modifier,
     selected: Boolean = false,
     /** A dragged policy node is over this outbound; it fills while the finger dwells. */
     dragHover: Boolean = false,
@@ -2821,6 +2820,7 @@ private fun TopologyTargetBox(
                 shape = TOPOLOGY_NODE_SHAPE
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(dragModifier)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.Center
     ) {
