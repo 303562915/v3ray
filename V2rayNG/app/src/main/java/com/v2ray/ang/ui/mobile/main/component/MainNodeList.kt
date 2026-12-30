@@ -69,7 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
-import com.v2ray.ang.dto.bestMeasuredGuid
+import com.v2ray.ang.dto.PolicyNodeCandidate
+import com.v2ray.ang.dto.bestPolicyNodeGuid
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.FlagIcon
@@ -86,9 +87,14 @@ import kotlinx.coroutines.launch
 
 /** Picks the best measured visible member of one policy group page, using the picker's rule. */
 internal fun bestServerRowGuid(rows: List<ServerRowUiModel>): String? =
-    bestMeasuredGuid(
+    bestPolicyNodeGuid(
         rows.asSequence().map {
-            Triple(it.guid, it.testDelayMillis, it.probe?.downMbps ?: 0.0)
+            PolicyNodeCandidate(
+                guid = it.guid,
+                purity = it.probe?.purity,
+                realDelayMillis = it.testDelayMillis,
+                downMbps = it.probe?.downMbps ?: 0.0,
+            )
         }
     )
 
