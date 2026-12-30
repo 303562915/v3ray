@@ -1516,7 +1516,10 @@ private fun ChoiceCell(
 private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val accent = if (upload) colors.tertiary else colors.primary
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(
             painter = painterResource(R.drawable.ic_arrow_back_24dp),
             contentDescription = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download),

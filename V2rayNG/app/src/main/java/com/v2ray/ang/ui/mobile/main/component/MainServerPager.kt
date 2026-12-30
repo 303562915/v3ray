@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -50,19 +51,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -267,38 +270,42 @@ internal val SERVER_CARD_SHAPE = RoundedCornerShape(20.dp)
 
 @Composable
 internal fun Modifier.nodeSelection(selected: Boolean): Modifier {
+    var keepHighlight by remember { mutableStateOf(selected) }
+    if (!selected && !keepHighlight) return this
+
+    val progress = remember { Animatable(if (keepHighlight) 1f else 0f) }
+    LaunchedEffect(selected) {
+        keepHighlight = true
+        progress.animateTo(if (selected) 1f else 0f, tween(if (selected) 380 else 180))
+        keepHighlight = selected
+    }
     val primary = MaterialTheme.colorScheme.primary
-    val fraction by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(if (selected) 380 else 180),
-        label = "nodeSelection"
-    )
-    return drawBehind {
-        if (fraction <= 0f) return@drawBehind
+    return drawWithCache {
         val rtl = layoutDirection == LayoutDirection.Rtl
-        val width = size.width * fraction
-        val start = if (rtl) size.width else 0f
-        val end = if (rtl) start - width else width
-        drawRect(
-            brush = Brush.horizontalGradient(
-                colors = listOf(primary.copy(alpha = 0.23f), primary.copy(alpha = 0.08f)),
-                startX = start,
-                endX = end
-            ),
-            topLeft = Offset(minOf(start, end), 0f),
-            size = Size(width, size.height),
-            alpha = fraction
+        val gradient = Brush.horizontalGradient(
+            colors = listOf(primary.copy(alpha = 0.23f), primary.copy(alpha = 0.08f)),
+            startX = if (rtl) size.width else 0f,
+            endX = if (rtl) 0f else size.width
         )
         val inset = 6.dp.toPx()
-        val marker = if (rtl) start - inset else inset
-        val halfHeight = size.height * 0.22f * fraction
-        drawLine(
-            color = primary,
-            start = Offset(marker, center.y - halfHeight),
-            end = Offset(marker, center.y + halfHeight),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
+        val marker = if (rtl) size.width - inset else inset
+        onDrawBehind {
+            val fraction = progress.value
+            if (fraction <= 0f) return@onDrawBehind
+            val width = size.width * fraction
+            val left = if (rtl) size.width - width else 0f
+            clipRect(left = left, right = left + width) {
+                drawRect(gradient, alpha = fraction)
+            }
+            val halfHeight = size.height * 0.22f * fraction
+            drawLine(
+                color = primary,
+                start = Offset(marker, center.y - halfHeight),
+                end = Offset(marker, center.y + halfHeight),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 
