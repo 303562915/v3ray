@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-30T10:18:35Z",
-  "version": "2.4.4.513",
-  "versionCode": 100513,
+  "generatedAt": "2026-12-30T10:49:21Z",
+  "version": "2.4.4.514",
+  "versionCode": 100514,
   "tag": "dev",
-  "notes": "dev build 513 · b44c853c\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 514 · 59d7d3e2\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.513_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.513_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.514_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.514_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100513,
-    "armeabi-v7a": 4100513
+    "arm64-v8a": 4100514,
+    "armeabi-v7a": 4100514
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.513_arm64-v8a.apk": "226856aa5a77c24eadbf3afe2b6a076dbbb17af6c52aa71a5fe0ca86b1e3fcb9",
-    "v3ray_2.4.4.513_armeabi-v7a.apk": "ea13aa616c1eaa10f40d867facb2d99a8afb3bd88b4919c58e7e44e85c6de608"
+    "v3ray_2.4.4.514_arm64-v8a.apk": "c05fd43eca9f26e8616737ee3317033dad312d8c8ef80dc8aeb4095af9b9fbd6",
+    "v3ray_2.4.4.514_armeabi-v7a.apk": "3c657d8cb88b63d25ef889602c4429813a9d8f15e93ab00745716bc4ae0dec3d"
   },
   "history": [
     {
-      "version_name": "2.4.4.513",
-      "build_number": 513,
-      "published_at": "2026-12-30T10:18:35Z",
-      "notes": "- Merge pull request #188 from 303562915/codex/ui-visual-refresh-20261230\n- feat(ui): polish surfaces and motion across main pages\n- Merge pull request #187 from 303562915/codex/policy-favorite-drag-20261230\n- fix: prioritize policy drag gesture over click\n- Merge pull request #186 from 303562915/codex/policy-favorite-fixes-20261230\n- fix: refine policy group selection and favorite indicators"
+      "version_name": "2.4.4.514",
+      "build_number": 514,
+      "published_at": "2026-12-30T10:49:21Z",
+      "notes": "- Merge pull request #189 from 303562915/codex/policy-group-selection-20261230\n- fix: keep group member selection separate from default proxy\n- Merge pull request #188 from 303562915/codex/ui-visual-refresh-20261230\n- feat(ui): polish surfaces and motion across main pages\n- Merge pull request #187 from 303562915/codex/policy-favorite-drag-20261230\n- fix: prioritize policy drag gesture over click"
     }
   ]
 }
