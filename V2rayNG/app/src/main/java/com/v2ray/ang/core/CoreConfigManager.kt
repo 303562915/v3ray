@@ -8,9 +8,12 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.ConfigResult
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.comparePolicyNodeCandidates
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.RulesetItem
+import com.v2ray.ang.dto.entities.ServerAffiliationInfo
+import com.v2ray.ang.dto.toPolicyNodeCandidate
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
@@ -384,30 +387,31 @@ object CoreConfigManager {
     }
 
     /**
-     * Orders a group's members by the delay the app has already measured for each node.
+     * Orders a group's members by the app's stored choice rule: purity, real-connection delay,
+     * then measured downstream speed.
      *
      * A `leastPing` balancer answers from its `fallbackTag` until the first probe round lands, and
-     * that tag is the group's first member. Ordering by the stored delay makes those first seconds
-     * route through the fastest node the app already knows instead of whichever node happened to be
-     * first in storage, so switching to a strategy group is usable immediately.
-     *
-     * Unmeasured nodes (non-positive delay) keep their relative order after the measured ones: a
-     * missing record is not evidence that a node is slow. The sort is stable, so equal delays keep
-     * the configured order.
+     * that tag is the group's first member. This order makes those first seconds use the node the
+     * local measurements rank highest. Dead members (a negative real-connection delay) go last, so
+     * the next usable member becomes the fallback. The sort is stable and TCP-only timings do not
+     * participate.
      *
      * @param guidOf Reads the node GUID out of one entry.
-     * @param delayOf Reads the stored delay for a GUID; non-positive means "never measured".
+     * @param measurementOf Reads the stored affiliation record for a GUID.
      */
-    internal fun <T> orderByMeasuredDelay(
+    internal fun <T> orderPolicyGroupMembers(
         items: List<T>,
         guidOf: (T) -> String,
-        delayOf: (String) -> Long,
+        measurementOf: (String) -> ServerAffiliationInfo?,
     ): List<T> {
         if (items.size < 2) return items
-        return items.sortedBy { item ->
-            val delay = delayOf(guidOf(item))
-            if (delay > 0L) delay else Long.MAX_VALUE
-        }
+        return items
+            .map { item ->
+                val guid = guidOf(item)
+                item to measurementOf(guid).toPolicyNodeCandidate(guid)
+            }
+            .sortedWith(Comparator { a, b -> comparePolicyNodeCandidates(a.second, b.second) })
+            .map { it.first }
     }
 
     /**
@@ -421,14 +425,12 @@ object CoreConfigManager {
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
     ) {
-        // The core's first pick is this order's first member, so the already-measured order decides
-        // what the tunnel uses before the observatory has any probe data of its own.
-        val orderedEntries = orderByMeasuredDelay(
+        // The core's first pick is this order's first member, so local measurements decide what
+        // the tunnel uses before the observatory has any probe data of its own.
+        val orderedEntries = orderPolicyGroupMembers(
             items = resolvedOutbound.resolvedEntries,
             guidOf = { it.guid },
-            delayOf = { guid ->
-                MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
-            },
+            measurementOf = { guid -> MmkvManager.decodeServerAffiliationInfo(guid) },
         )
         val memberPairs = orderedEntries.mapNotNull {
             convertProfile2Outbound(it)?.let { ob -> ob to it.profile }
