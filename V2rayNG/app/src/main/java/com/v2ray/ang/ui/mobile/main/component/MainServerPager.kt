@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -48,12 +49,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -66,6 +71,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -258,6 +264,43 @@ internal val SERVER_CARD_GAP = 4.dp
 
 /** Corner radius of a server card, matching the other rounded surfaces in the app. */
 internal val SERVER_CARD_SHAPE = RoundedCornerShape(20.dp)
+
+@Composable
+internal fun Modifier.nodeSelection(selected: Boolean): Modifier {
+    val primary = MaterialTheme.colorScheme.primary
+    val fraction by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(if (selected) 380 else 180),
+        label = "nodeSelection"
+    )
+    return drawBehind {
+        if (fraction <= 0f) return@drawBehind
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val width = size.width * fraction
+        val start = if (rtl) size.width else 0f
+        val end = if (rtl) start - width else width
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(primary.copy(alpha = 0.23f), primary.copy(alpha = 0.08f)),
+                startX = start,
+                endX = end
+            ),
+            topLeft = Offset(minOf(start, end), 0f),
+            size = Size(width, size.height),
+            alpha = fraction
+        )
+        val inset = 6.dp.toPx()
+        val marker = if (rtl) start - inset else inset
+        val halfHeight = size.height * 0.22f * fraction
+        drawLine(
+            color = primary,
+            start = Offset(marker, center.y - halfHeight),
+            end = Offset(marker, center.y + halfHeight),
+            strokeWidth = 3.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+}
 
 /**
  * Minimum height of a server card per density. The reference client keeps the three densities on
@@ -503,9 +546,10 @@ internal fun GroupHeaderCard(
             .padding(horizontal = SERVER_CARD_MARGIN, vertical = SERVER_CARD_GAP)
             .clip(SERVER_CARD_SHAPE)
             .background(colors.surfaceContainerHigh)
+            .nodeSelection(isCurrent)
             .border(
-                width = 0.8.dp,
-                color = colors.outlineVariant.copy(alpha = 0.45f),
+                width = if (isCurrent) 1.5.dp else 0.8.dp,
+                color = if (isCurrent) colors.primary else colors.outlineVariant.copy(alpha = 0.45f),
                 shape = SERVER_CARD_SHAPE
             )
             .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
@@ -634,6 +678,11 @@ internal fun GroupHeaderCard(
             }
         }
         if (onToggle != null) {
+            val angle by animateFloatAsState(
+                targetValue = if (collapsed) 0f else 180f,
+                animationSpec = tween(260),
+                label = "groupFold"
+            )
             IconButton(onClick = onToggle, modifier = Modifier.size(34.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_expand_more_24dp),
@@ -643,7 +692,7 @@ internal fun GroupHeaderCard(
                     tint = colors.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
-                        .rotate(if (collapsed) 0f else 180f)
+                        .graphicsLayer { rotationZ = angle }
                 )
             }
         }
@@ -997,11 +1046,12 @@ internal fun ServerListItem(
         best -> stringResource(R.string.policy_group_best_node_badge)
         else -> null
     }
-    val cardColor = when {
-        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-        best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.surfaceContainer
+    val cardColor = if (best && !isSelected) {
+        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
     }
+    val selection = key(row.guid) { Modifier.nodeSelection(isSelected) }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1011,11 +1061,12 @@ internal fun ServerListItem(
             .heightIn(min = serverCardMinHeight(density))
             .clip(SERVER_CARD_SHAPE)
             .background(cardColor)
+            .then(selection)
             .then(
                 when {
                     isSelected -> Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        width = 1.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
                         shape = SERVER_CARD_SHAPE
                     )
                     best -> Modifier.border(
@@ -1133,8 +1184,11 @@ internal fun ServerListItem(
                     Icon(
                         painterResource(R.drawable.ic_action_done),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(if (compact) 14.dp else 16.dp)
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier
+                            .size(if (compact) 16.dp else 18.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            .padding(2.dp)
                     )
                 }
                 if (testResult.isNotEmpty()) {

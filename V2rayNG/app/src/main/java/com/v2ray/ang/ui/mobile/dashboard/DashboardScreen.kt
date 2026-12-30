@@ -204,6 +204,7 @@ internal fun DashboardScreen(
         selectedGuid = selectedGuid,
         direct = directExit,
         tick = tick,
+        showInlineSpeed = DashboardCard.Speed !in cards,
         groups = dashboardGroups,
         topology = topology,
         policyReady = policyReady,

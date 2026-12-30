@@ -3,10 +3,9 @@ package com.v2ray.ang.ui.mobile.dashboard
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint as FrameworkPaint
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -18,6 +17,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -102,6 +103,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
@@ -178,6 +180,7 @@ internal data class DashboardViewState(
     /** Exit address read over the system network; the page shows this while the tunnel is off. */
     val direct: SpeedtestManager.RemoteEndpointInfo? = null,
     val tick: DashboardTick,
+    val showInlineSpeed: Boolean = true,
     val groups: List<DashboardGroupEntry> = emptyList(),
     /** Stored app policies, read once whenever the page comes back to the front. */
     val topology: List<AppPolicyRouteNode> = emptyList(),
@@ -713,6 +716,7 @@ private const val UNKNOWN_BADGE_TEXT = "--"
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
+    starting: Boolean,
     pending: Boolean,
     onToggle: () -> Unit,
     enabled: Boolean,
@@ -728,18 +732,13 @@ private fun StartToggle(
         ),
         label = "startPress"
     )
-    val morph = remember { Animatable(if (isRunning) 1f else 0f) }
-    LaunchedEffect(isRunning) {
-        if (isRunning) {
-            morph.animateTo(1f, tween(START_MORPH_MS, easing = EaseOutBack))
-        } else {
-            morph.animateTo(0f, tween(START_MORPH_MS, easing = EaseInCubic))
-        }
-    }
-    val label = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
-    val fill = colorFabActive
-    val ink = Color.White
-    val shadow = scheme.primary.copy(alpha = 0.3f)
+    val morph by animateFloatAsState(
+        targetValue = if (isRunning) 1f else 0f,
+        animationSpec = tween(START_MORPH_MS, easing = FastOutSlowInEasing),
+        label = "connectionState"
+    )
+    val label = stringResource(if (isRunning || starting) R.string.acc_stop else R.string.acc_start)
+    val ink = lerp(scheme.onPrimaryContainer, scheme.onPrimary, morph)
     val outline = remember { Path() }
     // One blurred paint for the whole morph: constructing a BlurMaskFilter allocates a native
     // object, and the shape repaints on every frame of the 450 ms curve and on every tick after it.
@@ -771,7 +770,31 @@ private fun StartToggle(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val progress = morph.value
+            val progress = morph
+            val ring = size.minDimension / 2f + 5.dp.toPx()
+            val accent = scheme.primary
+            drawCircle(accent.copy(alpha = 0.08f + 0.09f * progress), radius = ring)
+            drawCircle(
+                color = accent.copy(alpha = 0.28f),
+                radius = ring,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            if (progress > 0f) {
+                drawArc(
+                    color = accent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    topLeft = Offset(center.x - ring, center.y - ring),
+                    size = Size(ring * 2f, ring * 2f),
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawCircle(
+                    color = accent.copy(alpha = 0.22f * progress),
+                    radius = ring + 7.dp.toPx() * progress,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
             START_COOKIE.into(
                 out = outline,
                 progress = progress,
@@ -781,7 +804,7 @@ private fun StartToggle(
             )
             if (enabled) {
                 // A CSS-style soft shadow needs a blur, which only the framework paint carries.
-                shadowPaint.color = shadow.toArgb()
+                shadowPaint.color = accent.copy(alpha = 0.12f + 0.18f * progress).toArgb()
                 drawContext.canvas.nativeCanvas.apply {
                     save()
                     translate(0f, shadowShift)
@@ -790,14 +813,14 @@ private fun StartToggle(
                 }
             }
             scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
-                drawPath(outline, color = fill)
+                drawPath(outline, color = lerp(scheme.primaryContainer, accent, progress))
             }
         }
         if (pending) {
             CircularProgressIndicator(modifier = Modifier.size(START_GLYPH_SIZE), color = ink)
         } else {
             PlayPauseGlyph(
-                progress = morph.value,
+                progress = morph,
                 color = ink,
                 modifier = Modifier.size(START_GLYPH_SIZE)
             )
@@ -1159,11 +1182,33 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 contentAlignment = Alignment.Center
             ) {
                 StartToggle(
-                    isRunning = starting || view.isRunning,
+                    isRunning = view.isRunning,
+                    starting = starting,
                     pending = waiting || starting || stopping || view.importing,
                     onToggle = { callbacks.onToggle(!starting && !view.isRunning) },
                     enabled = callbacks.interactive && !waiting && !stopping && !view.needsImport
                 )
+            }
+        }
+        AnimatedVisibility(
+            visible = view.isRunning && view.showInlineSpeed && !view.needsImport,
+            enter = expandVertically(tween(320, easing = DashboardValueEasing), expandFrom = Alignment.Top) +
+                fadeIn(tween(240)),
+            exit = shrinkVertically(tween(180), shrinkTowards = Alignment.Top) + fadeOut(tween(120))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(BLOCK_SHAPE)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                InlineRate(view.tick.upBps, upload = true, modifier = Modifier.weight(1f))
+                Spacer(Modifier.size(1.dp, 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                InlineRate(view.tick.downBps, upload = false, modifier = Modifier.weight(1f))
             }
         }
         if (view.needsImport) {
@@ -1468,6 +1513,64 @@ private fun ChoiceCell(
 }
 
 @Composable
+private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val accent = if (upload) colors.tertiary else colors.primary
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_back_24dp),
+            contentDescription = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download),
+            tint = accent,
+            modifier = Modifier
+                .size(26.dp)
+                .background(accent.copy(alpha = 0.14f), CircleShape)
+                .padding(4.dp)
+                .graphicsLayer { rotationZ = if (upload) 90f else -90f }
+        )
+        Spacer(Modifier.width(6.dp))
+        RollingRate(rate, modifier = Modifier.weight(1f)) { reading ->
+            FitText(
+                text = reading.text,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+internal data class RateReading(val bytesPerSecond: Long) {
+    val value = formatRateValue(bytesPerSecond)
+    val unit = formatRateUnit(bytesPerSecond)
+    val text = "$value $unit"
+}
+
+@Composable
+private fun RollingRate(
+    rate: Long,
+    modifier: Modifier = Modifier,
+    content: @Composable (RateReading) -> Unit,
+) {
+    val reading = remember(rate) { RateReading(rate) }
+    AnimatedContent(
+        targetState = reading,
+        contentKey = { it.text },
+        modifier = modifier.clipToBounds().clearAndSetSemantics { contentDescription = reading.text },
+        contentAlignment = Alignment.CenterStart,
+        transitionSpec = {
+            val direction = if (targetState.bytesPerSecond > initialState.bytesPerSecond) 1 else -1
+            (slideInVertically(tween(320, easing = DashboardValueEasing)) { it * direction } +
+                fadeIn(tween(180))) togetherWith
+                (slideOutVertically(tween(320, easing = DashboardValueEasing)) { -it * direction } +
+                    fadeOut(tween(160)))
+        },
+        label = "trafficRate"
+    ) { current -> content(current) }
+}
+
+@Composable
 private fun SpeedCard(view: DashboardViewState) {
     DashboardCardShell {
         CardHeader(
@@ -1546,36 +1649,19 @@ private fun SpeedTile(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    AnimatedContent(
-                        targetState = formatRateValue(rate),
-                        transitionSpec = {
-                            (slideInVertically(tween(180, easing = DashboardValueEasing)) { height -> height / 3 } +
-                                fadeIn(tween(140, easing = DashboardValueEasing))) togetherWith
-                                (slideOutVertically(tween(180, easing = DashboardValueEasing)) { height -> -height / 3 } +
-                                    fadeOut(tween(140, easing = DashboardValueEasing)))
-                        },
-                        label = "speedRate"
-                    ) { value ->
+                RollingRate(rate) { reading ->
+                    Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = value,
+                            text = reading.value,
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontFeatureSettings = TABULAR_FIGURES
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1
                         )
-                    }
-                    Spacer(Modifier.width(2.dp))
-                    AnimatedContent(
-                        targetState = formatRateUnit(rate),
-                        transitionSpec = {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
-                        },
-                        label = "speedUnit"
-                    ) { unit ->
+                        Spacer(Modifier.width(2.dp))
                         Text(
-                            text = unit,
+                            text = reading.unit,
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
