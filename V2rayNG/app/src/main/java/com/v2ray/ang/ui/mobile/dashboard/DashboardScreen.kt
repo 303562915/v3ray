@@ -508,7 +508,7 @@ internal fun DashboardScreen(
             group = openGroup,
             members = sheetMembers,
             selectedGuid = if (sheetFromTopologyGroup) {
-                SettingsManager.pinnedMemberForGroup(openGroup.id) ?: selectedGuid
+                SettingsManager.pinnedMemberForGroup(openGroup.id)
             } else {
                 selectedGuid
             },
@@ -539,8 +539,9 @@ internal fun DashboardScreen(
             },
             onSelectMember = { guid ->
                 if (sheetFromTopologyGroup) {
+                    // A topology detail belongs to this group: pin its member without changing the
+                    // app-wide default. Only the explicit drag-to-default target changes default.
                     onPinGroupMember(openGroup.id, guid)
-                    onAction(MainAction.SelectServer(openGroup.id))
                 } else {
                     onAction(MainAction.SelectServer(guid))
                 }

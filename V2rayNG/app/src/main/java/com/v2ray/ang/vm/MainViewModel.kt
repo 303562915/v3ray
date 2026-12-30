@@ -712,7 +712,9 @@ class MainViewModel(
     fun setGroupPinnedMember(groupGuid: String, memberGuid: String?) {
         if (groupGuid.isBlank()) return
         SettingsManager.setPinnedMemberForGroup(groupGuid, memberGuid)
-        if (uiState.value.isRunning && uiState.value.selectedGuid == groupGuid) {
+        // A group can feed app-policy routes even when it is not the default proxy, so a running
+        // core must rebuild the configuration after any group-specific pin changes.
+        if (uiState.value.isRunning) {
             LauncherManager.restartService(getApplication<Application>())
         }
     }
