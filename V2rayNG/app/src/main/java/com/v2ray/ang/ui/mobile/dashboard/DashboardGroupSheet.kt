@@ -7,7 +7,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,7 +108,7 @@ import kotlin.math.roundToInt
  * tapping one pins the exit to that node, which is what Bettbox does when a member is chosen inside
  * a computed group. Members are resolved on demand and dropped with the sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun GroupServersSheet(
     groups: List<DashboardGroupEntry>,
@@ -122,6 +124,7 @@ internal fun GroupServersSheet(
     onDismiss: () -> Unit,
     onSelectGroup: (DashboardGroupEntry) -> Unit,
     onSelectMember: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     onRefresh: () -> Unit,
     onTest: (TestMode) -> Unit,
 ) {
@@ -306,6 +309,7 @@ internal fun GroupServersSheet(
                         selectedGuid = selectedGuid,
                         bestGuid = bestGuid,
                         onSelect = onSelectMember,
+                        onToggleFavorite = onToggleFavorite,
                         state = tableState,
                         showPurity = showPurity
                     )
@@ -327,7 +331,9 @@ internal fun GroupServersSheet(
                                 downMbps = member.downMbps,
                                 selected = member.guid == selectedGuid,
                                 best = member.guid == bestGuid,
+                                favorite = member.favorite,
                                 onClick = { onSelectMember(member.guid) },
+                                onToggleFavorite = { onToggleFavorite(member.guid) },
                             )
                         }
                     }
@@ -574,6 +580,7 @@ private val MEMBER_AREA_HEIGHT = 300.dp
  * Bettbox's proxy card, in Compose: the name takes up to two lines, the delay sits on the second
  * row, and the chosen card is filled with a tinted accent plus a hairline instead of a bare tick.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MemberCard(
     name: String,
@@ -581,7 +588,9 @@ private fun MemberCard(
     downMbps: Double,
     selected: Boolean,
     best: Boolean = false,
+    favorite: Boolean = false,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
@@ -605,7 +614,7 @@ private fun MemberCard(
                     else -> Modifier
                 }
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onToggleFavorite)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -625,6 +634,15 @@ private fun MemberCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (favorite) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    painter = painterResource(R.drawable.ic_star_24dp),
+                    contentDescription = stringResource(R.string.nodes_favorites),
+                    tint = colors.tertiary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
             if (best) {
                 Spacer(Modifier.width(4.dp))
                 Text(
@@ -683,6 +701,7 @@ private fun MemberTable(
     selectedGuid: String?,
     bestGuid: String?,
     onSelect: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     state: LazyListState,
     showPurity: Boolean = true,
 ) {
@@ -701,6 +720,7 @@ private fun MemberTable(
                 selected = member.guid == selectedGuid,
                 best = member.guid == bestGuid,
                 onClick = { onSelect(member.guid) },
+                onToggleFavorite = { onToggleFavorite(member.guid) },
                 showPurity = showPurity
             )
         }
@@ -752,12 +772,14 @@ private fun MemberTableHeader(showPurity: Boolean = true) {
 }
 
 /** One member row: name, delay, speed and purity, with the selected row tinted as on the node page. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MemberTableRow(
     member: DashboardGroupMember,
     selected: Boolean,
     best: Boolean = false,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
     showPurity: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -781,7 +803,7 @@ private fun MemberTableRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowColor)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onToggleFavorite)
             .drawBehind {
                 if (best) {
                     drawRect(
@@ -797,6 +819,15 @@ private fun MemberTableRow(
             .padding(horizontal = TABLE_EDGE_PADDING, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (member.favorite) {
+            Icon(
+                painter = painterResource(R.drawable.ic_star_24dp),
+                contentDescription = stringResource(R.string.nodes_favorites),
+                tint = colors.tertiary,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+        }
         Text(
             text = member.name,
             modifier = Modifier.weight(1f),

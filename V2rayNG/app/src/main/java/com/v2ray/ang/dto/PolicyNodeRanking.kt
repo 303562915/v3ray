@@ -5,23 +5,28 @@ import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 /**
  * The measurements one policy-group member contributes to the app-side route choice.
  *
- * The order is intentional: purity (when known) decides first, then a successful real connection
- * (lower delay first), then measured downstream speed. A failed real connection is always last;
- * TCP-only measurements never choose a route.
+ * Favorites decide first, then purity (when known), then a successful real connection (lower delay
+ * first), then measured downstream speed. A failed real connection is always last; TCP-only
+ * measurements never choose a route.
  */
 internal data class PolicyNodeCandidate(
     val guid: String,
     val purity: Int?,
     val realDelayMillis: Long,
     val downMbps: Double,
+    val favorite: Boolean = false,
 )
 
-internal fun ServerAffiliationInfo?.toPolicyNodeCandidate(guid: String): PolicyNodeCandidate =
+internal fun ServerAffiliationInfo?.toPolicyNodeCandidate(
+    guid: String,
+    favorite: Boolean = false,
+): PolicyNodeCandidate =
     PolicyNodeCandidate(
         guid = guid,
         purity = this?.probe?.purity,
         realDelayMillis = this?.testDelayMillis ?: 0L,
         downMbps = this?.probe?.downMbps ?: 0.0,
+        favorite = favorite,
     )
 
 /**
@@ -36,6 +41,7 @@ internal fun comparePolicyNodeCandidates(a: PolicyNodeCandidate, b: PolicyNodeCa
     val bDead = b.realDelayMillis < 0L
     if (aDead != bDead) return if (aDead) 1 else -1
     if (aDead) return 0
+    if (a.favorite != b.favorite) return if (a.favorite) -1 else 1
 
     val aPurity = a.purity
     val bPurity = b.purity
@@ -62,4 +68,4 @@ internal fun bestPolicyNodeGuid(candidates: Sequence<PolicyNodeCandidate>): Stri
         ?.guid
 
 private fun PolicyNodeCandidate.hasMeasurement(): Boolean =
-    purity != null || realDelayMillis > 0L || downMbps > 0.0
+    favorite || purity != null || realDelayMillis > 0L || downMbps > 0.0

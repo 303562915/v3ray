@@ -96,6 +96,7 @@ internal enum class ServerMenuAction(
     ShareFullContent(R.string.share_method_full_content, isShareAction = true, supportsComplexProfiles = true),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
     ProbeSpeed(R.string.menu_probe_server_speed, isShareAction = false, supportsComplexProfiles = false),
+    FavoriteServer(R.string.nodes_favorite_server, isShareAction = false, supportsComplexProfiles = true),
     HideServer(R.string.nodes_hide_server, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
@@ -103,8 +104,11 @@ internal enum class ServerMenuAction(
 internal fun serverMenuActions(
     isComplexProfile: Boolean,
     includeManagementActions: Boolean,
+    includeFavorite: Boolean = false,
 ): List<ServerMenuAction> = ServerMenuAction.entries.filter { action ->
-    (includeManagementActions || action.isShareAction) && (!isComplexProfile || action.supportsComplexProfiles)
+    (includeManagementActions || action.isShareAction) &&
+        (action != ServerMenuAction.FavoriteServer || includeFavorite) &&
+        (!isComplexProfile || action.supportsComplexProfiles)
 }
 
 @Composable
@@ -175,17 +179,26 @@ fun ShareMethodDialog(
     onAction: (MainAction) -> Unit,
     onRemove: (String, String) -> Unit,
     onHide: ((String) -> Unit)? = null,
+    isFavorite: Boolean = false,
+    onToggleFavorite: ((String) -> Unit)? = null,
 ) {
     val menuActions = serverMenuActions(
         isComplexProfile = profile.configType.isComplexType(),
         includeManagementActions = more,
+        includeFavorite = onToggleFavorite != null,
     ).filter { action -> action != ServerMenuAction.HideServer || onHide != null }
     SelectListDialog(
         options = menuActions,
-        optionText = { stringResource(it.labelRes) },
+        optionText = {
+            if (it == ServerMenuAction.FavoriteServer) {
+                stringResource(if (isFavorite) R.string.nodes_unfavorite_server else R.string.nodes_favorite_server)
+            } else {
+                stringResource(it.labelRes)
+            }
+        },
         onSelected = { action ->
             onDismiss()
-            action.dispatch(guid, profile, onAction, onRemove, onHide ?: {})
+            action.dispatch(guid, profile, onAction, onRemove, onHide ?: {}, onToggleFavorite ?: {})
         },
         onDismiss = onDismiss
     )
@@ -197,6 +210,7 @@ internal fun ServerMenuAction.dispatch(
     onAction: (MainAction) -> Unit,
     onRemove: (String, String) -> Unit,
     onHide: (String) -> Unit = {},
+    onToggleFavorite: (String) -> Unit = {},
 ) {
     when (this) {
         ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
@@ -204,6 +218,7 @@ internal fun ServerMenuAction.dispatch(
         ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
         ServerMenuAction.ProbeSpeed -> onAction(MainAction.ProbeServer(guid))
+        ServerMenuAction.FavoriteServer -> onToggleFavorite(guid)
         ServerMenuAction.HideServer -> onHide(guid)
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }

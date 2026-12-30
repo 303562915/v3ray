@@ -11,13 +11,25 @@ class DashboardGroupMemberTest {
         delayMillis: Long = 0L,
         downMbps: Double = 0.0,
         purity: Int? = null,
+        favorite: Boolean = false,
     ) = DashboardGroupMember(
         guid = guid,
         name = guid,
         delayMillis = delayMillis,
         downMbps = downMbps,
         purity = purity,
+        favorite = favorite,
     )
+
+    @Test
+    fun `favorite wins over higher purity`() {
+        val members = listOf(
+            member("clean", delayMillis = 20L, downMbps = 100.0, purity = 100),
+            member("favorite", delayMillis = 300L, downMbps = 8.0, purity = 70, favorite = true),
+        )
+
+        assertEquals("favorite", bestDashboardGroupMember(members)?.guid)
+    }
 
     @Test
     fun `higher purity wins even with slower delay and lower speed`() {

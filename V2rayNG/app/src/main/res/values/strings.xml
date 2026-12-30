@@ -986,6 +986,9 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="nodes_favorite_server">Favorite node</string>
+    <string name="nodes_unfavorite_server">Remove favorite</string>
+    <string name="nodes_favorites">Favorites</string>
     <string name="install_stage_staging">Preparing the package</string>
     <string name="install_stage_pushing">Pushing the package %1$d%%</string>
     <string name="install_stage_installing">Installing</string>

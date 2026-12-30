@@ -47,6 +47,40 @@ replace(observatory, '''		status.LastErrorReason = result.LastErrorReason
 for name in ("telemetry.go", "telemetry_test.go"):
     shutil.copyfile(sources / name, dispatcher.with_name("dashboard_" + name))
 
+router_config = xray / "app/router/config.go"
+replace(
+    router_config,
+    '\tswitch strings.ToLower(br.Strategy) {\n\tcase "leastping":',
+    '''\tswitch strings.ToLower(br.Strategy) {
+\tcase "priority":
+\t\treturn &Balancer{
+\t\t\tselectors:   br.OutboundSelector,
+\t\t\tstrategy:    &PriorityStrategy{},
+\t\t\tfallbackTag: br.FallbackTag,
+\t\t\tohm:         ohm,
+\t\t}, nil
+\tcase "leastping":''',
+)
+conf_router = xray / "infra/conf/router.go"
+replace(
+    conf_router,
+    "case strategyRandom, strategyLeastLoad, strategyLeastPing, strategyRoundRobin:",
+    "case strategyRandom, strategyLeastLoad, strategyLeastPing, strategyRoundRobin, strategyPriority:",
+)
+conf_strategy = xray / "infra/conf/router_strategy.go"
+replace(
+    conf_strategy,
+    '\tstrategyLeastLoad  string = "leastload"',
+    '\tstrategyLeastLoad  string = "leastload"\n\tstrategyPriority   string = "priority"',
+)
+replace(
+    conf_strategy,
+    '\tstrategyLeastLoad:  func() interface{} { return new(strategyLeastLoadConfig) },',
+    '\tstrategyLeastLoad:  func() interface{} { return new(strategyLeastLoadConfig) },\n\tstrategyPriority:   func() interface{} { return new(strategyEmptyConfig) },',
+)
+for name in ("strategy_priority.go", "strategy_priority_test.go"):
+    shutil.copyfile(sources / name, xray / "app/router" / name)
+
 main = lib / "libv2ray_main.go"
 replace(main, 'coreapplog "github.com/xtls/xray-core/app/log"', '"github.com/xtls/xray-core/app/dispatcher"\n\tcoreapplog "github.com/xtls/xray-core/app/log"')
 replace(main, 'corestats "github.com/xtls/xray-core/features/stats"', '"github.com/xtls/xray-core/features/routing"\n\tcorestats "github.com/xtls/xray-core/features/stats"')

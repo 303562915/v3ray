@@ -112,6 +112,8 @@ internal data class ServerRowUiModel(
     val probe: NodeProbe? = null,
     /** TCPing result, shown only when no real-connection figure exists. */
     val tcpDelayMillis: Long = 0L,
+    /** Whether the user marked this node as a favorite. */
+    val isFavorite: Boolean = false,
 )
 
 internal data class ServerGroupUiState(
@@ -1071,6 +1073,15 @@ internal fun ServerListItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (row.isFavorite) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_star_24dp),
+                        contentDescription = stringResource(R.string.nodes_favorites),
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
                 if (best) {
                     Spacer(Modifier.width(4.dp))
                     Text(

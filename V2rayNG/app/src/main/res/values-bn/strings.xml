@@ -933,6 +933,9 @@
     <string name="nodes_sticky_header">Sticky group header</string>
     <string name="nodes_show_hidden">Show hidden servers</string>
     <string name="nodes_hide_server">Hide this server</string>
+    <string name="nodes_favorite_server">পছন্দে যোগ করুন</string>
+    <string name="nodes_unfavorite_server">পছন্দ থেকে সরান</string>
+    <string name="nodes_favorites">পছন্দ</string>
     <string name="install_stage_staging">প্যাকেজ প্রস্তুত হচ্ছে</string>
     <string name="install_stage_pushing">প্যাকেজ পাঠানো হচ্ছে %1$d%%</string>
     <string name="install_stage_installing">ইনস্টল হচ্ছে</string>

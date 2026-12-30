@@ -371,6 +371,18 @@ object SettingsManager {
         MmkvManager.encodeSettings(AppConfig.PREF_HIDDEN_SERVER_GUIDS, current)
     }
 
+    /** Node GUIDs the user marked as favorites; they stay preferred across every policy group. */
+    fun favoriteServerGuids(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_FAVORITE_SERVER_GUIDS)?.toSet() ?: emptySet()
+    }
+
+    fun setServerFavorite(guid: String, favorite: Boolean) {
+        if (guid.isBlank()) return
+        val current = favoriteServerGuids().toMutableSet()
+        if (favorite) current.add(guid) else current.remove(guid)
+        MmkvManager.encodeSettings(AppConfig.PREF_FAVORITE_SERVER_GUIDS, current)
+    }
+
     /** Show hidden servers again, without unhiding them, so they can be managed in place. */
     fun isShowHiddenServersEnabled(): Boolean {
         return MmkvManager.decodeSettingsBool(AppConfig.PREF_SHOW_HIDDEN_SERVERS, false)

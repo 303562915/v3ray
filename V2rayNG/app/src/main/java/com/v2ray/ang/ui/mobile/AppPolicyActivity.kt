@@ -124,6 +124,7 @@ class AppPolicyActivity : BaseComponentActivity() {
             onEnabledChange = { position, enabled -> viewModel.setEnabled(position, enabled) },
             onOutboundChange = { position, tag -> viewModel.setOutboundTag(position, tag) },
             onMove = { from, to -> viewModel.move(from, to) },
+            onToggleFavorite = mainViewModel::toggleFavorite,
             onApplyRuntimeMode = { viewModel.applyRuntimeMode() }
         )
     }
@@ -148,6 +149,7 @@ fun AppPolicyScreen(
     onEnabledChange: (Int, Boolean) -> Unit,
     onOutboundChange: (Int, String) -> Unit,
     onMove: (Int, Int) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     onApplyRuntimeMode: () -> Unit
 ) {
     val lazyListState = rememberLazyListState()
@@ -325,6 +327,12 @@ fun AppPolicyScreen(
                 onSelectServer(guid)
                 sheetGroupId = null
                 sheetMembers = null
+            },
+            onToggleFavorite = { guid ->
+                onToggleFavorite(guid)
+                sheetMembers = sheetMembers?.map {
+                    if (it.guid == guid) it.copy(favorite = !it.favorite) else it
+                }
             },
             onRefresh = onRefreshGroups,
             onTest = {}
