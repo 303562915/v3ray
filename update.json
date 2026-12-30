@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-30T06:33:03Z",
-  "version": "2.4.4.508",
-  "versionCode": 100508,
+  "generatedAt": "2026-12-30T07:19:47Z",
+  "version": "2.4.4.509",
+  "versionCode": 100509,
   "tag": "dev",
-  "notes": "dev build 508 · c08d70af\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 509 · 446b7103\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.508_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.508_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.509_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.509_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100508,
-    "armeabi-v7a": 4100508
+    "arm64-v8a": 4100509,
+    "armeabi-v7a": 4100509
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.508_arm64-v8a.apk": "308c982f2ae2e1da40fd8469d9ced76309530feb6f65440811cff3b9f6c5af69",
-    "v3ray_2.4.4.508_armeabi-v7a.apk": "cda7867f0c99703245292f82c8483969c055242d7fc4750e2c91f0c5f1ae3b17"
+    "v3ray_2.4.4.509_arm64-v8a.apk": "2f40cef80655f9b7bc160425314590a7eb34de760bf60a3501811d01681ddf07",
+    "v3ray_2.4.4.509_armeabi-v7a.apk": "5b6e5fd8f23a29179caf7652015aa486b06103dfa95b8f9e3a116707e81cda67"
   },
   "history": [
     {
-      "version_name": "2.4.4.508",
-      "build_number": 508,
-      "published_at": "2026-12-30T06:33:03Z",
-      "notes": "- Merge pull request #183 from 303562915/codex/ui-motion-pages-20261230\n- feat(ui): animate node, subscription and route lists\n- Merge pull request #181 from 303562915/codex/ui-motion-visible-20261229\n- feat(ui): add visible dashboard and tab transitions\n- Merge pull request #180 from 303562915/codex/ui-motion-libraries-20261229\n- feat(ui): add subtle motion to traffic and subscription values"
+      "version_name": "2.4.4.509",
+      "build_number": 509,
+      "published_at": "2026-12-30T07:19:47Z",
+      "notes": "- Merge pull request #184 from 303562915/codex/policy-node-ranking-20261230\n- feat: rank policy members by purity, real delay, and speed\n- Merge pull request #183 from 303562915/codex/ui-motion-pages-20261230\n- feat(ui): animate node, subscription and route lists\n- Merge pull request #181 from 303562915/codex/ui-motion-visible-20261229\n- feat(ui): add visible dashboard and tab transitions"
     }
   ]
 }
