@@ -8,9 +8,12 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.ConfigResult
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.comparePolicyNodeCandidates
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.RulesetItem
+import com.v2ray.ang.dto.entities.ServerAffiliationInfo
+import com.v2ray.ang.dto.toPolicyNodeCandidate
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
@@ -384,30 +387,33 @@ object CoreConfigManager {
     }
 
     /**
-     * Orders a group's members by the delay the app has already measured for each node.
+     * Orders a group's members by the app's stored choice rule: purity, real-connection delay,
+     * then measured downstream speed.
      *
      * A `leastPing` balancer answers from its `fallbackTag` until the first probe round lands, and
-     * that tag is the group's first member. Ordering by the stored delay makes those first seconds
-     * route through the fastest node the app already knows instead of whichever node happened to be
-     * first in storage, so switching to a strategy group is usable immediately.
-     *
-     * Unmeasured nodes (non-positive delay) keep their relative order after the measured ones: a
-     * missing record is not evidence that a node is slow. The sort is stable, so equal delays keep
-     * the configured order.
+     * that tag is the group's first member. This order makes those first seconds use the node the
+     * local measurements rank highest. Dead members (a negative real-connection delay) go last, so
+     * the next usable member becomes the fallback. The sort is stable and TCP-only timings do not
+     * participate.
      *
      * @param guidOf Reads the node GUID out of one entry.
-     * @param delayOf Reads the stored delay for a GUID; non-positive means "never measured".
+     * @param measurementOf Reads the stored affiliation record for a GUID.
+     * @param favoriteOf Whether a GUID is a global favorite.
      */
-    internal fun <T> orderByMeasuredDelay(
+    internal fun <T> orderPolicyGroupMembers(
         items: List<T>,
         guidOf: (T) -> String,
-        delayOf: (String) -> Long,
+        measurementOf: (String) -> ServerAffiliationInfo?,
+        favoriteOf: (String) -> Boolean = { false },
     ): List<T> {
         if (items.size < 2) return items
-        return items.sortedBy { item ->
-            val delay = delayOf(guidOf(item))
-            if (delay > 0L) delay else Long.MAX_VALUE
-        }
+        return items
+            .map { item ->
+                val guid = guidOf(item)
+                item to measurementOf(guid).toPolicyNodeCandidate(guid, favoriteOf(guid))
+            }
+            .sortedWith(Comparator { a, b -> comparePolicyNodeCandidates(a.second, b.second) })
+            .map { it.first }
     }
 
     /**
@@ -421,17 +427,23 @@ object CoreConfigManager {
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
     ) {
-        // The core's first pick is this order's first member, so the already-measured order decides
-        // what the tunnel uses before the observatory has any probe data of its own.
-        val orderedEntries = orderByMeasuredDelay(
+        // The core's first pick is this order's first member, so local measurements decide what
+        // the tunnel uses before the observatory has any probe data of its own.
+        val favoriteGuids = SettingsManager.favoriteServerGuids()
+        val pinnedGuid = SettingsManager.pinnedMemberForGroup(resolvedOutbound.entry.guid)
+        val rankedEntries = orderPolicyGroupMembers(
             items = resolvedOutbound.resolvedEntries,
             guidOf = { it.guid },
-            delayOf = { guid ->
-                MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
-            },
+            measurementOf = { guid -> MmkvManager.decodeServerAffiliationInfo(guid) },
+            favoriteOf = { guid -> guid in favoriteGuids },
         )
-        val memberPairs = orderedEntries.mapNotNull {
-            convertProfile2Outbound(it)?.let { ob -> ob to it.profile }
+        val orderedEntries = pinnedGuid?.let { pin ->
+            rankedEntries.firstOrNull { it.guid == pin }?.let { pinned ->
+                listOf(pinned) + rankedEntries.filterNot { it.guid == pin }
+            }
+        } ?: rankedEntries
+        val memberPairs = orderedEntries.mapNotNull { entry ->
+            convertProfile2Outbound(entry)?.let { ob -> entry to ob }
         }
         if (memberPairs.isEmpty()) {
             LogUtil.w(AppConfig.TAG, "POLICYGROUP resolved outbound '${resolvedOutbound.tag}' has no valid member outbounds, skipping")
@@ -440,8 +452,10 @@ object CoreConfigManager {
 
         val memberTagPrefix = "${AppConfig.TAG_PROXY}-${resolvedOutbound.tag}-"
         val membersToAdd = mutableListOf<V2rayConfig.OutboundBean>()
-        memberPairs.forEachIndexed { index, (outbound, profile) ->
-            val memberTag = "$memberTagPrefix${index + 1}-${profile.remarks.trim()}"
+        val rankWidth = maxOf(4, memberPairs.size.toString().length)
+        memberPairs.forEachIndexed { index, (entry, outbound) ->
+            val rank = (index + 1).toString().padStart(rankWidth, '0')
+            val memberTag = "$memberTagPrefix$rank-${entry.profile.remarks.trim()}"
             if (memberTag in existingTags) {
                 return@forEachIndexed
             }
@@ -470,12 +484,22 @@ object CoreConfigManager {
             "${AppConfig.TAG_BALANCER_PRE}-${resolvedOutbound.tag}"
         }
         val strategyType = BalancerStrategyType.from(resolvedOutbound.entry.profile.policyGroupType)
-        val fallbackTag = resolvePolicyGroupFallbackTag(strategyType, resolvedOutbound.entry.profile, membersToAdd.first().tag)
+        // A favorite group uses the ordered priority strategy: the observatory checks every
+        // member, and the first alive member in the sorted list wins. The static fallback is the
+        // first member, used only before the observatory has produced a report.
+        val orderedPriority = orderedEntries.any { it.guid in favoriteGuids } ||
+            (pinnedGuid != null && orderedEntries.any { it.guid == pinnedGuid })
+        val fallbackTag = if (orderedPriority) {
+            membersToAdd.first().tag
+        } else {
+            resolvePolicyGroupFallbackTag(strategyType, resolvedOutbound.entry.profile, membersToAdd.first().tag)
+        }
         val strategy = buildBalancerStrategy(
             strategyType = strategyType,
             selector = listOf(memberTagPrefix),
             balancerTag = balancerTag,
             fallbackTag = fallbackTag,
+            orderedPriority = orderedPriority,
         )
         val existingBalancers = v2rayConfig.routing.balancers?.toMutableList() ?: mutableListOf()
         if (existingBalancers.none { it.tag == balancerTag }) {
@@ -1611,6 +1635,7 @@ object CoreConfigManager {
         selector: List<String>,
         balancerTag: String = AppConfig.TAG_BALANCER,
         fallbackTag: String? = null,
+        orderedPriority: Boolean = false,
     ): BalancerStrategy {
         val probeUrl = MmkvManager.decodeSettingsString(AppConfig.PREF_DELAY_TEST_URL) ?: AppConfig.DELAY_TEST_URL
         val leastPingInterval = decodeObservatoryDuration(AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL, AppConfig.OBSERVATORY_LEAST_PING_INTERVAL)
@@ -1622,9 +1647,11 @@ object CoreConfigManager {
             tag = balancerTag,
             selector = selector,
             fallbackTag = fallbackTag,
-            strategy = V2rayConfig.RoutingBean.StrategyObject(type = strategyType.policyGroupType)
+            strategy = V2rayConfig.RoutingBean.StrategyObject(
+                type = if (orderedPriority) "priority" else strategyType.policyGroupType
+            )
         )
-        val observatory = if (shouldUseStandardObservatory(strategyType, fallbackTag)) {
+        val observatory = if (orderedPriority || shouldUseStandardObservatory(strategyType, fallbackTag)) {
             V2rayConfig.ObservatoryObject(
                 subjectSelector = selector,
                 probeUrl = probeUrl,
@@ -1632,7 +1659,7 @@ object CoreConfigManager {
                 enableConcurrency = true
             )
         } else null
-        val burstObservatory = if (strategyType.requiresBurstObservatory) {
+        val burstObservatory = if (!orderedPriority && strategyType.requiresBurstObservatory) {
             V2rayConfig.BurstObservatoryObject(
                 subjectSelector = selector,
                 pingConfig = V2rayConfig.BurstObservatoryObject.PingConfigObject(

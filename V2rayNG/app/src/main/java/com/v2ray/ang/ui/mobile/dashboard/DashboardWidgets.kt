@@ -3,8 +3,8 @@ package com.v2ray.ang.ui.mobile.dashboard
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint as FrameworkPaint
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -17,8 +17,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -68,6 +66,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -82,9 +81,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -95,12 +96,16 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate as scopeRotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -226,6 +231,10 @@ internal data class DashboardCallbacks(
     val onTopologyToggleEnabled: (String, Boolean) -> Unit = { _, _ -> },
     /** Reorders two policies; the sketch moves the dragged node to the target node's slot. */
     val onTopologyMove: (fromPolicyId: String, toPolicyId: String) -> Unit = { _, _ -> },
+    /** Opens the shared current-policy sheet on the group represented by a topology outbound tag. */
+    val onTopologyOpenGroup: (String) -> Unit = {},
+    /** Makes a policy group the default proxy, using the same SelectServer action as the sheet. */
+    val onTopologySetDefaultGroup: (String) -> Unit = {},
     /** False in edit mode: a tap there means nothing, so cards must not run their action. */
     val interactive: Boolean = true,
 )
@@ -260,9 +269,14 @@ internal fun DashboardCardShell(
     bottomPadding: Dp = DashboardMetrics.CARD_PADDING_V.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val top = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
-    val bottom = MaterialTheme.colorScheme.surfaceContainerLow
-    val accent = MaterialTheme.colorScheme.primary
+    val scheme = MaterialTheme.colorScheme
+    val top = if (flower) {
+        scheme.primary.copy(alpha = if (glow) 0.32f else 0.18f).compositeOver(scheme.surfaceContainerHigh)
+    } else {
+        scheme.surfaceContainerHigh.copy(alpha = 0.72f)
+    }
+    val bottom = scheme.surfaceContainerLow
+    val accent = scheme.primary
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -271,22 +285,27 @@ internal fun DashboardCardShell(
             .background(Brush.verticalGradient(listOf(top, bottom)))
             .border(
                 width = 0.7.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        if (flower) accent.copy(alpha = 0.50f) else scheme.outlineVariant.copy(alpha = 0.75f),
+                        scheme.outlineVariant.copy(alpha = 0.30f)
+                    )
+                ),
                 shape = CARD_SHAPE
             )
-            .drawBehind {
-                if (!glow) return@drawBehind
+            .drawWithCache {
                 val center = Offset(size.width * 0.92f, size.height * 0.08f)
-                val radius = size.width * 0.62f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                val radius = (size.width * 0.72f).coerceAtLeast(1f)
+                val bloom = if (flower) {
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = if (glow) 0.28f else 0.10f), Color.Transparent),
                         center = center,
                         radius = radius
-                    ),
-                    radius = radius,
-                    center = center
-                )
+                    )
+                } else null
+                onDrawBehind {
+                    if (bloom != null) drawCircle(bloom, radius, center)
+                }
             }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
@@ -429,7 +448,7 @@ private fun CardHeader(
     title: String,
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     inline: (@Composable () -> Unit)? = null,
-    trailing: @Composable () -> Unit = {},
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
@@ -455,7 +474,7 @@ private fun CardHeader(
                     inline()
                 }
             },
-            end = { trailing() },
+            end = trailing,
         )
     }
 }
@@ -469,11 +488,20 @@ private fun CardHeader(
 @Composable
 private fun CappedRow(
     start: @Composable RowScope.() -> Unit,
-    end: @Composable RowScope.() -> Unit,
+    end: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     share: Float = 0.5f,
     spacing: Dp = 8.dp,
 ) {
+    if (end == null) {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            content = start
+        )
+        return
+    }
     BoxWithConstraints(modifier) {
         val cap = ((maxWidth - spacing) * share).coerceAtLeast(0.dp)
         Row(
@@ -487,17 +515,7 @@ private fun CappedRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = start
             )
-            Box(
-                modifier = Modifier.widthIn(max = cap),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Row(
-                    modifier = Modifier.clipToBounds(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    content = end
-                )
-            }
+            Box(Modifier.widthIn(max = cap).clipToBounds(), contentAlignment = Alignment.CenterEnd) { end() }
         }
     }
 }
@@ -611,22 +629,42 @@ private fun BreathingDot(color: Color) {
 @Composable
 private fun ValueWithUnit(value: String, unit: String?, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontFeatureSettings = TABULAR_FIGURES
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        if (!unit.isNullOrEmpty()) {
-            Spacer(Modifier.width(3.dp))
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = {
+                (slideInVertically(tween(180, easing = DashboardValueEasing)) { height -> height / 3 } +
+                    fadeIn(tween(140, easing = DashboardValueEasing))) togetherWith
+                    (slideOutVertically(tween(180, easing = DashboardValueEasing)) { height -> -height / 3 } +
+                        fadeOut(tween(140, easing = DashboardValueEasing)))
+            },
+            label = "memoryValue"
+        ) { animatedValue ->
             Text(
-                text = unit,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = animatedValue,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFeatureSettings = TABULAR_FIGURES
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
+        }
+        if (!unit.isNullOrEmpty()) {
+            Spacer(Modifier.width(3.dp))
+            AnimatedContent(
+                targetState = unit,
+                transitionSpec = {
+                    fadeIn(tween(180, easing = DashboardValueEasing)) togetherWith
+                        fadeOut(tween(140, easing = DashboardValueEasing))
+                },
+                label = "memoryUnit"
+            ) { animatedUnit ->
+                Text(
+                    text = animatedUnit,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -1182,26 +1220,8 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 )
             }
         }
-        AnimatedVisibility(
-            visible = view.isRunning && view.showInlineSpeed && !view.needsImport,
-            enter = expandVertically(tween(320, easing = DashboardValueEasing), expandFrom = Alignment.Top) +
-                fadeIn(tween(240)),
-            exit = shrinkVertically(tween(180), shrinkTowards = Alignment.Top) + fadeOut(tween(120))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .clip(BLOCK_SHAPE)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                InlineRate(view.tick.upBps, upload = true, modifier = Modifier.weight(1f))
-                Spacer(Modifier.size(1.dp, 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                InlineRate(view.tick.downBps, upload = false, modifier = Modifier.weight(1f))
-            }
+        if (view.showInlineSpeed && !view.needsImport) {
+            InlineSpeed(view.isRunning, view.tick.upBps, view.tick.downBps)
         }
         if (view.needsImport) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -1505,6 +1525,38 @@ private fun ChoiceCell(
 }
 
 @Composable
+private fun InlineSpeed(connected: Boolean, upBps: Long, downBps: Long) {
+    val reveal = animateFloatAsState(
+        targetValue = if (connected) 1f else 0f,
+        animationSpec = tween(if (connected) 320 else 180, easing = DashboardValueEasing),
+        label = "inlineSpeed"
+    )
+    val visible by remember { derivedStateOf { reveal.value > 0f } }
+    if (!visible) return
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .layout { measurable, constraints ->
+                val row = measurable.measure(constraints)
+                layout(row.width, (row.height * reveal.value).roundToInt()) {
+                    row.placeRelative(0, 0)
+                }
+            }
+            .padding(top = 8.dp)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), BLOCK_SHAPE)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        InlineRate(upBps, upload = true, modifier = Modifier.weight(1f))
+        Spacer(Modifier.size(1.dp, 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        InlineRate(downBps, upload = false, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
 private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val accent = if (upload) colors.tertiary else colors.primary
@@ -1549,20 +1601,32 @@ private fun RollingRate(
     content: @Composable (RateReading) -> Unit,
 ) {
     val reading = remember(rate) { RateReading(rate) }
-    AnimatedContent(
-        targetState = reading,
-        contentKey = { it.text },
+    var current by remember { mutableStateOf(reading) }
+    var previous by remember { mutableStateOf<RateReading?>(null) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(reading.text) {
+        if (current.text == reading.text) return@LaunchedEffect
+        progress.snapTo(0f)
+        previous = current
+        current = reading
+        progress.animateTo(1f, tween(320, easing = DashboardValueEasing))
+        previous = null
+    }
+    val outgoing = previous
+    val direction = if (outgoing == null || current.bytesPerSecond > outgoing.bytesPerSecond) 1f else -1f
+    Box(
         modifier = modifier.clipToBounds().clearAndSetSemantics { contentDescription = reading.text },
-        contentAlignment = Alignment.CenterStart,
-        transitionSpec = {
-            val direction = if (targetState.bytesPerSecond > initialState.bytesPerSecond) 1 else -1
-            (slideInVertically(tween(320, easing = DashboardValueEasing)) { it * direction } +
-                fadeIn(tween(180))) togetherWith
-                (slideOutVertically(tween(320, easing = DashboardValueEasing)) { -it * direction } +
-                    fadeOut(tween(160)))
-        },
-        label = "trafficRate"
-    ) { current -> content(current) }
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (outgoing != null) {
+            Box(Modifier.drawWithContent {
+                translate(top = -size.height * direction * progress.value) { this@drawWithContent.drawContent() }
+            }) { content(outgoing) }
+        }
+        Box(Modifier.drawWithContent {
+            translate(top = size.height * direction * (1f - progress.value)) { this@drawWithContent.drawContent() }
+        }) { content(current) }
+    }
 }
 
 @Composable
@@ -1821,6 +1885,26 @@ private val TOPOLOGY_NODE_GAP = 8.dp
 private val TOPOLOGY_NODE_SHAPE = RoundedCornerShape(14.dp)
 private const val TOPOLOGY_DWELL_MS = 1_200L
 
+/** Shared drag state for a right-column policy group and the explicit default-proxy drop target. */
+internal class TopologyGroupDragState {
+    var groupId by mutableStateOf<String?>(null)
+    var position by mutableStateOf(Offset.Zero)
+    var sourceBounds by mutableStateOf(Rect.Zero)
+    var dropBounds by mutableStateOf(Rect.Zero)
+
+    fun begin(id: String, bounds: Rect) {
+        groupId = id
+        sourceBounds = bounds
+        position = bounds.center
+    }
+
+    fun clear() {
+        groupId = null
+        position = Offset.Zero
+        sourceBounds = Rect.Zero
+    }
+}
+
 /** Outbounds a node can be re-pointed at without opening the policy editor. */
 private val TOPOLOGY_QUICK_TARGETS = listOf(
     AppConfig.TAG_PROXY,
@@ -1843,6 +1927,12 @@ private val TOPOLOGY_QUICK_TARGETS = listOf(
 private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks) {
     val nodes = view.topology
     val interactive = callbacks.interactive
+    val groupDrag = remember { TopologyGroupDragState() }
+    var dropHover by remember { mutableStateOf(false) }
+    LaunchedEffect(groupDrag.groupId, groupDrag.position, groupDrag.dropBounds) {
+        val id = groupDrag.groupId
+        dropHover = id != null && groupDrag.dropBounds.contains(groupDrag.position)
+    }
     DashboardCardShell(
         onClick = if (interactive) callbacks.onOpenAppPolicies else null
     ) {
@@ -1854,7 +1944,7 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
             )
         )
         Spacer(Modifier.height(10.dp))
-        DefaultProxyTopology(view, callbacks)
+        DefaultProxyTopology(view, callbacks, groupDrag, dropHover)
         if (nodes.any { it.enabled } && !view.policyReady) {
             Text(stringResource(R.string.policy_inactive), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error)
@@ -1881,7 +1971,11 @@ private fun TopologyCard(view: DashboardViewState, callbacks: DashboardCallbacks
                 onSetOutbound = callbacks.onTopologySetOutbound,
                 onToggleEnabled = callbacks.onTopologyToggleEnabled,
                 onMove = callbacks.onTopologyMove,
-                onSwitchProxy = callbacks.onOpenGroupSheet
+                policyGroups = view.groups,
+                onOpenGroup = callbacks.onTopologyOpenGroup,
+                onSetDefaultGroup = callbacks.onTopologySetDefaultGroup,
+                onSwitchProxy = callbacks.onOpenGroupSheet,
+                groupDrag = groupDrag,
             )
         }
     }
@@ -1943,7 +2037,11 @@ internal fun TopologyGraph(
     onSetOutbound: (String, String) -> Unit,
     onToggleEnabled: (String, Boolean) -> Unit,
     onMove: (fromPolicyId: String, toPolicyId: String) -> Unit,
-    onSwitchProxy: (() -> Unit)?
+    policyGroups: List<DashboardGroupEntry> = emptyList(),
+    onOpenGroup: (String) -> Unit = {},
+    onSetDefaultGroup: (String) -> Unit = {},
+    onSwitchProxy: (() -> Unit)?,
+    groupDrag: TopologyGroupDragState? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // Live rate per node, from the same per-tag counters the edges read. A tag with no per-policy
@@ -1992,6 +2090,12 @@ internal fun TopologyGraph(
     var dragHoverProgress by remember(nodes) { mutableStateOf(0f) }
     var dragDwellDone by remember(nodes) { mutableStateOf(false) }
     val setOutbound by rememberUpdatedState(onSetOutbound)
+    val openGroup by rememberUpdatedState(onOpenGroup)
+    val setDefaultGroup by rememberUpdatedState(onSetDefaultGroup)
+    val fallbackDrag = remember { TopologyGroupDragState() }
+    val dragState = groupDrag ?: fallbackDrag
+    val groupBounds = remember { mutableStateMapOf<String, Rect>() }
+    var graphOrigin by remember { mutableStateOf(Offset.Zero) }
 
     fun updateGroups(next: List<List<String>>) {
         groups = next
@@ -2049,6 +2153,7 @@ internal fun TopologyGraph(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 2.dp)
+            .onGloballyPositioned { graphOrigin = it.boundsInRoot().topLeft }
     ) {
         val density = LocalDensity.current
         val connector = 26.dp
@@ -2300,6 +2405,8 @@ internal fun TopologyGraph(
                 }
             }
             tags.forEachIndexed { index, tag ->
+                val policyGroup = topologyPolicyGroup(tag, policyGroups)
+                val groupId = policyGroup?.id
                 TopologyTargetBox(
                     tag = tag,
                     color = topologyColor(tag, scheme),
@@ -2308,15 +2415,17 @@ internal fun TopologyGraph(
                     dwellProgress = if (dragHoverTag == tag) dragHoverProgress else 0f,
                     status = targetStatus[tag],
                     onClick = if (interactive) {
-                        if (tag == AppConfig.TAG_PROXY && onSwitchProxy != null) {
-                            onSwitchProxy
-                        } else {
-                            { highlightedTag = if (highlightedTag == tag) null else tag }
+                        when {
+                            policyGroup != null -> {
+                                { openGroup(policyGroup.id) }
+                            }
+                            tag == AppConfig.TAG_PROXY && onSwitchProxy != null -> onSwitchProxy
+                            else -> { { highlightedTag = if (highlightedTag == tag) null else tag } }
                         }
                     } else {
                         null
                     },
-                    onSwitchProxy = if (interactive && tag == AppConfig.TAG_PROXY) {
+                    onSwitchProxy = if (interactive && policyGroup == null && tag == AppConfig.TAG_PROXY) {
                         onSwitchProxy
                     } else {
                         null
@@ -2328,8 +2437,64 @@ internal fun TopologyGraph(
                         )
                         .width(rightWidth)
                         .heightIn(min = TOPOLOGY_NODE_HEIGHT)
-                        .onSizeChanged { rightHeights[tag] = it.height }
+                        .onSizeChanged { rightHeights[tag] = it.height },
+                    dragModifier = if (interactive && groupId != null) {
+                        Modifier
+                            .onGloballyPositioned { coords ->
+                                groupBounds[groupId] = coords.boundsInRoot()
+                            }
+                            .pointerInput(groupId, interactive) {
+                                if (!interactive) return@pointerInput
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { offset ->
+                                        val bounds = groupBounds[groupId] ?: Rect.Zero
+                                        dragState.begin(groupId, bounds)
+                                        dragState.position = bounds.topLeft + offset
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragState.position += amount
+                                    },
+                                    onDragEnd = {
+                                        val target = dragState.groupId
+                                        val hit = target != null &&
+                                            dragState.dropBounds.contains(dragState.position)
+                                        dragState.clear()
+                                        if (hit && target != null) setDefaultGroup(target)
+                                    },
+                                    onDragCancel = { dragState.clear() }
+                                )
+                            }
+                    } else {
+                        Modifier
+                    }
                 )
+            }
+            val draggedGroup = dragState.groupId?.let { id ->
+                policyGroups.firstOrNull { it.id == id }
+            }
+            if (draggedGroup != null) {
+                val delta = dragState.position - dragState.sourceBounds.center
+                val origin = dragState.sourceBounds.topLeft - graphOrigin + delta
+                Box(
+                    modifier = Modifier
+                        .zIndex(2f)
+                        .offset { androidx.compose.ui.unit.IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
+                        .width(rightWidth)
+                        .clip(TOPOLOGY_NODE_SHAPE)
+                        .background(scheme.primary.copy(alpha = 0.18f))
+                        .border(1.2.dp, scheme.primary, TOPOLOGY_NODE_SHAPE)
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = draggedGroup.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -2758,6 +2923,7 @@ private fun TopologyTargetBox(
     tag: String,
     color: Color,
     modifier: Modifier = Modifier,
+    dragModifier: Modifier = Modifier,
     selected: Boolean = false,
     /** A dragged policy node is over this outbound; it fills while the finger dwells. */
     dragHover: Boolean = false,
@@ -2792,6 +2958,7 @@ private fun TopologyTargetBox(
                 shape = TOPOLOGY_NODE_SHAPE
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(dragModifier)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.Center
     ) {
@@ -2831,10 +2998,9 @@ private fun TopologyTargetBox(
                 }
             }
         }
-        if (nodeName != null) {
-            Text(stringResource(R.string.topology_last_best), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        // RouteTargetStatus is resolved by AppPolicyViewModel from the lowest positive real-ping
+        // delay, not from the shared favorite/purity/delay/speed ranking; show only that measured
+        // member and its delay instead of labeling it as a recommendation.
         if (nodeName != null || delayMillis > 0L) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -2930,7 +3096,12 @@ internal fun defaultProxySample(group: Boolean, byTag: Map<String, Long>): Defau
 }
 
 @Composable
-private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardCallbacks) {
+private fun DefaultProxyTopology(
+    view: DashboardViewState,
+    callbacks: DashboardCallbacks,
+    groupDrag: TopologyGroupDragState? = null,
+    dropHover: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     val isGroup = view.profileType == EConfigType.POLICYGROUP
     val activePolicy = view.groups.firstOrNull { it.id == view.selectedGuid }?.name
@@ -2959,7 +3130,11 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
     // Same picker sheet as the status card's 当前策略 cell: groups and their member nodes.
     val selectGroup = callbacks.onOpenGroupSheet
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { groupDrag?.dropBounds = it.boundsInRoot() }
+    ) {
         val gap = minOf(maxWidth * 0.05f, 24.dp)
         val contentWidth = maxWidth - gap * 2f
         val clusterWidth = contentWidth * 0.36f
@@ -3017,6 +3192,7 @@ private fun DefaultProxyTopology(view: DashboardViewState, callbacks: DashboardC
                 Spacer(Modifier.width(gap))
                 Column(
                     modifier = Modifier.width(groupWidth).heightIn(min = 68.dp).then(tile)
+                        .then(if (dropHover) Modifier.border(2.dp, color, shape) else Modifier)
                         .clickable(enabled = callbacks.interactive, onClick = selectGroup)
                         .padding(horizontal = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

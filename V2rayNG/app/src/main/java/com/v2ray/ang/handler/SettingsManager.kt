@@ -73,6 +73,9 @@ object SettingsManager {
     /** Whether the managed mode refuses QUIC (UDP 443) instead of carrying it. */
     private const val PREF_MANAGED_QUIC_BLOCK = "pref_managed_quic_block"
 
+    /** Pinned member per policy group, encoded as one `groupGuid=memberGuid` line each. */
+    private const val PREF_POLICY_GROUP_PINNED_MEMBERS = "pref_policy_group_pinned_members"
+
     fun initApp(context: Context) {
         ensureDefaultSettings()
         //ensureDefaultSubscription()
@@ -369,6 +372,53 @@ object SettingsManager {
         val current = hiddenServerGuids().toMutableSet()
         if (hidden) current.add(guid) else current.remove(guid)
         MmkvManager.encodeSettings(AppConfig.PREF_HIDDEN_SERVER_GUIDS, current)
+    }
+
+    /** Node GUIDs the user marked as favorites; they stay preferred across every policy group. */
+    fun favoriteServerGuids(): Set<String> {
+        return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_FAVORITE_SERVER_GUIDS)?.toSet() ?: emptySet()
+    }
+
+    fun setServerFavorite(guid: String, favorite: Boolean) {
+        if (guid.isBlank()) return
+        val current = favoriteServerGuids().toMutableSet()
+        if (favorite) current.add(guid) else current.remove(guid)
+        MmkvManager.encodeSettings(AppConfig.PREF_FAVORITE_SERVER_GUIDS, current)
+    }
+
+    /** The member a policy group should prefer, or null when the group is fully automatic. */
+    fun pinnedMemberForGroup(groupGuid: String): String? {
+        if (groupGuid.isBlank()) return null
+        return MmkvManager.decodeSettingsString(PREF_POLICY_GROUP_PINNED_MEMBERS)
+            ?.lineSequence()
+            ?.mapNotNull { line ->
+                val separator = line.indexOf('=')
+                if (separator <= 0 || separator == line.lastIndex) null else {
+                    line.substring(0, separator) to line.substring(separator + 1)
+                }
+            }
+            ?.firstOrNull { it.first == groupGuid }
+            ?.second
+    }
+
+    fun setPinnedMemberForGroup(groupGuid: String, memberGuid: String?) {
+        if (groupGuid.isBlank()) return
+        val pins = MmkvManager.decodeSettingsString(PREF_POLICY_GROUP_PINNED_MEMBERS)
+            ?.lineSequence()
+            ?.mapNotNull { line ->
+                val separator = line.indexOf('=')
+                if (separator <= 0 || separator == line.lastIndex) null else {
+                    line.substring(0, separator) to line.substring(separator + 1)
+                }
+            }
+            ?.toMap()
+            ?.toMutableMap()
+            ?: mutableMapOf<String, String>()
+        if (memberGuid.isNullOrBlank()) pins.remove(groupGuid) else pins[groupGuid] = memberGuid
+        MmkvManager.encodeSettings(
+            PREF_POLICY_GROUP_PINNED_MEMBERS,
+            pins.entries.joinToString("\n") { "${it.key}=${it.value}" }
+        )
     }
 
     /** Show hidden servers again, without unhiding them, so they can be managed in place. */

@@ -1,20 +1,26 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -120,6 +126,8 @@ internal data class ServerRowUiModel(
     val probe: NodeProbe? = null,
     /** TCPing result, shown only when no real-connection figure exists. */
     val tcpDelayMillis: Long = 0L,
+    /** Whether the user marked this node as a favorite. */
+    val isFavorite: Boolean = false,
 )
 
 internal data class ServerGroupUiState(
@@ -1053,11 +1061,34 @@ internal fun ServerListItem(
         best -> stringResource(R.string.policy_group_best_node_badge)
         else -> null
     }
-    val cardColor = if (best && !isSelected) {
-        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    val cardColor by animateColorAsState(
+        targetValue = if (best && !isSelected) {
+            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "nodeCardColor"
+    )
+    val cardBorder by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.primary
+            best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "nodeCardBorder"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "nodeCardPress"
+    )
     val selection = key(row.guid) { Modifier.nodeSelection(isSelected) }
     Box(
         modifier = modifier
@@ -1068,22 +1099,21 @@ internal fun ServerListItem(
             .heightIn(min = serverCardMinHeight(density))
             .clip(SERVER_CARD_SHAPE)
             .background(cardColor)
-            .then(selection)
-            .then(
-                when {
-                    isSelected -> Modifier.border(
-                        width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = SERVER_CARD_SHAPE
-                    )
-                    best -> Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
-                        shape = SERVER_CARD_SHAPE
-                    )
-                    else -> Modifier
-                }
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.06f), Color.Transparent)
+                )
             )
+            .then(selection)
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = cardBorder,
+                shape = SERVER_CARD_SHAPE
+            )
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .semantics {
                 if (selectedStateDescription != null) {
                     stateDescription = selectedStateDescription
@@ -1092,11 +1122,16 @@ internal fun ServerListItem(
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
                         onClick = { actions.select(row.guid) },
                         onLongClick = onLongClick
                     )
                 } else {
-                    Modifier.clickable { actions.select(row.guid) }
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current
+                    ) { actions.select(row.guid) }
                 }
             )
     ) {
@@ -1125,6 +1160,15 @@ internal fun ServerListItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (row.isFavorite) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_star_24dp),
+                        contentDescription = stringResource(R.string.nodes_favorites),
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
                 if (best) {
                     Spacer(Modifier.width(4.dp))
                     Text(

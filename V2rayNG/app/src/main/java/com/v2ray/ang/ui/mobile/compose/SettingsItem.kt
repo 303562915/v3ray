@@ -1,6 +1,10 @@
 package com.v2ray.ang.ui.mobile.compose
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +65,7 @@ import com.v2ray.ang.R
 private val GroupInset = 17.dp
 
 /** Corner radius of a group card. */
-private val GroupCorner = 12.dp
+private val GroupCorner = 18.dp
 
 /** Horizontal padding inside a row. */
 private val RowPaddingH = 15.dp
@@ -163,9 +169,23 @@ fun SettingsGroupCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = GroupInset)
-                .flClashCardShadow(GroupCorner, subtle = true),
+                .flClashCardShadow(GroupCorner, subtle = true)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ),
+                    shape = shape
+                )
+                .border(
+                    width = 0.7.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    shape = shape
+                ),
             shape = shape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             content = content
         )
@@ -336,8 +356,27 @@ private fun SettingsItemRow(
  */
 @Composable
 private fun SettingsSwitch(checked: Boolean, enabled: Boolean) {
-    // The switch keeps its own 52x32 dp layout; scaling its drawing lets the row stay narrow
-    // without touching the touch target, which belongs to the row anyway.
+    val transition by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "settingsSwitchTransition"
+    )
+    val checkedTint = MaterialTheme.colorScheme.secondary
+    val checkedThumb = MaterialTheme.colorScheme.onSecondary
+    val trackColor = androidx.compose.ui.graphics.lerp(
+        MaterialTheme.colorScheme.surfaceContainerHighest,
+        checkedTint,
+        transition
+    )
+    val thumbColor = androidx.compose.ui.graphics.lerp(
+        MaterialTheme.colorScheme.outline,
+        checkedThumb,
+        transition
+    )
+    // Keep the 52×32 dp touch target; only the thumb/track drawing animates.
     Box(
         modifier = Modifier.size(width = 41.dp, height = 26.dp),
         contentAlignment = Alignment.Center
@@ -350,8 +389,10 @@ private fun SettingsSwitch(checked: Boolean, enabled: Boolean) {
                 .wrapContentSize(unbounded = true)
                 .scale(SWITCH_SCALE),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                checkedTrackColor = MaterialTheme.colorScheme.secondary
+                checkedThumbColor = thumbColor,
+                checkedTrackColor = trackColor,
+                uncheckedThumbColor = thumbColor,
+                uncheckedTrackColor = trackColor
             )
         )
     }

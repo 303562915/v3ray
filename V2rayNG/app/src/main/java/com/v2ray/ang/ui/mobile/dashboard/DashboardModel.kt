@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.handler.MmkvManager
 
 /**
@@ -205,4 +207,18 @@ internal fun removeFromTopologyGroups(
     } else {
         group.filterNot { it == policyId }.takeIf { it.size >= 2 }
     }
+}
+
+/**
+ * Maps a topology outbound tag back to its policy group without treating builtin outbounds as
+ * groups. Policy-group outbounds use the group's remarks as their tag; exact id matching comes
+ * first for callers that already have an id.
+ */
+internal fun topologyPolicyGroup(
+    tag: String,
+    groups: List<DashboardGroupEntry>,
+): DashboardGroupEntry? {
+    if (tag.isBlank() || tag in AppConfig.BUILTIN_OUTBOUND_TAGS) return null
+    return groups.firstOrNull { it.id == tag }
+        ?: groups.firstOrNull { it.name == tag }
 }

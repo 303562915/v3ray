@@ -129,6 +129,7 @@ fun MainScreen(
     val nodesDisplayMode by mainViewModel.nodesDisplayMode.collectAsStateWithLifecycle()
     val hiddenServerGuids by mainViewModel.hiddenServerGuids.collectAsStateWithLifecycle()
     val showHiddenServers by mainViewModel.showHiddenServers.collectAsStateWithLifecycle()
+    val favoriteServerGuids by mainViewModel.favoriteServerGuids.collectAsStateWithLifecycle()
     val pendingAutoUpdate by mainViewModel.pendingAutoUpdate.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -364,6 +365,8 @@ fun MainScreen(
             onAction = onAction,
             onRemove = removeServer,
             onHide = { targetGuid -> mainViewModel.setServerHidden(targetGuid, true) },
+            isFavorite = guid in favoriteServerGuids,
+            onToggleFavorite = mainViewModel::toggleFavorite,
         )
     }
     if (shareQRCodeBitmap != null) {
@@ -655,6 +658,8 @@ fun MainScreen(
                                 showTcpTest = showTcpButton.value,
                                 showRealPingTest = showRealButton.value,
                                 showProbeTest = showProbeButton.value,
+                                onToggleFavorite = mainViewModel::toggleFavorite,
+                                onPinGroupMember = mainViewModel::setGroupPinnedMember,
                                 onAction = dispatchAction,
                                 onOpenNodes = { selectedTab = MainTab.Nodes.ordinal },
                                 traffic = traffic,

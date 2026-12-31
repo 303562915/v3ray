@@ -1,5 +1,8 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -34,6 +38,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +55,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -64,7 +71,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
-import com.v2ray.ang.dto.bestMeasuredGuid
+import com.v2ray.ang.dto.PolicyNodeCandidate
+import com.v2ray.ang.dto.bestPolicyNodeGuid
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.compose.FlagIcon
@@ -76,13 +84,20 @@ import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.TestMode
 import com.v2ray.ang.vm.MainViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Picks the best measured visible member of one policy group page, using the picker's rule. */
 internal fun bestServerRowGuid(rows: List<ServerRowUiModel>): String? =
-    bestMeasuredGuid(
+    bestPolicyNodeGuid(
         rows.asSequence().map {
-            Triple(it.guid, it.testDelayMillis, it.probe?.downMbps ?: 0.0)
+            PolicyNodeCandidate(
+                guid = it.guid,
+                purity = it.probe?.purity,
+                realDelayMillis = it.testDelayMillis,
+                downMbps = it.probe?.downMbps ?: 0.0,
+                favorite = it.isFavorite,
+            )
         }
     )
 
@@ -549,57 +564,89 @@ private fun LazyListScope.nodeItems(
         // The column header repeats per group: a long page keeps the columns readable without
         // scrolling back to the first table, and a group with no rows still says what it lacks.
         item(key = "$keyPrefix:table-header") { NodeTableHeader(showPurity = showPurity) }
-        items(items = rows, key = { "$keyPrefix:table:${it.guid}" }) { row ->
-            NodeTableRow(
-                row = row,
-                isSelected = row.guid == selectedGuid,
-                best = row.guid == bestGuid,
-                actions = actions,
-                onMoreServer = onMoreServer,
-                testing = row.guid == testingGuid,
-                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
-                testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
-                showPurity = showPurity
-            )
+        itemsIndexed(items = rows, key = { _, row -> "$keyPrefix:table:${row.guid}" }) { index, row ->
+            NodeEntrance(row.guid, index) {
+                NodeTableRow(
+                    row = row,
+                    isSelected = row.guid == selectedGuid,
+                    best = row.guid == bestGuid,
+                    actions = actions,
+                    onMoreServer = onMoreServer,
+                    testing = row.guid == testingGuid,
+                    testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
+                    testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
+                    showPurity = showPurity
+                )
+            }
         }
         return
     }
     if (displayMode == AppConfig.NODES_DISPLAY_LIST) {
-        items(items = rows, key = { "$keyPrefix:${it.guid}" }) { row ->
-            ServerListItem(
-                row = row,
-                isSelected = row.guid == selectedGuid,
-                best = row.guid == bestGuid,
-                compact = false,
-                actions = actions,
-                density = cardDensity,
-                onLongClick = { onMoreServer(row.guid, row.profile) },
-                testing = row.guid == testingGuid,
-                testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
-                testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
-                showPurity = showPurity,
-                showAddress = showAddress,
-                showType = showType,
-            )
+        itemsIndexed(items = rows, key = { _, row -> "$keyPrefix:${row.guid}" }) { index, row ->
+            NodeEntrance(row.guid, index) {
+                ServerListItem(
+                    row = row,
+                    isSelected = row.guid == selectedGuid,
+                    best = row.guid == bestGuid,
+                    compact = false,
+                    actions = actions,
+                    density = cardDensity,
+                    onLongClick = { onMoreServer(row.guid, row.profile) },
+                    testing = row.guid == testingGuid,
+                    testingMbps = if (row.guid == testingGuid) testingMbps else 0.0,
+                    testingSamples = if (row.guid == testingGuid) testingSamples else emptyList(),
+                    showPurity = showPurity,
+                    showAddress = showAddress,
+                    showType = showType,
+                )
+            }
         }
     } else {
         val rowPairs = rows.chunked(NODE_GRID_COLUMNS)
-        items(items = rowPairs, key = { pair -> "$keyPrefix:${pair.first().guid}" }) { pair ->
-            NodeCardRow(
-                row = pair,
-                selectedGuid = selectedGuid,
-                bestGuid = bestGuid,
-                actions = actions,
-                cardDensity = cardDensity,
-                onMoreServer = onMoreServer,
-                testingGuid = testingGuid,
-                testingMbps = testingMbps,
-                testingSamples = testingSamples,
-                showPurity = showPurity,
-                showAddress = showAddress,
-                showType = showType,
-            )
+        itemsIndexed(items = rowPairs, key = { _, pair -> "$keyPrefix:${pair.first().guid}" }) { index, pair ->
+            NodeEntrance(pair.first().guid, index) {
+                NodeCardRow(
+                    row = pair,
+                    selectedGuid = selectedGuid,
+                    bestGuid = bestGuid,
+                    actions = actions,
+                    cardDensity = cardDensity,
+                    onMoreServer = onMoreServer,
+                    testingGuid = testingGuid,
+                    testingMbps = testingMbps,
+                    testingSamples = testingSamples,
+                    showPurity = showPurity,
+                    showAddress = showAddress,
+                    showType = showType,
+                )
+            }
         }
+    }
+}
+
+/** One list item rises and fades in when it first appears, without blocking touch input. */
+@Composable
+private fun NodeEntrance(key: String, index: Int, content: @Composable () -> Unit) {
+    val progress = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) {
+        delay(index.coerceAtMost(6) * 35L)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = 300,
+                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+            )
+        )
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = progress.value
+                translationY = (1f - progress.value) * 18.dp.toPx()
+            }
+    ) {
+        content()
     }
 }
 
@@ -724,6 +771,15 @@ private fun NodeTableRow(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (row.isFavorite) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_star_24dp),
+                    contentDescription = stringResource(R.string.nodes_favorites),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
             Text(
                 text = row.remarks,
                 modifier = Modifier.weight(1f),
@@ -914,10 +970,9 @@ private fun PolicyGroupHeader(
     onCancelTest: () -> Unit,
     showFold: Boolean = true
 ) {
-    val fastest = rows.asSequence()
-        .filter { it.testDelayMillis > 0L }
-        .minByOrNull { it.testDelayMillis }
-    val delayLabel = fastest?.let {
+    val bestGuid = bestServerRowGuid(rows)
+    val bestRow = rows.firstOrNull { it.guid == bestGuid }
+    val delayLabel = bestRow?.let {
         stringResource(
             R.string.policy_group_best_member,
             it.remarks,

@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -120,6 +122,8 @@ internal fun DashboardScreen(
     onRefreshDirectExit: () -> Unit,
     /** True while a subscription update runs, so the sheet's refresh button can show progress. */
     refreshing: Boolean,
+    onToggleFavorite: (String) -> Unit = {},
+    onPinGroupMember: (String, String?) -> Unit = { _, _ -> },
     onAction: (MainAction) -> Unit,
     onOpenNodes: () -> Unit,
     traffic: TrafficSample,
@@ -133,6 +137,7 @@ internal fun DashboardScreen(
     // The group whose members the sheet lists, plus the members once they have been resolved.
     // Both live only while the sheet is up, so a large group costs nothing afterwards.
     var sheetGroupId by remember { mutableStateOf<String?>(null) }
+    var sheetFromTopologyGroup by remember { mutableStateOf(false) }
     var sheetMembers by remember { mutableStateOf<List<DashboardGroupMember>?>(null) }
     // The routing sketch the topology card draws. It is re-read whenever the page comes back to the
     // front — the policy page behind that card is where the list changes — never polled.
@@ -253,7 +258,21 @@ internal fun DashboardScreen(
                 onOpenNodes()
             } else {
                 sheetMembers = null
+                sheetFromTopologyGroup = false
                 sheetGroupId = current.id
+            }
+        },
+        onTopologyOpenGroup = { tag ->
+            val target = topologyPolicyGroup(tag, dashboardGroups)
+            if (target != null) {
+                sheetMembers = null
+                sheetFromTopologyGroup = true
+                sheetGroupId = target.id
+            }
+        },
+        onTopologySetDefaultGroup = { groupId ->
+            if (dashboardGroups.any { it.id == groupId }) {
+                onAction(MainAction.SelectServer(groupId))
             }
         },
         onOpenPerApp = {
@@ -332,6 +351,8 @@ internal fun DashboardScreen(
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val pageBackground = MaterialTheme.colorScheme.surface
+    val ambientColor = MaterialTheme.colorScheme.primary
+    val ambientSecondary = MaterialTheme.colorScheme.tertiary
     val headerScrim = remember(pageBackground, statusBarTop) {
         dashboardHeaderScrim(pageBackground, statusBarTop)
     }
@@ -340,11 +361,32 @@ internal fun DashboardScreen(
         containerColor = pageBackground,
         contentWindowInsets = WindowInsets(0),
     ) { _ ->
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = modifier.fillMaxSize()
+        ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (glassActive) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+                    .drawWithCache {
+                        // The mist is part of the captured page; it is redrawn with the page,
+                        // not on a separate timer or into a second backdrop layer.
+                        val span = maxOf(size.width, 1f)
+                        val topHalo = Brush.radialGradient(
+                            colors = listOf(ambientColor.copy(alpha = 0.24f), Color.Transparent),
+                            center = Offset(size.width * 0.88f, size.height * 0.16f),
+                            radius = span
+                        )
+                        val bottomHalo = Brush.radialGradient(
+                            colors = listOf(ambientSecondary.copy(alpha = 0.14f), Color.Transparent),
+                            center = Offset(size.width * 0.08f, size.height * 0.66f),
+                            radius = span * 0.9f
+                        )
+                        onDrawBehind {
+                            drawRect(topHalo)
+                            drawRect(bottomHalo)
+                        }
+                    }
             ) {
                 val side = maxOf(
                     DashboardMetrics.MIN_SIDE_PADDING.toFloat(),
@@ -466,7 +508,11 @@ internal fun DashboardScreen(
             groups = dashboardGroups,
             group = openGroup,
             members = sheetMembers,
-            selectedGuid = selectedGuid,
+            selectedGuid = if (sheetFromTopologyGroup) {
+                SettingsManager.pinnedMemberForGroup(openGroup.id)
+            } else {
+                selectedGuid
+            },
             refreshing = refreshing,
             isTesting = isTesting,
             showTcpTest = showTcpTest,
@@ -474,19 +520,35 @@ internal fun DashboardScreen(
             showProbeTest = showProbeTest,
             onTest = { mode -> onAction(MainAction.TestPolicyGroup(openGroup.id, mode)) },
             onCancelTest = { onAction(MainAction.CancelTesting) },
+            onToggleFavorite = { guid ->
+                onToggleFavorite(guid)
+                sheetMembers = sheetMembers?.map {
+                    if (it.guid == guid) it.copy(favorite = !it.favorite) else it
+                }
+            },
             onDismiss = {
                 sheetGroupId = null
                 sheetMembers = null
+                sheetFromTopologyGroup = false
             },
             onSelectGroup = { entry ->
-                onAction(MainAction.SelectServer(entry.id))
+                if (!sheetFromTopologyGroup) {
+                    onAction(MainAction.SelectServer(entry.id))
+                }
                 if (entry.id != openGroup.id) sheetMembers = null
                 sheetGroupId = entry.id
             },
             onSelectMember = { guid ->
-                onAction(MainAction.SelectServer(guid))
+                if (sheetFromTopologyGroup) {
+                    // A topology detail belongs to this group: pin its member without changing the
+                    // app-wide default. Only the explicit drag-to-default target changes default.
+                    onPinGroupMember(openGroup.id, guid)
+                } else {
+                    onAction(MainAction.SelectServer(guid))
+                }
                 sheetGroupId = null
                 sheetMembers = null
+                sheetFromTopologyGroup = false
             },
             onRefresh = {
                 // Re-pulls the subscription this exit belongs to; the group's members are rebuilt

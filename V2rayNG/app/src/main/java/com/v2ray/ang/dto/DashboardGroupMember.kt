@@ -15,32 +15,27 @@ data class DashboardGroupMember(
     val delayMillis: Long,
     val downMbps: Double = 0.0,
     val purity: Int? = null,
+    val favorite: Boolean = false,
 )
 
-/**
- * Picks the best measured member by the same rule used on every policy-group surface.
- *
- * The balancer's leastPing strategy only uses live latency, so the UI highlights the best recorded
- * downstream separately: highest measured speed wins, while a failed last delay test is excluded.
- * When no member has a speed record, the lowest positive delay is the fallback.
- */
-internal fun bestMeasuredGuid(
-    candidates: Sequence<Triple<String, Long, Double>>,
-): String? {
-    candidates
-        .filter { it.second >= 0L && it.third > 0.0 }
-        .maxByOrNull { it.third }
-        ?.let { return it.first }
-    return candidates
-        .filter { it.second > 0L }
-        .minByOrNull { it.second }
-        ?.first
-}
-
-/** Picks the member the picker should mark as the best measured route. */
-internal fun bestDashboardGroupMember(members: List<DashboardGroupMember>): DashboardGroupMember? {
-    val bestGuid = bestMeasuredGuid(
-        members.asSequence().map { Triple(it.guid, it.delayMillis, it.downMbps) }
+internal fun DashboardGroupMember.toPolicyNodeCandidate(): PolicyNodeCandidate =
+    PolicyNodeCandidate(
+        guid = guid,
+        purity = purity,
+        realDelayMillis = delayMillis,
+        downMbps = downMbps,
+        favorite = favorite,
     )
+
+/**
+ * Picks the best measured member by the same rule used on every policy-group surface:
+ * favorite, purity, real-connection delay, then measured downstream speed.
+ */
+internal fun bestDashboardGroupMember(members: List<DashboardGroupMember>): DashboardGroupMember? {
+    val bestGuid = bestPolicyNodeGuid(members.asSequence().map { it.toPolicyNodeCandidate() })
     return members.firstOrNull { it.guid == bestGuid }
 }
+
+/** Orders picker members with the same favorite/purity/delay/speed rule as the group page. */
+internal fun List<DashboardGroupMember>.sortedForPolicyGroup(): List<DashboardGroupMember> =
+    sortedWith(Comparator { a, b -> comparePolicyNodeCandidates(a.toPolicyNodeCandidate(), b.toPolicyNodeCandidate()) })

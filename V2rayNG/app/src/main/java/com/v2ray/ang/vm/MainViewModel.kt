@@ -22,7 +22,10 @@ import com.v2ray.ang.dto.mergePartialUpdate
 import com.v2ray.ang.dto.DashboardGroupEntry
 import com.v2ray.ang.dto.DashboardGroupMember
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.comparePolicyNodeCandidates
+import com.v2ray.ang.dto.sortedForPolicyGroup
 import com.v2ray.ang.dto.LocateTarget
+import com.v2ray.ang.dto.PolicyNodeCandidate
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestProgressInfo
 import com.v2ray.ang.dto.TestServiceMessage
@@ -339,6 +342,10 @@ class MainViewModel(
     private val _hiddenServerGuids = MutableStateFlow(SettingsManager.hiddenServerGuids())
     val hiddenServerGuids: StateFlow<Set<String>> = _hiddenServerGuids.asStateFlow()
 
+    /** Node GUIDs marked as favorites; persisted and shared by every policy-group surface. */
+    private val _favoriteServerGuids = MutableStateFlow(SettingsManager.favoriteServerGuids())
+    val favoriteServerGuids: StateFlow<Set<String>> = _favoriteServerGuids.asStateFlow()
+
     /** Reveal hidden servers without unhiding them, so they can be managed in place. */
     private val _showHiddenServers = MutableStateFlow(SettingsManager.isShowHiddenServersEnabled())
     val showHiddenServers: StateFlow<Boolean> = _showHiddenServers.asStateFlow()
@@ -363,16 +370,44 @@ class MainViewModel(
 
     private val _searchQuery = MutableStateFlow(uiState.value.searchQuery)
     internal val policyGroupNodeCards: StateFlow<List<PolicyGroupNodeCard>> =
-        combine(_policyGroupNodeCardsBase, _searchQuery, _hiddenServerGuids, _showHiddenServers) { cards, query, hidden, showHidden ->
+        combine(
+            _policyGroupNodeCardsBase,
+            _searchQuery,
+            _hiddenServerGuids,
+            _showHiddenServers,
+            _favoriteServerGuids,
+        ) { cards, query, hidden, showHidden, favorites ->
             val keyword = query.trim()
-            if (keyword.isEmpty()) return@combine cards
-            val regex = searchPattern(keyword)
-            cards.mapNotNull { card ->
+            val visible = cards.map { card ->
                 val rows = filterNodeRows(card.rows, hidden, showHidden)
+                    .map { row -> row.copy(isFavorite = row.guid in favorites) }
+                    .sortedWith(Comparator { a, b ->
+                        comparePolicyNodeCandidates(
+                            PolicyNodeCandidate(
+                                guid = a.guid,
+                                purity = a.probe?.purity,
+                                realDelayMillis = a.testDelayMillis,
+                                downMbps = a.probe?.downMbps ?: 0.0,
+                                favorite = a.isFavorite,
+                            ),
+                            PolicyNodeCandidate(
+                                guid = b.guid,
+                                purity = b.probe?.purity,
+                                realDelayMillis = b.testDelayMillis,
+                                downMbps = b.probe?.downMbps ?: 0.0,
+                                favorite = b.isFavorite,
+                            ),
+                        )
+                    })
+                card.copy(rows = rows)
+            }
+            if (keyword.isEmpty()) return@combine visible
+            val regex = searchPattern(keyword)
+            visible.mapNotNull { card ->
                 if (card.remarks.matchesPattern(regex, keyword)) {
-                    card.copy(rows = rows)
+                    card
                 } else {
-                    val matches = rows.filter { row -> matchesKeyword(row.profile, keyword, regex) }
+                    val matches = card.rows.filter { row -> matchesKeyword(row.profile, keyword, regex) }
                     if (matches.isEmpty()) null else card.copy(rows = matches)
                 }
             }
@@ -663,6 +698,27 @@ class MainViewModel(
         _hiddenServerGuids.value = SettingsManager.hiddenServerGuids()
     }
 
+    fun toggleFavorite(guid: String) {
+        if (guid.isBlank()) return
+        val next = _favoriteServerGuids.value.toMutableSet()
+        if (!next.add(guid)) next.remove(guid)
+        SettingsManager.setServerFavorite(guid, guid in next)
+        _favoriteServerGuids.value = next
+        if (uiState.value.isRunning) {
+            LauncherManager.restartService(getApplication<Application>())
+        }
+    }
+
+    fun setGroupPinnedMember(groupGuid: String, memberGuid: String?) {
+        if (groupGuid.isBlank()) return
+        SettingsManager.setPinnedMemberForGroup(groupGuid, memberGuid)
+        // A group can feed app-policy routes even when it is not the default proxy, so a running
+        // core must rebuild the configuration after any group-specific pin changes.
+        if (uiState.value.isRunning) {
+            LauncherManager.restartService(getApplication<Application>())
+        }
+    }
+
     fun setShowHiddenServers(enabled: Boolean) {
         if (_showHiddenServers.value == enabled) return
         SettingsManager.setShowHiddenServersEnabled(enabled)
@@ -950,11 +1006,12 @@ class MainViewModel(
         } else {
             emptyMap()
         }
+        val favorites = _favoriteServerGuids.value
         return servers.map { server ->
             buildServerRowUiModel(
                 server = server,
                 subscriptionRemarks = subscriptionRemarks[server.profile.subscriptionId].orEmpty()
-            )
+            ).copy(isFavorite = server.guid in favorites)
         }
     }
 
@@ -1187,6 +1244,7 @@ class MainViewModel(
     suspend fun groupMembers(groupGuid: String): List<DashboardGroupMember> = withContext(ioDispatcher) {
         val group = _policyGroupNodeCardsBase.value.firstOrNull { it.guid == groupGuid }
             ?: return@withContext emptyList()
+        val favorites = _favoriteServerGuids.value
         group.rows.map { row ->
             val affiliation = decodeAffiliationInfo(row.guid)
             DashboardGroupMember(
@@ -1195,8 +1253,9 @@ class MainViewModel(
                 delayMillis = affiliation?.testDelayMillis ?: 0L,
                 downMbps = affiliation?.probe?.downMbps ?: 0.0,
                 purity = affiliation?.probe?.purity,
+                favorite = row.guid in favorites,
             )
-        }
+        }.sortedForPolicyGroup()
     }
 
     /**

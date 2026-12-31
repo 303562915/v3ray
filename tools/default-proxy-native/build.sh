@@ -19,8 +19,9 @@ cp -R "$xray_cache" "$work/xray"
 chmod -R u+w "$work/xray"
 go mod edit -replace "github.com/xtls/xray-core=$work/xray"
 python3 "$root/tools/default-proxy-native/apply.py" "$work/lib" "$work/xray"
-gofmt -w libv2ray_main.go "$work/xray/app/proxyman/outbound/handler.go" "$work/xray/app/dispatcher/default.go" "$work/xray/app/dispatcher/"dashboard_telemetry*.go
+gofmt -w libv2ray_main.go "$work/xray/app/proxyman/outbound/handler.go" "$work/xray/app/dispatcher/default.go" "$work/xray/app/dispatcher/"dashboard_telemetry*.go "$work/xray/app/router/strategy_priority.go" "$work/xray/app/router/strategy_priority_test.go"
 go test -mod=mod github.com/xtls/xray-core/app/dispatcher -run '^TestDashboard'
+go test -mod=mod github.com/xtls/xray-core/app/router -run '^TestPriority'
 go install "golang.org/x/mobile/cmd/gomobile@$mobile_version"
 go install "golang.org/x/mobile/cmd/gobind@$mobile_version"
 mkdir -p assets data
