@@ -3,18 +3,13 @@ package com.v2ray.ang.ui.mobile.dashboard
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint as FrameworkPaint
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -68,6 +63,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -268,11 +264,12 @@ private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
 internal fun DashboardCardShell(
     onClick: (() -> Unit)? = null,
     glow: Boolean = false,
-    flower: Boolean = false,
+    connection: State<Float>? = null,
     bottomPadding: Dp = DashboardMetrics.CARD_PADDING_V.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val flower = connection != null
     val top = if (flower) {
         scheme.primary.copy(alpha = if (glow) 0.32f else 0.18f).compositeOver(scheme.surfaceContainerHigh)
     } else {
@@ -312,9 +309,9 @@ internal fun DashboardCardShell(
             }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
-        if (flower) {
+        if (connection != null) {
             CardFlower(
-                active = glow,
+                connection = connection,
                 modifier = Modifier
                     // The decoration follows the content bounds without contributing to card height.
                     .matchParentSize()
@@ -341,15 +338,7 @@ private val FLOWER_SIZE = 240.dp
 
 /** A twelve-lobed backdrop in both states; running adds accent tint, rotation and scale. */
 @Composable
-private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
-    val progress by animateFloatAsState(
-        targetValue = if (active) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = START_MORPH_MS,
-            easing = EaseOutBack
-        ),
-        label = "cardFlower"
-    )
+private fun CardFlower(connection: State<Float>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
     val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
@@ -366,7 +355,7 @@ private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
                     radiusFraction = 0.47f
                 )
                 onDrawBehind {
-                    val phase = progress
+                    val phase = EaseOutBack.transform(connection.value)
                     val zoom = 1f + 0.12f * phase
                     withTransform({
                         rotate(360f / 12f * phase)
@@ -557,16 +546,12 @@ private fun InfoBlock(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
-/**
- * Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text, breathing while
- * [dotPulses] and steady otherwise — an idle state keeps its mark, it just stops moving.
- */
+/** Capsule label with an optional 6 dp status dot. */
 @Composable
 private fun Chip(
     text: String,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     dot: Boolean = false,
-    dotPulses: Boolean = true,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     fontWeight: FontWeight = FontWeight.Medium,
 ) {
@@ -577,7 +562,7 @@ private fun Chip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
-            if (dotPulses) BreathingDot(color = color) else SteadyDot(color = color)
+            Spacer(Modifier.size(6.dp).background(color, CircleShape))
             Spacer(Modifier.width(4.dp))
         }
         Text(
@@ -590,34 +575,6 @@ private fun Chip(
             maxLines = 1
         )
     }
-}
-
-/** The same 6 dp mark with no animation, for a state that is not moving. */
-@Composable
-private fun SteadyDot(color: Color) {
-    Spacer(Modifier.size(6.dp).background(color, CircleShape))
-}
-
-/**
- * Isolate the continuous pulse so it never redraws the card or its speed row.
- */
-@Composable
-private fun BreathingDot(color: Color) {
-    val pulse = rememberInfiniteTransition(label = "statusDot").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "statusDotAlpha"
-    )
-    Canvas(
-        Modifier.size(6.dp).graphicsLayer {
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-            alpha = pulse.value
-        }
-    ) { drawCircle(color) }
 }
 
 /** Big number with a small unit, the way FlClash prints "355.9 MB". */
@@ -741,6 +698,7 @@ private const val UNKNOWN_BADGE_TEXT = "--"
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
+    connection: State<Float>,
     starting: Boolean,
     pending: Boolean,
     onToggle: () -> Unit,
@@ -756,11 +714,6 @@ private fun StartToggle(
             stiffness = Spring.StiffnessMedium
         ),
         label = "startPress"
-    )
-    val morph by animateFloatAsState(
-        targetValue = if (isRunning) 1f else 0f,
-        animationSpec = tween(START_MORPH_MS, easing = FastOutSlowInEasing),
-        label = "connectionState"
     )
     val label = stringResource(if (isRunning || starting) R.string.acc_stop else R.string.acc_start)
     val outline = remember { Path() }
@@ -796,7 +749,7 @@ private fun StartToggle(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val progress = morph
+            val progress = FastOutSlowInEasing.transform(connection.value)
             val ring = size.minDimension / 2f + 5.dp.toPx()
             val accent = scheme.primary
             drawCircle(accent.copy(alpha = 0.08f + 0.09f * progress), radius = ring)
@@ -892,27 +845,19 @@ private const val GLYPH_UNITS = 24f
  * chip on the card used to look like it had no wrap at all.
  */
 @Composable
-private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?, request: ConnectionRequest?) {
-    val target = when {
+private fun StatusChip(
+    isRunning: Boolean,
+    testing: Boolean,
+    delay: Long?,
+    request: ConnectionRequest?,
+    connection: State<Float>,
+) {
+    val tint = lerp(colorFabActive, colorPing, FastOutSlowInEasing.transform(connection.value))
+    val color = when {
         testing -> MaterialTheme.colorScheme.onSurfaceVariant
-        isRunning && delay != null && delay >= 0 -> colorPing
-        isRunning -> colorFabActive
+        delay != null && delay >= 0 -> tint
         else -> colorFabActive
     }
-    val color by animateColorAsState(
-        targetValue = target,
-        animationSpec = tween(durationMillis = 260),
-        label = "statusChipColor"
-    )
-    val container by animateColorAsState(
-        targetValue = when {
-            testing -> MaterialTheme.colorScheme.surfaceContainerHighest
-            isRunning -> colorPing.copy(alpha = 0.18f)
-            else -> colorFabActive.copy(alpha = 0.18f)
-        },
-        animationSpec = tween(durationMillis = 260),
-        label = "statusChipContainer"
-    )
     val text = when {
         request == ConnectionRequest.AwaitingPermission -> stringResource(R.string.vpn_waiting_permission)
         request == ConnectionRequest.Starting -> stringResource(R.string.vpn_connecting)
@@ -924,8 +869,7 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?, reque
         text = text,
         color = color,
         dot = !testing,
-        dotPulses = isRunning,
-        container = container,
+        container = if (testing) MaterialTheme.colorScheme.surfaceContainerHighest else tint.copy(alpha = 0.18f),
         fontWeight = FontWeight.Bold
     )
 }
@@ -1044,9 +988,13 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     val stopping = request == ConnectionRequest.Stopping
     val waiting = request == ConnectionRequest.AwaitingPermission
     val canCheckExit = callbacks.interactive && !view.testing && !starting && !stopping && !waiting
-    // Keep room for the toggle shadow now that the background no longer sets the card height.
-    // All status placeholders sample the same sweep State; SkeletonBox reads it during drawing.
-    DashboardCardShell(glow = view.isRunning, flower = true, bottomPadding = 12.dp) {
+    // Each element reads the same clock at draw or layout time, except the small status label.
+    val connection = animateFloatAsState(
+        targetValue = if (view.isRunning) 1f else 0f,
+        animationSpec = tween(if (view.isRunning) START_MORPH_MS else 260, easing = LinearEasing),
+        label = "connectionState"
+    )
+    DashboardCardShell(glow = view.isRunning, connection = connection, bottomPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 CardHeader(
@@ -1062,7 +1010,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            StatusChip(view.isRunning, view.testing, view.delayMillis, request)
+                            StatusChip(view.isRunning, view.testing, view.delayMillis, request, connection)
                             IpTagChip(quality = exitQuality, purity = exitPurity)
                             if (!exitIp.isNullOrBlank() && !exitQualityChecked) {
                                 SkeletonBox(
@@ -1205,6 +1153,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             ) {
                 StartToggle(
                     isRunning = view.isRunning,
+                    connection = connection,
                     starting = starting,
                     pending = waiting || starting || stopping || view.importing,
                     onToggle = { callbacks.onToggle(!starting && !view.isRunning) },
@@ -1213,7 +1162,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
             }
         }
         if (view.showInlineSpeed && !view.needsImport) {
-            InlineSpeed(view.isRunning, view.tick.upBps, view.tick.downBps)
+            InlineSpeed(connection, view.tick.takeIf { view.isRunning })
         }
         if (view.needsImport) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -1394,7 +1343,6 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
         text = text,
         color = color,
         dot = true,
-        dotPulses = false,
         container = color.copy(alpha = 0.14f),
         fontWeight = FontWeight.Bold
     )
@@ -1495,13 +1443,8 @@ private fun ChoiceCell(
 }
 
 @Composable
-private fun InlineSpeed(connected: Boolean, upBps: Long, downBps: Long) {
-    val reveal = animateFloatAsState(
-        targetValue = if (connected) 1f else 0f,
-        animationSpec = tween(if (connected) 320 else 180, easing = DashboardValueEasing),
-        label = "inlineSpeed"
-    )
-    val visible by remember { derivedStateOf { reveal.value > 0f } }
+private fun InlineSpeed(connection: State<Float>, tick: DashboardTick?) {
+    val visible by remember(connection) { derivedStateOf { connection.value > 0f } }
     if (!visible) return
 
     Row(
@@ -1510,7 +1453,8 @@ private fun InlineSpeed(connected: Boolean, upBps: Long, downBps: Long) {
             .drawWithContent { clipRect { this@drawWithContent.drawContent() } }
             .layout { measurable, constraints ->
                 val row = measurable.measure(constraints)
-                layout(row.width, (row.height * reveal.value).roundToInt()) {
+                val height = row.height * FastOutSlowInEasing.transform(connection.value)
+                layout(row.width, height.roundToInt()) {
                     row.placeRelative(0, 0)
                 }
             }
@@ -1520,14 +1464,14 @@ private fun InlineSpeed(connected: Boolean, upBps: Long, downBps: Long) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        InlineRate(upBps, upload = true, modifier = Modifier.weight(1f))
+        InlineRate(tick?.upBps, upload = true, modifier = Modifier.weight(1f))
         Spacer(Modifier.size(1.dp, 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-        InlineRate(downBps, upload = false, modifier = Modifier.weight(1f))
+        InlineRate(tick?.downBps, upload = false, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifier) {
+private fun InlineRate(rate: Long?, upload: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val accent = if (upload) colors.tertiary else colors.primary
     val label = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download)
@@ -1571,21 +1515,25 @@ internal data class RateReading(val bytesPerSecond: Long) {
 
 @Composable
 private fun RollingRate(
-    rate: Long,
+    rate: Long?,
     modifier: Modifier = Modifier,
     label: String? = null,
     content: @Composable (RateReading, Modifier) -> Unit,
 ) {
-    val reading = remember(rate) { RateReading(rate) }
-    var current by remember { mutableStateOf(reading) }
+    // A null sample means the row is folding away. Hold its reading instead of scrolling to zero.
+    val sample = remember(rate) { rate?.let(::RateReading) }
+    var current by remember { mutableStateOf(sample ?: RateReading(0L)) }
+    val reading = sample ?: current
     var previous by remember { mutableStateOf<RateReading?>(null) }
-    val progress = remember { Animatable(1f) }
+    var progress by remember { mutableFloatStateOf(1f) }
     LaunchedEffect(reading.text) {
         if (current.text == reading.text) return@LaunchedEffect
-        progress.snapTo(0f)
+        progress = 0f
         previous = current
         current = reading
-        progress.animateTo(1f, tween(320, easing = DashboardValueEasing))
+        animate(0f, 1f, animationSpec = tween(320, easing = DashboardValueEasing)) { value, _ ->
+            progress = value
+        }
         previous = null
     }
     val outgoing = previous
@@ -1600,11 +1548,11 @@ private fun RollingRate(
     ) {
         if (outgoing != null) {
             content(outgoing, Modifier.drawWithContent {
-                translate(top = -size.height * direction * progress.value) { this@drawWithContent.drawContent() }
+                translate(top = -size.height * direction * progress) { this@drawWithContent.drawContent() }
             })
         }
         content(current, Modifier.drawWithContent {
-            translate(top = size.height * direction * (1f - progress.value)) { this@drawWithContent.drawContent() }
+            translate(top = size.height * direction * (1f - progress)) { this@drawWithContent.drawContent() }
         })
     }
 }

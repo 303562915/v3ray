@@ -2,10 +2,10 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -283,10 +286,15 @@ internal fun Modifier.nodeSelection(selected: Boolean): Modifier {
     var keepHighlight by remember { mutableStateOf(selected) }
     if (!selected && !keepHighlight) return this
 
-    val progress = remember { Animatable(if (keepHighlight) 1f else 0f) }
+    var progress by remember { mutableFloatStateOf(if (keepHighlight) 1f else 0f) }
     LaunchedEffect(selected) {
         keepHighlight = true
-        progress.animateTo(if (selected) 1f else 0f, tween(if (selected) 380 else 180))
+        val target = if (selected) 1f else 0f
+        if (progress != target) {
+            animate(progress, target, animationSpec = tween(if (selected) 380 else 180)) { value, _ ->
+                progress = value
+            }
+        }
         keepHighlight = selected
     }
     val primary = MaterialTheme.colorScheme.primary
@@ -300,7 +308,7 @@ internal fun Modifier.nodeSelection(selected: Boolean): Modifier {
         val inset = 6.dp.toPx()
         val marker = if (rtl) size.width - inset else inset
         onDrawBehind {
-            val fraction = progress.value
+            val fraction = progress
             if (fraction <= 0f) return@onDrawBehind
             val width = size.width * fraction
             val left = if (rtl) size.width - width else 0f
@@ -694,11 +702,13 @@ internal fun GroupHeaderCard(
             }
         }
         if (onToggle != null) {
-            val angle by animateFloatAsState(
-                targetValue = if (collapsed) 0f else 180f,
-                animationSpec = tween(260),
-                label = "groupFold"
-            )
+            val target = if (collapsed) 0f else 180f
+            var angle by remember { mutableFloatStateOf(target) }
+            LaunchedEffect(target) {
+                if (angle != target) {
+                    animate(angle, target, animationSpec = tween(260)) { value, _ -> angle = value }
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -714,7 +724,9 @@ internal fun GroupHeaderCard(
                     tint = colors.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
-                        .graphicsLayer { rotationZ = angle }
+                        .drawWithContent {
+                            rotate(angle) { this@drawWithContent.drawContent() }
+                        }
                 )
             }
         }
