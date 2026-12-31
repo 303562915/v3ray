@@ -88,6 +88,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -471,10 +472,7 @@ private fun CardHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (inline != null) {
-                    Spacer(Modifier.width(8.dp))
-                    inline()
-                }
+                inline?.invoke()
             },
             end = trailing,
         )
@@ -575,16 +573,19 @@ private fun Chip(
     Row(
         modifier = Modifier
             .background(container, CHIP_SHAPE)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = if (dot) 6.dp else 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
             if (dotPulses) BreathingDot(color = color) else SteadyDot(color = color)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = fontWeight),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = fontWeight,
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
             color = color,
             maxLines = 1
         )
@@ -598,8 +599,7 @@ private fun SteadyDot(color: Color) {
 }
 
 /**
- * The status dot. Its alpha is read during drawing, so the breath repaints the dot without
- * recomposing the card around it, and it is only created where a dot is actually shown.
+ * Isolate the continuous pulse so it never redraws the card or its speed row.
  */
 @Composable
 private fun BreathingDot(color: Color) {
@@ -612,7 +612,12 @@ private fun BreathingDot(color: Color) {
         ),
         label = "statusDotAlpha"
     )
-    Canvas(Modifier.size(6.dp)) { drawCircle(color, alpha = pulse.value) }
+    Canvas(
+        Modifier.size(6.dp).graphicsLayer {
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+            alpha = pulse.value
+        }
+    ) { drawCircle(color) }
 }
 
 /** Big number with a small unit, the way FlClash prints "355.9 MB". */
@@ -774,6 +779,8 @@ private fun StartToggle(
         modifier = Modifier
             .size(START_BUTTON_SIZE)
             .graphicsLayer {
+                // The rings extend past the touch target. An offscreen alpha layer clips them.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
                 scaleX = pressScale
                 scaleY = pressScale
                 alpha = if (enabled) 1f else 0.55f
@@ -1378,35 +1385,19 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
             }
         )
     }
-    Row(
-        modifier = Modifier
-            .background(color.copy(alpha = 0.14f), CHIP_SHAPE)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SteadyDot(color)
-        Spacer(Modifier.width(5.dp))
-        if (typeLabel != null) {
-            Text(
-                text = typeLabel,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = color,
-                maxLines = 1
-            )
-        }
-        if (purity != null) {
-            if (typeLabel != null) Spacer(Modifier.width(4.dp))
-            Text(
-                text = purity.toString(),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = TABULAR_FIGURES
-                ),
-                color = color,
-                maxLines = 1
-            )
-        }
+    val text = when {
+        typeLabel == null -> purity.toString()
+        purity == null -> typeLabel
+        else -> "$typeLabel $purity"
     }
+    Chip(
+        text = text,
+        color = color,
+        dot = true,
+        dotPulses = false,
+        container = color.copy(alpha = 0.14f),
+        fontWeight = FontWeight.Bold
+    )
 }
 
 /** Score at or above which an exit reads as clean, and the floor for a "usable" one. */
@@ -1539,32 +1530,36 @@ private fun InlineSpeed(connected: Boolean, upBps: Long, downBps: Long) {
 private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val accent = if (upload) colors.tertiary else colors.primary
-    Row(
-        modifier = modifier.semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val label = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download)
-        Canvas(Modifier.size(26.dp).semantics { contentDescription = label }) {
-            drawCircle(accent.copy(alpha = 0.14f))
-            val dy = if (upload) -6.dp.toPx() else 6.dp.toPx()
-            val tip = Offset(center.x, center.y + dy)
-            val wingY = center.y + dy * 0.25f
-            val stroke = 1.6.dp.toPx()
-            drawLine(accent, Offset(center.x, center.y - dy), tip, stroke, StrokeCap.Round)
-            drawLine(accent, Offset(center.x - 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
-            drawLine(accent, Offset(center.x + 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
-        }
-        Spacer(Modifier.width(6.dp))
-        RollingRate(rate, modifier = Modifier.weight(1f)) { reading, position ->
-            FitText(
-                text = reading.text,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = TABULAR_FIGURES
-                ),
-                modifier = position.fillMaxWidth()
-            )
-        }
+    val label = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download)
+    RollingRate(
+        rate = rate,
+        label = label,
+        modifier = modifier
+            .heightIn(min = 26.dp)
+            .drawBehind {
+                val radius = 13.dp.toPx()
+                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - radius else radius
+                val origin = Offset(x, center.y)
+                drawCircle(accent.copy(alpha = 0.14f), radius, origin)
+                val dy = if (upload) -6.dp.toPx() else 6.dp.toPx()
+                val tip = Offset(x, center.y + dy)
+                val wingY = center.y + dy * 0.25f
+                val stroke = 1.6.dp.toPx()
+                drawLine(accent, Offset(x, center.y - dy), tip, stroke, StrokeCap.Round)
+                drawLine(accent, Offset(x - 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
+                drawLine(accent, Offset(x + 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
+            }
+            .padding(start = 32.dp)
+            .wrapContentSize(Alignment.CenterStart)
+    ) { reading, position ->
+        FitText(
+            text = reading.text,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
+            modifier = position.fillMaxWidth()
+        )
     }
 }
 
@@ -1578,6 +1573,7 @@ internal data class RateReading(val bytesPerSecond: Long) {
 private fun RollingRate(
     rate: Long,
     modifier: Modifier = Modifier,
+    label: String? = null,
     content: @Composable (RateReading, Modifier) -> Unit,
 ) {
     val reading = remember(rate) { RateReading(rate) }
@@ -1597,7 +1593,9 @@ private fun RollingRate(
     Box(
         modifier = modifier
             .drawWithContent { clipRect { this@drawWithContent.drawContent() } }
-            .clearAndSetSemantics { contentDescription = reading.text },
+            .clearAndSetSemantics {
+                contentDescription = if (label == null) reading.text else "$label ${reading.text}"
+            },
         contentAlignment = Alignment.CenterStart
     ) {
         if (outgoing != null) {
