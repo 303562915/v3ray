@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -614,8 +615,7 @@ internal fun GroupHeaderCard(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.primary),
+                                    .background(colors.primary, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -698,7 +698,13 @@ internal fun GroupHeaderCard(
                 animationSpec = tween(260),
                 label = "groupFold"
             )
-            IconButton(onClick = onToggle, modifier = Modifier.size(34.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     painterResource(R.drawable.ic_expand_more_24dp),
                     contentDescription = stringResource(
@@ -727,7 +733,7 @@ private fun HeaderTestButton(
             .size(30.dp)
             .clip(CircleShape)
             .background(tint.copy(alpha = 0.12f))
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(

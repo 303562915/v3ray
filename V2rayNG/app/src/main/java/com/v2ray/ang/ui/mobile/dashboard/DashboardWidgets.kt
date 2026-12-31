@@ -76,7 +76,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -94,6 +93,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate as scopeRotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -572,8 +572,7 @@ private fun Chip(
 ) {
     Row(
         modifier = Modifier
-            .clip(CHIP_SHAPE)
-            .background(container)
+            .background(container, CHIP_SHAPE)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -593,16 +592,11 @@ private fun Chip(
 /** The same 6 dp mark with no animation, for a state that is not moving. */
 @Composable
 private fun SteadyDot(color: Color) {
-    Box(
-        Modifier
-            .size(6.dp)
-            .clip(CircleShape)
-            .background(color)
-    )
+    Spacer(Modifier.size(6.dp).background(color, CircleShape))
 }
 
 /**
- * The status dot. Its alpha is read inside [graphicsLayer], so the breath repaints the dot without
+ * The status dot. Its alpha is read during drawing, so the breath repaints the dot without
  * recomposing the card around it, and it is only created where a dot is actually shown.
  */
 @Composable
@@ -616,13 +610,7 @@ private fun BreathingDot(color: Color) {
         ),
         label = "statusDotAlpha"
     )
-    Box(
-        Modifier
-            .size(6.dp)
-            .graphicsLayer { alpha = pulse.value }
-            .clip(CircleShape)
-            .background(color)
-    )
+    Canvas(Modifier.size(6.dp)) { drawCircle(color, alpha = pulse.value) }
 }
 
 /** Big number with a small unit, the way FlClash prints "355.9 MB". */
@@ -768,7 +756,6 @@ private fun StartToggle(
         label = "connectionState"
     )
     val label = stringResource(if (isRunning || starting) R.string.acc_stop else R.string.acc_start)
-    val ink = lerp(scheme.onPrimaryContainer, scheme.onPrimary, morph)
     val outline = remember { Path() }
     // One blurred paint for the whole morph: constructing a BlurMaskFilter allocates a native
     // object, and the shape repaints on every frame of the 450 ms curve and on every tick after it.
@@ -787,8 +774,8 @@ private fun StartToggle(
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                alpha = if (enabled) 1f else 0.55f
             }
-            .alpha(if (enabled) 1f else 0.55f)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -845,14 +832,14 @@ private fun StartToggle(
             scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
                 drawPath(outline, color = lerp(scheme.primaryContainer, accent, progress))
             }
+            if (!pending) {
+                drawPlayPauseGlyph(progress, lerp(scheme.onPrimaryContainer, scheme.onPrimary, progress))
+            }
         }
         if (pending) {
-            CircularProgressIndicator(modifier = Modifier.size(START_GLYPH_SIZE), color = ink)
-        } else {
-            PlayPauseGlyph(
-                progress = morph,
-                color = ink,
-                modifier = Modifier.size(START_GLYPH_SIZE)
+            CircularProgressIndicator(
+                modifier = Modifier.size(START_GLYPH_SIZE),
+                color = if (isRunning) scheme.onPrimary else scheme.onPrimaryContainer
             )
         }
     }
@@ -864,14 +851,10 @@ private fun StartToggle(
  * movement Material's play/pause morph makes. FlClash interpolates MDI paths; strokes keep the
  * interpolation in one place and cost no extra drawable.
  */
-@Composable
-private fun PlayPauseGlyph(
-    progress: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        val unit = size.minDimension / GLYPH_UNITS
+private fun DrawScope.drawPlayPauseGlyph(progress: Float, color: Color) {
+    val side = START_GLYPH_SIZE.toPx()
+    translate(center.x - side / 2f, center.y - side / 2f) {
+        val unit = side / GLYPH_UNITS
         fun at(x: Float, y: Float) = Offset(x * unit, y * unit)
         val armOneStart = lerpOffset(at(7f, 4f), at(8.6f, 4f), progress)
         val armOneEnd = lerpOffset(at(19f, 12f), at(8.6f, 20f), progress)
@@ -1395,17 +1378,11 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
     }
     Row(
         modifier = Modifier
-            .clip(CHIP_SHAPE)
-            .background(color.copy(alpha = 0.14f))
+            .background(color.copy(alpha = 0.14f), CHIP_SHAPE)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
+        SteadyDot(color)
         Spacer(Modifier.width(5.dp))
         if (typeLabel != null) {
             Text(
@@ -1564,16 +1541,17 @@ private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifie
         modifier = modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_arrow_back_24dp),
-            contentDescription = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download),
-            tint = accent,
-            modifier = Modifier
-                .size(26.dp)
-                .background(accent.copy(alpha = 0.14f), CircleShape)
-                .padding(4.dp)
-                .graphicsLayer { rotationZ = if (upload) 90f else -90f }
-        )
+        val label = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download)
+        Canvas(Modifier.size(26.dp).semantics { contentDescription = label }) {
+            drawCircle(accent.copy(alpha = 0.14f))
+            val dy = if (upload) -6.dp.toPx() else 6.dp.toPx()
+            val tip = Offset(center.x, center.y + dy)
+            val wingY = center.y + dy * 0.25f
+            val stroke = 1.6.dp.toPx()
+            drawLine(accent, Offset(center.x, center.y - dy), tip, stroke, StrokeCap.Round)
+            drawLine(accent, Offset(center.x - 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
+            drawLine(accent, Offset(center.x + 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
+        }
         Spacer(Modifier.width(6.dp))
         RollingRate(rate, modifier = Modifier.weight(1f)) { reading ->
             FitText(
@@ -3273,10 +3251,12 @@ private fun DefaultProxyTopology(
 //region formatting
 
 /** "1.2" style number without the unit, for the big value in a speed block. */
-internal fun formatRateValue(bps: Long): String = when {
-    bps >= 1024L * 1024L -> String.format(Locale.US, "%.1f", bps / (1024.0 * 1024.0))
-    bps >= 1024L -> String.format(Locale.US, "%.1f", bps / 1024.0)
-    else -> bps.toString()
+internal fun formatRateValue(bps: Long): String {
+    if (bps < 1024L) return bps.toString()
+    val divisor = if (bps >= 1024L * 1024L) 1024L * 1024L else 1024L
+    // Round only the remainder so even a Long counter can be scaled without overflow.
+    val tenths = bps / divisor * 10 + (bps % divisor * 10 + divisor / 2) / divisor
+    return "${tenths / 10}.${tenths % 10}"
 }
 
 internal fun formatRateUnit(bps: Long): String = when {
@@ -3306,7 +3286,8 @@ internal fun formatUptime(millis: Long): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
-    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    fun padded(value: Long) = value.toString().padStart(2, '0')
+    return "${padded(hours)}:${padded(minutes)}:${padded(seconds)}"
 }
 
 //endregion
