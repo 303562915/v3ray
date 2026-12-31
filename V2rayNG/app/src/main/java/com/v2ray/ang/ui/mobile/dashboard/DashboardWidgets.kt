@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate as scopeRotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -146,6 +147,7 @@ import com.v2ray.ang.ui.mobile.compose.flClashCardShadow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
+import com.v2ray.ang.ui.mobile.compose.rememberVectorResource
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeTotal
 import com.v2ray.ang.ui.mobile.compose.activePolicyIconPackages
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
@@ -452,7 +454,7 @@ private fun CardHeader(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            painter = painterResource(iconRes),
+            painter = rememberVectorResource(iconRes),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
@@ -917,7 +919,7 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?, reque
         dot = !testing,
         dotPulses = isRunning,
         container = container,
-        fontWeight = FontWeight.ExtraBold
+        fontWeight = FontWeight.Bold
     )
 }
 
@@ -1490,7 +1492,7 @@ private fun ChoiceCell(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Icon(
-                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                painter = rememberVectorResource(R.drawable.ic_expand_more_24dp),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -1514,7 +1516,7 @@ private fun InlineSpeed(connected: Boolean, upBps: Long, downBps: Long) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clipToBounds()
+            .drawWithContent { clipRect { this@drawWithContent.drawContent() } }
             .layout { measurable, constraints ->
                 val row = measurable.measure(constraints)
                 layout(row.width, (row.height * reveal.value).roundToInt()) {
@@ -1553,14 +1555,14 @@ private fun InlineRate(rate: Long, upload: Boolean, modifier: Modifier = Modifie
             drawLine(accent, Offset(center.x + 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
         }
         Spacer(Modifier.width(6.dp))
-        RollingRate(rate, modifier = Modifier.weight(1f)) { reading ->
+        RollingRate(rate, modifier = Modifier.weight(1f)) { reading, position ->
             FitText(
                 text = reading.text,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = TABULAR_FIGURES
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = position.fillMaxWidth()
             )
         }
     }
@@ -1576,7 +1578,7 @@ internal data class RateReading(val bytesPerSecond: Long) {
 private fun RollingRate(
     rate: Long,
     modifier: Modifier = Modifier,
-    content: @Composable (RateReading) -> Unit,
+    content: @Composable (RateReading, Modifier) -> Unit,
 ) {
     val reading = remember(rate) { RateReading(rate) }
     var current by remember { mutableStateOf(reading) }
@@ -1593,17 +1595,19 @@ private fun RollingRate(
     val outgoing = previous
     val direction = if (outgoing == null || current.bytesPerSecond > outgoing.bytesPerSecond) 1f else -1f
     Box(
-        modifier = modifier.clipToBounds().clearAndSetSemantics { contentDescription = reading.text },
+        modifier = modifier
+            .drawWithContent { clipRect { this@drawWithContent.drawContent() } }
+            .clearAndSetSemantics { contentDescription = reading.text },
         contentAlignment = Alignment.CenterStart
     ) {
         if (outgoing != null) {
-            Box(Modifier.drawWithContent {
+            content(outgoing, Modifier.drawWithContent {
                 translate(top = -size.height * direction * progress.value) { this@drawWithContent.drawContent() }
-            }) { content(outgoing) }
+            })
         }
-        Box(Modifier.drawWithContent {
+        content(current, Modifier.drawWithContent {
             translate(top = size.height * direction * (1f - progress.value)) { this@drawWithContent.drawContent() }
-        }) { content(current) }
+        })
     }
 }
 
@@ -1686,8 +1690,8 @@ private fun SpeedTile(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                RollingRate(rate) { reading ->
-                    Row(verticalAlignment = Alignment.Bottom) {
+                RollingRate(rate) { reading, position ->
+                    Row(modifier = position, verticalAlignment = Alignment.Bottom) {
                         FitText(
                             text = reading.value,
                             style = MaterialTheme.typography.displaySmall.copy(

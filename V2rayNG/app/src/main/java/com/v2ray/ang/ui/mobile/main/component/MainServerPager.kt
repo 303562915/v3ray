@@ -102,6 +102,7 @@ import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import com.v2ray.ang.ui.mobile.compose.rememberVectorResource
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
@@ -619,7 +620,7 @@ internal fun GroupHeaderCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painterResource(R.drawable.ic_action_done),
+                                    rememberVectorResource(R.drawable.ic_action_done),
                                     contentDescription = stringResource(R.string.acc_selected_server),
                                     tint = colors.onPrimary,
                                     modifier = Modifier.size(10.dp)
@@ -628,7 +629,7 @@ internal fun GroupHeaderCard(
                         }
                     }
                     isCurrent -> Icon(
-                        painterResource(R.drawable.ic_action_done),
+                        rememberVectorResource(R.drawable.ic_action_done),
                         contentDescription = stringResource(R.string.acc_selected_server),
                         tint = colors.onPrimary,
                         modifier = Modifier.size(20.dp)
@@ -706,7 +707,7 @@ internal fun GroupHeaderCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painterResource(R.drawable.ic_expand_more_24dp),
+                    rememberVectorResource(R.drawable.ic_expand_more_24dp),
                     contentDescription = stringResource(
                         if (collapsed) R.string.contribution_board_expand_open else R.string.contribution_board_collapse
                     ),
@@ -737,7 +738,7 @@ private fun HeaderTestButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painterResource(iconRes),
+            rememberVectorResource(iconRes),
             contentDescription = label,
             tint = tint,
             modifier = Modifier.size(16.dp)
