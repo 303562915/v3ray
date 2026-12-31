@@ -1,7 +1,5 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
-import android.graphics.BlurMaskFilter
-import android.graphics.Paint as FrameworkPaint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOutBack
@@ -63,6 +61,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -88,7 +87,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,8 +96,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
@@ -554,11 +550,12 @@ private fun Chip(
     dot: Boolean = false,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     fontWeight: FontWeight = FontWeight.Medium,
+    horizontalPadding: Dp = if (dot) 6.dp else 10.dp,
 ) {
     Row(
         modifier = Modifier
             .background(container, CHIP_SHAPE)
-            .padding(horizontal = if (dot) 6.dp else 10.dp, vertical = 4.dp),
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
@@ -717,17 +714,6 @@ private fun StartToggle(
     )
     val label = stringResource(if (isRunning || starting) R.string.acc_stop else R.string.acc_start)
     val outline = remember { Path() }
-    // One blurred paint for the whole morph: constructing a BlurMaskFilter allocates a native
-    // object, and the shape repaints on every frame of the 450 ms curve and on every tick after it.
-    val density = LocalDensity.current
-    val shadowShift = with(density) { 6.dp.toPx() }
-    val shadowBlur = with(density) { 7.dp.toPx() }
-    val shadowPaint = remember(shadowBlur) {
-        FrameworkPaint().apply {
-            isAntiAlias = true
-            maskFilter = BlurMaskFilter(shadowBlur, BlurMaskFilter.Blur.NORMAL)
-        }
-    }
     Box(
         modifier = Modifier
             .size(START_BUTTON_SIZE)
@@ -748,56 +734,62 @@ private fun StartToggle(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val progress = FastOutSlowInEasing.transform(connection.value)
-            val ring = size.minDimension / 2f + 5.dp.toPx()
+        Spacer(Modifier.fillMaxSize().drawWithCache {
             val accent = scheme.primary
-            drawCircle(accent.copy(alpha = 0.08f + 0.09f * progress), radius = ring)
-            drawCircle(
-                color = accent.copy(alpha = 0.28f),
-                radius = ring,
-                style = Stroke(width = 1.dp.toPx())
+            val shadowCenter = Offset(size.width / 2f, size.height / 2f + 6.dp.toPx())
+            val shadowRadius = size.minDimension / 2f + 9.dp.toPx()
+            // A cached gradient follows the button tint without blurring the changing path.
+            val shadow = Brush.radialGradient(
+                0f to accent,
+                0.66f to accent,
+                0.85f to accent.copy(alpha = 0.35f),
+                1f to accent.copy(alpha = 0f),
+                center = shadowCenter,
+                radius = shadowRadius
             )
-            if (progress > 0f) {
-                drawArc(
-                    color = accent,
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress,
-                    useCenter = false,
-                    topLeft = Offset(center.x - ring, center.y - ring),
-                    size = Size(ring * 2f, ring * 2f),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                )
+            onDrawBehind {
+                val progress = FastOutSlowInEasing.transform(connection.value)
+                val ring = size.minDimension / 2f + 5.dp.toPx()
+                if (enabled) {
+                    drawCircle(shadow, shadowRadius, shadowCenter, alpha = 0.12f + 0.18f * progress)
+                }
+                drawCircle(accent.copy(alpha = 0.08f + 0.09f * progress), radius = ring)
                 drawCircle(
-                    color = accent.copy(alpha = 0.22f * progress),
-                    radius = ring + 7.dp.toPx() * progress,
+                    color = accent.copy(alpha = 0.28f),
+                    radius = ring,
                     style = Stroke(width = 1.dp.toPx())
                 )
-            }
-            START_COOKIE.into(
-                out = outline,
-                progress = progress,
-                size = size,
-                depth = 0.08f,
-                radiusFraction = 0.5f
-            )
-            if (enabled) {
-                // A CSS-style soft shadow needs a blur, which only the framework paint carries.
-                shadowPaint.color = accent.copy(alpha = 0.12f + 0.18f * progress).toArgb()
-                drawContext.canvas.nativeCanvas.apply {
-                    save()
-                    translate(0f, shadowShift)
-                    drawPath(outline.asAndroidPath(), shadowPaint)
-                    restore()
+                if (progress > 0f) {
+                    drawArc(
+                        color = accent,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = Offset(center.x - ring, center.y - ring),
+                        size = Size(ring * 2f, ring * 2f),
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawCircle(
+                        color = accent.copy(alpha = 0.22f * progress),
+                        radius = ring + 7.dp.toPx() * progress,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+                START_COOKIE.into(
+                    out = outline,
+                    progress = progress,
+                    size = size,
+                    depth = 0.08f,
+                    radiusFraction = 0.5f
+                )
+                scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
+                    drawPath(outline, color = lerp(scheme.primaryContainer, accent, progress))
+                }
+                if (!pending) {
+                    drawPlayPauseGlyph(progress, lerp(scheme.onPrimaryContainer, scheme.onPrimary, progress))
                 }
             }
-            scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
-                drawPath(outline, color = lerp(scheme.primaryContainer, accent, progress))
-            }
-            if (!pending) {
-                drawPlayPauseGlyph(progress, lerp(scheme.onPrimaryContainer, scheme.onPrimary, progress))
-            }
-        }
+        })
         if (pending) {
             CircularProgressIndicator(
                 modifier = Modifier.size(START_GLYPH_SIZE),
@@ -1008,7 +1000,7 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     inline = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             StatusChip(view.isRunning, view.testing, view.delayMillis, request, connection)
                             IpTagChip(quality = exitQuality, purity = exitPurity)
@@ -1342,9 +1334,9 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
     Chip(
         text = text,
         color = color,
-        dot = true,
         container = color.copy(alpha = 0.14f),
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        horizontalPadding = 5.dp
     )
 }
 
@@ -1546,14 +1538,16 @@ private fun RollingRate(
             },
         contentAlignment = Alignment.CenterStart
     ) {
-        if (outgoing != null) {
-            content(outgoing, Modifier.drawWithContent {
-                translate(top = -size.height * direction * progress) { this@drawWithContent.drawContent() }
-            })
+        // Keep the same text node when a reading moves from current to outgoing.
+        repeat(if (outgoing == null) 1 else 2) { index ->
+            val displayed = if (index == 0) outgoing ?: current else current
+            key(displayed.text) {
+                content(displayed, Modifier.drawWithContent {
+                    val offset = if (displayed === outgoing) -progress else 1f - progress
+                    translate(top = size.height * direction * offset) { this@drawWithContent.drawContent() }
+                })
+            }
         }
-        content(current, Modifier.drawWithContent {
-            translate(top = size.height * direction * (1f - progress)) { this@drawWithContent.drawContent() }
-        })
     }
 }
 
