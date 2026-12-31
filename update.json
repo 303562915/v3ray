@@ -1,17 +1,17 @@
 {
   "channel": "dev",
-  "generatedAt": "2026-12-30T10:49:21Z",
-  "version": "2.4.4.514",
-  "versionCode": 100514,
+  "generatedAt": "2026-12-31T12:03:59Z",
+  "version": "2.4.4.515",
+  "versionCode": 100515,
   "tag": "dev",
-  "notes": "dev build 514 · 59d7d3e2\narm64-v8a, armeabi-v7a",
+  "notes": "dev build 515 · e32154f4\narm64-v8a, armeabi-v7a",
   "files": {
-    "arm64-v8a": "v3ray_2.4.4.514_arm64-v8a.apk",
-    "armeabi-v7a": "v3ray_2.4.4.514_armeabi-v7a.apk"
+    "arm64-v8a": "v3ray_2.4.4.515_arm64-v8a.apk",
+    "armeabi-v7a": "v3ray_2.4.4.515_armeabi-v7a.apk"
   },
   "versionCodes": {
-    "arm64-v8a": 4100514,
-    "armeabi-v7a": 4100514
+    "arm64-v8a": 4100515,
+    "armeabi-v7a": 4100515
   },
   "sources": [
     {
@@ -24,15 +24,15 @@
     }
   ],
   "sha256": {
-    "v3ray_2.4.4.514_arm64-v8a.apk": "c05fd43eca9f26e8616737ee3317033dad312d8c8ef80dc8aeb4095af9b9fbd6",
-    "v3ray_2.4.4.514_armeabi-v7a.apk": "3c657d8cb88b63d25ef889602c4429813a9d8f15e93ab00745716bc4ae0dec3d"
+    "v3ray_2.4.4.515_arm64-v8a.apk": "1e15ddb1cb52f10b72df67d7e9400db6f9c918fe141d4999a79aa711af874508",
+    "v3ray_2.4.4.515_armeabi-v7a.apk": "c6f3f8f5cfefa1f4aae42156a3966e4a303f8cf13ab24ea21cf82e0dc54446e5"
   },
   "history": [
     {
-      "version_name": "2.4.4.514",
-      "build_number": 514,
-      "published_at": "2026-12-30T10:49:21Z",
-      "notes": "- Merge pull request #189 from 303562915/codex/policy-group-selection-20261230\n- fix: keep group member selection separate from default proxy\n- Merge pull request #188 from 303562915/codex/ui-visual-refresh-20261230\n- feat(ui): polish surfaces and motion across main pages\n- Merge pull request #187 from 303562915/codex/policy-favorite-drag-20261230\n- fix: prioritize policy drag gesture over click"
+      "version_name": "2.4.4.515",
+      "build_number": 515,
+      "published_at": "2026-12-31T12:03:59Z",
+      "notes": "- Merge pull request #182 from 303562915/codex/ui-feedback-20261230\n- perf(ui): reuse rolling readings and button glow and fit pending status on narrow screens\n- perf(ui): share connection motion and let settled dashboard and group indicators rest\n- fix(ui): keep connection rings intact and fit the live status card on narrow screens\n- perf(ui): reuse native vector rendering and flatten rolling speed layouts\n- perf(ui): reuse card shadow paints and simplify connection and rate rendering"
     }
   ]
 }
