@@ -725,12 +725,11 @@ private fun NodeTableRow(
         else -> MaterialTheme.colorScheme.onSurface
     }
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-    val selectedRowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     // The probed row carries its own faint tint, so a long table shows which row the batch is on
     // even when the live figure is too small to read at a glance.
     val testingRowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
     val rowColor = when {
-        isSelected -> selectedRowColor
+        isSelected -> Color.Transparent
         testing -> testingRowColor
         best -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f)
         else -> Color.Transparent
@@ -741,6 +740,7 @@ private fun NodeTableRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowColor)
+            .nodeSelection(isSelected)
             .semantics {
                 selected = isSelected
                 if (bestLabel != null && !isSelected) {

@@ -3,14 +3,11 @@ package com.v2ray.ang.ui.mobile.compose
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint as FrameworkPaint
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -56,46 +53,33 @@ private fun flutterBlurRadius(cssBlur: Float): Float =
 @Composable
 internal fun Modifier.flClashCardShadow(cornerRadius: Dp, subtle: Boolean = false): Modifier {
     val dark = LocalDarkTheme.current
-    return drawBehind {
-        val shadows = when {
-            dark && subtle -> SettingsDarkShadows
-            subtle -> SettingsLightShadows
-            dark -> FlClashDarkShadows
-            else -> FlClashLightShadows
+    val shadows = when {
+        dark && subtle -> SettingsDarkShadows
+        subtle -> SettingsLightShadows
+        dark -> FlClashDarkShadows
+        else -> FlClashLightShadows
+    }
+    // The speed row animates the card height. Only the bounds change between frames.
+    val density = LocalDensity.current
+    val paints = remember(shadows, density) {
+        shadows.map { spec ->
+            val blurPx = with(density) { flutterBlurRadius(spec.blur).dp.toPx() }
+            FrameworkPaint(FrameworkPaint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(spec.alpha, 0, 0, 0)
+                if (blurPx > 0f) maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+            }
         }
+    }
+    return drawBehind {
         val radius = cornerRadius.toPx().coerceAtLeast(0f)
-        shadows.forEach { spec ->
+        shadows.forEachIndexed { index, spec ->
             val spread = spec.spread.dp.toPx()
             val top = spec.y.dp.toPx() + spread
             val left = spread
             val right = size.width - spread
             val bottom = size.height + spec.y.dp.toPx() - spread
-            if (right <= left || bottom <= top) return@forEach
-            val path = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = left,
-                        top = top,
-                        right = right,
-                        bottom = bottom,
-                        topLeftCornerRadius = CornerRadius(radius, radius),
-                        topRightCornerRadius = CornerRadius(radius, radius),
-                        bottomRightCornerRadius = CornerRadius(radius, radius),
-                        bottomLeftCornerRadius = CornerRadius(radius, radius)
-                    )
-                )
-            }
-            val blurPx = flutterBlurRadius(spec.blur).dp.toPx()
-            val paint = FrameworkPaint().apply {
-                isAntiAlias = true
-                color = android.graphics.Color.argb(spec.alpha, 0, 0, 0)
-                if (blurPx > 0f) {
-                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                }
-            }
-            drawIntoCanvas { canvas ->
-                canvas.nativeCanvas.drawPath(path.asAndroidPath(), paint)
-            }
+            if (right <= left || bottom <= top) return@forEachIndexed
+            drawContext.canvas.nativeCanvas.drawRoundRect(left, top, right, bottom, radius, radius, paints[index])
         }
     }
 }

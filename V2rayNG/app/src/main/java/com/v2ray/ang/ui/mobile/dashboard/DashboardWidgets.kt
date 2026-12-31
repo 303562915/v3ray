@@ -1,21 +1,13 @@
 package com.v2ray.ang.ui.mobile.dashboard
 
-import android.graphics.BlurMaskFilter
-import android.graphics.Paint as FrameworkPaint
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -53,6 +45,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
@@ -65,7 +59,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,11 +71,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.geometry.Offset
@@ -86,19 +83,22 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate as scopeRotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -106,13 +106,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -141,6 +140,7 @@ import com.v2ray.ang.ui.mobile.compose.flClashCardShadow
 import com.v2ray.ang.ui.mobile.compose.AppPolicyRouteNode
 import com.v2ray.ang.ui.mobile.compose.cubicAt
 import com.v2ray.ang.ui.mobile.compose.rememberTopologyFlow
+import com.v2ray.ang.ui.mobile.compose.rememberVectorResource
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeTotal
 import com.v2ray.ang.ui.mobile.compose.activePolicyIconPackages
 import com.v2ray.ang.ui.mobile.compose.topologyEdgeBps
@@ -182,6 +182,7 @@ internal data class DashboardViewState(
     /** Exit address read over the system network; the page shows this while the tunnel is off. */
     val direct: SpeedtestManager.RemoteEndpointInfo? = null,
     val tick: DashboardTick,
+    val showInlineSpeed: Boolean = true,
     val groups: List<DashboardGroupEntry> = emptyList(),
     /** Stored app policies, read once whenever the page comes back to the front. */
     val topology: List<AppPolicyRouteNode> = emptyList(),
@@ -259,11 +260,12 @@ private const val SPARKLINE_FLOOR_BPS = 8L * 1024L
 internal fun DashboardCardShell(
     onClick: (() -> Unit)? = null,
     glow: Boolean = false,
-    flower: Boolean = false,
+    connection: State<Float>? = null,
     bottomPadding: Dp = DashboardMetrics.CARD_PADDING_V.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val flower = connection != null
     val top = if (flower) {
         scheme.primary.copy(alpha = if (glow) 0.32f else 0.18f).compositeOver(scheme.surfaceContainerHigh)
     } else {
@@ -303,9 +305,9 @@ internal fun DashboardCardShell(
             }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
-        if (flower) {
+        if (connection != null) {
             CardFlower(
-                active = glow,
+                connection = connection,
                 modifier = Modifier
                     // The decoration follows the content bounds without contributing to card height.
                     .matchParentSize()
@@ -332,39 +334,34 @@ private val FLOWER_SIZE = 240.dp
 
 /** A twelve-lobed backdrop in both states; running adds accent tint, rotation and scale. */
 @Composable
-private fun CardFlower(active: Boolean, modifier: Modifier = Modifier) {
-    val progress by animateFloatAsState(
-        targetValue = if (active) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = START_MORPH_MS,
-            easing = EaseOutBack
-        ),
-        label = "cardFlower"
-    )
+private fun CardFlower(connection: State<Float>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val resting = scheme.surfaceContainerHigh
     val live = scheme.primary.copy(alpha = 0.12f).compositeOver(scheme.surfaceContainerLow)
-    val fill = lerp(resting, live, progress.coerceIn(0f, 1f))
-    val outline = remember { Path() }
-    Canvas(
+    Box(
         modifier = modifier
             .size(FLOWER_SIZE)
-            .graphicsLayer {
-                rotationZ = 360f / 12f * progress
-                val scale = 1f + 0.12f * progress
-                scaleX = scale
-                scaleY = scale
+            .drawWithCache {
+                val outline = Path()
+                CARD_COOKIE.into(
+                    out = outline,
+                    progress = 1f,
+                    size = size,
+                    depth = COOKIE_DEPTH,
+                    radiusFraction = 0.47f
+                )
+                onDrawBehind {
+                    val phase = EaseOutBack.transform(connection.value)
+                    val zoom = 1f + 0.12f * phase
+                    withTransform({
+                        rotate(360f / 12f * phase)
+                        scale(zoom, zoom)
+                    }) {
+                        drawPath(outline, color = lerp(resting, live, phase.coerceIn(0f, 1f)))
+                    }
+                }
             }
-    ) {
-        CARD_COOKIE.into(
-            out = outline,
-            progress = 1f,
-            size = size,
-            depth = COOKIE_DEPTH,
-            radiusFraction = 0.47f
-        )
-        drawPath(outline, color = fill)
-    }
+    )
 }
 
 /**
@@ -439,11 +436,11 @@ private fun CardHeader(
     title: String,
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     inline: (@Composable () -> Unit)? = null,
-    trailing: @Composable () -> Unit = {},
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            painter = painterResource(iconRes),
+            painter = rememberVectorResource(iconRes),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
@@ -460,12 +457,9 @@ private fun CardHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (inline != null) {
-                    Spacer(Modifier.width(8.dp))
-                    inline()
-                }
+                inline?.invoke()
             },
-            end = { trailing() },
+            end = trailing,
         )
     }
 }
@@ -479,11 +473,20 @@ private fun CardHeader(
 @Composable
 private fun CappedRow(
     start: @Composable RowScope.() -> Unit,
-    end: @Composable RowScope.() -> Unit,
+    end: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     share: Float = 0.5f,
     spacing: Dp = 8.dp,
 ) {
+    if (end == null) {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            content = start
+        )
+        return
+    }
     BoxWithConstraints(modifier) {
         val cap = ((maxWidth - spacing) * share).coerceAtLeast(0.dp)
         Row(
@@ -497,17 +500,7 @@ private fun CappedRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = start
             )
-            Box(
-                modifier = Modifier.widthIn(max = cap),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Row(
-                    modifier = Modifier.clipToBounds(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    content = end
-                )
-            }
+            Box(Modifier.widthIn(max = cap).clipToBounds(), contentAlignment = Alignment.CenterEnd) { end() }
         }
     }
 }
@@ -523,31 +516,18 @@ private fun FitText(
     modifier: Modifier = Modifier,
     minScale: Float = 0.75f,
 ) {
-    BoxWithConstraints(modifier) {
-        val measurer = rememberTextMeasurer()
-        val available = constraints.maxWidth
-        val measured = measurer.measure(
-            text = AnnotatedString(text),
-            style = style,
-            maxLines = 1
-        )
-        val scale = if (available <= 0 || measured.size.width <= available) {
-            1f
-        } else {
-            (available.toFloat() / measured.size.width).coerceIn(minScale, 1f)
-        }
-        Text(
-            text = text,
-            style = if (scale >= 1f || !style.fontSize.isSp) {
-                style
-            } else {
-                style.copy(fontSize = style.fontSize * scale)
-            },
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    val fontSize = style.fontSize
+    val autoSize = remember(fontSize, minScale) {
+        if (fontSize.isSp) TextAutoSize.StepBased(fontSize * minScale, fontSize) else null
     }
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        autoSize = autoSize,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** Grey inner panel FlClash uses for the speed pair and the service pair. */
@@ -562,72 +542,36 @@ private fun InfoBlock(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
-/**
- * Capsule label; [dot] adds FlClash's 6 dp status dot in front of the text, breathing while
- * [dotPulses] and steady otherwise — an idle state keeps its mark, it just stops moving.
- */
+/** Capsule label with an optional 6 dp status dot. */
 @Composable
 private fun Chip(
     text: String,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     dot: Boolean = false,
-    dotPulses: Boolean = true,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     fontWeight: FontWeight = FontWeight.Medium,
+    horizontalPadding: Dp = if (dot) 6.dp else 10.dp,
 ) {
     Row(
         modifier = Modifier
-            .clip(CHIP_SHAPE)
-            .background(container)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(container, CHIP_SHAPE)
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
-            if (dotPulses) BreathingDot(color = color) else SteadyDot(color = color)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.size(6.dp).background(color, CircleShape))
+            Spacer(Modifier.width(4.dp))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = fontWeight),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = fontWeight,
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
             color = color,
             maxLines = 1
         )
     }
-}
-
-/** The same 6 dp mark with no animation, for a state that is not moving. */
-@Composable
-private fun SteadyDot(color: Color) {
-    Box(
-        Modifier
-            .size(6.dp)
-            .clip(CircleShape)
-            .background(color)
-    )
-}
-
-/**
- * The status dot. Its alpha is read inside [graphicsLayer], so the breath repaints the dot without
- * recomposing the card around it, and it is only created where a dot is actually shown.
- */
-@Composable
-private fun BreathingDot(color: Color) {
-    val pulse = rememberInfiniteTransition(label = "statusDot").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "statusDotAlpha"
-    )
-    Box(
-        Modifier
-            .size(6.dp)
-            .graphicsLayer { alpha = pulse.value }
-            .clip(CircleShape)
-            .background(color)
-    )
 }
 
 /** Big number with a small unit, the way FlClash prints "355.9 MB". */
@@ -751,6 +695,8 @@ private const val UNKNOWN_BADGE_TEXT = "--"
 @Composable
 private fun StartToggle(
     isRunning: Boolean,
+    connection: State<Float>,
+    starting: Boolean,
     pending: Boolean,
     onToggle: () -> Unit,
     enabled: Boolean,
@@ -766,38 +712,18 @@ private fun StartToggle(
         ),
         label = "startPress"
     )
-    val morph = remember { Animatable(if (isRunning) 1f else 0f) }
-    LaunchedEffect(isRunning) {
-        if (isRunning) {
-            morph.animateTo(1f, tween(START_MORPH_MS, easing = EaseOutBack))
-        } else {
-            morph.animateTo(0f, tween(START_MORPH_MS, easing = EaseInCubic))
-        }
-    }
-    val label = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
-    val fill = colorFabActive
-    val ink = Color.White
-    val shadow = scheme.primary.copy(alpha = 0.3f)
+    val label = stringResource(if (isRunning || starting) R.string.acc_stop else R.string.acc_start)
     val outline = remember { Path() }
-    // One blurred paint for the whole morph: constructing a BlurMaskFilter allocates a native
-    // object, and the shape repaints on every frame of the 450 ms curve and on every tick after it.
-    val density = LocalDensity.current
-    val shadowShift = with(density) { 6.dp.toPx() }
-    val shadowBlur = with(density) { 7.dp.toPx() }
-    val shadowPaint = remember(shadowBlur) {
-        FrameworkPaint().apply {
-            isAntiAlias = true
-            maskFilter = BlurMaskFilter(shadowBlur, BlurMaskFilter.Blur.NORMAL)
-        }
-    }
     Box(
         modifier = Modifier
             .size(START_BUTTON_SIZE)
             .graphicsLayer {
+                // The rings extend past the touch target. An offscreen alpha layer clips them.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
                 scaleX = pressScale
                 scaleY = pressScale
+                alpha = if (enabled) 1f else 0.55f
             }
-            .alpha(if (enabled) 1f else 0.55f)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -808,36 +734,66 @@ private fun StartToggle(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val progress = morph.value
-            START_COOKIE.into(
-                out = outline,
-                progress = progress,
-                size = size,
-                depth = 0.08f,
-                radiusFraction = 0.5f
+        Spacer(Modifier.fillMaxSize().drawWithCache {
+            val accent = scheme.primary
+            val shadowCenter = Offset(size.width / 2f, size.height / 2f + 6.dp.toPx())
+            val shadowRadius = size.minDimension / 2f + 9.dp.toPx()
+            // A cached gradient follows the button tint without blurring the changing path.
+            val shadow = Brush.radialGradient(
+                0f to accent,
+                0.66f to accent,
+                0.85f to accent.copy(alpha = 0.35f),
+                1f to accent.copy(alpha = 0f),
+                center = shadowCenter,
+                radius = shadowRadius
             )
-            if (enabled) {
-                // A CSS-style soft shadow needs a blur, which only the framework paint carries.
-                shadowPaint.color = shadow.toArgb()
-                drawContext.canvas.nativeCanvas.apply {
-                    save()
-                    translate(0f, shadowShift)
-                    drawPath(outline.asAndroidPath(), shadowPaint)
-                    restore()
+            onDrawBehind {
+                val progress = FastOutSlowInEasing.transform(connection.value)
+                val ring = size.minDimension / 2f + 5.dp.toPx()
+                if (enabled) {
+                    drawCircle(shadow, shadowRadius, shadowCenter, alpha = 0.12f + 0.18f * progress)
+                }
+                drawCircle(accent.copy(alpha = 0.08f + 0.09f * progress), radius = ring)
+                drawCircle(
+                    color = accent.copy(alpha = 0.28f),
+                    radius = ring,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                if (progress > 0f) {
+                    drawArc(
+                        color = accent,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = Offset(center.x - ring, center.y - ring),
+                        size = Size(ring * 2f, ring * 2f),
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawCircle(
+                        color = accent.copy(alpha = 0.22f * progress),
+                        radius = ring + 7.dp.toPx() * progress,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+                START_COOKIE.into(
+                    out = outline,
+                    progress = progress,
+                    size = size,
+                    depth = 0.08f,
+                    radiusFraction = 0.5f
+                )
+                scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
+                    drawPath(outline, color = lerp(scheme.primaryContainer, accent, progress))
+                }
+                if (!pending) {
+                    drawPlayPauseGlyph(progress, lerp(scheme.onPrimaryContainer, scheme.onPrimary, progress))
                 }
             }
-            scopeRotate(degrees = 360f / START_LOBES * progress, pivot = center) {
-                drawPath(outline, color = fill)
-            }
-        }
+        })
         if (pending) {
-            CircularProgressIndicator(modifier = Modifier.size(START_GLYPH_SIZE), color = ink)
-        } else {
-            PlayPauseGlyph(
-                progress = morph.value,
-                color = ink,
-                modifier = Modifier.size(START_GLYPH_SIZE)
+            CircularProgressIndicator(
+                modifier = Modifier.size(START_GLYPH_SIZE),
+                color = if (isRunning) scheme.onPrimary else scheme.onPrimaryContainer
             )
         }
     }
@@ -849,14 +805,10 @@ private fun StartToggle(
  * movement Material's play/pause morph makes. FlClash interpolates MDI paths; strokes keep the
  * interpolation in one place and cost no extra drawable.
  */
-@Composable
-private fun PlayPauseGlyph(
-    progress: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        val unit = size.minDimension / GLYPH_UNITS
+private fun DrawScope.drawPlayPauseGlyph(progress: Float, color: Color) {
+    val side = START_GLYPH_SIZE.toPx()
+    translate(center.x - side / 2f, center.y - side / 2f) {
+        val unit = side / GLYPH_UNITS
         fun at(x: Float, y: Float) = Offset(x * unit, y * unit)
         val armOneStart = lerpOffset(at(7f, 4f), at(8.6f, 4f), progress)
         val armOneEnd = lerpOffset(at(19f, 12f), at(8.6f, 20f), progress)
@@ -885,27 +837,19 @@ private const val GLYPH_UNITS = 24f
  * chip on the card used to look like it had no wrap at all.
  */
 @Composable
-private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?, request: ConnectionRequest?) {
-    val target = when {
+private fun StatusChip(
+    isRunning: Boolean,
+    testing: Boolean,
+    delay: Long?,
+    request: ConnectionRequest?,
+    connection: State<Float>,
+) {
+    val tint = lerp(colorFabActive, colorPing, FastOutSlowInEasing.transform(connection.value))
+    val color = when {
         testing -> MaterialTheme.colorScheme.onSurfaceVariant
-        isRunning && delay != null && delay >= 0 -> colorPing
-        isRunning -> colorFabActive
+        delay != null && delay >= 0 -> tint
         else -> colorFabActive
     }
-    val color by animateColorAsState(
-        targetValue = target,
-        animationSpec = tween(durationMillis = 260),
-        label = "statusChipColor"
-    )
-    val container by animateColorAsState(
-        targetValue = when {
-            testing -> MaterialTheme.colorScheme.surfaceContainerHighest
-            isRunning -> colorPing.copy(alpha = 0.18f)
-            else -> colorFabActive.copy(alpha = 0.18f)
-        },
-        animationSpec = tween(durationMillis = 260),
-        label = "statusChipContainer"
-    )
     val text = when {
         request == ConnectionRequest.AwaitingPermission -> stringResource(R.string.vpn_waiting_permission)
         request == ConnectionRequest.Starting -> stringResource(R.string.vpn_connecting)
@@ -917,9 +861,8 @@ private fun StatusChip(isRunning: Boolean, testing: Boolean, delay: Long?, reque
         text = text,
         color = color,
         dot = !testing,
-        dotPulses = isRunning,
-        container = container,
-        fontWeight = FontWeight.ExtraBold
+        container = if (testing) MaterialTheme.colorScheme.surfaceContainerHighest else tint.copy(alpha = 0.18f),
+        fontWeight = FontWeight.Bold
     )
 }
 
@@ -1037,9 +980,13 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
     val stopping = request == ConnectionRequest.Stopping
     val waiting = request == ConnectionRequest.AwaitingPermission
     val canCheckExit = callbacks.interactive && !view.testing && !starting && !stopping && !waiting
-    // Keep room for the toggle shadow now that the background no longer sets the card height.
-    // All status placeholders sample the same sweep State; SkeletonBox reads it during drawing.
-    DashboardCardShell(glow = view.isRunning, flower = true, bottomPadding = 12.dp) {
+    // Each element reads the same clock at draw or layout time, except the small status label.
+    val connection = animateFloatAsState(
+        targetValue = if (view.isRunning) 1f else 0f,
+        animationSpec = tween(if (view.isRunning) START_MORPH_MS else 260, easing = LinearEasing),
+        label = "connectionState"
+    )
+    DashboardCardShell(glow = view.isRunning, connection = connection, bottomPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 CardHeader(
@@ -1053,9 +1000,9 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                     inline = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            StatusChip(view.isRunning, view.testing, view.delayMillis, request)
+                            StatusChip(view.isRunning, view.testing, view.delayMillis, request, connection)
                             IpTagChip(quality = exitQuality, purity = exitPurity)
                             if (!exitIp.isNullOrBlank() && !exitQualityChecked) {
                                 SkeletonBox(
@@ -1197,12 +1144,17 @@ private fun StatusCard(view: DashboardViewState, callbacks: DashboardCallbacks) 
                 contentAlignment = Alignment.Center
             ) {
                 StartToggle(
-                    isRunning = starting || view.isRunning,
+                    isRunning = view.isRunning,
+                    connection = connection,
+                    starting = starting,
                     pending = waiting || starting || stopping || view.importing,
                     onToggle = { callbacks.onToggle(!starting && !view.isRunning) },
                     enabled = callbacks.interactive && !waiting && !stopping && !view.needsImport
                 )
             }
+        }
+        if (view.showInlineSpeed && !view.needsImport) {
+            InlineSpeed(connection, view.tick.takeIf { view.isRunning })
         }
         if (view.needsImport) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -1374,41 +1326,18 @@ private fun IpTagChip(quality: IpQuality?, purity: Int?) {
             }
         )
     }
-    Row(
-        modifier = Modifier
-            .clip(CHIP_SHAPE)
-            .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(5.dp))
-        if (typeLabel != null) {
-            Text(
-                text = typeLabel,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = color,
-                maxLines = 1
-            )
-        }
-        if (purity != null) {
-            if (typeLabel != null) Spacer(Modifier.width(4.dp))
-            Text(
-                text = purity.toString(),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = TABULAR_FIGURES
-                ),
-                color = color,
-                maxLines = 1
-            )
-        }
+    val text = when {
+        typeLabel == null -> purity.toString()
+        purity == null -> typeLabel
+        else -> "$typeLabel $purity"
     }
+    Chip(
+        text = text,
+        color = color,
+        container = color.copy(alpha = 0.14f),
+        fontWeight = FontWeight.Bold,
+        horizontalPadding = 5.dp
+    )
 }
 
 /** Score at or above which an exit reads as clean, and the floor for a "usable" one. */
@@ -1494,13 +1423,130 @@ private fun ChoiceCell(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Icon(
-                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                painter = rememberVectorResource(R.drawable.ic_expand_more_24dp),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .padding(start = 2.dp)
                     .size(16.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun InlineSpeed(connection: State<Float>, tick: DashboardTick?) {
+    val visible by remember(connection) { derivedStateOf { connection.value > 0f } }
+    if (!visible) return
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawWithContent { clipRect { this@drawWithContent.drawContent() } }
+            .layout { measurable, constraints ->
+                val row = measurable.measure(constraints)
+                val height = row.height * FastOutSlowInEasing.transform(connection.value)
+                layout(row.width, height.roundToInt()) {
+                    row.placeRelative(0, 0)
+                }
+            }
+            .padding(top = 8.dp)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), BLOCK_SHAPE)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        InlineRate(tick?.upBps, upload = true, modifier = Modifier.weight(1f))
+        Spacer(Modifier.size(1.dp, 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        InlineRate(tick?.downBps, upload = false, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun InlineRate(rate: Long?, upload: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val accent = if (upload) colors.tertiary else colors.primary
+    val label = stringResource(if (upload) R.string.dashboard_upload else R.string.dashboard_download)
+    RollingRate(
+        rate = rate,
+        label = label,
+        modifier = modifier
+            .heightIn(min = 26.dp)
+            .drawBehind {
+                val radius = 13.dp.toPx()
+                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - radius else radius
+                val origin = Offset(x, center.y)
+                drawCircle(accent.copy(alpha = 0.14f), radius, origin)
+                val dy = if (upload) -6.dp.toPx() else 6.dp.toPx()
+                val tip = Offset(x, center.y + dy)
+                val wingY = center.y + dy * 0.25f
+                val stroke = 1.6.dp.toPx()
+                drawLine(accent, Offset(x, center.y - dy), tip, stroke, StrokeCap.Round)
+                drawLine(accent, Offset(x - 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
+                drawLine(accent, Offset(x + 4.5.dp.toPx(), wingY), tip, stroke, StrokeCap.Round)
+            }
+            .padding(start = 32.dp)
+            .wrapContentSize(Alignment.CenterStart)
+    ) { reading, position ->
+        FitText(
+            text = reading.text,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = TABULAR_FIGURES
+            ),
+            modifier = position.fillMaxWidth()
+        )
+    }
+}
+
+internal data class RateReading(val bytesPerSecond: Long) {
+    val value = formatRateValue(bytesPerSecond)
+    val unit = formatRateUnit(bytesPerSecond)
+    val text = "$value $unit"
+}
+
+@Composable
+private fun RollingRate(
+    rate: Long?,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    content: @Composable (RateReading, Modifier) -> Unit,
+) {
+    // A null sample means the row is folding away. Hold its reading instead of scrolling to zero.
+    val sample = remember(rate) { rate?.let(::RateReading) }
+    var current by remember { mutableStateOf(sample ?: RateReading(0L)) }
+    val reading = sample ?: current
+    var previous by remember { mutableStateOf<RateReading?>(null) }
+    var progress by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(reading.text) {
+        if (current.text == reading.text) return@LaunchedEffect
+        progress = 0f
+        previous = current
+        current = reading
+        animate(0f, 1f, animationSpec = tween(320, easing = DashboardValueEasing)) { value, _ ->
+            progress = value
+        }
+        previous = null
+    }
+    val outgoing = previous
+    val direction = if (outgoing == null || current.bytesPerSecond > outgoing.bytesPerSecond) 1f else -1f
+    Box(
+        modifier = modifier
+            .drawWithContent { clipRect { this@drawWithContent.drawContent() } }
+            .clearAndSetSemantics {
+                contentDescription = if (label == null) reading.text else "$label ${reading.text}"
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        // Keep the same text node when a reading moves from current to outgoing.
+        repeat(if (outgoing == null) 1 else 2) { index ->
+            val displayed = if (index == 0) outgoing ?: current else current
+            key(displayed.text) {
+                content(displayed, Modifier.drawWithContent {
+                    val offset = if (displayed === outgoing) -progress else 1f - progress
+                    translate(top = size.height * direction * offset) { this@drawWithContent.drawContent() }
+                })
+            }
         }
     }
 }
@@ -1584,36 +1630,19 @@ private fun SpeedTile(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    AnimatedContent(
-                        targetState = formatRateValue(rate),
-                        transitionSpec = {
-                            (slideInVertically(tween(180, easing = DashboardValueEasing)) { height -> height / 3 } +
-                                fadeIn(tween(140, easing = DashboardValueEasing))) togetherWith
-                                (slideOutVertically(tween(180, easing = DashboardValueEasing)) { height -> -height / 3 } +
-                                    fadeOut(tween(140, easing = DashboardValueEasing)))
-                        },
-                        label = "speedRate"
-                    ) { value ->
-                        Text(
-                            text = value,
+                RollingRate(rate) { reading, position ->
+                    Row(modifier = position, verticalAlignment = Alignment.Bottom) {
+                        FitText(
+                            text = reading.value,
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontFeatureSettings = TABULAR_FIGURES
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            modifier = Modifier.weight(1f, fill = false),
+                            minScale = 0.5f
                         )
-                    }
-                    Spacer(Modifier.width(2.dp))
-                    AnimatedContent(
-                        targetState = formatRateUnit(rate),
-                        transitionSpec = {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
-                        },
-                        label = "speedUnit"
-                    ) { unit ->
+                        Spacer(Modifier.width(2.dp))
                         Text(
-                            text = unit,
+                            text = reading.unit,
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -3166,10 +3195,12 @@ private fun DefaultProxyTopology(
 //region formatting
 
 /** "1.2" style number without the unit, for the big value in a speed block. */
-internal fun formatRateValue(bps: Long): String = when {
-    bps >= 1024L * 1024L -> String.format(Locale.US, "%.1f", bps / (1024.0 * 1024.0))
-    bps >= 1024L -> String.format(Locale.US, "%.1f", bps / 1024.0)
-    else -> bps.toString()
+internal fun formatRateValue(bps: Long): String {
+    if (bps < 1024L) return bps.toString()
+    val divisor = if (bps >= 1024L * 1024L) 1024L * 1024L else 1024L
+    // Round only the remainder so even a Long counter can be scaled without overflow.
+    val tenths = bps / divisor * 10 + (bps % divisor * 10 + divisor / 2) / divisor
+    return "${tenths / 10}.${tenths % 10}"
 }
 
 internal fun formatRateUnit(bps: Long): String = when {
@@ -3199,7 +3230,8 @@ internal fun formatUptime(millis: Long): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
-    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    fun padded(value: Long) = value.toString().padStart(2, '0')
+    return "${padded(hours)}:${padded(minutes)}:${padded(seconds)}"
 }
 
 //endregion
